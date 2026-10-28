@@ -339,9 +339,9 @@ class CloneInstallPatchTest {
         assertEquals("Copy", manifest.named("activity-alias", "com.facebook.orca.LauncherAliasDreamy").getAttribute("android:label"))
         assertEquals("Copy", manifest.named("activity-alias", "com.facebook.orca.auth.StartScreenActivity").getAttribute("android:label"))
         assertEquals("Copy settings", manifest.named("activity", "app.hushmessenger.extension.SettingsActivity").getAttribute("android:label"))
-        assertEquals("Copy settings", manifest.named("activity-alias", "app.hushmessenger.extension.SettingsLauncher").getAttribute("android:label"))
+        assertTrue(manifest.elements("activity-alias").none { it.getAttribute("android:name") == "app.hushmessenger.extension.SettingsLauncher" })
         assertEquals("Restart Messenger", manifest.named("activity", "app.hushmessenger.extension.RestartActivity").getAttribute("android:label"))
-        assertEquals(4, result.labels)
+        assertEquals(3, result.labels)
         // Android resolves alias names against the new package only when they're relative, and none are.
         assertTrue(manifest.elements("activity-alias").none { it.getAttribute("android:name").startsWith(COPY) })
         assertFalse("com.facebook.orca" in manifest.values())

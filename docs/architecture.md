@@ -12,6 +12,7 @@ TikTok còn một helper không dùng được viết cho API patcher cũ; gener
 
 ## Messenger
 
+- Không tạo launcher alias/icon settings riêng. Mở Buwin từ Menu bên trong Messenger hoặc shortcut khi nhấn giữ icon Messenger.
 - Có patch `Buwin Liquid Glass`, được đưa vào lựa chọn mặc định. Công tắc runtime `Liquid Glass` bắt đầu tắt, trong Buwin settings > Controls > Navigation.
 - Dựa trên renderer Facebook nhưng là bản thích nghi độc lập trong module Messenger. Chưa có `glass-core` chung.
 - Chỉ nhận diện hàng Litho ở đáy có 2–7 ImageView tab có thao tác và trạng thái chọn, nằm cuối LinearLayout dọc. Hình dạng này được quan sát trên Messenger 585 đang cài; bản APK 584.1 có kiểm tra patch riêng. Các bố cục không nhận diện được được giữ nguyên.

@@ -20,7 +20,7 @@ Cần JDK 21, Android SDK API 37/build-tools 37.0.0, Morphe Desktop có API patc
 python3 scripts/build.py
 ```
 
-Kết quả: `build/Buwin-Patch-App-0.1.0-local.mpp`. Thêm vào Morphe bằng nguồn Local rồi chọn APK đúng app. Bundle gồm 495 patch công khai, mỗi app giữ giới hạn package/version riêng.
+Kết quả: `build/Buwin-Patch-App-0.1.1-local.mpp`. Thêm vào Morphe bằng nguồn Local rồi chọn APK đúng app. Bundle gồm 495 patch công khai, mỗi app giữ giới hạn package/version riêng.
 
 Không push, không cần tạo origin khi tài khoản còn khóa. Sau này có thể tạo repo trống, thêm origin và push nhánh main; các commit local được giữ. Các remote upstream chỉ dùng để lấy thay đổi nguồn, không dùng làm nơi push dự án Buwin.
 
@@ -29,7 +29,7 @@ Không push, không cần tạo origin khi tài khoản còn khóa. Sau này có
 ```sh
 python3 apps/messenger/scripts/test-local-glass.py
 javac -cp "$HOME/.local/share/morphe-desktop/morphe-desktop.jar" -d build/check scripts/CheckBundle.java
-java -cp "build/check:$HOME/.local/share/morphe-desktop/morphe-desktop.jar" CheckBundle build/Buwin-Patch-App-0.1.0-local.mpp
+java -cp "build/check:$HOME/.local/share/morphe-desktop/morphe-desktop.jar" CheckBundle build/Buwin-Patch-App-0.1.1-local.mpp
 ```
 
 Xem `docs/architecture.md` để biết cách cô lập patch và cách Messenger xử lý kính. `upstreams.lock.json` ghi chính xác các commit nhập. Mỗi app giữ LICENSE và NOTICE riêng; thông tin nguồn cũng có trong MPP.

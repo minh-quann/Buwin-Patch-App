@@ -37,13 +37,8 @@ internal fun Document.addSettingsEntry() {
     application.child("activity", "name" to "app.hushmessenger.extension.SettingsActivity",
         "label" to "Buwin settings", "exported" to "true", "excludeFromRecents" to "true",
         "icon" to "@android:drawable/ic_menu_preferences", "taskAffinity" to "app.hushmessenger.settings")
-    // The app drawer entry is an alias, so settings can hide it while the shortcuts and Menu tab row keep working.
-    val launcher = application.child("activity-alias", "name" to "app.hushmessenger.extension.SettingsLauncher",
-        "targetActivity" to "app.hushmessenger.extension.SettingsActivity", "label" to "Buwin settings",
-        "icon" to "@android:drawable/ic_menu_preferences", "exported" to "true")
-    val filter = launcher.child("intent-filter")
-    filter.child("action", "name" to "android.intent.action.MAIN")
-    filter.child("category", "name" to "android.intent.category.LAUNCHER")
+    // Buwin settings opens from Messenger's Menu and its icon's long-press shortcuts.
+    // Do not add a separate MAIN/LAUNCHER alias to the app drawer.
     // Launcher shortcuts start it as Messenger itself, so no other app needs a way to kill the process.
     application.child("activity", "name" to "app.hushmessenger.extension.RestartActivity",
         "label" to "Restart Messenger", "exported" to "false", "excludeFromRecents" to "true",

@@ -48,7 +48,10 @@ class SettingsShortcutTest {
         for ((index, launcher) in launchers.withIndex()) assertTrue(launcher.isEqualNode(manifest.nodes("activity-alias")[index]))
         assertEquals(1, manifest.nodes("meta-data").count { it.getAttribute("android:name") == "android.app.shortcuts" })
         assertEquals("stock.permission", manifest.nodes("activity")[0].getAttribute("android:permission"))
-        assertEquals("app.hushmessenger.extension.SettingsLauncher", manifest.nodes("activity-alias").last().getAttribute("android:name"))
+        assertEquals(launchers.size, manifest.nodes("activity-alias").size)
+        assertTrue(manifest.nodes("activity-alias").none { it.getAttribute("android:name").startsWith("app.hushmessenger.") })
+        val settingsActivity = manifest.nodes("activity").single { it.getAttribute("android:name").endsWith(".SettingsActivity") }
+        assertEquals(0, settingsActivity.getElementsByTagName("intent-filter").length)
     }
 
     private fun assertRejected(manifest: Document) {

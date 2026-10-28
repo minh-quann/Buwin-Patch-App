@@ -169,12 +169,12 @@ def main():
     identity=canonical_inputs(args.desktop_jar,sdk)
     payloads['buwin/canonical-inputs.json']=(json.dumps(identity,sort_keys=True,indent=2)+'\n').encode()
     payloads['META-INF/MANIFEST.MF']=manifest_bytes({
-        'Manifest-Version':'1.0','Name':'Buwin','Version':'0.1.0-local','Timestamp':'0',
+        'Manifest-Version':'1.0','Name':'Buwin','Version':'0.1.1-local','Timestamp':'0',
         'Description':'Buwin patches for TikTok, Facebook, Instagram, Messenger and Telegram',
         'Author':'Buwin and upstream contributors','License':'GPL-3.0; see bundled notices',
         'Patcher-Version':'2.0.1','Buwin-Source-Commit':commit,
         'HushGram-Build-Identity':identity['id'],'Buwin-Build-Kind':'local-monorepo'})
-    bundle=out/'Buwin-Patch-App-0.1.0-local.mpp'
+    bundle=out/'Buwin-Patch-App-0.1.1-local.mpp'
     with ZipFile(bundle,'w',ZIP_DEFLATED) as z:
         for source in sorted(classes.rglob('*')):
             if source.is_file():z.write(source,source.relative_to(classes).as_posix())
