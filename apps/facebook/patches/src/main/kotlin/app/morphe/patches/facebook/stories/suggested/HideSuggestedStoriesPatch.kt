@@ -1,0 +1,305 @@
+/*
+ * Copyright 2026 Hushfacebook contributors
+ * https://github.com/SysAdminDoc/Hushfacebook
+ */
+package app.morphe.patches.facebook.stories.suggested
+
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
+import app.morphe.patches.facebook.feed.holdsString
+import app.morphe.patches.facebook.media.taptoplay.isEnumNaming
+import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
+import app.morphe.patches.facebook.misc.extension.enableStatus
+import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
+import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
+import app.morphe.patches.facebook.misc.settings.settingsPatch
+import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.classDefForEachReferencing
+import app.morphe.util.singleOrPatchException
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+
+internal const val PATCH = "Hide suggested stories"
+
+/** The extension class that filters the tray's buckets, its injection point and the stubs this patch fills. */
+internal const val SUGGESTED_STORIES = "$EXTENSION_PACKAGE/stories/SuggestedStories;"
+internal const val KEPT_BUCKETS = "$SUGGESTED_STORIES->keptBuckets(Ljava/util/List;)Ljava/lang/Object;"
+internal const val IS_BUCKET_STUB = "isBucket"
+internal const val SUGGESTED_STUB = "suggested"
+internal const val LABEL_STUB = "label"
+internal const val TYPE_STUB = "bucketType"
+internal const val COPY_STUB = "immutableCopy"
+
+/** The extension method each tray fetch asks before it sets [SKIP_PROMPT_CARDS]. */
+internal const val SKIP_PROMPT_CARDS_HOOK = "$SUGGESTED_STORIES->skipPromptCards(Z)Z"
+
+/** What the patch found. See SuggestedStoryAnchors.kt for what each is on 577 and 580. */
+internal class TrayBuckets(
+    /** The tray data class's one constructor, and which of its parameters is the bucket list. */
+    val constructor: Method,
+    val list: Int,
+    /** The bucket interface, and its method answering the suggested flag. */
+    val bucket: String,
+    val flag: String,
+    /** The interface's method answering the bucket's type, and the type enum it answers. */
+    val type: String,
+    val typeEnum: String,
+    /** Facebook's static helper answering a bucket's first label, and the label enum. */
+    val labelHelper: Method,
+    val label: String,
+)
+
+/**
+ * Takes the Stories Facebook suggests out of the Stories tray. The hook goes first in the one
+ * constructor of the tray data, which every answer of the tray's fetch goes through, and hands the
+ * bucket list to the extension. What comes back is the same list, or an ImmutableList without the
+ * buckets Facebook marks as suggested, the way the tray's own card decides to say "Suggested":
+ * the bucket's is_story_bucket_suggested flag, or SUGGESTED as its first label. The tray's cards go
+ * by their bucket type, each behind its own switch: the People you may know cards and the Find
+ * friends from contacts card. Everything else in the list stays.
+ *
+ * The cards beside Create story, such as "Share music you love", come in a list of their own that
+ * the tray's fetch can ask the server to leave out. Each fetch's answer to that goes through the
+ * extension first, which asks for it when Hide story prompts is on (issue #21).
+ */
+@Suppress("unused")
+val hideSuggestedStoriesPatch = bytecodePatch(
+    name = "Hide suggested stories",
+    description = "Removes stories Facebook suggests from people and Pages you don't follow, and the \"Find " +
+        "friends from contacts\" card, so the Stories tray sticks to people you know. On by default. Turn it off " +
+        "in Hushfacebook settings > Stories.",
+    default = true,
+) {
+    category("Stories")
+    dependsOn(settingsPatch)
+    dependsOn(facebookExtensionPatch)
+    compatibleWith(*AppCompatibilities.facebook())
+
+    execute {
+        val tray = trayBuckets()
+        fillBucketStubs(tray)
+        mutableClassDefBy(tray.constructor.definingClass).methods
+            .single { it.name == "<init>" }
+            .keepOnlyUnsuggestedBuckets(tray.list)
+        hookPromptCardSkips()
+        enableStatus("suggestedStories")
+    }
+}
+
+/**
+ * The tray data's constructor, its bucket list, the bucket interface with its flag and Facebook's
+ * label helper, held to the evidence the filter rests on: one post-processing method builds the
+ * tray data through its one constructor, which keeps its one ImmutableList in a field; the classic
+ * tray's receiver takes the tray data and reads that field; of the flags it asks each bucket, one
+ * is answered by the interface's tree class with is_story_bucket_suggested; one enum names the
+ * labels and one static helper answers it for that interface; one method of the interface answers
+ * the bucket type enum naming the tray's cards, and the tree class answers it with story_bucket_type.
+ * Each has to be public for the extension's stubs to reach it.
+ */
+internal fun BytecodePatchContext.trayBuckets(): TrayBuckets {
+    val posts = classDefByStrings(POST_PROCESS_RESULT, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_CLASSES) }
+        .flatMap { classDef -> classDef.methods.filter(::isPostProcess) }
+    val post = posts.singleOrPatchException("$PATCH: the tray fetch's post-processing holding \"$POST_PROCESS_RESULT\"")
+
+    val data = classDefBy(post.returnType)
+    val constructor = data.methods.filter { it.name == "<init>" }
+        .singleOrPatchException("$PATCH: the one constructor of the tray data ${data.type}")
+    val list = listParameters(constructor)
+        .singleOrPatchException("$PATCH: the one ImmutableList ${data.type}'s constructor takes")
+    if (!constructs(post, constructor)) {
+        throw PatchException("$PATCH: ${post.definingClass}->${post.name} doesn't build its ${data.type} through its constructor")
+    }
+    val field = listField(constructor, list)
+        ?: throw PatchException("$PATCH: ${data.type}'s constructor doesn't keep its bucket list in one field of its own")
+
+    val receivers = classDefByStrings(OPTIMISTIC_RECEIVES, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_CLASSES) }
+        .flatMap { classDef ->
+            classDef.methods.filter { method ->
+                data.type in method.parameterTypes.map { it.toString() } && holdsString(method, OPTIMISTIC_RECEIVES)
+            }
+        }
+    val receiver = receivers.singleOrPatchException("$PATCH: the tray receiver holding \"$OPTIMISTIC_RECEIVES\" and taking ${data.type}")
+    if (!readsField(receiver, field)) {
+        throw PatchException("$PATCH: ${receiver.definingClass}->${receiver.name} doesn't read ${data.type}->${field.name}, the bucket list")
+    }
+    val calls = interfaceFlagCalls(receiver)
+    val interfaces = calls.map { it.definingClass }.toSet()
+
+    val labels = classDefByStrings(LABEL_NAMES.first(), StringComparisonType.EQUALS)
+        .filter { isEnumNaming(it, LABEL_NAMES) }
+    val label = labels.singleOrPatchException("$PATCH: the bucket label enum naming ${LABEL_NAMES.joinToString()}")
+
+    val flagged = mutableSetOf<String>()
+    val typed = mutableSetOf<String>()
+    val helpers = mutableListOf<Method>()
+    // A tree class implements a bucket interface, and a label helper answers the label enum.
+    classDefForEachReferencing(types = interfaces + label.type) { classDef ->
+        for (call in calls) {
+            if (call.definingClass in classDef.interfaces &&
+                classDef.methods.any { it.name == call.name && isTreeFlagReader(it, SUGGESTED_FLAG_FIELD) }
+            ) {
+                flagged += "${call.definingClass}->${call.name}"
+            }
+        }
+        for (bucket in interfaces.filter { it in classDef.interfaces }) {
+            classDef.methods.filter { isTreeEnumReader(it, BUCKET_TYPE_FIELD) }.mapTo(typed) { "$bucket->${it.name}()${it.returnType}" }
+        }
+        classDef.methods.filterTo(helpers) { isLabelHelper(it, interfaces, label.type) }
+    }
+    val flag: MethodReference = calls.filter { "${it.definingClass}->${it.name}" in flagged }
+        .singleOrPatchException("$PATCH: the flag the tray receiver asks a bucket that a tree class answers with $SUGGESTED_FLAG_FIELD")
+    val helper = helpers.filter { it.parameterTypes.single().toString() == flag.definingClass }
+        .singleOrPatchException("$PATCH: the static helper answering ${label.type} for a ${flag.definingClass}")
+
+    val typeEnums = classDefByStrings(BUCKET_TYPE_NAMES.first(), StringComparisonType.EQUALS)
+        .filter { isEnumNaming(it, BUCKET_TYPE_NAMES) }
+        .map { it.type }.toSet()
+    val type = classDefBy(flag.definingClass).methods
+        .filter { it.parameterTypes.isEmpty() && it.returnType in typeEnums }
+        .singleOrPatchException("$PATCH: the method of ${flag.definingClass} answering an enum naming ${BUCKET_TYPE_NAMES.joinToString()}")
+    if ("${flag.definingClass}->${type.name}()${type.returnType}" !in typed) {
+        throw PatchException("$PATCH: no tree class answers ${flag.definingClass}->${type.name} with $BUCKET_TYPE_FIELD")
+    }
+
+    requirePublic(classDefBy(flag.definingClass), "the bucket interface")
+    requirePublic(classDefBy(helper.definingClass), "the class of the label helper")
+    if (!AccessFlags.PUBLIC.isSet(helper.accessFlags)) {
+        throw PatchException("$PATCH: ${helper.definingClass}->${helper.name}, the label helper, isn't public")
+    }
+    val copy = classDefBy(IMMUTABLE_LIST).methods.any {
+        it.name == "copyOf" && it.returnType == IMMUTABLE_LIST && AccessFlags.STATIC.isSet(it.accessFlags) &&
+            AccessFlags.PUBLIC.isSet(it.accessFlags) && it.parameterTypes.map { type -> type.toString() } == listOf("Ljava/util/Collection;")
+    }
+    if (!copy) throw PatchException("$PATCH: ImmutableList has no public static copyOf(Collection) to rebuild a tray with")
+
+    return TrayBuckets(constructor, list, flag.definingClass, flag.name, type.name, type.returnType, helper, label.type)
+}
+
+private fun requirePublic(classDef: ClassDef, what: String) {
+    if (!AccessFlags.PUBLIC.isSet(classDef.accessFlags)) {
+        throw PatchException("$PATCH: ${classDef.type}, $what, isn't public, so the extension can't reach it")
+    }
+}
+
+/**
+ * Fills the extension's five stubs: whether an item is a bucket, its type, its suggested flag, its
+ * first label, and an ImmutableList of what's kept. Each uses only its parameter register, so the stub's
+ * own register count doesn't matter.
+ */
+internal fun BytecodePatchContext.fillBucketStubs(tray: TrayBuckets) {
+    val filter = mutableClassDefBy(SUGGESTED_STORIES)
+    fun stub(name: String, returnType: String, parameter: String) = filter.methods.singleOrNull {
+        it.name == name && it.returnType == returnType && AccessFlags.STATIC.isSet(it.accessFlags) &&
+            it.parameterTypes.map { type -> type.toString() } == listOf(parameter)
+    } ?: throw PatchException("$SUGGESTED_STORIES has no static $returnType $name($parameter)")
+
+    val helper = tray.labelHelper
+    stub(IS_BUCKET_STUB, "Z", "Ljava/lang/Object;").addInstructions(
+        0,
+        """
+            instance-of p0, p0, ${tray.bucket}
+            return p0
+        """,
+    )
+    stub(TYPE_STUB, "Ljava/lang/Object;", "Ljava/lang/Object;").addInstructions(
+        0,
+        """
+            check-cast p0, ${tray.bucket}
+            invoke-interface { p0 }, ${tray.bucket}->${tray.type}()${tray.typeEnum}
+            move-result-object p0
+            return-object p0
+        """,
+    )
+    stub(SUGGESTED_STUB, "Ljava/lang/Object;", "Ljava/lang/Object;").addInstructions(
+        0,
+        """
+            check-cast p0, ${tray.bucket}
+            invoke-interface { p0 }, ${tray.bucket}->${tray.flag}()Z
+            move-result p0
+            invoke-static { p0 }, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
+            move-result-object p0
+            return-object p0
+        """,
+    )
+    stub(LABEL_STUB, "Ljava/lang/Object;", "Ljava/lang/Object;").addInstructions(
+        0,
+        """
+            check-cast p0, ${tray.bucket}
+            invoke-static { p0 }, ${helper.definingClass}->${helper.name}(${tray.bucket})${tray.label}
+            move-result-object p0
+            return-object p0
+        """,
+    )
+    stub(COPY_STUB, "Ljava/lang/Object;", "Ljava/util/List;").addInstructions(
+        0,
+        """
+            invoke-static { p0 }, $IMMUTABLE_LIST->copyOf(Ljava/util/Collection;)$IMMUTABLE_LIST
+            move-result-object p0
+            return-object p0
+        """,
+    )
+}
+
+/**
+ * Before each tray fetch sets [SKIP_PROMPT_CARDS], its boolean goes through the extension and the
+ * answer takes its place. Two query builders set it on every declared build, each once. Answers how
+ * many places were hooked.
+ */
+internal fun BytecodePatchContext.hookPromptCardSkips(): Int {
+    val methods = classDefByStrings(SKIP_PROMPT_CARDS, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_CLASSES) }
+        .flatMap { classDef -> classDef.methods.filter { holdsString(it, SKIP_PROMPT_CARDS) }.map { classDef.type to it } }
+    if (methods.isEmpty()) throw PatchException("$PATCH: no tray fetch sets \"$SKIP_PROMPT_CARDS\"")
+
+    var hooked = 0
+    for ((type, found) in methods) {
+        val sites = promptCardSkips(found) ?: throw PatchException(
+            "$PATCH: $type->${found.name} doesn't pass \"$SKIP_PROMPT_CARDS\" straight to a (String, boolean) setter",
+        )
+        val parameters = found.parameterTypes.map { it.toString() }
+        val method = mutableClassDefBy(type).methods.single {
+            it.name == found.name && it.returnType == found.returnType && it.parameterTypes.map { p -> p.toString() } == parameters
+        }
+        // Last first, so each index still points at its setter.
+        for ((index, register) in sites.asReversed()) {
+            method.addInstructions(
+                index,
+                """
+                    invoke-static/range { v$register .. v$register }, $SKIP_PROMPT_CARDS_HOOK
+                    move-result v$register
+                """,
+            )
+        }
+        hooked += sites.size
+    }
+    return hooked
+}
+
+/**
+ * First in the tray data's constructor, before anything reads the bucket list: the list goes to
+ * the extension and its answer, the same list or a filtered copy, takes the list's place. The range
+ * form names any register, and the cast holds the answer to the type the constructor stores.
+ */
+internal fun MutableMethod.keepOnlyUnsuggestedBuckets(list: Int) {
+    val register = parameterRegisterNumber(list)
+    if (register > 255) {
+        throw PatchException("$PATCH: $definingClass's bucket list is in v$register, past what move-result-object can name")
+    }
+    addInstructions(
+        0,
+        """
+            invoke-static/range { v$register .. v$register }, $KEPT_BUCKETS
+            move-result-object v$register
+            check-cast v$register, $IMMUTABLE_LIST
+        """,
+    )
+}

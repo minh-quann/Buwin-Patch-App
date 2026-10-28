@@ -1,0 +1,32 @@
+[
+  {
+    "app": "tiktok",
+    "source": "https://github.com/minh-quann/buwin-tiktok-patches.git",
+    "commit": "e45927cd9edd411c5d0ff87a5a5b3da509f378c5",
+    "local_source": "/home/quan/Honor/buwin-tiktok-patches"
+  },
+  {
+    "app": "facebook",
+    "source": "https://github.com/minh-quann/buwin-facebook-patch.git",
+    "commit": "4f28442ed7b760140b1d4e5721c90ca62da362c9",
+    "local_source": "/home/quan/Honor/buwin-facebook-patch"
+  },
+  {
+    "app": "instagram",
+    "source": "https://github.com/SysAdminDoc/HushGram.git",
+    "commit": "6133ef86a69d295c28be72c1d3a703785d412e30",
+    "local_source": null
+  },
+  {
+    "app": "messenger",
+    "source": "https://github.com/SysAdminDoc/HushMessenger.git",
+    "commit": "9655b1cd6118d5db3435430b0ef83d285b006b50",
+    "local_source": null
+  },
+  {
+    "app": "telegram",
+    "source": "https://github.com/SysAdminDoc/HushTelegram.git",
+    "commit": "d5aa988d2dc845518e502e0435c492a4ef95c8a5",
+    "local_source": null
+  }
+]
