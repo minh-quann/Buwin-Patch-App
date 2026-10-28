@@ -1,4 +1,4 @@
-# German for HushTelegram: the English key, a tab, the translation. One row per string.
+# German for Buwin: the English key, a tab, the translation. One row per string.
 # context: Chat-list-only story controls and immutable hook coverage.
 Hide Stories	Stories ausblenden
 Removes the story bar above your chats, the rings around profile pictures and the Post Story button. Profile stories and archives stay.	Entfernt die Story-Leiste über deinen Chats, die Ringe um Profilbilder und die Schaltfläche zum Posten einer Story. Stories in Profilen und Archive bleiben erhalten.
@@ -8,14 +8,14 @@ Post Story button	Schaltfläche zum Posten einer Story
 avatar story rings	Story-Ringe an Avataren
 avatar story taps	Story-Tipps auf Avatare
 # After editing, run python scripts/gen-l10n.py from the repository root.
-%1$d item in that file isn't a setting this version of HushTelegram knows, so it'll be left out.	%1$d Eintrag in dieser Datei ist keine Einstellung, die diese Version von HushTelegram kennt, und wird deshalb ausgelassen.
-%1$d items in that file aren't settings this version of HushTelegram knows, so they'll be left out.	%1$d Einträge in dieser Datei sind keine Einstellungen, die diese Version von HushTelegram kennt, und werden deshalb ausgelassen.
+%1$d item in that file isn't a setting this version of Buwin knows, so it'll be left out.	%1$d Eintrag in dieser Datei ist keine Einstellung, die diese Version von Buwin kennt, und wird deshalb ausgelassen.
+%1$d items in that file aren't settings this version of Buwin knows, so they'll be left out.	%1$d Einträge in dieser Datei sind keine Einstellungen, die diese Version von Buwin kennt, und werden deshalb ausgelassen.
 %1$d switch will change.	%1$d Schalter wird geändert.
 %1$d switches will change.	%1$d Schalter werden geändert.
 %1$s. It was set when you patched, so Pause can't turn it off. To get rid of it, patch again without that patch.	%1$s. Das wurde beim Patchen festgelegt, daher kann Pausieren es nicht ausschalten. Um es loszuwerden, patche erneut ohne diesen Patch.
 %1$s. They were set when you patched, so Pause can't turn them off. To get rid of one, patch again without the patch named in brackets after it.	%1$s. Diese wurden beim Patchen festgelegt, daher kann Pausieren sie nicht ausschalten. Um eines loszuwerden, patche erneut ohne den Patch, der dahinter in Klammern steht.
 A diagnostic report is already being saved.	Ein Diagnosebericht wird bereits gespeichert.
-A file named %1$s in %2$s paused HushTelegram.	Eine Datei namens %1$s in %2$s hat HushTelegram pausiert.
+A file named %1$s in %2$s paused Buwin.	Eine Datei namens %1$s in %2$s hat Buwin pausiert.
 About	Info
 Android 11 and older don't say which links open here. Tap to open this app's settings, then Open by default.	Android 11 und älter melden nicht, welche Links sich hier öffnen. Tippe, um die Einstellungen dieser App zu öffnen, dann auf „Standardmäßig öffnen“.
 Back	Zurück
@@ -32,7 +32,7 @@ Couldn't start that. Try again in a moment.	Das ließ sich nicht starten. Versuc
 # context: Toast when the person saves a filter list, translation service, sticker size or chat list emoji while a settings import is still being written. The dialog stays open with what they typed.
 Wait for the settings import to finish, then save again.	Warte, bis der Einstellungsimport fertig ist, und speichere dann erneut.
 Couldn't start the report export. Try again in a moment.	Der Export des Berichts ließ sich nicht starten. Versuche es gleich noch einmal.
-Couldn't turn HushTelegram back on. Try again.	HushTelegram ließ sich nicht wieder einschalten. Versuche es noch einmal.
+Couldn't turn Buwin back on. Try again.	Buwin ließ sich nicht wieder einschalten. Versuche es noch einmal.
 Debug logging	Debug-Protokollierung
 Diagnostic data cleared. Tap again to put it back.	Diagnosedaten gelöscht. Tippe erneut, um sie wiederherzustellen.
 Diagnostic data put back.	Diagnosedaten wiederhergestellt.
@@ -52,33 +52,33 @@ The file %1$s couldn't be removed. Delete it from %2$s, then tap Resume again.	D
 Saved, but the file doesn't match. Save it again as a new file.	Gespeichert, aber die Datei stimmt nicht überein. Speichere sie als neue Datei.
 Until you resume, every switch except Debug logging acts as if it were off. Your choices stay saved. Edits made when you patched stay in.	Bis du fortsetzt, verhält sich jeder Schalter außer der Debug-Protokollierung, als wäre er aus. Deine Auswahl bleibt gespeichert. Änderungen, die beim Patchen gemacht wurden, bleiben aktiv.
 Full report saved to %1$s	Vollständiger Bericht gespeichert unter %1$s
-The GPL-3.0 license, and credits for the projects HushTelegram is built on	Die Lizenz GPL-3.0 und die Hinweise zu den Projekten, auf denen HushTelegram aufbaut
-HushTelegram is on	HushTelegram ist aktiv
-HushTelegram is paused	HushTelegram ist pausiert
-HushTelegram settings	HushTelegram-Einstellungen
-HushTelegram settings couldn't open	HushTelegram-Einstellungen ließen sich nicht öffnen
+The GPL-3.0 license, and credits for the projects Buwin is built on	Die Lizenz GPL-3.0 und die Hinweise zu den Projekten, auf denen Buwin aufbaut
+Buwin is on	Buwin ist aktiv
+Buwin is paused	Buwin ist pausiert
+Buwin settings	Buwin-Einstellungen
+Buwin settings couldn't open	Buwin-Einstellungen ließen sich nicht öffnen
 Import	Importieren
 Import settings	Einstellungen importieren
 Importing settings	Einstellungen werden importiert
 Licenses	Lizenzen
 Links	Links
 OK	OK
-Pause HushTelegram	HushTelegram pausieren
+Pause Buwin	Buwin pausieren
 Reading the settings file	Einstellungsdatei wird gelesen
 Retry	Erneut versuchen
 Save full report	Vollständigen Bericht speichern
 # The release check: its switch and Check now row under Updates, the status card's line about a newer release, and what a failed try says.
-Check for new HushTelegram releases	Nach neuen HushTelegram-Versionen suchen
-Once a day, when Telegram starts, checks GitHub for a newer HushTelegram and shows it at the top of these settings. Nothing is downloaded.	Prüft einmal am Tag beim Start von Telegram auf GitHub, ob es ein neueres HushTelegram gibt, und zeigt es oben in diesen Einstellungen an. Es wird nichts heruntergeladen.
+Check for new Buwin releases	Nach neuen Buwin-Versionen suchen
+Once a day, when Telegram starts, checks GitHub for a newer Buwin and shows it at the top of these settings. Nothing is downloaded.	Prüft einmal am Tag beim Start von Telegram auf GitHub, ob es ein neueres Buwin gibt, und zeigt es oben in diesen Einstellungen an. Es wird nichts heruntergeladen.
 Check now	Jetzt prüfen
 Checks GitHub for the newest release right now, even if the switch above is off.	Fragt GitHub sofort nach der neuesten Version, auch wenn der Schalter darüber aus ist.
 Checking GitHub now.	GitHub wird gerade gefragt.
-HushTelegram %1$s is out. Update it in Morphe Manager.	HushTelegram %1$s ist erschienen. Aktualisiere es im Morphe Manager.
-You have the newest HushTelegram release.	Du hast die neueste Version von HushTelegram.
-The newest HushTelegram release is %1$s.	Die neueste Version von HushTelegram ist %1$s.
+Buwin %1$s is out. Update it in Morphe Manager.	Buwin %1$s ist erschienen. Aktualisiere es im Morphe Manager.
+You have the newest Buwin release.	Du hast die neueste Version von Buwin.
+The newest Buwin release is %1$s.	Die neueste Version von Buwin ist %1$s.
 Couldn't reach GitHub. Try again later.	GitHub war nicht erreichbar. Versuche es später noch einmal.
 GitHub is blocking checks from this network for now. Try again later.	GitHub blockiert Prüfungen aus diesem Netzwerk im Moment. Versuche es später erneut.
-GitHub sent a reply HushTelegram couldn't read. Try again later.	GitHub hat eine Antwort gesendet, die HushTelegram nicht lesen konnte. Versuche es später erneut.
+GitHub sent a reply Buwin couldn't read. Try again later.	GitHub hat eine Antwort gesendet, die Buwin nicht lesen konnte. Versuche es später erneut.
 Saving the settings file	Einstellungsdatei wird gespeichert
 Settings couldn't open	Einstellungen ließen sich nicht öffnen
 Settings couldn't refresh. Reopen settings and try again.	Einstellungen nicht aktualisiert. Öffne sie neu und versuche es erneut.
@@ -91,21 +91,21 @@ Tap to turn it back on.	Zum Wiedereinschalten tippen.
 That file is too big for a settings file. Nothing was changed.	Diese Datei ist zu groß für Einstellungen. Es wurde nichts geändert.
 That file isn't readable text. Nothing was changed.	Diese Datei ist kein lesbarer Text. Es wurde nichts geändert.
 That file lists a setting twice. Nothing was changed.	Diese Datei nennt eine Einstellung doppelt. Es wurde nichts geändert.
-That isn't a HushTelegram settings file. Nothing was changed.	Das ist keine HushTelegram-Einstellungsdatei. Es wurde nichts geändert.
+That isn't a Buwin settings file. Nothing was changed.	Das ist keine Buwin-Einstellungsdatei. Es wurde nichts geändert.
 A value in that file can't be read. Nothing was changed.	Ein Wert in dieser Datei ist nicht lesbar. Es wurde nichts geändert.
 That file is damaged. Download it again. Nothing was changed.	Die Datei ist beschädigt. Lade sie neu herunter. Es wurde nichts geändert.
-Update HushTelegram to read that file. Nothing was changed.	Aktualisiere HushTelegram, um diese Datei zu lesen. Es wurde nichts geändert.
+Update Buwin to read that file. Nothing was changed.	Aktualisiere Buwin, um diese Datei zu lesen. Es wurde nichts geändert.
 The report couldn't be saved yet. Try again in a moment.	Der Bericht ließ sich noch nicht speichern. Versuche es gleich noch einmal.
 The diagnostic report couldn't be saved. Try again.	Der Diagnosebericht ließ sich nicht speichern. Versuche es noch einmal.
-The file %1$s couldn't be removed. Delete it from %2$s to turn HushTelegram back on.	Die Datei %1$s ließ sich nicht entfernen. Lösche sie aus %2$s, um HushTelegram wieder einzuschalten.
+The file %1$s couldn't be removed. Delete it from %2$s to turn Buwin back on.	Die Datei %1$s ließ sich nicht entfernen. Lösche sie aus %2$s, um Buwin wieder einzuschalten.
 Couldn't remove %1$s. Delete it by hand.	%1$s ließ sich nicht entfernen. Lösche es von Hand.
 Couldn't save that. It's back to the saved value. Try again.	Konnte nicht gespeichert werden. Der alte Wert ist zurück. Versuche es erneut.
 There's no diagnostic data to clear.	Es gibt keine Diagnosedaten zum Löschen.
 There's no diagnostic data to put back.	Es gibt keine Diagnosedaten zum Wiederherstellen.
 This phone has no file picker, so you can't choose a file here.	Dieses Handy hat keine Dateiauswahl, du kannst hier keine Datei wählen.
 Version	Version
-Records what HushTelegram does and shows error messages, to help with a bug report. Leave it off for everyday use.	Zeichnet auf, was HushTelegram tut, und zeigt Fehlermeldungen an, als Hilfe für einen Fehlerbericht. Lass es im Alltag aus.
-You paused HushTelegram.	Du hast HushTelegram pausiert.
+Records what Buwin does and shows error messages, to help with a bug report. Leave it off for everyday use.	Zeichnet auf, was Buwin tut, und zeigt Fehlermeldungen an, als Hilfe für einen Fehlerbericht. Lass es im Alltag aus.
+You paused Buwin.	Du hast Buwin pausiert.
 Your switches already match that file, so nothing will change.	Deine Schalter entsprechen bereits dieser Datei, es ändert sich also nichts.
 Copy a short report to the clipboard.	Kurzen Bericht in die Zwischenablage kopieren.
 Settings imported.	Einstellungen importiert.
@@ -138,10 +138,10 @@ Android opens t.me links in this Telegram app only if you select their addresses
 Android verified this app for Telegram's web addresses, so their links open here.	Android hat diese App für die Webadressen von Telegram bestätigt, deshalb öffnen sich ihre Links hier.
 App settings didn't open. Try App info, then Open by default.	Einstellungen öffnen nicht. Versuche App-Info, dann „Standardmäßig öffnen“.
 Removes sponsored messages in channels, sponsored accounts in search and ads in videos. They're never loaded, so none count as seen.	Entfernt gesponserte Nachrichten in Kanälen, gesponserte Konten in der Suche und Werbung in Videos. Sie werden nie geladen, daher zählt keine als gesehen.
-HushTelegram %1$s on Telegram %2$s	HushTelegram %1$s auf Telegram %2$s
-HushTelegram %1$s is made for Telegram %2$s.	HushTelegram %1$s ist für Telegram %2$s gemacht.
-HushTelegram pauses when Telegram restarts.	HushTelegram pausiert, sobald Telegram neu startet.
-HushTelegram turns back on when Telegram restarts.	HushTelegram ist wieder aktiv, sobald Telegram neu startet.
+Buwin %1$s on Telegram %2$s	Buwin %1$s auf Telegram %2$s
+Buwin %1$s is made for Telegram %2$s.	Buwin %1$s ist für Telegram %2$s gemacht.
+Buwin pauses when Telegram restarts.	Buwin pausiert, sobald Telegram neu startet.
+Buwin turns back on when Telegram restarts.	Buwin ist wieder aktiv, sobald Telegram neu startet.
 It's made for Telegram %1$s.	Es ist für Telegram %1$s gemacht.
 None of Telegram's web addresses are selected for this app, so their links open elsewhere. Tap to select them in Android's settings.	Keine Webadresse von Telegram ist für diese App ausgewählt, deshalb öffnen sich ihre Links woanders. Tippe, um sie in den Android-Einstellungen auszuwählen.
 Only some of Telegram's web addresses are selected for this app, and links to the rest open elsewhere. Tap to select them in Android's settings.	Nur einige Webadressen von Telegram sind für diese App ausgewählt, und Links zu den übrigen öffnen sich woanders. Tippe, um sie in den Android-Einstellungen auszuwählen.
@@ -160,7 +160,7 @@ Opens a GitHub report with your versions and settings filled in. Add what happen
 Quick setups	Schnelleinstellungen
 # context: that row's summary
 Turn on a set of switches in one tap, or put every switch back the way it started.	Schalte mehrere Schalter mit einem Tippen ein oder setze alle Schalter auf ihren Ausgangszustand zurück.
-# context: Row on the Look and feel page that switches how the HushTelegram settings pages are drawn: each group of rows on a rounded card with an outline, or plain rows with a thin line between them. Its line says which look is on and what a tap changes it to.
+# context: Row on the Look and feel page that switches how the Buwin settings pages are drawn: each group of rows on a rounded card with an outline, or plain rows with a thin line between them. Its line says which look is on and what a tap changes it to.
 Settings look	Aussehen der Einstellungen
 Cards. Tap for plain rows.	Karten. Tippe für schlichte Zeilen.
 Plain rows. Tap for cards.	Schlichte Zeilen. Tippe für Karten.
@@ -190,7 +190,7 @@ search ads	Suchwerbung
 channel read metrics	Kanal-Lesemetriken
 This patched app doesn't change %1$s.	Diese gepatchte App ändert %1$s nicht.
 This patched app changes %1$s but not %2$s.	Diese gepatchte App ändert %1$s, aber nicht %2$s.
-Telegram crashed or froze within a minute of starting three times in a row, so HushTelegram paused itself.	Telegram ist dreimal hintereinander innerhalb einer Minute nach dem Start abgestürzt oder hängen geblieben, deshalb hat sich HushTelegram selbst pausiert.
+Telegram crashed or froze within a minute of starting three times in a row, so Buwin paused itself.	Telegram ist dreimal hintereinander innerhalb einer Minute nach dem Start abgestürzt oder hängen geblieben, deshalb hat sich Buwin selbst pausiert.
 Telegram's web addresses are selected for this app in Android's settings, so their links open here.	Die Webadressen von Telegram sind in den Android-Einstellungen für diese App ausgewählt, deshalb öffnen sich ihre Links hier.
 Usage reports and call diagnostics	Nutzungsberichte und Anrufdiagnosen
 Usage reports	Nutzungsberichte
@@ -199,7 +199,7 @@ Try again, or go back to Telegram.	Versuche es noch einmal oder kehre zu Telegra
 Turn off Telegram's update checks	Telegrams Update-Prüfungen abschalten
 Your choices are saved. Tap Resume, then restart Telegram.	Deine Auswahl bleibt gespeichert. Tippe auf Fortsetzen und starte Telegram dann neu.
 Telegram stops offering updates from telegram.org. Those can't install over this patched build, so patch each new version in Morphe Manager instead.	Telegram bietet keine Updates von telegram.org mehr an. Sie ließen sich nicht über diesen gepatchten Build installieren, also patche jede neue Version stattdessen im Morphe Manager.
-No HushTelegram release is out yet.	Es gibt noch keine Version von HushTelegram.
+No Buwin release is out yet.	Es gibt noch keine Version von Buwin.
 Hide recommendations	Empfehlungen ausblenden
 Hides suggested similar channels and bots, including ones already saved, and stops asking Telegram for new ones.	Blendet vorgeschlagene ähnliche Kanäle und Bots aus, auch bereits gespeicherte, und fragt bei Telegram keine neuen mehr an.
 similar channels and bots	ähnliche Kanäle und Bots
@@ -409,7 +409,7 @@ Removed %1$d kept message.	%1$d behaltene Nachricht entfernt.
 Removed %1$d kept messages.	%1$d behaltene Nachrichten entfernt.
 # context: a third switch under Keep deleted messages. Turned on, the text a message had before someone else edited it is kept on the phone.
 Keep edit history	Bearbeitungsverlauf behalten
-# context: that switch's summary. "Message details" is HushTelegram's own message menu item, translated the same as that row.
+# context: that switch's summary. "Message details" is Buwin's own message menu item, translated the same as that row.
 Keeps the text a message had before someone else edited it, on this phone only. Message details in the message's menu shows it.	Behält den Text, den eine Nachricht hatte, bevor jemand anderes sie bearbeitet hat, nur auf diesem Handy. Nachrichtendetails im Menü der Nachricht zeigt ihn.
 # context: Lowercase noun phrase filling %1$s or %2$s in "This patched app changes %1$s but not %2$s." It names the part of Keep deleted messages that keeps the text from before an edit.
 earlier text of edited messages	den früheren Text bearbeiteter Nachrichten
@@ -614,7 +614,7 @@ Profiles	Profile
 Touch and keyboard	Berührung und Tastatur
 Less clutter	Weniger Ablenkung
 # context: title of the last row on the settings home page; a tap opens the maintainer's Ko-fi page in a browser
-Support HushTelegram	HushTelegram unterstützen
+Support Buwin	Buwin unterstützen
 # context: Faster downloads, a switch on the Playback page. Telegram downloads a file in pieces; this makes them bigger and asks for more at once.
 Faster downloads	Schnellere Downloads
 # context: that switch's summary. KB is kilobytes. "Goes back to small ones" means Telegram drops to the small pieces on its own if a big one fails.
@@ -685,8 +685,8 @@ Groups	Gruppen
 Channels	Kanäle
 # context: a chat folder name for chats with bots. At most 12 characters.
 Bots	Bots
-# context: a toast after flipping the Folders by chat type switch while HushTelegram is paused.
-HushTelegram is paused, so your folders stay as they are.	HushTelegram ist pausiert, deine Ordner bleiben also, wie sie sind.
+# context: a toast after flipping the Folders by chat type switch while Buwin is paused.
+Buwin is paused, so your folders stay as they are.	Buwin ist pausiert, deine Ordner bleiben also, wie sie sind.
 # context: a toast when the folder switch is flipped before signing in.
 Sign in to Telegram first.	Melde dich zuerst bei Telegram an.
 # context: a toast when the folder switch is flipped before Telegram has loaded the folder list.
@@ -702,9 +702,9 @@ Made some folders. The folder limit left no room for the rest.	Einige Ordner ers
 # context: a short toast (two lines at most) after the folders were made. Private, Groups, Channels and Bots are the folder names, use the same words as their own entries.
 Made Private, Groups, Channels and Bots folders.	Ordner Privat, Gruppen, Kanäle und Bots erstellt.
 # context: a toast after turning the switch off when none of its folders were left to remove.
-There were no folders from HushTelegram to remove.	Es gab keine Ordner von HushTelegram zum Entfernen.
+There were no folders from Buwin to remove.	Es gab keine Ordner von Buwin zum Entfernen.
 # context: a short toast (two lines at most) after the switch went off. Folders the person renamed or changed are kept.
-Removed the folders HushTelegram made. Changed ones stay.	Die Ordner von HushTelegram sind entfernt. Geänderte bleiben.
+Removed the folders Buwin made. Changed ones stay.	Die Ordner von Buwin sind entfernt. Geänderte bleiben.
 # context: a short toast (two lines at most) when Telegram hasn't answered the new folder requests after two seconds, for example while offline.
 Asking Telegram to make your folders.	Telegram wird gebeten, deine Ordner zu erstellen.
 # context: a short toast (two lines at most) when Telegram hasn't answered the folder delete requests after two seconds, for example while offline.
@@ -722,7 +722,7 @@ Telegram didn't remove the folders. Try again in a moment.	Telegram hat die Ordn
 # context: a short toast (two lines at most) when the folder switch is flipped while Telegram still hasn't answered the last flip.
 Telegram is still answering. Try again in a moment.	Telegram antwortet noch. Versuch es gleich noch mal.
 Telegram refused this app's ID	Telegram hat die ID dieser App abgelehnt
-Telegram turned down the API ID this app signs in with, so no login code was sent. Patch HushTelegram again with Use registered Telegram API credentials and your own ID from my.telegram.org/apps. The guide walks you through it.	Telegram hat die API-ID abgelehnt, mit der sich diese App anmeldet, daher kam kein Anmeldecode. Patche HushTelegram erneut mit Use registered Telegram API credentials und deiner eigenen ID von my.telegram.org/apps. Die Anleitung zeigt dir, wie es geht.
+Telegram turned down the API ID this app signs in with, so no login code was sent. Patch Buwin again with Use registered Telegram API credentials and your own ID from my.telegram.org/apps. The guide walks you through it.	Telegram hat die API-ID abgelehnt, mit der sich diese App anmeldet, daher kam kein Anmeldecode. Patche Buwin erneut mit Use registered Telegram API credentials und deiner eigenen ID von my.telegram.org/apps. Die Anleitung zeigt dir, wie es geht.
 Telegram didn't accept the API ID and hash this app was patched with, so no login code was sent. Copy both again from my.telegram.org/apps and patch once more.	Telegram hat die API-ID und den Hash nicht angenommen, mit denen diese App gepatcht wurde, daher kam kein Anmeldecode. Kopiere beide erneut von my.telegram.org/apps und patche noch einmal.
 Open the guide	Anleitung öffnen
 %1$s turns on	%1$s wird eingeschaltet
@@ -757,7 +757,7 @@ Search only my chats	Nur in meinen Chats suchen
 Search finds your chats, contacts and messages from chats you're in, and nothing public. The Channels, Apps and Posts tabs go away, and a hashtag's public posts don't load.	Die Suche findet deine Chats, Kontakte und Nachrichten aus Chats, in denen du bist, und nichts Öffentliches. Die Tabs Kanäle, Apps und Beiträge verschwinden, und die öffentlichen Beiträge zu einem Hashtag werden nicht geladen.
 public search lookups	öffentliche Suchanfragen
 # context: Settings lock row on the Pause page, its notes, and what a refused change says (#17). For the first minutes after locking the row reads Unlock now and one tap takes the lock off (#23); %1$d is minutes.
-Lock HushTelegram settings	HushTelegram-Einstellungen sperren
+Lock Buwin settings	Buwin-Einstellungen sperren
 Makes every setting here read-only. A tap within %1$d min unlocks them again. After that, unlocking takes 24 hours.	Macht jede Einstellung hier schreibgeschützt. Ein Tippen innerhalb von %1$d Min. hebt die Sperre wieder auf. Danach dauert das Entsperren 24 Stunden.
 Unlock now	Jetzt entsperren
 Locked just now. Tap within %1$d min to unlock right away. After that, unlocking takes 24 hours.	Gerade gesperrt. Tippe innerhalb von %1$d Min., um sofort zu entsperren. Danach dauert das Entsperren 24 Stunden.
@@ -775,7 +775,7 @@ Settings are locked. Tap Start unlock, then wait 24 hours.	Einstellungen gesperr
 Settings are locked. Tap Unlock now within %1$d min.	Einstellungen gesperrt. Tippe binnen %1$d Min. auf Jetzt entsperren.
 # context: Export settings row, its first sentence: what a settings file holds. The sentence after it lists what the file leaves out.
 Saves your switches, filter lists, sticker size and chat list emoji to a file, for all the accounts in this Telegram app. Your chats, drafts and kept messages aren't in it.	Speichert deine Schalter, Filterlisten, die Stickergröße und das Emoji der Chatliste in einer Datei, für alle Konten in dieser Telegram-App. Deine Chats, Entwürfe und behaltenen Nachrichten sind nicht darin.
-# context: Export settings row. %1$s is a list joined the language's own way: row titles as they show (Pause HushTelegram, Debug logging, Check for new HushTelegram releases, Lock HushTelegram settings, Settings look, UnifiedPush notifications, Folders by chat type) and the lowercase phrase below it, which ends the list.
+# context: Export settings row. %1$s is a list joined the language's own way: row titles as they show (Pause Buwin, Debug logging, Check for new Buwin releases, Lock Buwin settings, Settings look, UnifiedPush notifications, Folders by chat type) and the lowercase phrase below it, which ends the list.
 Left out of the file: %1$s.	Nicht in der Datei: %1$s.
 the translation service, its key and the chats you turned translation on for	der Übersetzungsdienst, sein Schlüssel und die Chats, für die du die Übersetzung eingeschaltet hast
 # context: Sentences added after a description to say which account it works on. "Both" is turning Folders by chat type on and turning it off. The last one closes the About page's Accounts row.
@@ -886,7 +886,7 @@ The chat list opens on the folder you pick below instead of All Chats. Each acco
 Folder to open	Zu öffnender Ordner
 # context: Switch on the Chat list page under Open a folder at launch, off by default, and it restarts Telegram. All Chats is Telegram's name for the first folder tab (FilterAllChats): use Telegram's translation
 Hide All Chats	Alle Chats ausblenden
-# context: Summary of Hide All Chats. All Chats (FilterAllChats) and Archived Chats (ArchivedChats) are Telegram's names: use Telegram's translations. The side menu is HushTelegram's menu that slides in from the left
+# context: Summary of Hide All Chats. All Chats (FilterAllChats) and Archived Chats (ArchivedChats) are Telegram's names: use Telegram's translations. The side menu is Buwin's menu that slides in from the left
 The folder tabs leave out All Chats, so the chat list opens on the folder picked above or your first one. Archived Chats moves to the chat list's menu, and to the side menu when that's on. Tabs can't be dragged into a new order while this is on. Restart Telegram to see the change.	Die Ordner-Tabs lassen Alle Chats weg, daher öffnet sich die Chatliste im oben gewählten Ordner oder in deinem ersten. Archivierte Chats wandert ins Menü der Chatliste und, wenn es an ist, ins Seitenmenü. Solange das an ist, lassen sich die Tabs nicht in eine neue Reihenfolge ziehen. Starte Telegram neu, um die Änderung zu sehen.
 # context: Toast when someone starts dragging folder tabs while Hide All Chats is on. Keep it to two short lines
 Turn off Hide All Chats to drag tabs	Zum Ziehen „Alle Chats ausblenden“ ausschalten

@@ -29,16 +29,16 @@ public final class FamilyLinks {
             return;
         } catch (Throwable error) {
             if (view.getPackage() == null) {
-                Log.w("HushMessenger", "Can't open the link", error);
+                Log.w("Buwin", "Can't open the link", error);
                 return;
             }
-            Log.w("HushMessenger", "Can't open the link in " + view.getPackage() + ", trying the browser", error);
+            Log.w("Buwin", "Can't open the link in " + view.getPackage() + ", trying the browser", error);
         }
         view.setPackage(null);
         try {
             context.startActivity(view);
         } catch (Throwable error) {
-            Log.w("HushMessenger", "Can't open the link", error);
+            Log.w("Buwin", "Can't open the link", error);
         }
     }
 }

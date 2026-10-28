@@ -48,7 +48,7 @@ private const val AFTER = 16
 val stickerSizePatch = bytecodePatch(
     name = "Change sticker size",
     description = "Shows stickers in chats smaller or larger than Telegram does, at a size you pick. Animated emoji " +
-        "and dice keep their size. Starts off. Turn it on in HushTelegram settings > Look and feel.",
+        "and dice keep their size. Starts off. Turn it on in Buwin settings > Look and feel.",
     default = true,
 ) {
     category("Interface")

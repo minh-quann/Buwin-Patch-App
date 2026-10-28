@@ -50,7 +50,7 @@ public final class ProxyPromotions {
     }
 
     /** Rewritten using public, kept host members. Unknown objects or absent chat state fail open. */
-    static boolean isSponsoredProxyDialog(Object controller, Object dialog) {
+    public static boolean isSponsoredProxyDialog(Object controller, Object dialog) {
         return false;
     }
 }

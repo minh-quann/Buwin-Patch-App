@@ -228,7 +228,7 @@ public final class ConfigurationBackup {
                     values.put(setting.key, new JSONObject().put("type", type(value))
                             .put("value", value instanceof Enum ? ((Enum<?>) value).name() : value));
                 }
-                byte[] bytes = new JSONObject().put("project", "HushGram").put("schema", 1)
+                byte[] bytes = new JSONObject().put("project", "Buwin").put("schema", 1)
                         .put("settings", values).toString(2).getBytes(StandardCharsets.UTF_8);
                 if (bytes.length > MAX_BYTES || values.length() > MAX_ENTRIES) throw invalid();
                 return bytes;
@@ -271,7 +271,7 @@ public final class ConfigurationBackup {
         int held = 0;
         try {
             JSONObject root = SettingsJson.parseObject(bytes, LIMITS);
-            if (root.length() != 3 || !"HushGram".equals(root.get("project"))
+            if (root.length() != 3 || !"Buwin".equals(root.get("project"))
                     || !(root.get("schema") instanceof Integer) || root.getInt("schema") != 1
                     || !(root.get("settings") instanceof JSONObject)) throw invalid();
             JSONObject values = root.getJSONObject("settings");
@@ -505,7 +505,7 @@ public final class ConfigurationBackup {
 
     private static IOException invalid() {
         // Parser causes can carry input values. Keep untrusted content out of diagnostic logs.
-        return new IOException("Invalid HushGram configuration file");
+        return new IOException("Invalid Buwin configuration file");
     }
 
     private static void requirePermission(java.util.function.BooleanSupplier mayCommit) throws Held {

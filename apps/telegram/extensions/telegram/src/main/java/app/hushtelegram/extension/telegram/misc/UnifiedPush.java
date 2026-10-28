@@ -191,7 +191,7 @@ public final class UnifiedPush {
      * and straight off can't leave a live sign-up behind. Tests swap in a direct one.
      */
     static Executor work = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "HushTelegram UnifiedPush");
+        Thread thread = new Thread(task, "Buwin UnifiedPush");
         thread.setDaemon(true);
         return thread;
     });

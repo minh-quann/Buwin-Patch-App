@@ -46,7 +46,7 @@ internal const val CHAT_REELS_FLAG = 0x81153c00006fb6L
 val swipeChatReelsPatch = bytecodePatch(
     name = "Swipe through a chat's reels",
     description = "Swiping up on a reel you opened from a chat goes through the other reels shared in that chat before " +
-        "any suggested reels. Starts off. Turn it on in HushGram settings > Messages.",
+        "any suggested reels. Starts off. Turn it on in Buwin settings > Messages.",
 ) {
     category("Messages")
     dependsOn(settingsPatch, instagramExtensionPatch)

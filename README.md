@@ -1,5 +1,37 @@
 # Buwin Patch App
 
-Local monorepo for TikTok, Facebook, Instagram, Messenger and Telegram.
+Một repo và một bundle Morphe cho TikTok, Facebook, Instagram, Messenger và Telegram. Chỉ làm việc/commit local; chưa tạo fork trên tài khoản GitHub hoặc push.
 
-App implementations remain isolated under `apps/`; TikTok and Facebook glass renderers are preserved. Sources and imported revisions are recorded in `upstreams.lock.json`. Each app retains its upstream LICENSE and NOTICE. No GitHub fork or publication has been performed.
+| App | Nguồn | Phiên bản mục tiêu |
+|---|---|---|
+| TikTok | Buwin hiện có | 47.4.3 |
+| Facebook | Buwin hiện có | 584.0.0.51.56 |
+| Instagram | SysAdminDoc/HushGram | 453.0.0.55.79 |
+| Messenger | SysAdminDoc/HushMessenger | 584.1.0.61.98 |
+| Telegram | SysAdminDoc/HushTelegram | 13.1.1 Play / 13.1.0 telegram.org |
+
+Renderer TikTok/Facebook giữ nguyên. Settings ba app mới mang tên Buwin. Messenger có Liquid Glass riêng: thanh nổi, nội dung phía sau, hàng tab native bị ẩn toàn bộ để nền của nó không bọc kính.
+
+## Build local
+
+Cần JDK 21, Android SDK API 37/build-tools 37.0.0, Morphe Desktop có API patcher 2.0.1 và các thư viện Kotlin/Compose đã cache. Builder không yêu cầu đăng nhập GitHub.
+
+```sh
+python3 scripts/build.py
+```
+
+Kết quả: `build/Buwin-Patch-App-0.1.0-local.mpp`. Thêm vào Morphe bằng nguồn Local rồi chọn APK đúng app. Bundle gồm 495 patch công khai, mỗi app giữ giới hạn package/version riêng.
+
+Không push, không cần tạo origin khi tài khoản còn khóa. Sau này có thể tạo repo trống, thêm origin và push nhánh main; các commit local được giữ. Các remote upstream chỉ dùng để lấy thay đổi nguồn, không dùng làm nơi push dự án Buwin.
+
+## Kiểm tra
+
+```sh
+python3 apps/messenger/scripts/test-local-glass.py
+javac -cp "$HOME/.local/share/morphe-desktop/morphe-desktop.jar" -d build/check scripts/CheckBundle.java
+java -cp "build/check:$HOME/.local/share/morphe-desktop/morphe-desktop.jar" CheckBundle build/Buwin-Patch-App-0.1.0-local.mpp
+```
+
+Xem `docs/architecture.md` để biết cách cô lập patch và cách Messenger xử lý kính. `upstreams.lock.json` ghi chính xác các commit nhập. Mỗi app giữ LICENSE và NOTICE riêng; thông tin nguồn cũng có trong MPP.
+
+Các kiểm tra JVM và patch APK không thay cho việc kiểm tra màn hình trên điện thoại. Không tự gỡ/cài lại Messenger đang dùng để tránh thay đổi dữ liệu đăng nhập.

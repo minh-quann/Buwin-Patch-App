@@ -148,7 +148,7 @@ public final class SignInHelp {
     static String message(Context context, String code) {
         String reason = PUBLISHED_FLOOD.equals(code)
                 ? L10n.t(context, "Telegram turned down the API ID this app signs in with, so no login code was sent."
-                        + " Patch HushTelegram again with Use registered Telegram API credentials and your own ID from"
+                        + " Patch Buwin again with Use registered Telegram API credentials and your own ID from"
                         + " my.telegram.org/apps. The guide walks you through it.")
                 : L10n.t(context, "Telegram didn't accept the API ID and hash this app was patched with, so no login"
                         + " code was sent. Copy both again from my.telegram.org/apps and patch once more.");

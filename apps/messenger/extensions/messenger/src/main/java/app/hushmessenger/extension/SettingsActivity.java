@@ -160,6 +160,7 @@ public final class SettingsActivity extends Activity {
     static final Set<String> WAYS_IN = Set.of("hide_menu_row", Settings.HIDE_ICON_SHORTCUTS, Settings.HIDE_LOGO_PRESS);
     static final Set<String> EXPERIMENTAL = Set.of("pinned_chats", "nearby_scans", "phone_id_sync", "mark_read_button", "story_hold", "quiet_calls");
     static final String[][] CONTROLS = {
+        {"liquid_glass", "Liquid Glass", "Floating glass tabs with live blur and refraction. Android 12 or newer. Restart Messenger after changing this setting.", "navigation"},
         {"people", "Hide People You May Know", "Hides suggested people in chats, search and stories, and on the People and Notifications tabs. Good if you only want people you know.", "inbox"},
         {"friend_requests", "Hide friend request cards", "Hides friend request cards in your chat list. It doesn't accept or decline anyone.", "inbox"},
         {"community_inbox", "Hide joined community chats", "Hides joined community chats from your main chat list. Search and community folders still show them. The list updates the next time it refreshes.", "inbox"},
@@ -241,7 +242,7 @@ public final class SettingsActivity extends Activity {
                     : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
             }
         } catch (IllegalArgumentException | SecurityException missing) {
-            android.util.Log.w("HushMessenger", "Can't change the app drawer icon", missing);
+            android.util.Log.w("Buwin", "Can't change the app drawer icon", missing);
         }
     }
 
@@ -564,7 +565,7 @@ public final class SettingsActivity extends Activity {
         brand = ui.row();
         if (ui.largeText) brand.setOrientation(LinearLayout.VERTICAL);
         LinearLayout wordmark = ui.column();
-        TextView title = ui.title("HushMessenger", 20);
+        TextView title = ui.title("Buwin", 20);
         title.setTag("wordmark");
         title.setAccessibilityHeading(true);
         // Linear font scaling on Android 13 and older could otherwise split the wordmark mid-word.
@@ -1001,7 +1002,7 @@ public final class SettingsActivity extends Activity {
                 message = save.call();
                 ok = true;
             } catch (Exception | LinkageError error) {
-                android.util.Log.w("HushMessenger", "Can't save the font choice: " + error.getClass().getSimpleName());
+                android.util.Log.w("Buwin", "Can't save the font choice: " + error.getClass().getSimpleName());
                 message = failed;
                 ok = false;
             }
@@ -1089,7 +1090,7 @@ public final class SettingsActivity extends Activity {
             job.worker.start();
         } catch (RuntimeException | OutOfMemoryError error) {
             // No thread, so nothing will hand the slot back but this.
-            android.util.Log.w("HushMessenger", "Can't start the font copy: " + error.getClass().getSimpleName());
+            android.util.Log.w("Buwin", "Can't start the font copy: " + error.getClass().getSimpleName());
             job.handler.removeCallbacks(job.deadline);
             fontJob = null;
             fontSlots.release();
@@ -1129,7 +1130,7 @@ public final class SettingsActivity extends Activity {
             try {
                 message = copyFont(this);
             } catch (RuntimeException | LinkageError error) {
-                android.util.Log.e("HushMessenger", "Can't copy the font file: " + error.getClass().getSimpleName());
+                android.util.Log.e("Buwin", "Can't copy the font file: " + error.getClass().getSimpleName());
             } finally {
                 // In finally, so even an error this can't catch frees the slot and the page.
                 input = null;
@@ -1237,7 +1238,7 @@ public final class SettingsActivity extends Activity {
             // under it names the file, which can be too long for a toast.
             return words.get(prefs.getBoolean(OwnFont.KEY, false) ? "font_file_set" : "font_file_set_off");
         } catch (FontFile.Refused refused) {
-            android.util.Log.i("HushMessenger", "Font file refused: " + refused.reason);
+            android.util.Log.i("Buwin", "Font file refused: " + refused.reason);
             switch (refused.reason) {
                 case NOT_A_FONT: return words.get("font_file_not_font");
                 case TOO_LARGE: return words.get("font_file_too_large", FontFile.MAX_MEGABYTES);
@@ -1325,7 +1326,7 @@ public final class SettingsActivity extends Activity {
             java.io.File copy = FontFile.file(app);
             synchronized (FontFile.LOCK) {
                 if (!OwnFont.save(prefs, OwnFont.NAME_KEY, "")) throw new IllegalStateException("Not saved");
-                if (copy.exists() && !copy.delete()) android.util.Log.i("HushMessenger", "The font file copy couldn't be removed");
+                if (copy.exists() && !copy.delete()) android.util.Log.i("Buwin", "The font file copy couldn't be removed");
             }
             FontFile.dropAdjusted(copy.getParentFile(), null);
             return set;
@@ -1796,7 +1797,7 @@ public final class SettingsActivity extends Activity {
             PackageInfo host = getPackageManager().getPackageInfo(getPackageName(), 0);
             boolean paused = Settings.preferences.getBoolean("paused", false);
             boolean safeMode = CrashGuard.isSafeMode();
-            StringBuilder summary = new StringBuilder("HushMessenger v").append(BuildConfig.VERSION_NAME)
+            StringBuilder summary = new StringBuilder("Buwin v").append(BuildConfig.VERSION_NAME)
                 .append("\nHost package: ").append(getPackageName())
                 .append("\nSettings provider: ").append(HostScreens.settingsProviderFound(this) ? "found" : "missing")
                 .append("\nHost version: ").append(host.versionName == null ? "unknown" : host.versionName)
@@ -1845,7 +1846,7 @@ public final class SettingsActivity extends Activity {
             clipboard.setPrimaryClip(clip);
             if (Build.VERSION.SDK_INT < 33) feedback(text.get("copied"), Toast.LENGTH_SHORT);
         } catch (PackageManager.NameNotFoundException | SecurityException | IllegalStateException error) {
-            android.util.Log.e("HushMessenger", "Can't copy setup", error);
+            android.util.Log.e("Buwin", "Can't copy setup", error);
             feedback(text.get("copy_failed"), Toast.LENGTH_LONG);
         }
     }
@@ -1928,7 +1929,7 @@ public final class SettingsActivity extends Activity {
         // finish after a newer one, without making cancellation wait for disk I/O.
         synchronized (UPDATE_CACHE_LOCK) {
             if (!currentUpdate(generation)) return false;
-            if (!editor.commit()) android.util.Log.w("HushMessenger", error);
+            if (!editor.commit()) android.util.Log.w("Buwin", error);
             return true;
         }
     }
@@ -2031,7 +2032,7 @@ public final class SettingsActivity extends Activity {
                     .remove(ReleaseCheck.RETRY_ENDPOINT_KEY).remove(ReleaseCheck.FAILURES_KEY), "Couldn't save checked release")) return;
                 showRelease(generation, release);
             } catch (java.io.IOException | IllegalArgumentException | IllegalStateException | SecurityException error) {
-                if (generation == updateGeneration) android.util.Log.e("HushMessenger", "Update check failed", error);
+                if (generation == updateGeneration) android.util.Log.e("Buwin", "Update check failed", error);
                 runOnUiThread(() -> {
                     if (!currentUpdate(generation)) return;
                     updateStatus.setText(text.get("update_error"));
@@ -2448,7 +2449,7 @@ public final class SettingsActivity extends Activity {
         try {
             AutoReplyPicture.prune(getApplicationContext(), keep);
         } catch (RuntimeException failed) {
-            android.util.Log.w("HushMessenger", "auto_reply: unused pictures weren't cleared", failed);
+            android.util.Log.w("Buwin", "auto_reply: unused pictures weren't cleared", failed);
         }
     }
 
@@ -2549,10 +2550,10 @@ public final class SettingsActivity extends Activity {
             try {
                 name = AutoReplyPicture.copy(app, uri, operation);
             } catch (AutoReplyPicture.Failure failed) {
-                android.util.Log.w("HushMessenger", "auto_reply: the picked picture wasn't copied, " + failed.getMessage());
+                android.util.Log.w("Buwin", "auto_reply: the picked picture wasn't copied, " + failed.getMessage());
                 why = failed.kind;
             } catch (java.io.IOException | RuntimeException | OutOfMemoryError failed) {
-                android.util.Log.w("HushMessenger", "auto_reply: the picked picture couldn't be copied, " + failed.getClass().getName());
+                android.util.Log.w("Buwin", "auto_reply: the picked picture couldn't be copied, " + failed.getClass().getName());
                 why = AutoReplyPicture.Failure.Kind.UNREADABLE;
             }
             String copied = name;
@@ -2621,7 +2622,7 @@ public final class SettingsActivity extends Activity {
             if (name.equals(rule.picture)) return;
         java.io.File orphan = AutoReplyPicture.fileFor(getApplicationContext(), name);
         if (orphan != null && orphan.exists() && !orphan.delete())
-            android.util.Log.w("HushMessenger", "auto_reply: an unused picture couldn't be deleted");
+            android.util.Log.w("Buwin", "auto_reply: an unused picture couldn't be deleted");
     }
 
     private void refreshReplyCount() {
@@ -2829,7 +2830,7 @@ public final class SettingsActivity extends Activity {
             clipboard.setPrimaryClip(clip);
             if (Build.VERSION.SDK_INT < 33) feedback(text.get("exported"), Toast.LENGTH_SHORT);
         } catch (Exception error) {
-            android.util.Log.e("HushMessenger", "Can't export choices", error);
+            android.util.Log.e("Buwin", "Can't export choices", error);
             feedback(text.get("export_failed"), Toast.LENGTH_LONG);
         }
     }
@@ -2851,7 +2852,7 @@ public final class SettingsActivity extends Activity {
             CharSequence raw = clip.getItemAt(0).getText();
             restoreChoices(ChoiceCodec.parse(raw == null ? null : raw.toString()));
         } catch (Exception error) {
-            android.util.Log.e("HushMessenger", "Can't import choices", error);
+            android.util.Log.e("Buwin", "Can't import choices", error);
             feedback(text.get("import_invalid"), Toast.LENGTH_LONG);
         }
     }
@@ -3081,7 +3082,7 @@ public final class SettingsActivity extends Activity {
                         finally { if (currentAsset != null) currentAsset.close(); }
                     }
                 } catch (java.io.IOException | RuntimeException error) {
-                    android.util.Log.w("HushMessenger", "Can't close choices document: " + error.getClass().getName());
+                    android.util.Log.w("Buwin", "Can't close choices document: " + error.getClass().getName());
                 } finally { release(); }
             }, "HushChoicesCancel");
             closer.setDaemon(true);
@@ -3173,7 +3174,7 @@ public final class SettingsActivity extends Activity {
                 success = !canceled;
             } catch (java.io.IOException | RuntimeException error) {
                 // Providers run outside this app's trust boundary. Their messages can include private paths or contents.
-                if (!canceled) android.util.Log.e("HushMessenger", "Can't use choices document: " + error.getClass().getName());
+                if (!canceled) android.util.Log.e("Buwin", "Can't use choices document: " + error.getClass().getName());
             } finally {
                 asset = null;
                 stream = null;
@@ -3527,7 +3528,7 @@ public final class SettingsActivity extends Activity {
                     .setComponent(new ComponentName(getPackageName(), activity.name)));
                 return;
             } catch (android.content.ActivityNotFoundException | SecurityException error) {
-                android.util.Log.e("HushMessenger", "Messenger launcher is unavailable", error);
+                android.util.Log.e("Buwin", "Messenger launcher is unavailable", error);
             }
         }
         feedback(text.get("open_help"), Toast.LENGTH_LONG);
@@ -3539,7 +3540,7 @@ public final class SettingsActivity extends Activity {
         catch (android.content.ActivityNotFoundException error) { feedback(text.get("no_browser"), Toast.LENGTH_LONG); }
         catch (SecurityException denied) {
             // Android can refuse a launch it would otherwise resolve. The page and the platform's message stay out of the log.
-            android.util.Log.w("HushMessenger", "The phone refused to open a web page from settings");
+            android.util.Log.w("Buwin", "The phone refused to open a web page from settings");
             feedback(text.get("page_blocked"), Toast.LENGTH_LONG);
         }
     }

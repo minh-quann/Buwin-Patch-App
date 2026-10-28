@@ -118,7 +118,7 @@ val unifiedPushPatch = bytecodePatch(
     name = "UnifiedPush notifications",
     description = "Lets Telegram get its notifications through a UnifiedPush app like ntfy, for phones where Firebase " +
         "notifications don't arrive. Telegram's servers wake it through the app, and the messages still come from " +
-        "Telegram. Starts off. Turn it on in HushTelegram settings > Notifications.",
+        "Telegram. Starts off. Turn it on in Buwin settings > Notifications.",
     default = true,
 ) {
     category("Notifications")

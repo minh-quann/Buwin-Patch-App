@@ -137,7 +137,7 @@ public final class SettingsEntry {
      */
     static void relabelIfStale(Context context) {
         try {
-            if (!L10n.t(context, "HushTelegram settings").equals(publishedLabel)) publishShortcut(context);
+            if (!L10n.t(context, "Buwin settings").equals(publishedLabel)) publishShortcut(context);
         } catch (Exception ex) {
             Logger.printException(() -> "Settings entry: could not check the shortcut's label", ex);
         }
@@ -152,7 +152,7 @@ public final class SettingsEntry {
         try {
             ShortcutManager manager = app.getSystemService(ShortcutManager.class);
             if (manager == null) return;
-            String longLabel = L10n.t(app, "HushTelegram settings");
+            String longLabel = L10n.t(app, "Buwin settings");
             // Set before the attempt, so a shortcut that can't be pushed isn't tried on every screen.
             publishedLabel = longLabel;
             ShortcutInfo existing = ours(manager);
@@ -184,7 +184,7 @@ public final class SettingsEntry {
             final int rank = existing.getRank();
             if (rank == 0) return;
             CharSequence label = existing.getLongLabel();
-            push(manager, shortcut(app, label != null ? label : L10n.t(app, "HushTelegram settings")), true);
+            push(manager, shortcut(app, label != null ? label : L10n.t(app, "Buwin settings")), true);
             Logger.printInfo(() -> "Settings entry: launcher shortcut moved back in front from rank " + rank);
         } catch (Exception ex) {
             Logger.printException(() -> "Settings entry: could not put the shortcut back in front", ex);
@@ -229,7 +229,7 @@ public final class SettingsEntry {
                 .putExtra(EXTRA_OPEN_SETTINGS, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return new ShortcutInfo.Builder(app, SHORTCUT_ID)
-                .setShortLabel("HushTelegram")
+                .setShortLabel("Buwin")
                 .setLongLabel(longLabel)
                 .setIcon(Icon.createWithAdaptiveBitmap(shortcutIcon()))
                 .setIntent(intent)
@@ -547,7 +547,7 @@ public final class SettingsEntry {
             return true;
         } catch (Exception ex) {
             if (openingHost != null && openingHost.get() == activity) openingHost = null;
-            Logger.printException(() -> "Could not open the HushTelegram settings over " + name, ex);
+            Logger.printException(() -> "Could not open the Buwin settings over " + name, ex);
             return false;
         }
     }
@@ -561,7 +561,7 @@ public final class SettingsEntry {
 
     /** Uses the same five translations and language selection as the launcher shortcut. */
     public static String nativeSettingsTitle() {
-        return L10n.t("HushTelegram settings");
+        return L10n.t("Buwin settings");
     }
 
     static void onDialogShown(Activity activity) {

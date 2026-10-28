@@ -152,7 +152,7 @@ public final class SaveDownloads {
 
     /** Copies run here one at a time, off Telegram's download queue. Tests swap in a direct one. */
     static Executor work = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "HushTelegram SaveDownloads");
+        Thread thread = new Thread(task, "Buwin SaveDownloads");
         thread.setDaemon(true);
         return thread;
     });

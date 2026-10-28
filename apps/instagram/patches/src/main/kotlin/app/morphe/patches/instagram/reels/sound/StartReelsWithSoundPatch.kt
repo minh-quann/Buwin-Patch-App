@@ -80,7 +80,7 @@ internal object ReelsViewerOnCreateFingerprint : Fingerprint(
 val startReelsWithSoundPatch = bytecodePatch(
     name = "Start reels with sound",
     description = "A reel you open from a post on Home plays with sound, and Home is muted again when you go " +
-        "back. Your phone's ringer and volume still count. Starts off. Turn it on in HushGram settings > Playback.",
+        "back. Your phone's ringer and volume still count. Starts off. Turn it on in Buwin settings > Playback.",
 ) {
     category("Playback")
     dependsOn(settingsPatch, instagramExtensionPatch)

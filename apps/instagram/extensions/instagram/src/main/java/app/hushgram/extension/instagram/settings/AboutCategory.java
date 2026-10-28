@@ -35,7 +35,7 @@ final class AboutCategory {
         PreferenceCategory about = category(screen, L10n.t("About"), SettingsIcons.ABOUT,
                 L10n.t("Your version, the source code and licenses."));
         page.about = about;
-        about.addPreference(mark(info(context, L10n.t("Version"), L10n.f("HushGram %1$s on Instagram %2$s",
+        about.addPreference(mark(info(context, L10n.t("Version"), L10n.f("Buwin %1$s on Instagram %2$s",
                 L10n.isolate(Utils.getPatchesReleaseVersion()), L10n.isolate(Utils.getAppVersionName()))
                 + "\n" + L10n.isolate(Utils.getSourceBuildIdentity())), SettingsIcons.ABOUT));
 

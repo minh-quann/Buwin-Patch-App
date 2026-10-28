@@ -229,7 +229,7 @@ public final class AiTranslate {
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             connection.setRequestProperty("Authorization", "Bearer " + service.key);
-            connection.setRequestProperty("User-Agent", "HushTelegram");
+            connection.setRequestProperty("User-Agent", "Buwin");
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(body(service.model, target, text, service.style).getBytes(StandardCharsets.UTF_8));
             }

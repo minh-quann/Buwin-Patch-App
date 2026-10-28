@@ -135,7 +135,7 @@ final class GoogleTranslate {
             connection.setReadTimeout(READ_MS);
             // The text goes to Google's translate and nowhere else.
             connection.setInstanceFollowRedirects(false);
-            connection.setRequestProperty("User-Agent", "HushTelegram");
+            connection.setRequestProperty("User-Agent", "Buwin");
             if (body) {
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);

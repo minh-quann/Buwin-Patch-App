@@ -145,7 +145,7 @@ final class AutoReplyPicture {
             try {
                 ((Future<?>) sending).get(SEND_SECONDS, TimeUnit.SECONDS);
             } catch (TimeoutException slow) {
-                android.util.Log.w("HushMessenger", "auto_reply: the picture is still sending");
+                android.util.Log.w("Buwin", "auto_reply: the picture is still sending");
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
                 return "stopped while sending the picture";
@@ -282,7 +282,7 @@ final class AutoReplyPicture {
                 release(bytes);
             }
         } finally {
-            if (source.exists() && !source.delete()) android.util.Log.w("HushMessenger", "auto_reply: a picked picture's snapshot stayed behind");
+            if (source.exists() && !source.delete()) android.util.Log.w("Buwin", "auto_reply: a picked picture's snapshot stayed behind");
         }
     }
 
@@ -310,7 +310,7 @@ final class AutoReplyPicture {
             throw failed;
         } finally {
             job.reading = null;
-            if (!kept && copy.exists() && !copy.delete()) android.util.Log.w("HushMessenger", "auto_reply: a picked picture's snapshot stayed behind");
+            if (!kept && copy.exists() && !copy.delete()) android.util.Log.w("Buwin", "auto_reply: a picked picture's snapshot stayed behind");
         }
     }
 
@@ -325,7 +325,7 @@ final class AutoReplyPicture {
             if (!partial.renameTo(target)) throw new IOException("can't save the picture");
             return target.getName();
         } finally {
-            if (partial.exists() && !partial.delete()) android.util.Log.w("HushMessenger", "auto_reply: a half-copied picture stayed behind");
+            if (partial.exists() && !partial.delete()) android.util.Log.w("Buwin", "auto_reply: a half-copied picture stayed behind");
         }
     }
 
@@ -456,7 +456,7 @@ final class AutoReplyPicture {
             String name = file.getName();
             boolean unused = validName(name) && !keep.contains(name);
             boolean stale = name.startsWith("PIC_") && name.endsWith(PARTIAL) && now - file.lastModified() > STALE_PARTIAL_MS;
-            if ((unused || stale) && !file.delete()) android.util.Log.w("HushMessenger", "auto_reply: an unused picture couldn't be deleted");
+            if ((unused || stale) && !file.delete()) android.util.Log.w("Buwin", "auto_reply: an unused picture couldn't be deleted");
         }
     }
 }

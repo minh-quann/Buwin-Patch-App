@@ -1,11 +1,11 @@
-# Spanish for HushGram: the English key, a tab, the translation. One row per string.
+# Spanish for Buwin: the English key, a tab, the translation. One row per string.
 # After editing, run python scripts/gen-l10n.py from the repository root.
 %1$s of %2$s	%1$s de %2$s
 %1$s so far	%1$s hasta ahora
 %1$s. It was set when you patched, so Pause can't turn it off. To rule it out, patch again and leave out that patch.	%1$s. Este cambio se aplicó al parchear, así que Pausar no puede desactivarlo. Para descartarlo, vuelve a parchear sin ese parche.
 %1$s. They were set when you patched, so Pause can't turn them off. To rule one out, patch again and leave out the patch in brackets after it.	%1$s. Estos cambios se aplicaron al parchear, así que Pausar no puede desactivarlos. Para descartar uno, vuelve a parchear sin el parche que aparece entre paréntesis después de él.
 A diagnostic report is already being saved.	Ya se está guardando un informe de diagnóstico.
-A file named %1$s in %2$s paused HushGram.	Un archivo llamado %1$s en %2$s pausó HushGram.
+A file named %1$s in %2$s paused Buwin.	Un archivo llamado %1$s en %2$s pausó Buwin.
 About	Acerca de
 Add the source to saved photos	Añadir el origen a las fotos guardadas
 Ads and privacy	Anuncios y privacidad
@@ -19,7 +19,7 @@ Copy quick report	Copiar informe rápido
 Copying to the gallery	Copiando a la galería
 Couldn't put back the diagnostic data. Try again.	No se pudieron restaurar los datos de diagnóstico. Inténtalo de nuevo.
 Couldn't start the report export. Try again shortly.	No se pudo iniciar la exportación del informe. Inténtalo de nuevo en breve.
-Couldn't turn HushGram back on. Try again.	No se pudo volver a activar HushGram. Inténtalo de nuevo.
+Couldn't turn Buwin back on. Try again.	No se pudo volver a activar Buwin. Inténtalo de nuevo.
 Debug logging	Registro de depuración
 Diagnostic data cleared. Tap again to put it back.	Se borraron los datos de diagnóstico. Toca de nuevo para restaurarlos.
 Diagnostic data put back.	Se restauraron los datos de diagnóstico.
@@ -55,16 +55,16 @@ GPL-3.0, with the notices of the projects this is built on	GPL-3.0, con los avis
 Gray out stories you've watched	Mostrar en gris las historias que ya viste
 Hide ads	Ocultar anuncios
 How far a photo or video you're saving has got, with a button to cancel it	El progreso de la foto o el video que estás guardando, con un botón para cancelar
-HushGram %1$s on Instagram %2$s	HushGram %1$s en Instagram %2$s
-HushGram is on	HushGram está activado
-HushGram is paused	HushGram está en pausa
-HushGram pauses when Instagram restarts.	HushGram se pausa cuando Instagram se reinicie.
-HushGram saves	Descargas de HushGram
-HushGram settings	Configuración de HushGram
-HushGram settings couldn't open	No se pudo abrir la configuración de HushGram
-HushGram settings are locked	La configuración de HushGram está bloqueada
-HushGram turns back on when Instagram restarts.	HushGram vuelve a activarse cuando Instagram se reinicie.
-Instagram crashed or froze within a minute of starting three times in a row, so HushGram paused itself.	Tres veces seguidas, Instagram falló o se congeló durante el primer minuto tras iniciarse, así que HushGram se pausó solo.
+Buwin %1$s on Instagram %2$s	Buwin %1$s en Instagram %2$s
+Buwin is on	Buwin está activado
+Buwin is paused	Buwin está en pausa
+Buwin pauses when Instagram restarts.	Buwin se pausa cuando Instagram se reinicie.
+Buwin saves	Descargas de Buwin
+Buwin settings	Configuración de Buwin
+Buwin settings couldn't open	No se pudo abrir la configuración de Buwin
+Buwin settings are locked	La configuración de Buwin está bloqueada
+Buwin turns back on when Instagram restarts.	Buwin vuelve a activarse cuando Instagram se reinicie.
+Instagram crashed or froze within a minute of starting three times in a row, so Buwin paused itself.	Tres veces seguidas, Instagram falló o se congeló durante el primer minuto tras iniciarse, así que Buwin se pausó solo.
 Instagram stops showing the screen that says this version is too old. A patched build doesn't update on its own, so this keeps it usable.	Instagram deja de mostrar la pantalla que dice que esta versión es demasiado antigua. Una versión parcheada no se actualiza sola, así que esto la mantiene usable.
 Instagram's own checks of who signed the app keep passing on this patched build.	Las comprobaciones propias de Instagram sobre quién firmó la app siguen pasando en esta versión parcheada.
 Joining the picture and sound	Uniendo la imagen y el sonido
@@ -75,7 +75,7 @@ No app on this phone can open the link. The address is %1$s.	Ninguna app de este
 Not saved: that isn't an Instagram photo or video	No se guardó: no es una foto ni un video de Instagram
 Not saved: the file is over 512 MB	No se guardó: el archivo supera los 512 MB
 OK	Aceptar
-Pause HushGram	Pausar HushGram
+Pause Buwin	Pausar Buwin
 Pause and diagnostics	Pausa y diagnóstico
 Instagram accepts this build	Instagram acepta esta versión
 Record patch activity and show errors for a bug report. Leave off during normal use.	Registra la actividad de los parches y muestra errores para un informe. Déjalo desactivado en el uso normal.
@@ -93,7 +93,7 @@ Saved. Restart Instagram to apply this change.	Guardado. Reinicia Instagram para
 Saving a photo	Guardando una foto
 Saving a video	Guardando un video
 Saving...	Guardando...
-Saving... You can cancel from Downloads in HushGram settings.	Guardando... Puedes cancelar desde Descargas en los ajustes de HushGram.
+Saving... You can cancel from Downloads in Buwin settings.	Guardando... Puedes cancelar desde Descargas en los ajustes de Buwin.
 Set when you patched	Aplicado al parchear
 Settings couldn't open	No se pudo abrir la configuración
 Settings couldn't refresh completely. Reopen settings and try again.	No se pudo actualizar la configuración por completo. Vuelve a abrirla e inténtalo de nuevo.
@@ -106,7 +106,7 @@ Couldn't hide this notice. Try again.	No se pudo ocultar este aviso. Inténtalo 
 Tap to turn it back on.	Toca para volver a activarlo.
 The diagnostic report couldn't be saved yet. Try again in a moment.	Todavía no se pudo guardar el informe de diagnóstico. Inténtalo de nuevo en un momento.
 The diagnostic report couldn't be saved. Try again.	No se pudo guardar el informe de diagnóstico. Inténtalo de nuevo.
-The file %1$s couldn't be removed. Delete it from %2$s to turn HushGram back on.	No se pudo eliminar el archivo %1$s. Bórralo de %2$s para volver a activar HushGram.
+The file %1$s couldn't be removed. Delete it from %2$s to turn Buwin back on.	No se pudo eliminar el archivo %1$s. Bórralo de %2$s para volver a activar Buwin.
 The setting couldn't finish updating. Its saved value is shown.	No se pudo terminar de actualizar el ajuste. Se muestra su valor guardado.
 There's no diagnostic data to clear.	No hay datos de diagnóstico que borrar.
 There's no diagnostic data to put back.	No hay datos de diagnóstico que restaurar.
@@ -116,7 +116,7 @@ Version	Versión
 Version %1$s for Instagram %2$s	Versión %1$s para Instagram %2$s
 While you view anonymously, a story you've watched turns gray and moves to the end of the row, on this phone only. Instagram still isn't told you watched it.	Mientras ves de forma anónima, una historia que ya viste se pone en gris y pasa al final de la fila, solo en este teléfono. Instagram sigue sin saber que la viste.
 Writes the account that posted, the post date and a link to the post into a saved photo's details, the EXIF a gallery or exiftool reads. JPEG photos only, and only what the save knows. The picture itself is unchanged.	Escribe en los detalles de una foto guardada la cuenta que publicó, la fecha de la publicación y un enlace a la publicación, los datos EXIF que lee una galería o exiftool. Solo fotos JPEG, y solo lo que sabe el guardado. La imagen en sí no cambia.
-You paused HushGram.	Pausaste HushGram.
+You paused Buwin.	Pausaste Buwin.
 the re-signed build fix	el arreglo para la nueva firma
 Don't send reel watch history	No enviar el historial de reels vistos
 Stops telling Instagram which reels you watched or how far you got. Instagram uses that to pick your Reels. Watched reels may come back.	Instagram deja de saber qué reels viste y hasta dónde llegaste. Instagram lo usa para elegir tus Reels. Los reels que ya viste pueden volver.
@@ -317,7 +317,7 @@ Pure black dark mode isn't in this build	Modo oscuro negro puro no está en esta
 To make dark mode pure black instead of dark gray, which can save battery on an OLED screen, pick Pure black dark mode in Morphe Manager the next time you patch Instagram.	Para que el modo oscuro sea negro puro en vez de gris oscuro, lo que puede ahorrar batería en una pantalla OLED, elige Modo oscuro negro puro en Morphe Manager la próxima vez que parchees Instagram.
 the pure black dark mode	el modo oscuro negro puro
 No Play Store updates	Sin actualizaciones de Play Store
-Google Play won't offer Meta's updates over this build. To go back to the normal Instagram, uninstall this one first, which deletes Instagram's data on this phone. Later HushGram builds need Change version code too, or they won't install over this one.	Google Play no ofrecerá las actualizaciones de Meta sobre esta versión. Para volver al Instagram normal, desinstala primero esta, lo que borra los datos de Instagram en este teléfono. Las próximas versiones de HushGram también necesitan Change version code, o no se instalarán sobre esta.
+Google Play won't offer Meta's updates over this build. To go back to the normal Instagram, uninstall this one first, which deletes Instagram's data on this phone. Later Buwin builds need Change version code too, or they won't install over this one.	Google Play no ofrecerá las actualizaciones de Meta sobre esta versión. Para volver al Instagram normal, desinstala primero esta, lo que borra los datos de Instagram en este teléfono. Las próximas versiones de Buwin también necesitan Change version code, o no se instalarán sobre esta.
 the raised version code	el código de versión aumentado
 Sharing	Compartir
 Hide group buttons	Ocultar botones de grupo
@@ -379,23 +379,23 @@ Updating remembered positions...	Actualizando las posiciones guardadas...
 Undo cleared positions	Restaurar las posiciones borradas
 Clear remembered positions	Borrar las posiciones guardadas
 Undo is available until %1$s.	Puedes deshacer hasta las %1$s.
-HushGram remembers where you stopped in up to 200 videos for 30 days. Tap to clear them from this device.	HushGram recuerda dónde te quedaste en hasta 200 videos durante 30 días. Toca para borrarlos de este dispositivo.
+Buwin remembers where you stopped in up to 200 videos for 30 days. Tap to clear them from this device.	Buwin recuerda dónde te quedaste en hasta 200 videos durante 30 días. Toca para borrarlos de este dispositivo.
 Remembered playback positions restored.	Se restauraron las posiciones de reproducción guardadas.
 Undo has expired.	El plazo para restaurar ha terminado.
 You cleared the remembered playback positions.	Borraste las posiciones de reproducción guardadas.
 Couldn't update the remembered playback positions.	No se pudieron actualizar las posiciones de reproducción guardadas.
 Settings backup	Copia de ajustes
-Export HushGram settings	Exportar los ajustes de HushGram
+Export Buwin settings	Exportar los ajustes de Buwin
 Choose a file for your installed patches' settings. Accounts and history stay on this device.	Elige un archivo para los ajustes de los parches instalados. Las cuentas y el historial se quedan en este dispositivo.
-Import HushGram settings	Importar los ajustes de HushGram
+Import Buwin settings	Importar los ajustes de Buwin
 Choose a settings file. All valid choices apply together, and ones this version doesn't know are skipped. The Undo row shows how long you can undo.	Elige un archivo de ajustes. Todas las opciones válidas se aplican juntas y las que esta versión no conoce se omiten. La fila Deshacer muestra cuánto tiempo puedes deshacer.
 Undo settings import	Deshacer la importación de ajustes
 Undo is available until %1$s. Restarting Instagram discards Undo.	Puedes deshacer hasta las %1$s. Reiniciar Instagram descarta esta opción.
 No settings import to undo.	No hay ninguna importación de ajustes que deshacer.
 This phone has no file picker. Your settings haven't changed.	Este teléfono no tiene selector de archivos. Tus ajustes no han cambiado.
 Couldn't use that settings file. Your settings haven't changed.	No se pudo usar ese archivo de ajustes. Tus ajustes no han cambiado.
-HushGram settings exported.	Se exportaron los ajustes de HushGram.
-Couldn't export HushGram settings. Try another file.	No se pudieron exportar los ajustes de HushGram. Prueba otro archivo.
+Buwin settings exported.	Se exportaron los ajustes de Buwin.
+Couldn't export Buwin settings. Try another file.	No se pudieron exportar los ajustes de Buwin. Prueba otro archivo.
 Settings restored.	Se restauraron los ajustes.
 Imported %1$d settings. Skipped %2$d that this version doesn't know.	Se importaron %1$d ajustes. Se omitieron %2$d que esta versión no conoce.
 Imported %1$d settings.	Se importaron %1$d ajustes.
@@ -447,7 +447,7 @@ Preparing diagnostic report...	Preparando el informe de diagnóstico...
 Saving diagnostic report...	Guardando el informe de diagnóstico...
 Diagnostic report saved.	Informe de diagnóstico guardado.
 Choose a file for the settings export.	Elige un archivo para exportar los ajustes.
-Exporting HushGram settings...	Exportando los ajustes de HushGram...
+Exporting Buwin settings...	Exportando los ajustes de Buwin...
 Settings export canceled.	Exportación de ajustes cancelada.
 Round handle on the seek bar	Mostrar control circular en Reels
 Adds a white round handle to the seek bar that you can drag. Ads keep their own bar.	Añade a la barra de búsqueda un control redondo blanco que puedes arrastrar. Los anuncios conservan su propia barra.
@@ -471,8 +471,8 @@ Creator tools	Herramientas de creador
 Home feed picker	Selector de Inicio
 Custom tab	Pestaña personalizada
 Off	Desactivado
-Tab long presses keep Instagram's own action. Choose one to open HushGram instead.	Mantener pulsadas las pestañas conserva la acción de Instagram. Elige una para abrir HushGram en su lugar.
-Long press %1$s to open HushGram instead of that tab's usual action. Normal taps and other tabs stay the same. Only tabs your account shows can be used.	Mantén pulsado %1$s para abrir HushGram en lugar de la acción habitual de esa pestaña. Los toques normales y las otras pestañas siguen igual. Solo se pueden usar las pestañas que muestra tu cuenta.
+Tab long presses keep Instagram's own action. Choose one to open Buwin instead.	Mantener pulsadas las pestañas conserva la acción de Instagram. Elige una para abrir Buwin en su lugar.
+Long press %1$s to open Buwin instead of that tab's usual action. Normal taps and other tabs stay the same. Only tabs your account shows can be used.	Mantén pulsado %1$s para abrir Buwin en lugar de la acción habitual de esa pestaña. Los toques normales y las otras pestañas siguen igual. Solo se pueden usar las pestañas que muestra tu cuenta.
 A sideways swipe no longer moves you between Home, Reels and the other main tabs. Tap the tab bar instead. Stop swipe to create covers the camera.	Deslizar de lado ya no te lleva entre Inicio, Reels y las demás pestañas principales. Toca la barra de pestañas en su lugar. De la cámara se encarga Desactivar deslizar para crear.
 Ask for larger photos	Pedir fotos más grandes
 Empties Home on purpose, so you see the stories row and nothing under it. Profiles, Explore and Reels still show posts. Pull down on Home to refresh after changing it.	Vacía Inicio a propósito, así que ves la fila de historias y nada debajo. Los perfiles, Explorar y Reels siguen mostrando publicaciones. Desliza Inicio hacia abajo para actualizar después de cambiarlo.
@@ -509,8 +509,8 @@ New message	Mensaje nuevo
 Notifications	Notificaciones
 Puts every notification from Instagram in one group that shows how many it holds, so they don't fill your notification shade. Tapping one still opens it.	Pone cada notificación de Instagram en un grupo que muestra cuántas contiene, para que no llenen tu panel de notificaciones. Al tocar una, se sigue abriendo.
 Right away	De inmediato
-Set a screen lock on your phone so HushGram can lock Instagram.	Configura un bloqueo de pantalla en tu teléfono para que HushGram pueda bloquear Instagram.
-Set a screen lock on your phone so HushGram can lock your messages.	Configura un bloqueo de pantalla en tu teléfono para que HushGram pueda bloquear tus mensajes.
+Set a screen lock on your phone so Buwin can lock Instagram.	Configura un bloqueo de pantalla en tu teléfono para que Buwin pueda bloquear Instagram.
+Set a screen lock on your phone so Buwin can lock your messages.	Configura un bloqueo de pantalla en tu teléfono para que Buwin pueda bloquear tus mensajes.
 Hides the cards between posts that ask you to rate what you saw.	Oculta las tarjetas entre publicaciones que te piden valorar lo que viste.
 Hides the rows of products to shop and live shopping that Instagram puts between posts, and the shop tiles in Explore. Posts with tagged products don't show the shopping bag.	Oculta las filas de productos para comprar y de compras en directo que Instagram pone entre publicaciones, y los mosaicos de tiendas en Explorar. Las publicaciones con productos etiquetados no muestran la bolsa de compras.
 Unlock	Desbloquear
@@ -520,7 +520,7 @@ Your inbox and chats stay covered until your fingerprint, face or screen lock sa
 Your messages are locked	Tus mensajes están bloqueados
 Allow screenshots	Permitir capturas de pantalla
 Couldn't change every Ghost mode switch. Check them below.	No se pudo cambiar cada interruptor del modo fantasma. Revísalos abajo.
-Couldn't change every Ghost mode switch. Open HushGram settings to check them.	No se pudo cambiar cada interruptor del modo fantasma. Revísalos en los ajustes de HushGram.
+Couldn't change every Ghost mode switch. Open Buwin settings to check them.	No se pudo cambiar cada interruptor del modo fantasma. Revísalos en los ajustes de Buwin.
 Don't report screenshots	No avisar de capturas de pantalla
 Ghost mode	Modo fantasma
 Ghost mode is off, and so is each of its switches.	El modo fantasma está desactivado, y también cada uno de sus interruptores.
@@ -592,14 +592,14 @@ Expandable categories	Categorías desplegables
 Tap a category to show or hide its settings on this page.	Toca una categoría para mostrar u ocultar sus ajustes en esta página.
 Expanded	Expandida
 Collapsed	Contraída
-Hide the HushGram row in Instagram's menu	Ocultar la fila de HushGram en el menú de Instagram
+Hide the Buwin row in Instagram's menu	Ocultar la fila de Buwin en el menú de Instagram
 Settings shortcut on the app icon	Acceso directo a la configuración en el icono
 Open settings from the logo	Abrir la configuración desde el logotipo
-Puts HushGram settings in the menu you get by holding Instagram's icon. Off, it leaves that menu.	Pone la configuración de HushGram en el menú que aparece al mantener pulsado el icono de Instagram. Si lo desactivas, sale de ese menú.
+Puts Buwin settings in the menu you get by holding Instagram's icon. Off, it leaves that menu.	Pone la configuración de Buwin en el menú que aparece al mantener pulsado el icono de Instagram. Si lo desactivas, sale de ese menú.
 A long press on the Instagram logo at the top of Home opens these settings. Off, the long press goes back to Instagram.	Mantener pulsado el logotipo de Instagram, arriba en Inicio, abre esta configuración. Si lo desactivas, esa pulsación vuelve a ser de Instagram.
 The last way into these settings stays on.	La última forma de llegar a esta configuración sigue activada.
-No other way into HushGram is on, so the row stays in Instagram's menu.	No hay otra forma de abrir HushGram activada, así que la fila se queda en el menú de Instagram.
-Instagram's Settings and activity screen leaves out the HushGram row while another way here opens HushGram. With every other way off, the row comes back.	Mientras otra forma de llegar aquí abra HushGram, la pantalla Configuración y actividad de Instagram no muestra la fila de HushGram. Con todas las demás formas desactivadas, la fila vuelve.
+No other way into Buwin is on, so the row stays in Instagram's menu.	No hay otra forma de abrir Buwin activada, así que la fila se queda en el menú de Instagram.
+Instagram's Settings and activity screen leaves out the Buwin row while another way here opens Buwin. With every other way off, the row comes back.	Mientras otra forma de llegar aquí abra Buwin, la pantalla Configuración y actividad de Instagram no muestra la fila de Buwin. Con todas las demás formas desactivadas, la fila vuelve.
 Stop loading stories and highlights	No cargar historias ni destacadas
 Takes the Comment button and the comment count off the posts in your feed.	Quita el botón Comentar y el número de comentarios de las publicaciones de tu feed.
 # context: Comments: the switch that hides the row of quick emoji above the comment box (#248). Comment box is the field where you type a comment.
@@ -712,8 +712,8 @@ Bio copied	Presentación copiada
 Copy bio	Copiar presentación
 Copy username and bio	Copiar nombre de usuario y presentación
 Profile extras button	Botón de extras del perfil
-Puts a button next to the three dots on profiles that opens HushGram's profile actions. The rows in the three-dot menu stay too.	Pone un botón junto a los tres puntos de los perfiles que abre las acciones de perfil de HushGram. Las filas del menú de tres puntos también se quedan.
-HushGram profile actions	Acciones de perfil de HushGram
+Puts a button next to the three dots on profiles that opens Buwin's profile actions. The rows in the three-dot menu stay too.	Pone un botón junto a los tres puntos de los perfiles que abre las acciones de perfil de Buwin. Las filas del menú de tres puntos también se quedan.
+Buwin profile actions	Acciones de perfil de Buwin
 Nothing to do for this profile	Nada que hacer en este perfil
 Couldn't copy the bio	No se pudo copiar la presentación
 Couldn't open the picture	No se pudo abrir la foto
@@ -764,9 +764,9 @@ Green	Verde
 Teal	Verde azulado
 Material You	Material You
 Material You needs Android 12 or newer, so Instagram's blue stays.	Material You necesita Android 12 o posterior, así que se queda el azul de Instagram.
-# context: Layout switch; it puts HushGram's logo on the screen Android shows while Instagram starts
-HushGram launch screen	Pantalla de inicio de HushGram
-Shows HushGram's logo instead of Instagram's on the screen you see while Instagram starts, on Android 13 and newer. It shows from the next start.	Muestra el logotipo de HushGram en lugar del de Instagram en la pantalla que ves mientras Instagram se inicia, en Android 13 y versiones posteriores. Se verá a partir del próximo inicio.
+# context: Layout switch; it puts Buwin's logo on the screen Android shows while Instagram starts
+Buwin launch screen	Pantalla de inicio de Buwin
+Shows Buwin's logo instead of Instagram's on the screen you see while Instagram starts, on Android 13 and newer. It shows from the next start.	Muestra el logotipo de Buwin en lugar del de Instagram en la pantalla que ves mientras Instagram se inicia, en Android 13 y versiones posteriores. Se verá a partir del próximo inicio.
 # context: Downloads switch under Download feed videos; it adds Download cover to a feed video post's menu
 Download video covers	Descargar portadas de videos
 Adds Download cover to the menu of a feed post with a video, and of a carousel showing one. It saves the still picture shown before the video plays, at its largest size.	Añade Descargar portada al menú de una publicación del feed con video y de un carrusel que muestre uno. Guarda la imagen fija que se ve antes de que se reproduzca el video, en su tamaño más grande.
@@ -837,10 +837,10 @@ Open a chat in Instagram, then come back here to hide it.	Abre un chat en Instag
 %1$s is shown again	%1$s se muestra de nuevo
 Pick the playback quality with a tab long press	Elegir la calidad de reproducción al mantener pulsada una pestaña
 Tab long presses keep Instagram's own action. Choose one to pick the playback quality instead.	Mantener pulsadas las pestañas conserva la acción de Instagram. Elige una para elegir la calidad de reproducción en su lugar.
-Long press %1$s to pick the playback quality instead of that tab's usual action. Normal taps and other tabs stay the same. Needs Default playback quality on. If the same tab opens HushGram, that comes first.	Mantén pulsado %1$s para elegir la calidad de reproducción en lugar de la acción habitual de esa pestaña. Los toques normales y las demás pestañas no cambian. Hace falta tener activada la Calidad de reproducción predeterminada. Si la misma pestaña abre HushGram, eso va primero.
+Long press %1$s to pick the playback quality instead of that tab's usual action. Normal taps and other tabs stay the same. Needs Default playback quality on. If the same tab opens Buwin, that comes first.	Mantén pulsado %1$s para elegir la calidad de reproducción en lugar de la acción habitual de esa pestaña. Los toques normales y las demás pestañas no cambian. Hace falta tener activada la Calidad de reproducción predeterminada. Si la misma pestaña abre Buwin, eso va primero.
 Playback quality: %1$s. The next video you open uses it.	Calidad de reproducción: %1$s. El próximo vídeo que abras la usará.
-Couldn't save the playback quality. Open HushGram settings to set it.	No se pudo guardar la calidad de reproducción. Abre los ajustes de HushGram para elegirla.
-Support HushGram	Apoya HushGram
+Couldn't save the playback quality. Open Buwin settings to set it.	No se pudo guardar la calidad de reproducción. Abre los ajustes de Buwin para elegirla.
+Support Buwin	Apoya Buwin
 Hide the Home tab	Ocultar la pestaña de Inicio
 Takes Home off the tab bar. Your Start tab opens wherever Home would, so pick one other than Home that's on the bar, or Home stays. Restart Instagram to see the change.	Quita Inicio de la barra de pestañas. La pestaña que elijas en Pestaña de inicio se abre donde se abriría Inicio, así que elige una distinta de Inicio que esté en la barra, o Inicio se queda. Reinicia Instagram para ver el cambio.
 Hide the Search tab	Ocultar la pestaña de Búsqueda
@@ -951,8 +951,8 @@ Full screen Messages	Mensajes a pantalla completa
 Hides the status bar and the navigation bar while your messages or a chat shows. Swipe in from the edge to bring them back for a moment. Back and the keyboard work as usual.	Oculta la barra de estado y la barra de navegación mientras se muestran tus mensajes o un chat. Desliza desde el borde para volver a mostrarlas un momento. Atrás y el teclado funcionan como siempre.
 Hide Notes on profile pictures	Ocultar las notas en las fotos de perfil
 Takes the Notes bubble off profile pictures, yours included. Notes in Messages stay as they are.	Quita la burbuja de notas de las fotos de perfil, incluida la tuya. Las notas en Mensajes se quedan como están.
-# context: the line that opens a category's page in HushGram settings, under the page title
-How you open HushGram and lay out settings.	Cómo abrir HushGram y organizar los ajustes.
+# context: the line that opens a category's page in Buwin settings, under the page title
+How you open Buwin and lay out settings.	Cómo abrir Buwin y organizar los ajustes.
 Hide ads and share less with Instagram.	Oculta anuncios y comparte menos con Instagram.
 Choose what Home shows and how it behaves.	Elige qué muestra Inicio y cómo se comporta.
 Control where Meta AI appears.	Elige dónde aparece Meta AI.
@@ -972,10 +972,10 @@ Save photos, videos and more, and choose where they go.	Guarda fotos, videos y m
 Stop background work Instagram doesn't need.	Detén el trabajo en segundo plano que Instagram no necesita.
 Stop Instagram from saying this version is too old.	Evita que Instagram diga que esta versión es demasiado antigua.
 Chosen when you patched, so Pause leaves them on. Patch again to change them.	Se eligieron al parchear, así que Pausar no los apaga. Vuelve a parchear para cambiarlos.
-Save your HushGram choices to a file, or bring them back.	Guarda tus opciones de HushGram en un archivo o recupéralas.
+Save your Buwin choices to a file, or bring them back.	Guarda tus opciones de Buwin en un archivo o recupéralas.
 Your version, the source code and licenses.	Tu versión, el código fuente y las licencias.
 Open settings with a long press on your profile's menu	Abrir ajustes al mantener pulsado el menú de tu perfil
-A long press on the menu button, the three lines at the top right of your own profile, opens HushGram. A tap still opens Instagram's menu, and other profiles stay the same.	Mantener pulsado el botón de menú, las tres líneas arriba a la derecha de tu propio perfil, abre HushGram. Un toque sigue abriendo el menú de Instagram, y los demás perfiles no cambian.
+A long press on the menu button, the three lines at the top right of your own profile, opens Buwin. A tap still opens Instagram's menu, and other profiles stay the same.	Mantener pulsado el botón de menú, las tres líneas arriba a la derecha de tu propio perfil, abre Buwin. Un toque sigue abriendo el menú de Instagram, y los demás perfiles no cambian.
 Hide the top bar on the Reels tab	Ocultar la barra superior de la pestaña Reels
 Takes away the row at the top of the Reels tab, with the Reels title, the camera button and anything else Instagram puts there. Reels you open from a profile, a post or a chat keep theirs. The camera still opens from Home.	Quita la fila de arriba de la pestaña Reels, con el título Reels, el botón de la cámara y todo lo demás que Instagram ponga ahí. Los reels que abres desde un perfil, una publicación o un chat la conservan. La cámara se sigue abriendo desde Inicio.
 Hide the Create button on reels	Ocultar el botón Crear en los reels
@@ -999,7 +999,7 @@ Keep clear mode on	Mantener el modo limpio
 Turn on Instagram's clear mode on a reel and the next reels open in it too. Leave clear mode yourself and the next reels show their buttons again.	Activa el modo limpio de Instagram en un reel y los siguientes reels también se abren así. Sal del modo limpio tú mismo y los siguientes reels vuelven a mostrar sus botones.
 Unlock with	Desbloquear con
 Phone lock	Bloqueo del teléfono
-HushGram PIN	PIN de HushGram
+Buwin PIN	PIN de Buwin
 A PIN you set here unlocks your messages, in place of your screen lock. It can't be recovered, only cleared by clearing Instagram's storage.	Un PIN que pongas aquí desbloquea tus mensajes en lugar del bloqueo de pantalla. No se puede recuperar, solo se quita borrando el almacenamiento de Instagram.
 Your fingerprint, face or screen lock unlocks your messages.	La huella, la cara o el bloqueo de pantalla de tu teléfono desbloquea tus mensajes.
 Set or change the 4 to 8 digit PIN. It stays on this phone and isn't in a backup.	Pon o cambia el PIN de 4 a 8 dígitos. Se queda en este teléfono y no va en una copia de seguridad.
@@ -1015,7 +1015,7 @@ Set a PIN	Pon un PIN
 Use 4 to 8 digits.	Usa de 4 a 8 dígitos.
 The PINs don't match.	Los PIN no coinciden.
 Couldn't save the PIN.	No se pudo guardar el PIN.
-The PIN can't be recovered. To remove it, clear Instagram's storage in Android's app settings. That signs you out and resets HushGram's settings. A saved settings backup brings the rest back, but not the PIN.	El PIN no se puede recuperar. Para quitarlo, borra el almacenamiento de Instagram en los ajustes de apps de Android. Eso cierra tu sesión y restablece los ajustes de HushGram. Una copia de seguridad de los ajustes recupera el resto, pero no el PIN.
+The PIN can't be recovered. To remove it, clear Instagram's storage in Android's app settings. That signs you out and resets Buwin's settings. A saved settings backup brings the rest back, but not the PIN.	El PIN no se puede recuperar. Para quitarlo, borra el almacenamiento de Instagram en los ajustes de apps de Android. Eso cierra tu sesión y restablece los ajustes de Buwin. Una copia de seguridad de los ajustes recupera el resto, pero no el PIN.
 Open app info	Abrir info de la app
 Hide 'Are you interested?' bubbles	Ocultar las preguntas «¿Te interesa esta publicación?»
 Hides the bubble under a post that asks 'Are you interested in this post?' with Not interested and Interested buttons. Nothing is answered for you.	Oculta el globo bajo una publicación que pregunta «¿Te interesa esta publicación?» con los botones No me interesa y Me interesa. No se responde nada por ti.
@@ -1042,8 +1042,8 @@ Peek at the next carousel page	Asomar la siguiente página del carrusel
 A carousel post's page sits a little in from the edges, with the start of the next page showing at the right.	La página de una publicación en carrusel queda un poco separada de los bordes, con el comienzo de la siguiente página a la derecha.
 Large	Grande
 Small	Pequeño
-# context: a toast shown once when safe mode has paused HushGram on its own after crashes at start
-HushGram paused itself because Instagram kept crashing as it started. Its switches stay off until you turn it back on in HushGram settings.	HushGram se pausó solo porque Instagram fallaba una y otra vez al iniciarse. Sus interruptores siguen desactivados hasta que lo vuelvas a activar en la Configuración de HushGram.
+# context: a toast shown once when safe mode has paused Buwin on its own after crashes at start
+Buwin paused itself because Instagram kept crashing as it started. Its switches stay off until you turn it back on in Buwin settings.	Buwin se pausó solo porque Instagram fallaba una y otra vez al iniciarse. Sus interruptores siguen desactivados hasta que lo vuelvas a activar en la Configuración de Buwin.
 # context: a toast when a save couldn't reach Instagram's servers or the connection dropped
 Download failed. Check your connection and try again.	No se pudo descargar. Revisa tu conexión e inténtalo de nuevo.
 # context: a toast when a save arrived incomplete or couldn't be written to the phone
@@ -1060,7 +1060,7 @@ Forgets everything Skip what's already saved remembers, for all your accounts. Y
 Download history cleared.	Historial de descargas borrado.
 Couldn't clear the download history. Try again.	No se pudo borrar el historial de descargas. Inténtalo de nuevo.
 Loading the picture...	Cargando la imagen...
-# context: the settings row right above Support HushGram that opens a new bug report on GitHub
+# context: the settings row right above Support Buwin that opens a new bug report on GitHub
 Report a problem	Informar de un problema
 Opens a GitHub report with your versions and settings filled in. Add what happened.	Abre un informe en GitHub con tus versiones y ajustes ya rellenados. Añade lo que pasó.
 Hide the reply bar on reels from chats	Ocultar la barra de respuesta en los reels de los chats
@@ -1076,10 +1076,10 @@ Instagram's own font. You can also pick your phone's font or a .ttf or .otf file
 Instagram's text uses your phone's font. Restart Instagram to see a change.	El texto de Instagram usa la fuente de tu teléfono. Reinicia Instagram para ver un cambio.
 Instagram's text uses the font file you picked. Pick it again to change the file. Restart Instagram to see a change.	El texto de Instagram usa el archivo de fuente que elegiste. Elígelo de nuevo para cambiar el archivo. Reinicia Instagram para ver un cambio.
 # context: toasts after a font file is picked in the Font list
-That file isn't a font HushGram can use. Your font hasn't changed.	Ese archivo no es una fuente que HushGram pueda usar. Tu fuente no ha cambiado.
+That file isn't a font Buwin can use. Your font hasn't changed.	Ese archivo no es una fuente que Buwin pueda usar. Tu fuente no ha cambiado.
 Font saved. Restart Instagram to see it.	Fuente guardada. Reinicia Instagram para verla.
 # context: toast when Instagram starts and the picked font file won't load
-Couldn't load your font file, so Instagram's font shows. Pick it again in HushGram settings > Layout.	No se pudo cargar tu archivo de fuente, así que se muestra la fuente de Instagram. Elígelo de nuevo en Configuración de HushGram > Diseño.
+Couldn't load your font file, so Instagram's font shows. Pick it again in Buwin settings > Layout.	No se pudo cargar tu archivo de fuente, así que se muestra la fuente de Instagram. Elígelo de nuevo en Configuración de Buwin > Diseño.
 # context: Reels switch title; it leaves out reels that carry Instagram's own AI label
 Hide AI-labeled reels	Ocultar reels con etiqueta de IA
 # context: the line under the Hide AI-labeled reels switch
@@ -1163,7 +1163,7 @@ Ghost mode needs at least one switch to turn.	El modo fantasma necesita al menos
 # context: Ghost mode: turning it on or off with a long press on a tab (#255). %1$s is a tab's name
 Turn Ghost mode on or off with a tab long press	Activar o desactivar el modo fantasma al mantener pulsada una pestaña
 Tab long presses keep Instagram's own action. Choose one to turn Ghost mode on or off instead.	Mantener pulsadas las pestañas conserva la acción de Instagram. Elige una para activar o desactivar el modo fantasma en su lugar.
-Long press %1$s to turn Ghost mode on or off instead of that tab's usual action, and a toast says which way it went. Normal taps and other tabs stay the same. If the same tab opens HushGram or picks the playback quality, that comes first.	Mantén pulsado %1$s para activar o desactivar el modo fantasma en lugar de la acción habitual de esa pestaña, y un aviso te dice cómo quedó. Los toques normales y las demás pestañas no cambian. Si la misma pestaña abre HushGram o elige la calidad de reproducción, eso va primero.
+Long press %1$s to turn Ghost mode on or off instead of that tab's usual action, and a toast says which way it went. Normal taps and other tabs stay the same. If the same tab opens Buwin or picks the playback quality, that comes first.	Mantén pulsado %1$s para activar o desactivar el modo fantasma en lugar de la acción habitual de esa pestaña, y un aviso te dice cómo quedó. Los toques normales y las demás pestañas no cambian. Si la misma pestaña abre Buwin o elige la calidad de reproducción, eso va primero.
 Buttons on the share sheet	Botones de la hoja de compartir
 Every button under the people on the share sheet shows. Untick the ones you don't use.	Se muestran todos los botones bajo las personas en la hoja de compartir. Desmarca los que no uses.
 Left off the share sheet: %1$s.	Fuera de la hoja de compartir: %1$s.
@@ -1244,7 +1244,7 @@ Add .ttf or .otf files from your phone. Uncheck one to take it out.	Añade archi
 No fonts added yet. Add a .ttf or .otf file and it shows up in the story text editor alongside Instagram's fonts.	Todavía no has añadido fuentes. Añade un archivo .ttf u .otf y aparecerá en el editor de texto de historias junto a las fuentes de Instagram.
 Add a font file	Añadir un archivo de fuente
 Removed from your story fonts	Quitada de tus fuentes de historias
-That file isn't a font HushGram can use. Nothing was added.	Ese archivo no es una fuente que HushGram pueda usar. No se añadió nada.
+That file isn't a font Buwin can use. Nothing was added.	Ese archivo no es una fuente que Buwin pueda usar. No se añadió nada.
 Added %1$s. Pick it in the story text editor alongside Instagram's fonts.	Se añadió %1$s. Elígela en el editor de texto de historias junto a las fuentes de Instagram.
 # context: Logo and titles at the start, a Tab bar switch under Center titles on other screens; the opposite of the three Center switches (#310)
 Logo and titles at the start	Logo y títulos al principio
@@ -1252,7 +1252,7 @@ Puts Instagram's logo and every bar's title at the start of the bar, where Insta
 # context: Emoji font in story text, a switch under Stories after Your story fonts; turning it on opens the phone's file picker for an emoji font file (.ttf), used only for emoji typed in Instagram's story text editor (#275)
 Emoji font in story text	Fuente de emojis en el texto de historias
 Emoji you type in story text draw from an emoji font file you pick. Turning it on asks for the file. Off, Instagram's emoji come back.	Los emojis que escribes en el texto de una historia salen de un archivo de fuente de emojis que eliges. Al activarlo te pide el archivo. Desactivado, vuelven los emojis de Instagram.
-That file isn't a font HushGram can use. Story emoji haven't changed.	Ese archivo no es una fuente que HushGram pueda usar. Los emojis de las historias no han cambiado.
+That file isn't a font Buwin can use. Story emoji haven't changed.	Ese archivo no es una fuente que Buwin pueda usar. Los emojis de las historias no han cambiado.
 Emoji font saved. Emoji in story text draw in it.	Fuente de emojis guardada. Los emojis del texto de historias se ven con ella.
 Rows in Instagram's settings	Filas de la configuración de Instagram
 Every row of Instagram's Settings and activity shows. Untick the ones you don't use.	Se muestran todas las filas de Configuración y actividad de Instagram. Desmarca las que no uses.
@@ -1260,7 +1260,7 @@ Every row of Instagram's Settings and activity shows. Untick the ones you don't 
 %1$d rows are left off Instagram's Settings and activity.	Se quitaron %1$d filas de Configuración y actividad de Instagram.
 Open Settings and activity in Instagram once, then come back here. Its rows show up in this list to untick.	Abre Configuración y actividad en Instagram una vez y luego vuelve aquí. Sus filas aparecerán en esta lista para desmarcarlas.
 Date in backup file names	Fecha en los nombres de las copias
-Add the current date and time when exporting settings. Off keeps HushGram-settings.json.	Añade la fecha y hora actuales al exportar los ajustes. Desactivado mantiene HushGram-settings.json.
+Add the current date and time when exporting settings. Off keeps Buwin-settings.json.	Añade la fecha y hora actuales al exportar los ajustes. Desactivado mantiene Buwin-settings.json.
 %1$s is the post's shortcode. Stories and unknown posts leave it out. Using it also names photos.	%1$s es el código corto de la publicación. Se omite en historias y publicaciones desconocidas. Al usarlo, la plantilla también nombra las fotos.
 Videos and photos use %1$s. Unknown codes are left out.	Los videos y las fotos usan %1$s. Los códigos desconocidos se omiten.
 Tab bar layout	Diseño de la barra de pestañas
@@ -1273,11 +1273,11 @@ Instagram picks the tab bar for your account, and it can switch between the two 
 Group Instagram's notifications, and take suggestions off the Notifications page.	Agrupa las notificaciones de Instagram y quita las sugerencias de la página de notificaciones.
 Take suggestions and Featured off the Notifications page.	Quita las sugerencias y Destacado de la página de notificaciones.
 Version warnings	Avisos de versión
-Pause HushGram, lock these settings, or make a report when something breaks.	Pausa HushGram, bloquea estos ajustes o crea un informe cuando algo falle.
+Pause Buwin, lock these settings, or make a report when something breaks.	Pausa Buwin, bloquea estos ajustes o crea un informe cuando algo falle.
 Choose a folder	Elegir una carpeta
 Saves go to Movies and Pictures. Pick any folder instead, a hidden one too, and every photo and video goes there.	Lo que guardas va a Movies y Pictures. Elige cualquier carpeta en su lugar, incluso una oculta, y cada foto y video irá allí.
 Photos and videos go to %1$s. Tap to pick another folder.	Las fotos y los videos van a %1$s. Toca para elegir otra carpeta.
-HushGram can't reach %1$s anymore, so saves go to Movies and Pictures. Pick the folder again.	HushGram ya no puede acceder a %1$s, así que lo que guardas va a Movies y Pictures. Vuelve a elegir la carpeta.
+Buwin can't reach %1$s anymore, so saves go to Movies and Pictures. Pick the folder again.	Buwin ya no puede acceder a %1$s, así que lo que guardas va a Movies y Pictures. Vuelve a elegir la carpeta.
 Use Movies and Pictures	Usar Movies y Pictures
 Stop using the folder you picked. Saves go back to Movies and Pictures.	Deja de usar la carpeta que elegiste. Lo que guardas vuelve a Movies y Pictures.
 Couldn't use that folder. Saves still go where they did.	No se pudo usar esa carpeta. Lo que guardas sigue yendo adonde iba.

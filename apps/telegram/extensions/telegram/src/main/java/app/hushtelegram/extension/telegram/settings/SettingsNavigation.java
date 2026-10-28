@@ -172,7 +172,7 @@ final class SettingsNavigation extends BaseAdapter {
         noneChanged.setSummary(L10n.t("A switch you turn on or off shows up here until you put it back."));
         noneChanged.setSelectable(false);
         noneChanged.setPersistent(false);
-        support = link(context, L10n.t("Support HushTelegram"), null, SettingsIcons.OPENING);
+        support = link(context, L10n.t("Support Buwin"), null, SettingsIcons.OPENING);
         support.setKey(HushTelegramPreferenceFragment.SUPPORT);
         support.setOnPreferenceClickListener(row -> { HushTelegramPreferenceFragment.openSupport(row.getContext()); return true; });
         report = link(context, L10n.t("Report a problem"),
@@ -342,7 +342,7 @@ final class SettingsNavigation extends BaseAdapter {
     }
 
     private CharSequence title() {
-        return home() ? "HushTelegram" : changed.getTitle();
+        return home() ? "Buwin" : changed.getTitle();
     }
 
     @Nullable
@@ -793,13 +793,13 @@ final class SettingsNavigation extends BaseAdapter {
         boolean nextPaused = HushTelegramPause.pausesNextStart(context);
         pageAction = (paused || nextPaused) && showsPausable();
         if (!pageAction) return;
-        pageStatus.setTitle(paused ? L10n.t("HushTelegram is paused") : L10n.t("HushTelegram is on"));
+        pageStatus.setTitle(paused ? L10n.t("Buwin is paused") : L10n.t("Buwin is on"));
         // Worded like the Pause switch: Debug logging and what was set when patching stay in.
         pageStatus.setSummary(paused == nextPaused
                 ? L10n.t("Until you resume, every switch except Debug logging acts as if it were off. Your "
                         + "choices stay saved. Edits made when you patched stay in.")
-                : paused ? L10n.t("HushTelegram turns back on when Telegram restarts.")
-                : L10n.t("HushTelegram pauses when Telegram restarts."));
+                : paused ? L10n.t("Buwin turns back on when Telegram restarts.")
+                : L10n.t("Buwin pauses when Telegram restarts."));
         pageStatus.setIcon(SettingsIcons.icon(context, paused ? SettingsIcons.PAUSE : SettingsIcons.PATCHED,
                 paused ? palette().summary : palette().heading));
         visible.add(0, pageStatus);

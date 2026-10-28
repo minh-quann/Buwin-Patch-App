@@ -59,7 +59,7 @@ public final class LaunchScreen {
     static final String APPLIED = "applied";
 
     /** What's counted each time Android is told which launch screen to show. */
-    static final String SET = "HushGram's launch screen handed to Android";
+    static final String SET = "Buwin's launch screen handed to Android";
     static final String CLEARED = "Instagram's launch screen handed back";
     /** What's counted each time Instagram's own logo animation is kept from following HushGram's screen. */
     static final String LOGO_SKIPPED = "Instagram's logo after the launch screen skipped";

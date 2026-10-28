@@ -7,3 +7,4 @@ build/
 *.apk
 *.apkm
 *.keystore
+dist/

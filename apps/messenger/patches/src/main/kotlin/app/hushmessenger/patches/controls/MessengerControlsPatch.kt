@@ -35,11 +35,11 @@ internal fun Document.addSettingsEntry() {
     // Settings get their own task, so Recents left a second card for them beside Messenger's (#54). Android still shows
     // the card while settings are in front, and drops it once anything else is.
     application.child("activity", "name" to "app.hushmessenger.extension.SettingsActivity",
-        "label" to "HushMessenger settings", "exported" to "true", "excludeFromRecents" to "true",
+        "label" to "Buwin settings", "exported" to "true", "excludeFromRecents" to "true",
         "icon" to "@android:drawable/ic_menu_preferences", "taskAffinity" to "app.hushmessenger.settings")
     // The app drawer entry is an alias, so settings can hide it while the shortcuts and Menu tab row keep working.
     val launcher = application.child("activity-alias", "name" to "app.hushmessenger.extension.SettingsLauncher",
-        "targetActivity" to "app.hushmessenger.extension.SettingsActivity", "label" to "HushMessenger settings",
+        "targetActivity" to "app.hushmessenger.extension.SettingsActivity", "label" to "Buwin settings",
         "icon" to "@android:drawable/ic_menu_preferences", "exported" to "true")
     val filter = launcher.child("intent-filter")
     filter.child("action", "name" to "android.intent.action.MAIN")
@@ -51,7 +51,7 @@ internal fun Document.addSettingsEntry() {
         "theme" to "@android:style/Theme.Material.NoActionBar")
 }
 
-internal val settingsResources = resourcePatch(description = "Install HushMessenger settings") {
+internal val settingsResources = resourcePatch(description = "Install Buwin settings") {
     execute {
         validateVersionCode(packageMetadata.versionCode)
         nativeBubbleActivityVerified = document("AndroidManifest.xml").use {
@@ -295,7 +295,7 @@ private fun controlPatch(key: String, title: String, summary: String, group: Str
     }
     return bytecodePatch(
         name = title,
-        description = "$summary Starts off. Turn it on in HushMessenger settings > Controls.",
+        description = "$summary Starts off. Turn it on in Buwin settings > Controls.",
         default = true,
     ) {
         category(group)
@@ -339,7 +339,7 @@ private fun controlPatch(key: String, title: String, summary: String, group: Str
                 nativeRoutesApplied = nativeBubbleRoutesVerified
                 // Settings then treats the control as unavailable (Settings.available), and the patcher log says why.
                 if (!nativeBubbleRoutesVerified) java.util.logging.Logger.getLogger("").warning(
-                    "Allow chat bubbles: this Messenger's native bubble routes don't match the tested build, so the switch shows as unavailable in HushMessenger settings")
+                    "Allow chat bubbles: this Messenger's native bubble routes don't match the tested build, so the switch shows as unavailable in Buwin settings")
             } else if (key == MARK_READ_BUTTON) {
                 val recipe = markReadRecipe ?: throw PatchException("Messenger controls: the chat top bar's button recipe is missing")
                 val host = mutableClassDefBy(MARK_READ)
@@ -483,7 +483,7 @@ val keepMessageLogPatch = controlPatch("message_log", "Keep a message log",
     "Saves each message when its notification arrives, so you can still read it if it's unsent. Works in end-to-end encrypted chats too. Stays on your phone.", "Privacy")
 @Suppress("unused")
 val autoReplyPatch = controlPatch("auto_reply", "Auto reply",
-    "Answers messages with replies you write in HushMessenger settings, when they have words you pick or any message at all. Replies go out through Messenger's own notification reply, encrypted chats too, at most once every five minutes per chat.", "Conversations")
+    "Answers messages with replies you write in Buwin settings, when they have words you pick or any message at all. Replies go out through Messenger's own notification reply, encrypted chats too, at most once every five minutes per chat.", "Conversations")
 @Suppress("unused")
 val quietIncomingCallsPatch = controlPatch("quiet_calls", "Quiet incoming calls",
     "Calls still come in, but Messenger doesn't ring, vibrate or pop the call up over your screen. The call waits in the notification shade with Answer and Decline. A call you miss still shows in the chat. If the Facebook app is on your phone, it can still ring for the same call.", "Conversations",
@@ -530,7 +530,7 @@ val avatarShapePatch = controlPatch("avatar_shape", "Square profile pictures",
     "Shows profile pictures as squares instead of circles, or as rounded squares with Round the corners on. Restart Messenger after changing it.", "Theme")
 @Suppress("unused")
 val customFontPatch = controlPatch("custom_font", "Use your own font",
-    "Shows Messenger's text in your phone's font instead of Meta's, or in a .ttf or .otf file you pick in HushMessenger settings. Emoji don't change. Restart Messenger after changing it.",
+    "Shows Messenger's text in your phone's font instead of Meta's, or in a .ttf or .otf file you pick in Buwin settings. Emoji don't change. Restart Messenger after changing it.",
     "Theme", "font_layout", "font_repository", "font_roboto", "font_by_name", "font_input")
 private var anonymousStoriesApplied = false
 
@@ -548,7 +548,7 @@ private val anonymousStoriesResources = resourcePatch(description = "Record Hush
 @Suppress("unused")
 val anonymousStoriesPatch = bytecodePatch(
     name = "View stories anonymously",
-    description = "Opens other people's stories without adding you to their viewer list. Messenger still marks them as seen on your side. Starts off. Turn it on in HushMessenger settings > Controls.",
+    description = "Opens other people's stories without adding you to their viewer list. Messenger still marks them as seen on your side. Starts off. Turn it on in Buwin settings > Controls.",
     default = true,
 ) {
     category("Privacy")
@@ -591,7 +591,7 @@ private val saveStoriesResources = resourcePatch(description = "Record HushMesse
 @Suppress("unused")
 val saveStoriesPatch = bytecodePatch(
     name = "Save any story",
-    description = "Adds Save to the More options menu on other people's stories, so you can keep their photo or video on your phone. Starts off. Turn it on in HushMessenger settings > Controls.",
+    description = "Adds Save to the More options menu on other people's stories, so you can keep their photo or video on your phone. Starts off. Turn it on in Buwin settings > Controls.",
     default = true,
 ) {
     category("Privacy")
@@ -643,7 +643,7 @@ private val chatAnimationResources = resourcePatch(description = "Record HushMes
 @Suppress("unused")
 val chatAnimationPatch = bytecodePatch(
     name = "Slide chats in and out",
-    description = "Slides a chat in from the side when you open it and back out when you go back. Chat heads and bubbles keep their own animations. Starts off. Turn it on in HushMessenger settings > Controls.",
+    description = "Slides a chat in from the side when you open it and back out when you go back. Chat heads and bubbles keep their own animations. Starts off. Turn it on in Buwin settings > Controls.",
     default = true,
 ) {
     category("Navigation")
@@ -692,7 +692,7 @@ private val textStyleResources = resourcePatch(description = "Record HushMesseng
 @Suppress("unused")
 val textStylePatch = bytecodePatch(
     name = "Bold and italic text",
-    description = "Adds Bold and Italic to the menu that shows when you select words you typed. They're special Unicode letters, so they show on any phone, but screen readers may read them oddly. Starts off. Turn it on in HushMessenger settings > Controls.",
+    description = "Adds Bold and Italic to the menu that shows when you select words you typed. They're special Unicode letters, so they show on any phone, but screen readers may read them oddly. Starts off. Turn it on in Buwin settings > Controls.",
     default = true,
 ) {
     category("Conversations")

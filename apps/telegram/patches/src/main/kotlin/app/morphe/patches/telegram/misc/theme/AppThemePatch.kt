@@ -74,7 +74,7 @@ internal fun BytecodePatchContext.currentThemeDark(): String? {
  * HushTelegram's own dialogs (Message details, Forward to, the Ask before questions, sign-in help)
  * pick light or dark from the shared extension's dark mode check, which went by the phone's night
  * mode, so they came out light over Telegram's Night theme on a light phone. The check now asks
- * Telegram's theme first. Part of HushTelegram settings, which every selection carries, and it
+ * Telegram's theme first. Part of Buwin settings, which every selection carries, and it
  * doesn't stop patching when a build moves the theme check: the phone's night mode stays the answer.
  */
 internal val appThemePatch = bytecodePatch {
