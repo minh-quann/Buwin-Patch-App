@@ -2,6 +2,7 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveIconInk
 import app.buwin.glass.AdaptiveGlassIcon
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
@@ -306,7 +307,8 @@ internal object NativeLiquidTabs {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
 
-                    val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
+                    val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
+                val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -325,7 +327,8 @@ internal object NativeLiquidTabs {
                                             bitmap, backdrop,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
                                                 .graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            accent = if (active) iconAccent?.let { Color(it) } else null
+                                            accent = if (active) iconAccent?.let { Color(it) } else null,
+                                            inkState = iconInks[index]
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()

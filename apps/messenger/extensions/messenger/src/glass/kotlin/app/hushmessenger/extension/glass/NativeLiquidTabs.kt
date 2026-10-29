@@ -2,6 +2,7 @@
 package app.hushmessenger.extension.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveIconInk
 import app.buwin.glass.AdaptiveGlassIcon
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
@@ -188,6 +189,7 @@ internal object NativeLiquidTabs {
         private var compactAnimator: ValueAnimator? = null
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
         private var icons by mutableStateOf<List<Bitmap?>>(List(tabs.size) { null })
+        private var outlineIcons by mutableStateOf<List<Bitmap?>>(List(tabs.size) { null })
         private val iconRetryAt = LongArray(tabs.size)
         private var reportedIcons = false
         private val iconLookupStartedAt = SystemClock.uptimeMillis()
@@ -309,7 +311,8 @@ internal object NativeLiquidTabs {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
 
-                    val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
+                    val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
+                val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -323,11 +326,12 @@ internal object NativeLiquidTabs {
                                 }
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
-                                    icons.getOrNull(index)?.let { bitmap ->
+                                    (if (active) icons else outlineIcons).getOrNull(index)?.let { bitmap ->
                                         AdaptiveGlassIcon(
                                             bitmap, backdrop,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
-                                                .graphicsLayer { alpha = if (active) 1f else 0.82f }
+                                                .graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                            inkState = iconInks[index]
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
@@ -446,6 +450,7 @@ internal object NativeLiquidTabs {
             if (tabs.all { it.width > 0 && it.height > 0 }) {
                 val mounted = barRef.get()?.let { NativeTabArtwork.mountedDrawables(it) }.orEmpty()
                 var changed: MutableList<Bitmap?>? = null
+                var changedOutlines: MutableList<Bitmap?>? = null
                 tabs.forEachIndexed { i, tab ->
                     val imageView = icon(tab)
                     val view = imageView ?: tab
@@ -468,10 +473,13 @@ internal object NativeLiquidTabs {
                         val image = trimIcon(bitmap)
                         val next = changed ?: icons.toMutableList().also { changed = it }
                         next[i] = image
+                        val outlines = changedOutlines ?: outlineIcons.toMutableList().also { changedOutlines = it }
+                        outlines[i] = NativeTabArtwork.outline(image)
                         artwork[i] = Artwork(drawable, state, width, height)
                     }
                 }
                 changed?.let { icons = it; wake() }
+                changedOutlines?.let { outlineIcons = it }
                 if (!reportedIcons && icons.all { it != null }) {
                     android.util.Log.i("buwin: NativeGlass", "Tab artwork ready: ${icons.size} glyphs, ${mounted.size} mounted drawables")
                     reportedIcons = true
@@ -838,6 +846,7 @@ internal object NativeLiquidTabs {
             scope.cancel()
             backdropNode.discardDisplayList()
             icons = emptyList()
+            outlineIcons = emptyList()
         }
 
         private val badgePattern = Regex("[0-9]{1,4}\\+?")

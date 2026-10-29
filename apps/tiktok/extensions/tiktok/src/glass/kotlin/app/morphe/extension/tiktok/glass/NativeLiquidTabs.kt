@@ -2,6 +2,7 @@
 package app.morphe.extension.tiktok.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveIconInk
 import app.buwin.glass.AdaptiveGlassIcon
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -398,6 +399,7 @@ internal object NativeLiquidTabs {
                     }
                 }) {
                 Box(Modifier.fillMaxSize().layerBackdrop(sourceBackdrop))
+                val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
                 val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                     val tabInk = if (active) Color(accentColor ?: if (darkPage) android.graphics.Color.WHITE else android.graphics.Color.BLACK) else ink
                     tabs.forEachIndexed { index, tab ->
@@ -425,7 +427,8 @@ internal object NativeLiquidTabs {
                                     } else {
                                         AdaptiveGlassIcon(bitmap, backdrop,
                                             Modifier.fillMaxSize().graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            accent = if (active) accentColor?.let { Color(it) } else null)
+                                            accent = if (active) accentColor?.let { Color(it) } else null,
+                                            inkState = iconInks[index])
                                     }
                                 }
                             }

@@ -204,4 +204,34 @@ public final class NativeTabArtwork {
         }
         return false;
     }
+
+    /** Preserve the native silhouette, but remove only a filled glyph's interior.
+     * Thin line art (notably Menu) stays intact. Computed once per artwork change,
+     * never during backdrop/video capture or on every animation frame.
+     */
+    public static Bitmap outline(Bitmap filled) {
+        int width=filled.getWidth(),height=filled.getHeight();
+        int[] source=new int[width*height],output=new int[width*height];
+        filled.getPixels(source,0,width,0,0,width,height);
+        int radius=Math.max(1,Math.min(8,Math.round(Math.min(width,height)*0.065f)));
+        boolean removed=false;
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+            int index=y*width+x,alpha=source[index]>>>24;
+            int interior=alpha;
+            for(int dy=-radius;dy<=radius && interior>0;dy++) {
+                int yy=y+dy;
+                for(int dx=-radius;dx<=radius;dx++) {
+                    if(dx*dx+dy*dy>radius*radius)continue;
+                    int xx=x+dx;
+                    int neighbor=(xx<0||xx>=width||yy<0||yy>=height)?0:source[yy*width+xx]>>>24;
+                    interior=Math.min(interior,neighbor);
+                    if(interior==0)break;
+                }
+            }
+            removed|=interior>0;
+            output[index]=((alpha-interior)<<24)|(source[index]&0xFFFFFF);
+        }
+        if(!removed)return filled;
+        return Bitmap.createBitmap(output,width,height,Bitmap.Config.ARGB_8888);
+    }
 }

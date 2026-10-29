@@ -18,6 +18,29 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void inactiveMaskIsOutlineWhileActiveMaskAndThinMenuLinesStayIntact() {
+        var filled=android.graphics.Bitmap.createBitmap(60,60,android.graphics.Bitmap.Config.ARGB_8888);
+        filled.eraseColor(Color.WHITE);
+        var outline=app.hushmessenger.extension.navigation.NativeTabArtwork.outline(filled);
+        assertEquals(0,Color.alpha(outline.getPixel(30,30)));
+        assertEquals(255,Color.alpha(outline.getPixel(1,30)));
+        assertEquals("active glyph must remain filled",Color.WHITE,filled.getPixel(30,30));
+        var menu=android.graphics.Bitmap.createBitmap(60,60,android.graphics.Bitmap.Config.ARGB_8888);
+        var canvas=new android.graphics.Canvas(menu);var paint=new android.graphics.Paint();paint.setColor(Color.WHITE);
+        for(int y:new int[]{10,28,46})canvas.drawRect(0,y,60,y+3,paint);
+        assertSame("don't hollow already thin strokes",menu,app.hushmessenger.extension.navigation.NativeTabArtwork.outline(menu));
+    }
+
+    @Test public void bothArtworkPassesShareOneBoundedColorSamplerAndIgnoreUnavailablePixels() {
+        var ink=new app.buwin.glass.AdaptiveIconInk();
+        assertTrue(ink.beginSample(1000));assertFalse(ink.beginSample(1001));
+        ink.finishSample(Color.WHITE);assertEquals(Integer.valueOf(Color.WHITE),ink.getTargetArgb());
+        assertFalse(ink.beginSample(1099));assertTrue(ink.beginSample(1100));
+        ink.finishSample(Color.TRANSPARENT);assertEquals(Integer.valueOf(Color.WHITE),ink.getTargetArgb());
+        assertTrue(ink.beginSample(1200));ink.finishSample(Color.BLACK);
+        assertEquals(Integer.valueOf(Color.BLACK),ink.getTargetArgb());
+    }
     private static final class MountedGlyph extends android.graphics.drawable.Drawable {
         final android.graphics.drawable.Drawable glyph;
         MountedGlyph(android.graphics.drawable.Drawable glyph) {this.glyph=glyph;}
@@ -208,6 +231,12 @@ public class MessengerGlassLayoutTest {
                     assertNotNull("host must read glyphs mounted on the parent",icon);
                     var mask=(android.graphics.Bitmap)icon;
                     assertEquals(Color.GREEN,mask.getPixel(mask.getWidth()/2,mask.getHeight()/2));
+                }
+                var getOutlines=host.getClass().getDeclaredMethod("getOutlineIcons");getOutlines.setAccessible(true);
+                for(Object icon:(java.util.List<?>)getOutlines.invoke(host)) {
+                    var mask=(android.graphics.Bitmap)icon;
+                    assertEquals("normal content uses outline; the lens uses filled icons",0,
+                        Color.alpha(mask.getPixel(mask.getWidth()/2,mask.getHeight()/2)));
                 }
                 Settings.preferences.edit().putBoolean("liquid_glass",false).commit();
                 root.getViewTreeObserver().dispatchOnPreDraw();layout(root);
