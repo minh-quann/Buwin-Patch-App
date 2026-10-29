@@ -53,8 +53,8 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import app.morphe.extension.facebook.glass.mebieco.utils.DampedDragAnimation
-import app.morphe.extension.facebook.glass.mebieco.utils.InteractiveHighlight
+import app.buwin.glass.DampedDragAnimation
+import app.buwin.glass.InteractiveHighlight
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens

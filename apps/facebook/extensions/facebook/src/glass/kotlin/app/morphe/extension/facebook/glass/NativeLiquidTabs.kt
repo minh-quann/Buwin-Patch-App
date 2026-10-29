@@ -449,6 +449,20 @@ internal object NativeLiquidTabs {
                     bar.layoutParams = params
                 }
             }
+            // requestLayout from LayoutParams is asynchronous. Facebook can have
+            // already measured/laid out 56dp for this frame; letting Compose see
+            // it leaves just 32dp after floating margins, then expands next frame.
+            // Repair measured AND laid-out bounds now, keeping the bottom anchor.
+            val nativeWidth = bar.width.coerceAtLeast(1)
+            if (bar.measuredHeight != reservedHeight || bar.height != reservedHeight) {
+                val bottom = bar.bottom
+                val left = bar.left
+                bar.measure(
+                    View.MeasureSpec.makeMeasureSpec(nativeWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(reservedHeight, View.MeasureSpec.EXACTLY)
+                )
+                bar.layout(left, bottom - reservedHeight, left + nativeWidth, bottom)
+            }
             suppressBarAndParents(bar)
             viewportState.update(bar)
             val width = bar.width.coerceAtLeast(1)

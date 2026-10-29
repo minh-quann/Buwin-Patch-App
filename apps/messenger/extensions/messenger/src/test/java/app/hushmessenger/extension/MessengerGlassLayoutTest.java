@@ -22,8 +22,8 @@ public class MessengerGlassLayoutTest {
         final androidx.compose.runtime.BroadcastFrameClock clock=new androidx.compose.runtime.BroadcastFrameClock();
         final kotlinx.coroutines.CoroutineScope scope=kotlinx.coroutines.CoroutineScopeKt.CoroutineScope(
             clock.plus(kotlinx.coroutines.Dispatchers.getMain().getImmediate()));
-        final app.hushmessenger.extension.glass.mebieco.utils.DampedDragAnimation motion=
-            new app.hushmessenger.extension.glass.mebieco.utils.DampedDragAnimation(scope,0f,
+        final app.buwin.glass.DampedDragAnimation motion=
+            new app.buwin.glass.DampedDragAnimation(scope,0f,
                 new kotlin.ranges.ClosedRange<Float>() {
                     public Float getStart(){return 0f;} public Float getEndInclusive(){return 3f;}
                     public boolean contains(Float v){return v>=0f&&v<=3f;} public boolean isEmpty(){return false;}
@@ -43,7 +43,7 @@ public class MessengerGlassLayoutTest {
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void touchGlowStaysOnDuringHoldAndFadesIndependentlyOfPillPhysics() throws Exception {
         try(var f=new MotionFixture()) {
-            var glow=new app.hushmessenger.extension.glass.mebieco.utils.InteractiveHighlight(f.scope,(size,point)->point);
+            var glow=new app.buwin.glass.InteractiveHighlight(f.scope,(size,point)->point);
             var start=java.util.Arrays.stream(glow.getClass().getMethods()).filter(m->m.getName().startsWith("onDragStart-")).findFirst().orElseThrow();
             var move=java.util.Arrays.stream(glow.getClass().getMethods()).filter(m->m.getName().startsWith("onDrag-")).findFirst().orElseThrow();
             start.invoke(glow,androidx.compose.ui.geometry.OffsetKt.Offset(200f,30f));

@@ -1,6 +1,7 @@
 /* Native component bridge. Original Kyant/MEBIECO effects and gesture bodies. */
 package app.morphe.extension.tiktok.glass
 
+import app.buwin.glass.NativeTabSelection
 import android.content.Context
 import app.buwin.glass.AdaptiveIconInk
 import app.buwin.glass.AdaptiveGlassIcon
@@ -147,6 +148,7 @@ internal object NativeLiquidTabs {
         private val scope = CoroutineScope(AndroidUiDispatcher.Main + SupervisorJob())
         private val recomposer = Recomposer(scope.coroutineContext)
         private var selected by mutableIntStateOf(0)
+        private val nativeSelection = NativeTabSelection(0)
         var foregroundAlpha by mutableFloatStateOf(fadeLevels[bar] ?: 1f)
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
         private var icons by mutableStateOf<List<Bitmap>>(emptyList())
@@ -404,7 +406,10 @@ internal object NativeLiquidTabs {
                     val tabInk = if (active) Color(accentColor ?: if (darkPage) android.graphics.Color.WHITE else android.graphics.Color.BLACK) else ink
                     tabs.forEachIndexed { index, tab ->
                         LiquidBottomTab(
-                            onClick = { if (!mirroredEvent && !tab.isSelected) tab.performClick(); selected = index },
+                            onClick = {
+                                if (!mirroredEvent && !tab.isSelected) tab.performClick()
+                                selected = nativeSelection.request(index, tabs.indexOfFirst { it.isSelected }, SystemClock.uptimeMillis())
+                            },
                             modifier = Modifier.graphicsLayer {
                                 val shift = shifts.getOrNull(index) ?: Offset.Zero
                                 translationX = shift.x; translationY = shift.y
@@ -445,7 +450,7 @@ internal object NativeLiquidTabs {
                         val nativeIndex = tabs.indexOfFirst { it.isSelected }
                         if ((!mirroredEvent || dragGesture) && index in tabs.indices
                             && nativeIndex != index && selected != index) tabs[index].performClick()
-                        selected = index
+                        selected = nativeSelection.request(index, nativeIndex, SystemClock.uptimeMillis())
                     },
                     backdrop = backdrop,
                     tabsCount = tabs.size,
@@ -504,7 +509,8 @@ internal object NativeLiquidTabs {
                 shifts = tabs.map { Offset(it.translationX, it.translationY) }
             }
             val index = tabs.indexOfFirst { it.isSelected }
-            if (index >= 0 && selected != index) { selected = index; themeDirty = true; wake() }
+            val acknowledged = nativeSelection.observe(index, SystemClock.uptimeMillis())
+            if (selected != acknowledged) { selected = acknowledged; themeDirty = true; wake() }
             if (tabs.all { it.width > 0 && it.height > 0 }) {
                 // TikTok swaps selected/unselected glyphs after navigation. A one-time
                 // bitmap cache permanently leaves Home filled and the other tabs outlined.

@@ -172,6 +172,28 @@ public class NativeGlassHostTest {
             scanner.stop();
         }
     }
+    @Test public void nativeRemeasureCannotShrinkTheAlreadyLaidOutGlassForOneFrame() throws Exception {
+        mount();
+        int floatingHeight=bar.getLayoutParams().height;
+        var field=Class.forName("app.morphe.extension.facebook.glass.NativeLiquidTabs").getDeclaredField("hosts");field.setAccessible(true);
+        Object host=((java.util.Map<?,?>)field.get(null)).get(bar);
+        var overlayField=host.getClass().getDeclaredField("compose");overlayField.setAccessible(true);
+        View overlay=(View)overlayField.get(host);
+        for(int nativeHeight:new int[]{56,48,56}) {
+            var params=bar.getLayoutParams();params.height=nativeHeight;bar.setLayoutParams(params);
+            bar.measure(View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(nativeHeight,View.MeasureSpec.EXACTLY));
+            bar.layout(0,1000-nativeHeight,600,1000);
+            // The next traversal has not happened. The current frame must already
+            // have 80dp available, not native 56dp minus the 24dp floating margins.
+            NativeGlassRenderer.layout(bar);
+            assertEquals("LayoutParams alone do not repair this frame",floatingHeight,bar.getHeight());
+            assertEquals(floatingHeight,bar.getMeasuredHeight());
+            assertEquals(floatingHeight,overlay.getMeasuredHeight());
+            assertEquals(floatingHeight,overlay.getHeight());
+            assertEquals("bottom anchor must stay put",1000,bar.getBottom());
+        }
+    }
     @Test public void tabSwitchCannotReplaceFloatingHeightWithNativeHeight() {
         mount();
         int floatingHeight = bar.getLayoutParams().height;

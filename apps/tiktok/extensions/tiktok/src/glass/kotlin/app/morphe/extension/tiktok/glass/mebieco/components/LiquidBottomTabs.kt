@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,7 +38,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import app.buwin.glass.GlassTabGesture
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,8 +53,8 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import app.morphe.extension.tiktok.glass.mebieco.utils.DampedDragAnimation
-import app.morphe.extension.tiktok.glass.mebieco.utils.InteractiveHighlight
+import app.buwin.glass.DampedDragAnimation
+import app.buwin.glass.InteractiveHighlight
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -164,9 +165,13 @@ fun LiquidBottomTabs(
             )
         }
 
+        var submittedTabIndex by remember { mutableIntStateOf(selectedTabIndex()) }
         val targetTabIndex = selectedTabIndex()
         LaunchedEffect(targetTabIndex) {
-            dampedDragAnimation.animateToValue(targetTabIndex.toFloat())
+            if (submittedTabIndex != targetTabIndex) {
+                submittedTabIndex = targetTabIndex
+                dampedDragAnimation.animateToValue(targetTabIndex.toFloat())
+            }
         }
 
         val interactiveHighlight = remember(animationScope) {
@@ -174,7 +179,8 @@ fun LiquidBottomTabs(
                 animationScope = animationScope,
                 position = { size, offset ->
                     Offset(
-                        if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
+                        if (offset != Offset.Zero) offset.x + panelOffset
+                        else if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset,
                         size.height / 2f
                     )
@@ -472,37 +478,54 @@ fun LiquidBottomTabs(
                             return raw.fastCoerceIn(0f, (tabsCount - 1).toFloat())
                         }
 
-                        // Start press animation and move pill to finger
-                        val initialTabValue = xToTabValue(down.position.x)
-                        dampedDragAnimation.press()
-                        dampedDragAnimation.updateValue(initialTabValue)
+                        down.consume()
+                        val gesture = GlassTabGesture(down.position.x, down.position.y, viewConfiguration.touchSlop)
+                        // Follow a touch anywhere immediately, with position-only
+                        // spring travel. Only subsequent finger movement creates velocity.
+                        dampedDragAnimation.beginPointer(xToTabValue(down.position.x), down.uptimeMillis)
+                        interactiveHighlight.onDragStart(down.position)
 
                         // Track finger movement
-                        var pointerId = down.id
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes
-                                .fastFirstOrNull { it.id == pointerId }
-                                ?: break
+                        val pointerId = down.id
+                        var committed = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.changes.count { it.pressed } > 1) break
+                                val change = event.changes
+                                    .fastFirstOrNull { it.id == pointerId }
+                                    ?: break
 
-                            if (change.changedToUpIgnoreConsumed()) {
-                                // Finger released: snap to nearest tab and switch
-                                val finalValue = xToTabValue(change.position.x)
-                                val targetIndex = finalValue
-                                    .fastRoundToInt()
-                                    .fastCoerceIn(0, tabsCount - 1)
-                                dampedDragAnimation.animateToValue(targetIndex.toFloat())
-                                onTabSelected(targetIndex)
-                                dampedDragAnimation.release()
-                                break
-                            }
+                                if (change.changedToUpIgnoreConsumed()) {
+                                    // Finger released: snap to nearest tab and switch
+                                    val finalValue = xToTabValue(change.position.x)
+                                    val targetIndex = finalValue
+                                        .fastRoundToInt()
+                                        .fastCoerceIn(0, tabsCount - 1)
+                                    submittedTabIndex = targetIndex
+                                    dampedDragAnimation.endPointer(targetIndex.toFloat())
+                                    committed = true
+                                    onTabSelected(targetIndex)
+                                    break
+                                }
 
-                            // Finger is still down: move pill to current finger position
-                            if (change.positionChange() != Offset.Zero || change.pressed) {
-                                val tabValue = xToTabValue(change.position.x)
-                                dampedDragAnimation.updateValue(tabValue)
+                                if (!change.pressed) break
+                                if (gesture.move(change.position.x, change.position.y)) {
+                                    dampedDragAnimation.movePointer(xToTabValue(change.position.x), change.uptimeMillis)
+                                    interactiveHighlight.onDrag(change.position)
+                                }
+                                change.consume()
                             }
-                            pointerId = change.id
+                        } finally {
+                            // Cancellation (window lost, host replaced, second pointer)
+                            // returns the lens to the native selection without navigation.
+                            // Every DOWN owns a held press, including a stationary
+                            // hold. Cancel returns it without clicking a native tab.
+                            if (!committed) {
+                                submittedTabIndex = selectedTabIndex()
+                                dampedDragAnimation.endPointer(submittedTabIndex.toFloat())
+                            }
+                            interactiveHighlight.onDragEnd()
                         }
                     }
                 }
