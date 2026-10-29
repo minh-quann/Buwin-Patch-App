@@ -28,6 +28,8 @@ def canonical_inputs(desktop=None, sdk=None):
             if p.is_file():source.append((p.relative_to(ROOT).as_posix(),p))
     for p in (ROOT/'scripts').glob('*'):
         if p.is_file():source.append((p.relative_to(ROOT).as_posix(),p))
+    for p in sorted((ROOT/'shared').rglob('*')):
+        if p.is_file(): source.append((p.relative_to(ROOT).as_posix(),p))
     # The custom Messenger patch is part of the catalog inputs as well as production source.
     catalog.append(('buwin-messenger-liquid-glass',ROOT/'apps/messenger/patches/src/main/kotlin/app/hushmessenger/patches/controls/LiquidGlassPatch.kt'))
     from build import artifact

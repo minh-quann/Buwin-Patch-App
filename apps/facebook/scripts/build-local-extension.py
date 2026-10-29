@@ -146,6 +146,9 @@ def compile_kotlin(android, destination):
     runtime_work.mkdir()
     libraries = glass.inputs(runtime_work, android, run)
     sources += sorted((ROOT / 'extensions/facebook/src/glass/kotlin').rglob('*.kt'))
+    core = ROOT.parents[1] / 'shared/glass-core/src/main/kotlin'
+    if not core.is_dir(): raise RuntimeError('Missing monorepo shared/glass-core sources')
+    sources += sorted(core.rglob('*.kt'))
     plugin = cached('org.jetbrains.kotlin', 'kotlin-compose-compiler-plugin-embeddable', version)
     run(['java', '-cp', os.pathsep.join(map(str, runtime)),
          'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',

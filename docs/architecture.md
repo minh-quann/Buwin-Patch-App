@@ -8,13 +8,20 @@ Repo giữ năm dự án dưới `apps/`. Các thư mục là mã nguồn thật
 
 Các extension nằm trong `extensions/<app>/<payload>.mpe` của một MPP. Vì vậy Facebook và TikTok có thể dùng các phiên bản shared runtime khác nhau mà không đè entry `shared.mpe` của nhau. Patcher chỉ nạp closure phụ thuộc của app được chọn. Một bộ classes JVM và một `classes.dex` của patch được dựng cùng nguồn; không ghép bytecode patch từ các MPP tải sẵn.
 
-TikTok còn một helper không dùng được viết cho API patcher cũ; generator bỏ helper đó và bộ sinh catalog upstream khỏi bản compile. Overload thêm smali được chuyển sang API có chỉ số chèn rõ ràng. Renderer, chế độ tràn viền/nền đen, thông số kính và hook video của TikTok/Facebook giữ nguyên nguồn đã nhập.
+TikTok còn một helper không dùng được viết cho API patcher cũ; generator bỏ helper đó và bộ sinh catalog upstream khỏi bản compile. Overload thêm smali được chuyển sang API có chỉ số chèn rõ ràng. Các chế độ tràn viền/nền đen, thông số kính và hook video của TikTok/Facebook giữ cách xử lý riêng.
+
+## Core màu icon chung
+
+`shared/glass-core` được biên dịch trực tiếp bởi cả ba local extension builder của Messenger, Facebook và TikTok. Core nhận backdrop đã có của từng app, lấy luminance từ nguồn GPU và chọn icon đen/trắng. Android 13+ dùng AGSL với ngưỡng tương phản 0.179; Android 12 dùng RenderEffect màu tương phản đảo. Không đọc bitmap màn hình về CPU, không thêm nền bọc thanh kính, không thay nguồn TextureView/SurfaceView hoặc bố cục app.
+
+Accent được truyền từ adapter app: TikTok giữ màu custom/wallpaper cho icon active; Facebook giữ accent preset/Material You đã bật. Không chọn accent thì dùng màu tự động. Nút tạo nhiều màu của TikTok giữ artwork riêng và inverse pass. Badge và chữ native không đi qua bộ lọc màu icon. Digest bundle bao gồm nguồn core chung.
 
 ## Messenger
 
 - Không tạo launcher alias/icon settings riêng. Mở Buwin từ Menu bên trong Messenger hoặc shortcut khi nhấn giữ icon Messenger.
 - Có patch `Buwin Liquid Glass`, được đưa vào lựa chọn mặc định. Công tắc runtime `Liquid Glass` bắt đầu tắt, trong Buwin settings > Controls > Navigation.
-- Dựa trên renderer Facebook nhưng là bản thích nghi độc lập trong module Messenger. Chưa có `glass-core` chung.
+- Dựa trên renderer Facebook nhưng là bản thích nghi độc lập trong module Messenger; dùng chung core màu icon, không dùng chung chính sách viewport.
+- Lấy mask glyph trước khi tint, kể cả drawable đang alpha 0 hoặc ImageView tự vẽ mà không trả drawable. Không cache ảnh trống, không đổi thứ tự slot khi một icon chưa sẵn sàng, giữ icon cũ trong lúc đợi artwork mới. Khôi phục toàn bộ alpha/background/foreground sau khi lấy ảnh.
 - Chỉ nhận diện hàng Litho ở đáy có 2–7 ImageView tab có thao tác và trạng thái chọn, nằm cuối LinearLayout dọc. Hình dạng này được quan sát trên Messenger 585 đang cài; bản APK 584.1 có kiểm tra patch riêng. Các bố cục không nhận diện được được giữ nguyên.
 - Toàn hàng Litho gốc có alpha 0. Kính được gắn vào overlay của container cha, tránh kéo nền mounted drawable của Litho vào vùng xung quanh viên thuốc. Danh sách tab, listener và accessibility gốc được giữ.
 - Content sibling mở rộng phía sau kính bằng base height/margin riêng. Với child có weight và height 0, phải cấp base height bằng phần dự trữ để LinearLayout đo đúng. Scroll padding không cộng dồn và được khôi phục khi tắt.

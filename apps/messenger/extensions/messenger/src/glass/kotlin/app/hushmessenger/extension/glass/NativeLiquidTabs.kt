@@ -2,6 +2,7 @@
 package app.hushmessenger.extension.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveGlassIcon
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -186,7 +187,8 @@ internal object NativeLiquidTabs {
         private var previousScrollOffset = 0
         private var compactAnimator: ValueAnimator? = null
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
-        private var icons by mutableStateOf<List<Bitmap>>(emptyList())
+        private var icons by mutableStateOf<List<Bitmap?>>(List(tabs.size) { null })
+        private val iconRetryAt = LongArray(tabs.size)
         private data class Artwork(val drawable: android.graphics.drawable.Drawable?, val state: Int, val width: Int, val height: Int)
         private val artwork = arrayOfNulls<Artwork>(tabs.size)
         private val backdropNode = RenderNode("BuwinLiquidTabsBackdrop")
@@ -300,14 +302,11 @@ internal object NativeLiquidTabs {
                     }
                 })
 
-                val ink = if (darkPage) Color(0xFFCCCCCC) else Color(0xFF65676B)
-                val activeInk = if (darkPage) Color.White else Color(0xFF1877F2)
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
 
                     val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
-                        val currentInk = if (active) activeInk else ink
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -322,12 +321,10 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     icons.getOrNull(index)?.let { bitmap ->
-                                        Image(
-                                            bitmap.asImageBitmap(),
-                                            contentDescription = null,
-                                            modifier = Modifier.size((26f * (1f - 0.16f * compactProgress)).dp),
-                                            contentScale = ContentScale.Fit,
-                                            colorFilter = ColorFilter.tint(currentInk)
+                                        AdaptiveGlassIcon(
+                                            bitmap, backdrop,
+                                            Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
+                                                .graphicsLayer { alpha = if (active) 1f else 0.82f }
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
@@ -444,7 +441,7 @@ internal object NativeLiquidTabs {
             val nextBadges = tabs.map { badge(it) }
             if (badges != nextBadges) badges = nextBadges
             if (tabs.all { it.width > 0 && it.height > 0 }) {
-                var changed: MutableList<Bitmap>? = null
+                var changed: MutableList<Bitmap?>? = null
                 tabs.forEachIndexed { i, tab ->
                     val imageView = icon(tab)
                     val view = imageView ?: tab
@@ -455,12 +452,18 @@ internal object NativeLiquidTabs {
                     val previous = artwork[i]
                     if (previous == null || previous.drawable !== drawable || previous.state != state
                         || previous.width != width || previous.height != height) {
-                        val bitmap = if (drawable != null) NativeTabArtwork.snapshot(drawable,
+                        val now = SystemClock.uptimeMillis()
+                        if (previous == null && now < iconRetryAt[i]) return@forEachIndexed
+                        val bitmap = NativeTabArtwork.capture(view,
                             (26 * view.resources.displayMetrics.density).toInt())
-                        else renderIcon(view, imageView == null)
+                        if (bitmap == null) {
+                            artwork[i] = null
+                            iconRetryAt[i] = now + 100L
+                            return@forEachIndexed
+                        }
                         val image = trimIcon(bitmap)
                         val next = changed ?: icons.toMutableList().also { changed = it }
-                        if (i < next.size) next[i] = image else next.add(image)
+                        next[i] = image
                         artwork[i] = Artwork(drawable, state, width, height)
                     }
                 }
@@ -838,22 +841,6 @@ internal object NativeLiquidTabs {
             return ""
         }
 
-        private fun renderIcon(view: View, customTab: Boolean): Bitmap {
-            // Some Messenger builds use a custom-drawn tab instead of ImageView.
-            // Snapshot its native artwork while omitting text labels/badges.
-            val text = mutableListOf<Pair<View, Float>>()
-            fun hideLabels(child: View) {
-                if (child is android.widget.TextView) {
-                    text += child to child.alpha
-                    child.alpha = 0f
-                } else if (child is ViewGroup) for (i in 0 until child.childCount) hideLabels(child.getChildAt(i))
-            }
-            if (customTab) hideLabels(view)
-            return try {
-                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
-            } finally { text.forEach { (child, alpha) -> child.alpha = alpha } }
-        }
-
         private fun trimIcon(bitmap: Bitmap): Bitmap {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -878,7 +865,7 @@ internal object NativeLiquidTabs {
 
         private fun icon(view: View): android.widget.ImageView? {
             if (view.visibility != View.VISIBLE) return null
-            if (view is android.widget.ImageView && view.width > 0 && view.height > 0 && view.drawable != null) return view
+            if (view is android.widget.ImageView && view.width > 0 && view.height > 0) return view
             if (view is ViewGroup) {
                 for (i in 0 until view.childCount) {
                     icon(view.getChildAt(i))?.let { return it }

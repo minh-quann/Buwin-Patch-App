@@ -2,6 +2,7 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveGlassIcon
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -194,6 +195,7 @@ internal object NativeLiquidTabs {
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on())
+        private var iconAccent by mutableStateOf<Int?>(null)
         private var backdropDirty = true
         private var themeDirty = true
         private var videoProbeDirty = true
@@ -300,14 +302,11 @@ internal object NativeLiquidTabs {
                     }
                 })
 
-                val ink = if (darkPage) Color(0xFFCCCCCC) else Color(0xFF65676B)
-                val activeInk = if (darkPage) Color.White else Color(0xFF1877F2)
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
 
                     val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
-                        val currentInk = if (active) activeInk else ink
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -322,12 +321,11 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     icons.getOrNull(index)?.let { bitmap ->
-                                        Image(
-                                            bitmap.asImageBitmap(),
-                                            contentDescription = null,
-                                            modifier = Modifier.size((26f * (1f - 0.16f * compactProgress)).dp),
-                                            contentScale = ContentScale.Fit,
-                                            colorFilter = ColorFilter.tint(currentInk)
+                                        AdaptiveGlassIcon(
+                                            bitmap, backdrop,
+                                            Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
+                                                .graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                            accent = if (active) iconAccent?.let { Color(it) } else null
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
@@ -465,6 +463,7 @@ internal object NativeLiquidTabs {
         }
 
         fun sync() {
+            iconAccent = app.morphe.extension.facebook.theme.AccentColor.glassIconAccent(darkPage)
             if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {

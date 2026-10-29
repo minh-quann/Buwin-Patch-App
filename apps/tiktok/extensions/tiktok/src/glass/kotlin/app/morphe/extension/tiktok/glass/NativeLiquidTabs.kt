@@ -2,6 +2,7 @@
 package app.morphe.extension.tiktok.glass
 
 import android.content.Context
+import app.buwin.glass.AdaptiveGlassIcon
 import android.content.ContextWrapper
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -417,9 +418,15 @@ internal object NativeLiquidTabs {
                                             badges.getOrNull(index)?.forEach { it.draw(canvas.nativeCanvas, size.width, size.height) }
                                         }
                                     }) {
-                                    Image(bitmap.asImageBitmap(), contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                                        colorFilter = if (index == tabs.size / 2) null else ColorFilter.tint(tabInk))
+                                    if (index == tabs.size / 2) {
+                                        // Preserve TikTok's multicolor create artwork and inverse lens pass.
+                                        Image(bitmap.asImageBitmap(), contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                    } else {
+                                        AdaptiveGlassIcon(bitmap, backdrop,
+                                            Modifier.fillMaxSize().graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                            accent = if (active) accentColor?.let { Color(it) } else null)
+                                    }
                                 }
                             }
                             val text = if (index == tabs.size / 2) "" else label(tab)

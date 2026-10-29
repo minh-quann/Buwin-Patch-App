@@ -238,6 +238,18 @@ public final class AccentColor {
         return bloksFill(color, preset);
     }
 
+    /** Explicit theme selection for glass; null lets the shared core adapt to the backdrop. */
+    @Nullable
+    public static Integer glassIconAccent(boolean dark) {
+        if (!Utils.settingsReady()) return null;
+        if (SettingsStatus.materialYouTheme())
+            return MaterialYouTheme.tabBarSelected(dark ? 0xFFFFFFFF : 0xFF000000);
+        if (!SettingsStatus.accentColor()) return null;
+        Preset preset = chosen();
+        return preset == null ? null : palette(preset).sameLightness(TonePalette.ACCENT,
+            dark ? 0xFF4599FF : 0xFF1877F2);
+    }
+
     /** The accent in force, or null for Facebook's own blue: unset, paused, or the Material You theme in charge. */
     @Nullable
     static Preset chosen() {
