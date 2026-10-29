@@ -170,7 +170,7 @@ internal object NativeLiquidTabs {
         private var liveVideoEnabled = false
         private var backgroundMode = ""
         private var sourceProbeDirty = true
-        private var blackBackdropActive = false
+        private var blackBackdropActive by mutableStateOf(false)
         private var holdBackdropUntilSourceReady = false
         private var fullscreenLayout = false
         private fun floatingVideoBackground(): Boolean = capture && Settings.glassFullscreenVideo()
@@ -433,7 +433,11 @@ internal object NativeLiquidTabs {
                                     } else {
                                         AdaptiveGlassIcon(bitmap, backdrop,
                                             Modifier.fillMaxSize().graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            accent = if (active) accentColor?.let { Color(it) } else null,
+                                            // An opaque black source has known contrast. Passing its
+                                            // ink directly also disables the GPU->CPU luminance coroutine.
+                                            // Other modes/LIVE retain their existing adaptive policy.
+                                            accent = if (active && accentColor != null) Color(accentColor!!)
+                                                else if (blackBackdropActive) Color.White else null,
                                             inkState = iconInks[index])
                                     }
                                 }
