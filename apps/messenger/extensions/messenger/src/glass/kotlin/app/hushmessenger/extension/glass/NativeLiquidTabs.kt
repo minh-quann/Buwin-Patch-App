@@ -189,6 +189,9 @@ internal object NativeLiquidTabs {
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
         private var icons by mutableStateOf<List<Bitmap?>>(List(tabs.size) { null })
         private val iconRetryAt = LongArray(tabs.size)
+        private var reportedIcons = false
+        private val iconLookupStartedAt = SystemClock.uptimeMillis()
+        private var reportedMissingIcons = false
         private data class Artwork(val drawable: android.graphics.drawable.Drawable?, val state: Int, val width: Int, val height: Int)
         private val artwork = arrayOfNulls<Artwork>(tabs.size)
         private val backdropNode = RenderNode("BuwinLiquidTabsBackdrop")
@@ -441,11 +444,12 @@ internal object NativeLiquidTabs {
             val nextBadges = tabs.map { badge(it) }
             if (badges != nextBadges) badges = nextBadges
             if (tabs.all { it.width > 0 && it.height > 0 }) {
+                val mounted = barRef.get()?.let { NativeTabArtwork.mountedDrawables(it) }.orEmpty()
                 var changed: MutableList<Bitmap?>? = null
                 tabs.forEachIndexed { i, tab ->
                     val imageView = icon(tab)
                     val view = imageView ?: tab
-                    val drawable = NativeTabArtwork.drawable(view)
+                    val drawable = NativeTabArtwork.drawable(view, mounted)
                     val state = 31 * (drawable?.state?.contentHashCode() ?: view.drawableState.contentHashCode()) + if (tab.isSelected) 1 else 0
                     val width = view.width
                     val height = view.height
@@ -454,7 +458,7 @@ internal object NativeLiquidTabs {
                         || previous.width != width || previous.height != height) {
                         val now = SystemClock.uptimeMillis()
                         if (previous == null && now < iconRetryAt[i]) return@forEachIndexed
-                        val bitmap = NativeTabArtwork.capture(view,
+                        val bitmap = NativeTabArtwork.capture(view, drawable,
                             (26 * view.resources.displayMetrics.density).toInt())
                         if (bitmap == null) {
                             artwork[i] = null
@@ -468,6 +472,15 @@ internal object NativeLiquidTabs {
                     }
                 }
                 changed?.let { icons = it; wake() }
+                if (!reportedIcons && icons.all { it != null }) {
+                    android.util.Log.i("buwin: NativeGlass", "Tab artwork ready: ${icons.size} glyphs, ${mounted.size} mounted drawables")
+                    reportedIcons = true
+                }
+                if (!reportedMissingIcons && icons.any { it == null }
+                    && SystemClock.uptimeMillis() - iconLookupStartedAt > 1500L) {
+                    android.util.Log.w("buwin: NativeGlass", "Tab artwork pending: ${icons.count { it != null }}/${tabs.size} glyphs, ${mounted.size} mounted drawables")
+                    reportedMissingIcons = true
+                }
             }
         }
 

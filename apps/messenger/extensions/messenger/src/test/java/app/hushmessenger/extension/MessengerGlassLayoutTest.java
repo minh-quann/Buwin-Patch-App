@@ -18,6 +18,49 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
+    private static final class MountedGlyph extends android.graphics.drawable.Drawable {
+        final android.graphics.drawable.Drawable glyph;
+        MountedGlyph(android.graphics.drawable.Drawable glyph) {this.glyph=glyph;}
+        @Override public android.graphics.drawable.Drawable getCurrent(){return glyph;}
+        @Override public void draw(android.graphics.Canvas canvas){glyph.draw(canvas);}
+        @Override public void setAlpha(int alpha){glyph.setAlpha(alpha);}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){glyph.setColorFilter(filter);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void realMessengerMountStructureResolvesGlyphsOutsideEmptyImageViewHitTargets() {
+        try(var activity=Robolectric.buildActivity(Activity.class).setup()) {
+            LithoView row=tabs(activity.get());row.layout(0,0,400,80);row.setAlpha(0f);
+            int[] colors={Color.RED,Color.GREEN,Color.BLUE,Color.YELLOW};
+            android.graphics.drawable.Drawable[] wrappers=new android.graphics.drawable.Drawable[6];
+            for(int i=0;i<4;i++) {
+                View hit=row.getChildAt(i);hit.layout(i*100,0,(i+1)*100,56);hit.setAlpha(0f);
+                var glyph=new android.graphics.drawable.ColorDrawable(colors[i]);glyph.setAlpha(0);
+                var wrapper=new MountedGlyph(glyph);wrapper.setBounds(i*100+38,12,i*100+62,36);wrappers[i]=wrapper;
+                assertNull(((ImageView)hit).getDrawable());
+            }
+            var plate=new MountedGlyph(new android.graphics.drawable.ColorDrawable(Color.GRAY));
+            plate.setBounds(0,0,400,56);wrappers[4]=plate;
+            var text=new android.graphics.drawable.ColorDrawable(Color.WHITE);text.setBounds(10,40,90,52);wrappers[5]=text;
+            row.mountDrawables(wrappers);
+            var mounted=app.hushmessenger.extension.navigation.NativeTabArtwork.mountedDrawables(row);
+            assertEquals(6,mounted.size());
+            for(int i=0;i<4;i++) {
+                View hit=row.getChildAt(i);
+                var glyph=app.hushmessenger.extension.navigation.NativeTabArtwork.drawable(hit,mounted);
+                assertSame(((MountedGlyph)wrappers[i]).glyph,glyph);
+                var mask=app.hushmessenger.extension.navigation.NativeTabArtwork.capture(hit,glyph,24);
+                assertNotNull(mask);assertEquals(colors[i],mask.getPixel(12,12));
+                assertEquals(0,glyph.getAlpha());assertEquals(0f,hit.getAlpha(),0f);
+                assertSame(row,wrappers[i].getCallback());
+                ((ImageView)hit).setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                assertSame("transparent hit-target placeholder must not hide a mounted glyph",glyph,
+                    app.hushmessenger.extension.navigation.NativeTabArtwork.drawable(hit,mounted));
+            }
+            assertEquals(0f,row.getAlpha(),0f);
+        }
+    }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void glyphCaptureRestoresFadedDrawableAndRetriesCustomImageView() {
         try(var activity=Robolectric.buildActivity(Activity.class).setup()) {
@@ -152,6 +195,20 @@ public class MessengerGlassLayoutTest {
                 root.getViewTreeObserver().dispatchOnPreDraw();
                 icons=(java.util.List<?>)getIcons.invoke(host);
                 assertNotNull("late native glyph must replace its blank slot",icons.get(0));
+                var mountedGlyphs=new android.graphics.drawable.Drawable[4];
+                for(int i=0;i<4;i++) {
+                    ((ImageView)bar.getChildAt(i)).setImageDrawable(null);
+                    var wrapper=new MountedGlyph(new android.graphics.drawable.ColorDrawable(Color.GREEN));
+                    View hit=bar.getChildAt(i);int x=(hit.getLeft()+hit.getRight())/2;
+                    wrapper.setBounds(x-12,12,x+12,36);mountedGlyphs[i]=wrapper;
+                }
+                bar.mountDrawables(mountedGlyphs);root.getViewTreeObserver().dispatchOnPreDraw();
+                icons=(java.util.List<?>)getIcons.invoke(host);
+                for(Object icon:icons) {
+                    assertNotNull("host must read glyphs mounted on the parent",icon);
+                    var mask=(android.graphics.Bitmap)icon;
+                    assertEquals(Color.GREEN,mask.getPixel(mask.getWidth()/2,mask.getHeight()/2));
+                }
                 Settings.preferences.edit().putBoolean("liquid_glass",false).commit();
                 root.getViewTreeObserver().dispatchOnPreDraw();layout(root);
                 assertEquals(1f,bar.getAlpha(),0f);assertEquals(56,bar.getLayoutParams().height);
