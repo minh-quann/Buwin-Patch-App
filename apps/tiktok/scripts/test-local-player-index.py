@@ -89,7 +89,9 @@ def main():
         raise SystemExit('Missing cached Robolectric android-all')
     sources_root = ROOT / 'extensions/tiktok/src/test/java'
     sources = list(sources_root.rglob('NativeGlassPlayerIndexTest.java'))
+    sources += list(sources_root.rglob('NativeTabBadgesTest.java'))
     sources.append(ROOT / 'extensions/tiktok/src/main/java/app/morphe/extension/tiktok/navigation/NativeGlassPlayerIndex.java')
+    sources.append(ROOT / 'extensions/tiktok/src/main/java/app/morphe/extension/tiktok/navigation/NativeTabBadges.java')
     classes = work / 'classes'
     classes.mkdir(exist_ok=True)
     compile_cp = os.pathsep.join(map(str, [android, *libraries, *tests]))
@@ -106,7 +108,8 @@ def main():
          '--add-opens=java.base/java.io=ALL-UNNAMED', '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
          '-Drobolectric.offline=true', '-Drobolectric.dependency.dir=' + str(sdk_jars),
          '-cp', cp, 'org.junit.runner.JUnitCore',
-         'app.morphe.extension.tiktok.navigation.NativeGlassPlayerIndexTest'])
+         'app.morphe.extension.tiktok.navigation.NativeGlassPlayerIndexTest',
+         'app.morphe.extension.tiktok.navigation.NativeTabBadgesTest'])
 
 
 if __name__ == '__main__':

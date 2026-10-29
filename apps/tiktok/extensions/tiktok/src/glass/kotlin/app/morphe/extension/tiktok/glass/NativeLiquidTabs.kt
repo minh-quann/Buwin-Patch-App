@@ -71,7 +71,7 @@ internal object NativeLiquidTabs {
     private val fadeLevels = WeakHashMap<View, Float>()
     fun prepare(bar: View, chin: Int, capture: Boolean) {
         if (bar !is ViewGroup) return
-        hosts[bar]?.let { it.update(capture, chin); it.sync(); return }
+        hosts[bar]?.let { it.update(capture, chin); it.hideNativeTabs(); return }
         if (queued.containsKey(bar)) return
         val token = Any(); queued[bar] = token
         bar.post {
@@ -106,7 +106,7 @@ internal object NativeLiquidTabs {
         fadeLevels[bar] = alpha
         val host = hosts[bar] ?: return false
         host.foregroundAlpha = alpha
-        host.sync()
+        host.hideNativeTabs()
         return true
     }
     fun release(bar: View) { queued.remove(bar); fadeLevels.remove(bar); hosts.remove(bar)?.close(); NativeVideoAmbient.release(bar); NativeGlassScene.release(bar) }
@@ -500,6 +500,11 @@ internal object NativeLiquidTabs {
                 wake()
             }
         }
+        fun hideNativeTabs() {
+            // Native fade/draw hooks may restore alpha after pre-draw. Only this
+            // suppression is needed there; do not repeat badge/icon synchronization.
+            tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
+        }
         fun sync() {
             val nextAccent = barRef.get()?.let { app.morphe.extension.tiktok.theme.RuntimeAccent.selected(it.context) }
             val accentChanged = accentColor != nextAccent
@@ -507,9 +512,12 @@ internal object NativeLiquidTabs {
             // Both TikTok's own tab animations and our foreground-fade traversal can write
             // alpha back to one after mounting. Suppress the native copy again immediately
             // before dispatchDraw; keep its bounds, visibility and click listeners intact.
-            tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
+            hideNativeTabs()
             nativeBadges.forEach { it.refresh() }
-            badges = tabs.mapIndexed { i, tab -> nativeBadges[i].frames(icon(tab)) }
+            // Resolve each small native subtree once for this pre-draw; the same
+            // icon is used by badge geometry and artwork state synchronization.
+            val frameIcons = tabs.map { icon(it) }
+            badges = tabs.mapIndexed { i, _ -> nativeBadges[i].frames(frameIcons[i]) }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {
                 shifts = tabs.map { Offset(it.translationX, it.translationY) }
             }
@@ -522,7 +530,7 @@ internal object NativeLiquidTabs {
                 // Check five small native subtrees without allocating on unchanged frames.
                 var changed: MutableList<Bitmap>? = null
                 tabs.forEachIndexed { index, tab ->
-                    val view = icon(tab)
+                    val view = frameIcons[index]
                     val drawable = view?.drawable
                     val state = drawable?.state?.contentHashCode() ?: 0
                     val width = view?.width ?: 0

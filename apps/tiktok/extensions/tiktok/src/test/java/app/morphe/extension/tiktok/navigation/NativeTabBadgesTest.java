@@ -40,7 +40,8 @@ public class NativeTabBadgesTest {
             tab.count = count; tab.dot = dot; tab.setAlpha(0f);
         }
     }
-    @Test public void nativeCountDrawsEvenWhenGlassHidesTab() {
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void nativeCountDrawsEvenWhenGlassHidesTab() {
         Fixture f = new Fixture(); NativeTabBadges adapter = new NativeTabBadges(f.tab);
         assertTrue(adapter.isBadge(f.count)); assertFalse(adapter.isBadge(f.icon));
         java.util.List<NativeTabBadges.Frame> frames = adapter.frames(f.icon);
