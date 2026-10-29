@@ -71,7 +71,10 @@ public class NativeGlassViewportTest {
             assertEquals(944,f.page.getHeight());assertEquals(944,f.next.getTop());
             int[] pagerAt=new int[2];f.pager.getLocationOnScreen(pagerAt);
             assertTrue(pagerAt[1]>0);
-            assertEquals(new android.graphics.Rect(0,-pagerAt[1],600,944),f.list.getClipBounds());
+            int[] barAt=new int[2];f.bar.getLocationOnScreen(barAt);
+            int seam=barAt[1]-Math.round(4*f.bar.getResources().getDisplayMetrics().density);
+            int[] listAt=new int[2];f.list.getLocationOnScreen(listAt);
+            assertEquals(new android.graphics.Rect(0,-pagerAt[1],600,seam-listAt[1]),f.list.getClipBounds());
             var bitmap=android.graphics.Bitmap.createBitmap(600,1024,android.graphics.Bitmap.Config.ARGB_8888);
             f.root.draw(new android.graphics.Canvas(bitmap));
             assertEquals("footer must not paint the next reel blue",android.graphics.Color.BLACK,bitmap.getPixel(10,990));
@@ -86,7 +89,9 @@ public class NativeGlassViewportTest {
             for(int i=0;i<10;i++)f.state.update(f.bar);
             int[] at=new int[2];f.seek.getLocationOnScreen(at);
             int[] barAt=new int[2];f.bar.getLocationOnScreen(barAt);
-            assertTrue("pause seek must clear the glass",at[1]+f.seek.getHeight()<=barAt[1]-8);
+            assertEquals("track stays 12dp above the capsule, not above its host",
+                barAt[1]-4*f.bar.getResources().getDisplayMetrics().density,
+                trackCenter(f.seek),1.1f);
             assertEquals(scale,f.player.getScaleY(),0.001f);assertEquals(videoY,f.player.getTranslationY(),1f);
             assertEquals(944,f.page.getHeight());
             f.pause.setVisibility(View.GONE);f.state.update(f.bar);
@@ -113,6 +118,42 @@ public class NativeGlassViewportTest {
             assertEquals("page stride stays native",944,f.page.getHeight());
             f.state.restore();assertEquals(1f,f.player.getScaleY(),0f);
             assertEquals(0f,f.player.getTranslationY(),0f);
+        }
+    }
+
+    private static float trackCenter(android.widget.SeekBar track) {
+        int[] pos=new int[2];track.getLocationOnScreen(pos);
+        var drawable=track.getProgressDrawable();
+        return pos[1]+(drawable!=null && drawable.getBounds().height()>0
+            ? track.getPaddingTop()+drawable.getBounds().exactCenterY()
+            : track.getPaddingTop()+(track.getHeight()-track.getPaddingTop()-track.getPaddingBottom())*.5f);
+    }
+    @Test public void nativeStatusScrimAndShortNineBySixteenDecoderReachBothEdges() {
+        try(var f=new ReelsFixture()) {
+            int[] rootAt=new int[2];f.root.getLocationOnScreen(rootAt);f.root.setTranslationY(-rootAt[1]);
+            f.reportedInsets=new android.view.WindowInsets.Builder()
+                .setInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars(),android.graphics.Insets.of(0,24,0,0)).build();
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
+            View statusScrim=new View(f.activity.get());statusScrim.setAlpha(.8f);
+            f.root.addView(statusScrim,new FrameLayout.LayoutParams(-1,24));
+            View header=new View(f.activity.get());var headerParams=new FrameLayout.LayoutParams(-1,50);headerParams.topMargin=24;
+            f.root.addView(header,headerParams);f.pause.setVisibility(View.VISIBLE);f.pause.setTranslationY(-100f);f.layout();
+            float originalTrack=trackCenter(f.seek);
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            int[] playerAt=new int[2],barAt=new int[2];f.player.getLocationOnScreen(playerAt);f.bar.getLocationOnScreen(barAt);
+            float seam=barAt[1]-4*f.bar.getResources().getDisplayMetrics().density;
+            assertEquals(0,playerAt[1]);
+            assertEquals("video ends at the track seam, not at the old 9:16 height",seam,playerAt[1]+f.player.getHeight()*f.player.getScaleY(),1.1f);
+            assertEquals(seam,trackCenter(f.seek),1.1f);
+            assertTrue("this fixture requires the track to move down",trackCenter(f.seek)>originalTrack);
+            assertEquals(0f,statusScrim.getAlpha(),0f);assertEquals(1f,header.getAlpha(),0f);
+            assertEquals(944,f.page.getHeight());assertEquals(944,f.next.getTop());
+            float scale=f.player.getScaleY(),translation=f.player.getTranslationY();
+            f.page.setTranslationY(-100);f.state.update(f.bar);
+            assertEquals("scrolling the cell must not change its video crop",scale,f.player.getScaleY(),.001f);
+            assertEquals(translation,f.player.getTranslationY(),1.1f);
+            f.state.restore();assertEquals(.8f,statusScrim.getAlpha(),0f);
+            assertEquals(1f,f.player.getScaleY(),0f);assertEquals(0f,f.player.getTranslationY(),0f);
         }
     }
 
