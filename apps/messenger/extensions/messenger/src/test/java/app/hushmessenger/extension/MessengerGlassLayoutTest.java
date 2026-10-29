@@ -40,6 +40,25 @@ public class MessengerGlassLayoutTest {
         public void close(){kotlinx.coroutines.CoroutineScopeKt.cancel(scope,(java.util.concurrent.CancellationException)null);}
     }
 
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void touchGlowStaysOnDuringHoldAndFadesIndependentlyOfPillPhysics() throws Exception {
+        try(var f=new MotionFixture()) {
+            var glow=new app.hushmessenger.extension.glass.mebieco.utils.InteractiveHighlight(f.scope,(size,point)->point);
+            var start=java.util.Arrays.stream(glow.getClass().getMethods()).filter(m->m.getName().startsWith("onDragStart-")).findFirst().orElseThrow();
+            var move=java.util.Arrays.stream(glow.getClass().getMethods()).filter(m->m.getName().startsWith("onDrag-")).findFirst().orElseThrow();
+            start.invoke(glow,androidx.compose.ui.geometry.OffsetKt.Offset(200f,30f));
+            f.frames(60);assertEquals(1f,glow.getPressProgress(),0.002f);
+            move.invoke(glow,androidx.compose.ui.geometry.OffsetKt.Offset(300f,30f));
+            f.frames(15);assertEquals("movement must not switch held glow off",1f,glow.getPressProgress(),0.002f);
+            assertEquals("glow must not move the physical pill",0f,f.motion.getValue(),0f);
+            assertEquals(0f,f.motion.getVelocity(),0f);
+            glow.onDragEnd();f.frames(3);
+            start.invoke(glow,androidx.compose.ui.geometry.OffsetKt.Offset(100f,30f));
+            f.frames(60);assertEquals("repress during fade retains glow",1f,glow.getPressProgress(),0.002f);
+            glow.onDragCancel();f.frames(60);assertEquals(0f,glow.getPressProgress(),0.002f);
+        }
+    }
+
     @Test public void farStationaryHoldTravelsImmediatelyWithoutAnyDragVelocityAndStaysPressed() {
         try(var f=new MotionFixture()) {
             f.motion.beginPointer(3f,1000);

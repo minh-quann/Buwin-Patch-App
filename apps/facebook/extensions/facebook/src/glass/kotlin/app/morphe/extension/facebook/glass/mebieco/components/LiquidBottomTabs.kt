@@ -184,7 +184,8 @@ fun LiquidBottomTabs(
                 animationScope = animationScope,
                 position = { size, offset ->
                     Offset(
-                        if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
+                        if (offset != Offset.Zero) offset.x + panelOffset
+                        else if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 0.5f) * tabWidth + panelOffset,
                         size.height / 2f
                     )
@@ -482,6 +483,7 @@ fun LiquidBottomTabs(
                         // Follow a touch anywhere immediately, with position-only
                         // spring travel. Only subsequent finger movement creates velocity.
                         dampedDragAnimation.beginPointer(xToTabValue(down.position.x), down.uptimeMillis)
+                        interactiveHighlight.onDragStart(down.position)
 
                         // Track finger movement
                         val pointerId = down.id
@@ -510,6 +512,7 @@ fun LiquidBottomTabs(
                                 if (!change.pressed) break
                                 if (gesture.move(change.position.x, change.position.y)) {
                                     dampedDragAnimation.movePointer(xToTabValue(change.position.x), change.uptimeMillis)
+                                    interactiveHighlight.onDrag(change.position)
                                 }
                                 change.consume()
                             }
@@ -522,6 +525,7 @@ fun LiquidBottomTabs(
                                 submittedTabIndex = selectedTabIndex()
                                 dampedDragAnimation.endPointer(submittedTabIndex.toFloat())
                             }
+                            interactiveHighlight.onDragEnd()
                         }
                     }
                 }
