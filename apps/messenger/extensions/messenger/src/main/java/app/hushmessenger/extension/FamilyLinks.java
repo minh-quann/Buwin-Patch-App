@@ -39,17 +39,8 @@ public final class FamilyLinks {
     public static boolean openFacebookUri(Context context, Uri uri) {
         if (context == null || !facebookWebLink(uri)) return false;
         PackageManager packages = context.getPackageManager();
-        String[] handlers = {"com.facebook.katana.IntentUriHandler",
-                "com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity"};
-        for (String handler : handlers) {
-            ComponentName component = new ComponentName("com.facebook.katana", handler);
-            try {
-                ActivityInfo info = packages.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS);
-                if (usable(packages, info) && start(context, component, uri)) return true;
-            } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
-                // This Facebook build may expose another alias. Keep looking.
-            }
-        }
+        ComponentName foreground = foregroundFacebook(packages);
+        if (foreground != null && start(context, foreground, uri)) return true;
         try {
             Intent view = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
             ResolveInfo resolved = packages.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
@@ -60,6 +51,35 @@ public final class FamilyLinks {
         }
     }
 
+    /** Last-mile native CrossApp intent mutator: fix the destination, do not launch twice. */
+    public static void prepareFacebookIntent(Context context, Intent intent) {
+        if (context == null || intent == null || !facebookWebLink(intent.getData())
+                || (intent.getAction() != null && !Intent.ACTION_VIEW.equals(intent.getAction()))) return;
+        ComponentName old = intent.getComponent();
+        String target = old == null ? intent.getPackage() : old.getPackageName();
+        if (!"com.facebook.katana".equals(target)) return;
+        try {
+            ComponentName foreground = foregroundFacebook(context.getPackageManager());
+            if (foreground != null) {
+                intent.setComponent(foreground).setPackage(foreground.getPackageName());
+                if (intent.getAction() == null) intent.setAction(Intent.ACTION_VIEW);
+            }
+        } catch (RuntimeException refused) { /* Leave the native destination unchanged. */ }
+    }
+
+    private static ComponentName foregroundFacebook(PackageManager packages) {
+        String[] handlers = {"com.facebook.deeplinking.aliasactivity.FacebookLoggedInUsersDeeplinkAliasActivity",
+                "com.facebook.katana.IntentUriHandler"};
+        for (String handler : handlers) {
+            ComponentName component = new ComponentName("com.facebook.katana", handler);
+            try {
+                ActivityInfo info = packages.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS);
+                if (usable(packages, info)) return component;
+            } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) { }
+        }
+        return null;
+    }
+
     private static boolean facebookActivity(ActivityInfo info) {
         return info != null && info.name != null && (info.name.startsWith("com.facebook.katana.")
                 || info.name.startsWith("com.facebook.deeplinking.") || info.name.startsWith("com.facebook.lite."));
@@ -67,6 +87,10 @@ public final class FamilyLinks {
 
     private static boolean usable(PackageManager packages, ActivityInfo info) {
         if (info == null || !info.exported || info.packageName == null || info.name == null) return false;
+        // CatchAll currently targets a silent router that moves its task to the
+        // background. A successful start of that router is not a visible app launch.
+        if ("com.facebook.silentapp.SilentAppActivity".equals(info.targetActivity)
+                || "com.facebook.silentapp.SilentAppActivity".equals(info.name)) return false;
         int setting = packages.getComponentEnabledSetting(new ComponentName(info.packageName, info.name));
         if (setting != PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 && (setting != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || !info.enabled)) return false;

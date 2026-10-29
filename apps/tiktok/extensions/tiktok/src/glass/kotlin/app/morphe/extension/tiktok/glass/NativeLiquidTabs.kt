@@ -210,6 +210,7 @@ internal object NativeLiquidTabs {
         private val barAt = IntArray(2)
         private var video: WeakReference<View> = WeakReference(null)
         private val feedPlayers = ArrayList<View>()
+        private val playerIndex = app.morphe.extension.tiktok.navigation.NativeGlassPlayerIndex()
         private var nextPlayersAt = 0L
         private var pending = false
         private var closed = false
@@ -235,7 +236,7 @@ internal object NativeLiquidTabs {
             // Black mode has no idle sampler to discover an incoming LIVE cell.
             sourceProbeDirty = true; nextSampleAt = 0L; wake()
         }
-        private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { sourceProbeDirty = true; themeDirty = true; sceneProbeDirty = true; nextSampleAt = 0L; wake() }
+        private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { playerIndex.invalidate(); sourceProbeDirty = true; themeDirty = true; sceneProbeDirty = true; nextSampleAt = 0L; wake() }
         private val captureFrame = object : Runnable {
             override fun run() {
                 scheduled = false; frameScheduled = false
@@ -650,34 +651,14 @@ internal object NativeLiquidTabs {
             return out
         }
         private fun findVideo(root: View, sampleRegion: Rect): View? {
-            feedPlayers.clear()
-            val queue = java.util.ArrayDeque<View>(); queue.add(root)
-            var best: View? = null; var area = 0L
-            var underGlass: View? = null; var glassArea = 0L; var visited = 0
-            val visible = Rect()
-            while (queue.isNotEmpty() && visited++ < 1600) {
-                val v = queue.removeFirst()
-                if (v === compose || !v.isShown || v.alpha <= 0.01f) continue
-                if (v is TextureView || v is SurfaceView) {
-                    feedPlayers.add(v)
-                    if (v.getGlobalVisibleRect(visible)) {
-                        val visibleArea = visible.width().toLong() * visible.height()
-                        if (visibleArea > area) { best = v; area = visibleArea }
-                        // During a vertical pager transition, the largest visible page
-                        // can be above the glass while the next page is already behind it.
-                        // Prefer the producer whose clipped on-screen pixels overlap the
-                        // actual lens sampling band.
-                        val overlap = Rect(visible)
-                        if (overlap.intersect(sampleRegion)) {
-                            val overlapArea = overlap.width().toLong() * overlap.height()
-                            if (overlapArea > glassArea) { underGlass = v; glassArea = overlapArea }
-                        }
-                    }
-                } else if (v is ViewGroup) for (i in 0 until v.childCount) queue.add(v.getChildAt(i))
-            }
-            // Some native navigation masks contain only tabs/seek chrome; the player
-            // is a sibling of that mask. Do not silently keep a cover-only backdrop.
-            return underGlass ?: best ?: if (root !== root.rootView) findVideo(root.rootView, sampleRegion) else null
+            // Black mode needs producer identity/LIVE detection, not a full hierarchy
+            // walk on every scroll pulse. Layout invalidates discovery; coordinates
+            // are still checked on every pulse, including between preloaded pages.
+            val reuse = backgroundMode == "black" && !floatingVideoBackground()
+            val searchRoot = if (reuse) root.rootView else root
+            val selected = playerIndex.find(searchRoot, compose, sampleRegion, reuse)
+            feedPlayers.clear(); feedPlayers.addAll(playerIndex.players())
+            return selected ?: if (searchRoot !== root.rootView) findVideo(root.rootView, sampleRegion) else null
         }
         private fun snapshot(bar: ViewGroup) {
             var source = video.get()
@@ -917,6 +898,7 @@ internal object NativeLiquidTabs {
             canvas.restoreToCount(save)
         }
         fun close() {
+            playerIndex.clear()
             feedPlayers.clear()
             closed = true; handler.removeCallbacks(captureFrame); compose.removeCallbacks(captureFrame)
             compose.removeCallbacks(warmup)

@@ -1,0 +1,7 @@
+# TikTok black-background scrolling
+
+The user reports ordinary video swipes are smooth with Liquid Glass off and stutter with it enabled in black background mode. A short physical-device sample with glass enabled recorded 8/51 missed-deadline frames (15.69%); it is a diagnostic baseline, not a controlled performance comparison.
+
+NativeLiquidTabs previously invalidated player discovery on every OnScrollChanged callback, then walked up to 1,600 UI views during snapshot even though the black background does not sample pixels. NativeGlassPlayerIndex now reuses the producer list in black mode while checking visibility and screen geometry on each selection. Layout invalidates the index; detached producers force rediscovery. Discovery includes hidden/preloaded players so alpha-only transitions are not missed. Source discovery can still select the incoming page or LIVE surface. Other background modes retain fresh discovery.
+
+No sampling FPS cap, resolution reduction, video viewport/crop change, rendering-effect change or shared gesture/physics change is included. Closing the host releases index references. API 35/37 tests check scroll selection without rewalking unchanged UI, newly attached producers, hidden preload activation, geometry updates and non-cached mode, and cleanup. This does not establish that every cause of scrolling jank is fixed; the rebuilt runtime needs a physical A/B swipe comparison.

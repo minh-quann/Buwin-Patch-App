@@ -165,7 +165,7 @@ public class FamilyLinksTest {
     }
 
     private static final String FB = "com.facebook.katana";
-    private static final String ALIAS = "com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity";
+    private static final String ALIAS = "com.facebook.deeplinking.aliasactivity.FacebookLoggedInUsersDeeplinkAliasActivity";
 
     private ComponentName facebookAlias(boolean enabled, boolean exported) {
         android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
@@ -233,6 +233,44 @@ public class FamilyLinksTest {
         assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://instagram.com/p/abc/")));
         assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://shopee.vn/item/abc")));
         assertNull(shadow.getNextStartedActivity());
+    }
+
+    @Test public void silentCatchAllRouterIsNotMistakenForAVisibleFacebookLaunch() {
+        String url="https://www.facebook.com/share/p/example/";
+        android.content.pm.ResolveInfo silent=new android.content.pm.ResolveInfo();
+        silent.activityInfo=new android.content.pm.ActivityInfo();
+        silent.activityInfo.packageName=FB;
+        silent.activityInfo.name="com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity";
+        silent.activityInfo.targetActivity="com.facebook.silentapp.SilentAppActivity";
+        silent.activityInfo.exported=true;silent.activityInfo.enabled=true;
+        shadowOf(app.getPackageManager()).addResolveInfoForIntent(new Intent(Intent.ACTION_VIEW,Uri.parse(url))
+                .addCategory(Intent.CATEGORY_BROWSABLE),silent);
+        assertFalse(FamilyLinks.openFacebookUri(app,Uri.parse(url)));
+        assertNull(shadow.getNextStartedActivity());
+    }
+
+    @Test public void nativeCrossAppLastMilePreservesExactPostAndExtrasWithoutLaunchingAgain() {
+        ComponentName foreground=facebookAlias(true,true);
+        Uri uri=Uri.parse("https://www.facebook.com/share/p/exact/?token=kept#reply");
+        Intent nativeIntent=new Intent(Intent.ACTION_VIEW,uri).setPackage(FB)
+                .setClassName(FB,"com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity")
+                .putExtra("native_payload","kept").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        FamilyLinks.prepareFacebookIntent(app,nativeIntent);
+        assertEquals(foreground,nativeIntent.getComponent());assertEquals(uri,nativeIntent.getData());
+        assertEquals("kept",nativeIntent.getStringExtra("native_payload"));
+        assertNotEquals(0,nativeIntent.getFlags() & Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        assertNull(shadow.getNextStartedActivity());
+    }
+    @Test public void nativeCrossAppOtherAppsAndUnavailableFacebookAreUnchanged() {
+        Intent unavailable=new Intent(Intent.ACTION_VIEW,Uri.parse("https://facebook.com/share/p/1"))
+                .setClassName(FB,"com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity");
+        Intent copy=new Intent(unavailable);FamilyLinks.prepareFacebookIntent(app,unavailable);
+        assertEquals(copy.getComponent(),unavailable.getComponent());
+        facebookAlias(true,true);
+        Intent other=new Intent(Intent.ACTION_VIEW,Uri.parse("https://instagram.com/p/1"))
+                .setPackage("com.instagram.android");
+        FamilyLinks.prepareFacebookIntent(app,other);assertEquals("com.instagram.android",other.getPackage());
+        assertNull(other.getComponent());assertNull(shadow.getNextStartedActivity());
     }
 
 }

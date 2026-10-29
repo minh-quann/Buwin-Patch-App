@@ -28,3 +28,9 @@ java -cp /tmp/buwin-link-check:/path/to/morphe-desktop.jar VerifyFacebookLinkHoo
 ```
 
 The checker verifies both native sites occur once, the static coroutine versus instance launcher parameter offsets, the immediate-success result, and that declines land at the original method entry.
+
+## Foreground receiver correction
+
+Physical investigation of the subsequent no-op found that the enabled CatchAllUriAliasActivity targets SilentAppActivity. Its onActivityCreate explicitly calls moveTaskToBack before handling the URL; starting it successfully cannot be treated as a visible Facebook launch. The router now prefers FacebookLoggedInUsersDeeplinkAliasActivity (target IntentUriHandler) and rejects aliases whose targetActivity is SilentAppActivity. ADB start of the logged-in alias with the homepage returned FbMainTabActivity (224 ms), confirming a foreground destination on this installation. Tests cover rejection of the silent alias, along with runtime enabled overrides.
+
+The actual shared-post tap was also reproduced: ActivityManager's last launch targeted CatchAllUriAliasActivity with the post URL while Messenger remained resumed. Opening that exact URL via the logged-in alias returned Facebook ImmersiveActivity in 170 ms. The native CrossApp last-mile transformer is now hooked too: it redirects Facebook web intents to the foreground handler while preserving their extras, flags and data. This transformer does not start another activity; native launch executes once. Instagram/Shopee and unavailable Facebook destinations remain unchanged.

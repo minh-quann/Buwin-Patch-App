@@ -116,6 +116,12 @@ internal object FacebookLinkLauncherFingerprint : Fingerprint(
     filters = listOf(string("FacebookLinksHelper#launchFb4a:1")),
 )
 
+/** Final Facebook intent transformer used by the native CrossApp launcher. */
+internal object FacebookIntentMutatorFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(string("fb://notifications_tab"), string("com.facebook.katana.activity.FbMainTabActivity")),
+)
+
 @Suppress("unused")
 val restoreTrustPatch = bytecodePatch(
     name = "Restore screens on re-signed builds",
@@ -151,6 +157,7 @@ val restoreTrustPatch = bytecodePatch(
 
         SystemBrowserLaunchFingerprint.method.routeFacebookBeforeBrowser()
         FacebookLinkLauncherFingerprint.method.routeFacebookLink()
+        FacebookIntentMutatorFingerprint.method.repairFacebookDestination()
 
         method.answerOriginalSigners(packageInfo, signers)
         FbnsPackageCheckFingerprint.method.routeFbnsSigners()
@@ -369,4 +376,17 @@ internal fun MutableMethod.routeFacebookLink() {
         const/4 v0, 0x1
         return v0
     """.trimIndent(), ExternalLabel("original_facebook", getInstruction(0)))
+}
+
+internal fun MutableMethod.repairFacebookDestination() {
+    if (AccessFlags.STATIC.isSet(accessFlags) || parameterTypes.size != 3 ||
+        parameterTypes[0] != CONTEXT || parameterTypes[1] != INTENT ||
+        implementation!!.registerCount - parameterTypes.size - 1 < 2) {
+        throw PatchException("Facebook links: unexpected native intent transformer")
+    }
+    addInstructions(0, """
+        move-object/from16 v0, p1
+        move-object/from16 v1, p2
+        invoke-static {v0, v1}, Lapp/hushmessenger/extension/FamilyLinks;->prepareFacebookIntent(Landroid/content/Context;Landroid/content/Intent;)V
+    """.trimIndent())
 }
