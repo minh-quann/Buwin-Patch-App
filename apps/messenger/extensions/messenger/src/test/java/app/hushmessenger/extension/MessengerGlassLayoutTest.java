@@ -18,6 +18,92 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
+    private static class MotionFixture implements AutoCloseable {
+        final androidx.compose.runtime.BroadcastFrameClock clock=new androidx.compose.runtime.BroadcastFrameClock();
+        final kotlinx.coroutines.CoroutineScope scope=kotlinx.coroutines.CoroutineScopeKt.CoroutineScope(
+            clock.plus(kotlinx.coroutines.Dispatchers.getMain().getImmediate()));
+        final app.hushmessenger.extension.glass.mebieco.utils.DampedDragAnimation motion=
+            new app.hushmessenger.extension.glass.mebieco.utils.DampedDragAnimation(scope,0f,
+                new kotlin.ranges.ClosedRange<Float>() {
+                    public Float getStart(){return 0f;} public Float getEndInclusive(){return 3f;}
+                    public boolean contains(Float v){return v>=0f&&v<=3f;} public boolean isEmpty(){return false;}
+                },0.001f,1f,1.45f,(self,point)->kotlin.Unit.INSTANCE,
+                self->kotlin.Unit.INSTANCE,(self,size,delta)->kotlin.Unit.INSTANCE);
+        long frame;
+        void frames(int count) {
+            for(int i=0;i<count;i++) {
+                frame+=16_666_667L;clock.sendFrame(frame);
+                androidx.compose.runtime.snapshots.Snapshot.Companion.sendApplyNotifications();
+                Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(17));
+            }
+        }
+        public void close(){kotlinx.coroutines.CoroutineScopeKt.cancel(scope,(java.util.concurrent.CancellationException)null);}
+    }
+
+    @Test public void farStationaryHoldTravelsImmediatelyWithoutAnyDragVelocityAndStaysPressed() {
+        try(var f=new MotionFixture()) {
+            f.motion.beginPointer(3f,1000);
+            f.frames(4);
+            assertTrue("DOWN starts movement before UP",f.motion.getValue()>0f);
+            for(int i=0;i<80;i++) { f.frames(1);assertEquals("spring travel is not finger speed",0f,f.motion.getVelocity(),0.0001f); }
+            assertEquals(3f,f.motion.getValue(),0.002f);
+            assertEquals(1f,f.motion.getPressProgress(),0.002f);
+            f.motion.release();f.frames(10);
+            assertEquals("a stray old release cannot end a live hold",1f,f.motion.getPressProgress(),0.002f);
+            f.motion.endPointer(3f);f.frames(90);
+            assertEquals(0f,f.motion.getPressProgress(),0.002f);
+            assertEquals(1f,f.motion.getScaleX(),0.002f);
+            assertEquals(1f,f.motion.getScaleY(),0.002f);
+        }
+    }
+
+    @Test public void actualFingerDirectionControlsStretchEvenWhilePillTravelsTowardFarTouch() {
+        try(var f=new MotionFixture()) {
+            f.motion.beginPointer(3f,1000);f.frames(2);
+            for(int i=1;i<=5;i++) {
+                f.motion.movePointer(3f-i*0.1f,1000+i*16);f.frames(1);
+                assertTrue("finger moves left although catch-up spring started right",f.motion.getVelocity()<=0.001f);
+            }
+            assertTrue("real dragging still produces deformation",f.motion.getVelocity()<-0.01f);
+            assertTrue("no velocity from three-tab catch-up",Math.abs(f.motion.getVelocity())<3f);
+            f.frames(60);
+            assertEquals("stationary held finger must not leave drag stretch frozen",0f,f.motion.getVelocity(),0.002f);
+            assertEquals("idle relaxation must retain held press",1f,f.motion.getPressProgress(),0.002f);
+            f.motion.endPointer(0f);f.frames(90);
+            assertEquals("cancel/return uses one position spring",0f,f.motion.getValue(),0.002f);
+            assertEquals(0f,f.motion.getPressProgress(),0.002f);
+        }
+    }
+
+    @Test public void newHoldCancelsPreviousPendingReleaseAndNativeEchoCannotRetargetIt() {
+        try(var f=new MotionFixture()) {
+            f.motion.beginPointer(3f,1000);f.frames(3);
+            f.motion.endPointer(3f);f.frames(1);
+            f.motion.beginPointer(1f,1100);
+            f.motion.animateToValue(0f); // stale native/programmatic acknowledgement
+            f.frames(90);
+            assertEquals(1f,f.motion.getValue(),0.002f);
+            assertEquals("old release must not shrink new held pill",1f,f.motion.getPressProgress(),0.002f);
+            f.motion.endPointer(1f);f.frames(90);
+            assertEquals(0f,f.motion.getPressProgress(),0.002f);
+        }
+    }
+
+    @Test public void fingerVelocityIsIndependentOfInitialTabAndStationaryHoldDuration() {
+        var left=new app.buwin.glass.GlassFingerVelocity(0f,1000,3f);
+        var right=new app.buwin.glass.GlassFingerVelocity(3f,1000,3f);
+        for(int i=1;i<=6;i++) {
+            float a=left.sample(i*0.1f,1000+i*16);
+            float b=right.sample(3f+i*0.1f,1000+i*16);
+            assertEquals("absolute target distance cannot enter velocity",a,b,0.001f);
+        }
+        assertTrue("samples must actually detect motion",left.sample(0.7f,1112)>0.1f);
+        var held=new app.buwin.glass.GlassFingerVelocity(3f,1000,3f);
+        assertEquals(0f,held.sample(3f,2000),0.0001f);
+        assertEquals(0f,held.sample(3f,2016),0.0001f);
+    }
+
+
     @Test public void tapAndStationarySamplesNeverProduceDragVelocity() {
         var gesture=new app.buwin.glass.GlassTabGesture(1100f,2700f,20f);
         assertFalse(gesture.move(1100f,2700f));

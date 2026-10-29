@@ -11,6 +11,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import app.hushmessenger.extension.glass.mebieco.utils.inspectDragGestures
+import app.buwin.glass.GlassFingerVelocity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.filter
@@ -55,6 +58,59 @@ class DampedDragAnimation(
     private val mutatorMutex = MutatorMutex()
 
     private val velocityTracker = VelocityTracker()
+    private var releaseJob: Job? = null
+    private var pointerIdleJob: Job? = null
+    private var fingerVelocity: GlassFingerVelocity? = null
+    private var lastFingerValue = 0f
+
+    /** Position may travel from any tab; this travel is never sampled as finger speed. */
+    fun beginPointer(value: Float, uptimeMillis: Long) {
+        fingerVelocity = GlassFingerVelocity(value, uptimeMillis, valueRange.endInclusive - valueRange.start)
+        lastFingerValue = value
+        press()
+        settlePointerVelocity()
+        movePointerPosition(value)
+    }
+
+    fun movePointer(value: Float, uptimeMillis: Long) {
+        val tracker = fingerVelocity ?: return
+        if (value == lastFingerValue) return
+        lastFingerValue = value
+        val velocity = tracker.sample(value, uptimeMillis)
+        movePointerPosition(value)
+        pointerIdleJob?.cancel()
+        animationScope.launch {
+            velocityAnimation.animateTo(velocity, velocityAnimationSpec)
+        }
+        // MotionEvents stop when the finger stops. Do not leave drag stretch
+        // frozen on screen throughout a stationary hold.
+        pointerIdleJob = animationScope.launch {
+            delay(80L)
+            launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
+        }
+    }
+
+    fun endPointer(value: Float) {
+        fingerVelocity = null
+        movePointerPosition(value)
+        settlePointerVelocity()
+        release()
+    }
+
+    private fun movePointerPosition(value: Float) {
+        // Let Animatable retarget itself: cancelling its job first discards
+        // lastFrameTimeNanos and can restart at t=0 on every MOVE.
+        animationScope.launch {
+            valueAnimation.animateTo(value.coerceIn(valueRange), valueAnimationSpec)
+        }
+    }
+
+    private fun settlePointerVelocity() {
+        pointerIdleJob?.cancel()
+        animationScope.launch {
+            velocityAnimation.animateTo(0f, velocityAnimationSpec)
+        }
+    }
 
     val value: Float get() = valueAnimation.value
     val progress: Float get() = (value - valueRange.start) / (valueRange.endInclusive - valueRange.start)
@@ -84,6 +140,7 @@ class DampedDragAnimation(
     }
 
     fun press() {
+        releaseJob?.cancel()
         velocityTracker.resetTracking()
         animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -93,7 +150,9 @@ class DampedDragAnimation(
     }
 
     fun release() {
-        animationScope.launch {
+        if (fingerVelocity != null) return
+        releaseJob?.cancel()
+        releaseJob = animationScope.launch {
             awaitFrame()
             if (value != targetValue) {
                 val threshold = maxOf(0.001f, (valueRange.endInclusive - valueRange.start) * 0.025f)
@@ -115,6 +174,7 @@ class DampedDragAnimation(
     }
 
     fun animateToValue(value: Float) {
+        if (fingerVelocity != null) return
         animationScope.launch {
             mutatorMutex.mutate {
                 press()

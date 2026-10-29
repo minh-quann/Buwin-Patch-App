@@ -479,9 +479,9 @@ fun LiquidBottomTabs(
 
                         down.consume()
                         val gesture = GlassTabGesture(down.position.x, down.position.y, viewConfiguration.touchSlop)
-                        // DOWN is not a drag. Feeding its absolute destination to
-                        // updateValue measures spring travel as finger velocity.
-                        // Ordinary taps take Kyant's animateToValue path on UP.
+                        // Follow a touch anywhere immediately, with position-only
+                        // spring travel. Only subsequent finger movement creates velocity.
+                        dampedDragAnimation.beginPointer(xToTabValue(down.position.x), down.uptimeMillis)
 
                         // Track finger movement
                         val pointerId = down.id
@@ -501,27 +501,26 @@ fun LiquidBottomTabs(
                                         .fastRoundToInt()
                                         .fastCoerceIn(0, tabsCount - 1)
                                     submittedTabIndex = targetIndex
-                                    dampedDragAnimation.animateToValue(targetIndex.toFloat())
+                                    dampedDragAnimation.endPointer(targetIndex.toFloat())
                                     committed = true
                                     onTabSelected(targetIndex)
                                     break
                                 }
 
                                 if (!change.pressed) break
-                                val wasDragging = gesture.dragging
                                 if (gesture.move(change.position.x, change.position.y)) {
-                                    if (!wasDragging) dampedDragAnimation.press()
-                                    dampedDragAnimation.updateValue(xToTabValue(change.position.x))
+                                    dampedDragAnimation.movePointer(xToTabValue(change.position.x), change.uptimeMillis)
                                 }
                                 change.consume()
                             }
                         } finally {
                             // Cancellation (window lost, host replaced, second pointer)
                             // returns the lens to the native selection without navigation.
-                            // animateToValue owns the single release, including cancellation.
-                            if (!committed && gesture.dragging) {
+                            // Every DOWN owns a held press, including a stationary
+                            // hold. Cancel returns it without clicking a native tab.
+                            if (!committed) {
                                 submittedTabIndex = selectedTabIndex()
-                                dampedDragAnimation.animateToValue(submittedTabIndex.toFloat())
+                                dampedDragAnimation.endPointer(submittedTabIndex.toFloat())
                             }
                         }
                     }
