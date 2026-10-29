@@ -1,6 +1,9 @@
 /* Kyant0 component customized in MEBIECO; source hash in third-party/kyant0-backdrop/mebieco.sha256.json. */
 package app.hushmessenger.extension.glass.mebieco.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -16,8 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,7 +52,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import app.buwin.glass.LiquidPillMotion
+import app.hushmessenger.extension.glass.mebieco.utils.DampedDragAnimation
 import app.hushmessenger.extension.glass.mebieco.utils.InteractiveHighlight
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -56,6 +62,9 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.capsule.ContinuousCapsule
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 
 @Composable
 fun LiquidBottomTabs(
@@ -114,23 +123,52 @@ fun LiquidBottomTabs(
         // Horizontal padding in px for pill area (matches padding(horizontal = 4.dp))
         val horizontalPaddingPx = with(density) { 4f.dp.toPx() }
 
-        // All native hit targets and the lens share one gesture lifecycle.
-        val panelOffset = 0f
+        val offsetAnimation = remember { Animatable(0f) }
+        val panelOffset by remember(density) {
+            derivedStateOf {
+                val fraction = (offsetAnimation.value / constraints.maxWidth.coerceAtLeast(1)).fastCoerceIn(-1f, 1f)
+                with(density) {
+                    4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
+                }
+            }
+        }
+
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        val dampedDragAnimation = remember(animationScope, tabsCount) {
-            LiquidPillMotion(
-                scope = animationScope,
+        val dampedDragAnimation = remember(animationScope) {
+            DampedDragAnimation(
+                animationScope = animationScope,
                 initialValue = selectedTabIndex().toFloat(),
                 valueRange = 0f..(tabsCount - 1).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 1.45f,
+                onDragStarted = {},
+                onDragStopped = {
+                    val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    animateToValue(targetIndex.toFloat())
+                    onTabSelected(targetIndex)
+                    animationScope.launch {
+                        offsetAnimation.animateTo(
+                            0f,
+                            spring(1f, 300f, 0.5f)
+                        )
+                    }
+                },
+                onDrag = { _, dragAmount ->
+                    updateValue(
+                        (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
+                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                    )
+                    animationScope.launch {
+                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                    }
+                }
             )
         }
 
         val targetTabIndex = selectedTabIndex()
-        LaunchedEffect(dampedDragAnimation, targetTabIndex) {
+        LaunchedEffect(targetTabIndex) {
             dampedDragAnimation.animateToValue(targetTabIndex.toFloat())
         }
 
@@ -415,7 +453,7 @@ fun LiquidBottomTabs(
         Box(
             Modifier
                 .matchParentSize()
-                .pointerInput(dampedDragAnimation, tabWidth, isLtr, tabsCount) {
+                .pointerInput(tabWidth, isLtr, tabsCount) {
                     awaitEachGesture {
                         // Wait for initial touch
                         val down = awaitFirstDown(requireUnconsumed = false)
