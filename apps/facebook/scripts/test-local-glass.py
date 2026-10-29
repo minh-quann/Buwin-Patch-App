@@ -95,6 +95,7 @@ def main():
         'app/morphe/extension/shared/settings/PauseForTests.java',
         'com/facebook/common/util/TriState.java',
         'androidx/viewpager/widget/ViewPager.java',
+        'androidx/recyclerview/widget/RecyclerView.java',
         'app/morphe/extension/facebook/navigation/NativeGlassViewportTest.java',
         'app/morphe/extension/facebook/navigation/NativeGlassBarTest.java',
         'app/morphe/extension/facebook/navigation/NativeGlassBackdropTest.java',

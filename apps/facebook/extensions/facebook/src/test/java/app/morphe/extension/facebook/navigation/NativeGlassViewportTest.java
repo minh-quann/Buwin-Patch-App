@@ -16,6 +16,96 @@ import static org.junit.Assert.*;
 @Config(sdk = {35, 37}, manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class NativeGlassViewportTest {
+    private static final class ReelsFixture implements AutoCloseable {
+        final org.robolectric.android.controller.ActivityController<Activity> activity=Robolectric.buildActivity(Activity.class).setup().visible();
+        final FrameLayout root=new FrameLayout(activity.get());
+        final androidx.viewpager.widget.ViewPager pager=new androidx.viewpager.widget.ViewPager(activity.get());
+        final FrameLayout tab=new FrameLayout(activity.get());
+        final androidx.recyclerview.widget.RecyclerView list=new androidx.recyclerview.widget.RecyclerView(activity.get(),true);
+        final FrameLayout page=new FrameLayout(activity.get());
+        final FrameLayout next=new FrameLayout(activity.get());
+        final FrameLayout overlay=new FrameLayout(activity.get());
+        final View rail=new View(activity.get());
+        final android.view.TextureView player=new android.view.TextureView(activity.get());
+        final FrameLayout pause=new FrameLayout(activity.get());
+        final android.widget.SeekBar seek=new android.widget.SeekBar(activity.get());
+        final View bar=new View(activity.get());
+        final NativeGlassViewport state=new NativeGlassViewport();
+        ReelsFixture() {
+            root.setBackgroundColor(android.graphics.Color.BLACK);
+            pager.setPadding(0,0,0,56);
+            page.setBackgroundColor(android.graphics.Color.RED);next.setBackgroundColor(android.graphics.Color.BLUE);
+            page.addView(player,new FrameLayout.LayoutParams(-1,-1));
+            overlay.addView(rail,new FrameLayout.LayoutParams(60,350,Gravity.RIGHT));
+            page.addView(overlay,new FrameLayout.LayoutParams(-1,400,Gravity.BOTTOM));
+            list.addView(page,new FrameLayout.LayoutParams(-1,944));
+            var following=new FrameLayout.LayoutParams(-1,944);following.topMargin=944;
+            list.addView(next,following);
+            tab.addView(list,new FrameLayout.LayoutParams(-1,-1));
+            pause.addView(seek,new FrameLayout.LayoutParams(-1,40,Gravity.BOTTOM));
+            pause.setVisibility(View.GONE);tab.addView(pause,new FrameLayout.LayoutParams(-1,400,Gravity.BOTTOM));
+            pager.addView(tab,new FrameLayout.LayoutParams(-1,-1));
+            var frame=new FrameLayout.LayoutParams(-1,1000);frame.topMargin=24;root.addView(pager,frame);
+            root.addView(bar,new FrameLayout.LayoutParams(-1,80,Gravity.BOTTOM));
+            activity.get().setContentView(root);layout();
+        }
+        void layout(){
+            View decor=activity.get().getWindow().getDecorView();
+            decor.measure(View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1024,View.MeasureSpec.EXACTLY));
+            decor.layout(0,0,600,1024);
+            root.measure(View.MeasureSpec.makeMeasureSpec(600,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1024,View.MeasureSpec.EXACTLY));root.layout(0,0,600,1024);
+        }
+        public void close(){state.restore();activity.close();}
+    }
+    @Test public void reelsKeepsNativeStrideAndClipsThePreloadedPageUnderFloatingTabs() {
+        try(var f=new ReelsFixture()) {
+            assertSame(f.list,NativeReelsViewport.findList(f.pager));
+            for(int i=0;i<5;i++){f.state.update(f.bar);f.layout();}
+            assertEquals("native page reserve must not be cleared for Reels",56,f.pager.getPaddingBottom());
+            assertEquals("not a feed list: no synthetic glass padding",0,f.list.getPaddingBottom());
+            assertEquals(944,f.page.getHeight());assertEquals(944,f.next.getTop());
+            int[] pagerAt=new int[2];f.pager.getLocationOnScreen(pagerAt);
+            assertTrue(pagerAt[1]>0);
+            assertEquals(new android.graphics.Rect(0,-pagerAt[1],600,944),f.list.getClipBounds());
+            var bitmap=android.graphics.Bitmap.createBitmap(600,1024,android.graphics.Bitmap.Config.ARGB_8888);
+            f.root.draw(new android.graphics.Canvas(bitmap));
+            assertEquals("footer must not paint the next reel blue",android.graphics.Color.BLACK,bitmap.getPixel(10,990));
+        }
+    }
+    @Test public void reelsPausePanelAndCaptionMoveAsGroupsWithoutChangingVideoOrPageStride() {
+        try(var f=new ReelsFixture()) {
+            f.state.update(f.bar);float scale=f.player.getScaleY();float videoY=f.player.getTranslationY();
+            float caption=f.overlay.getTranslationY();assertTrue(caption<0);
+            assertEquals("do not translate individual rail buttons",0f,f.rail.getTranslationY(),0f);
+            f.pause.setVisibility(View.VISIBLE);f.layout();
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            int[] at=new int[2];f.seek.getLocationOnScreen(at);
+            int[] barAt=new int[2];f.bar.getLocationOnScreen(barAt);
+            assertTrue("pause seek must clear the glass",at[1]+f.seek.getHeight()<=barAt[1]-8);
+            assertEquals(scale,f.player.getScaleY(),0.001f);assertEquals(videoY,f.player.getTranslationY(),1f);
+            assertEquals(944,f.page.getHeight());
+            f.pause.setVisibility(View.GONE);f.state.update(f.bar);
+            assertEquals("hidden pause panel releases its offset",0f,f.pause.getTranslationY(),0f);
+            assertEquals(caption,f.overlay.getTranslationY(),0.001f);
+        }
+    }
+    @Test public void reelsTopFillIsVideoOnlyAndRestoresOnLeavingTheReelsTab() {
+        try(var f=new ReelsFixture()) {
+            f.state.update(f.bar);float scale=f.player.getScaleY();
+            assertTrue("video reaches into status inset",scale>1f);
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            assertEquals("no accumulated crop/scale",scale,f.player.getScaleY(),0.001f);
+            assertEquals(0f,f.page.getTranslationY(),0f);assertEquals(0f,f.list.getTranslationY(),0f);
+            f.tab.setVisibility(View.GONE);f.state.update(f.bar);
+            assertEquals(1f,f.player.getScaleX(),0f);assertEquals(1f,f.player.getScaleY(),0f);
+            assertEquals(0f,f.player.getTranslationY(),0f);assertNull(f.list.getClipBounds());
+            assertTrue(f.list.getClipChildren());assertTrue(f.list.getClipToPadding());
+        }
+        assertEquals(1f,NativeReelsViewport.topFillFactor(1000,600,24,24),0f);
+        assertEquals(1f,NativeReelsViewport.topFillFactor(600,1000,300,24),0f);
+        assertEquals(1.024f,NativeReelsViewport.topFillFactor(600,1000,24,24),0.0001f);
+    }
+
     @Test public void reelsPageExtendsThroughNativeFooterReserveAndRestoresItsInsets() {
         for (int mode = 0; mode < 3; mode++) {
             try (var activity = Robolectric.buildActivity(Activity.class).setup().visible()) {

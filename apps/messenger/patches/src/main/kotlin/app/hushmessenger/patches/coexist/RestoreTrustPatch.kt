@@ -102,6 +102,12 @@ internal object InstagramLinkLauncherFingerprint : Fingerprint(
     filters = listOf(string("com.instagram.android"), string("InstagramLinkLauncher")),
 )
 
+/** The final system-browser branch, after Messenger has selected its route. */
+internal object SystemBrowserLaunchFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(string("Start launchSystemBrowser")),
+)
+
 @Suppress("unused")
 val restoreTrustPatch = bytecodePatch(
     name = "Restore screens on re-signed builds",
@@ -134,6 +140,8 @@ val restoreTrustPatch = bytecodePatch(
         val instagram = InstagramLinkLauncherFingerprint.method
         // Both launchers are checked before either changes.
         val sites = listOf(threads.linkLaunchSites("Threads"), instagram.linkLaunchSites("Instagram"))
+
+        SystemBrowserLaunchFingerprint.method.routeFacebookBeforeBrowser()
 
         method.answerOriginalSigners(packageInfo, signers)
         FbnsPackageCheckFingerprint.method.routeFbnsSigners()
@@ -303,4 +311,31 @@ internal fun MutableMethod.routeFbnsSigners() {
             move-result-object v$signatures
         """,
     )
+}
+
+/**
+ * Keep the native browser call and coroutine bookkeeping intact on every declined launch.
+ * The next const overwrites the scratch register on both paths; it must not alias either argument.
+ */
+internal fun MutableMethod.routeFacebookBeforeBrowser() {
+    val code = implementation!!.instructions.toList()
+    val candidates = code.withIndex().filter { (_, insn) ->
+        val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+        insn.opcode == Opcode.INVOKE_STATIC && ref?.returnType == "Z" &&
+            ref.parameterTypes.map(CharSequence::toString) == listOf(CONTEXT, INTENT)
+    }
+    val (index, insn) = candidates.singleOrNull()
+        ?: throw PatchException("Facebook links: expected one native system-browser launch")
+    val call = insn as FiveRegisterInstruction
+    val next = code.getOrNull(index + 1)
+    val scratch = (next as? OneRegisterInstruction)?.registerA
+    if (call.registerCount != 2 || next?.opcode != Opcode.CONST_4 || scratch == null ||
+        scratch in setOf(call.registerC, call.registerD) || maxOf(scratch, call.registerC, call.registerD) > 15) {
+        throw PatchException("Facebook links: unsafe browser launch registers")
+    }
+    addInstructionsWithLabels(index, """
+        invoke-static {v${call.registerC}, v${call.registerD}}, Lapp/hushmessenger/extension/FamilyLinks;->openFacebook(Landroid/content/Context;Landroid/content/Intent;)Z
+        move-result v$scratch
+        if-nez v$scratch, :after_browser
+    """.trimIndent(), ExternalLabel("after_browser", getInstruction(index + 1)))
 }

@@ -108,6 +108,7 @@ def main():
          '-Drobolectric.offline=true', '-Drobolectric.dependency.dir=' + str(sdk_jars),
          '-cp', cp, 'org.junit.runner.JUnitCore',
          'app.hushmessenger.extension.MessengerGlassLayoutTest',
+         'app.hushmessenger.extension.FamilyLinksTest',
          'app.hushmessenger.extension.navigation.NativeGlassBackdropTest'])
 
 

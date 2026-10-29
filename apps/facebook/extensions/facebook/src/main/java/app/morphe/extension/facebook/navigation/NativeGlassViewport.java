@@ -20,6 +20,7 @@ public final class NativeGlassViewport {
     private final ArrayList<OverlayState> overlays = new ArrayList<>();
     private final ArrayList<PageState> videoPages = new ArrayList<>();
     private boolean reported;
+    private final NativeReelsViewport reels = new NativeReelsViewport();
 
     private static boolean inherits(View view, String name) {
         for (Class<?> type = view.getClass(); type != null; type = type.getSuperclass()) {
@@ -64,6 +65,18 @@ public final class NativeGlassViewport {
             android.util.Log.d("buwin: NativeGlass", "Native pager bottom reserve=" + source.getPaddingBottom());
         }
         int bottom = source.getPaddingBottom();
+        if (bottom != 0) nativeBottom = bottom;
+        ViewGroup reelsList = NativeReelsViewport.findList(source);
+        if (reelsList != null) {
+            if (!reels.active) {
+                for (OverlayState state : overlays) state.restore(); overlays.clear();
+                for (PageState state : videoPages) state.restore(); videoPages.clear();
+                for (ScrollState state : scrolls) state.restore(); scrolls.clear();
+            }
+            reels.update(source, reelsList, bar, nativeBottom);
+            return;
+        }
+        reels.restore();
         if (bottom != 0) {
             nativeBottom = bottom;
             source.setPadding(source.getPaddingLeft(), source.getPaddingTop(), source.getPaddingRight(), 0);
@@ -174,6 +187,7 @@ public final class NativeGlassViewport {
         return false;
     }
     public void restore() {
+        reels.restore();
         for (PageState state : videoPages) state.restore();
         videoPages.clear();
         for (OverlayState state : overlays) state.restore();
