@@ -18,6 +18,52 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
+    @Test public void tapAndStationarySamplesNeverProduceDragVelocity() {
+        var gesture=new app.buwin.glass.GlassTabGesture(1100f,2700f,20f);
+        assertFalse(gesture.move(1100f,2700f));
+        assertFalse(gesture.move(1104f,2703f));
+        assertFalse(gesture.move(1098f,2699f));
+        assertFalse(gesture.getDragging());
+    }
+
+    @Test public void realDragStartsAfterSlopAndDoesNotRestartOnStationaryFrames() {
+        var gesture=new app.buwin.glass.GlassTabGesture(210f,2700f,20f);
+        assertFalse(gesture.move(230f,2700f));
+        assertTrue(gesture.move(240f,2700f));
+        assertFalse(gesture.move(240f,2700f));
+        assertTrue(gesture.move(1100f,2700f));
+        assertTrue("reversing remains a drag even inside initial slop",gesture.move(211f,2700f));
+    }
+
+    @Test public void delayedNativeEchoCannotPullNewDestinationBackToPreviousTab() {
+        var selection=new app.buwin.glass.NativeTabSelection(0);
+        assertEquals(3,selection.request(3,0,1000));
+        for(long now=1016;now<1400;now+=16) assertEquals(3,selection.observe(0,now));
+        assertEquals(3,selection.observe(3,1400));
+        assertEquals("after acknowledgement native navigation remains authoritative",1,selection.observe(1,1416));
+    }
+
+    @Test public void failedNativeClickAndUnrelatedNavigationAreNotLockedOut() {
+        var selection=new app.buwin.glass.NativeTabSelection(0);
+        selection.request(3,0,1000);
+        assertEquals(3,selection.observe(0,1599));
+        assertEquals("failed click rolls back after acknowledgement deadline",0,selection.observe(0,1600));
+        selection.request(3,0,2000);
+        assertEquals("a different native destination is accepted immediately",2,selection.observe(2,2016));
+    }
+
+    @Test public void fastReverseTapReplacesPendingDestinationAndMissingNativeSelectionIsIgnored() {
+        var selection=new app.buwin.glass.NativeTabSelection(0);
+        selection.request(3,0,1000);
+        assertEquals(3,selection.observe(-1,1016));
+        assertEquals(1,selection.request(1,0,1020));
+        assertEquals(1,selection.observe(0,1036));
+        assertEquals("late acknowledgement of superseded Menu must not steal newer People target",1,selection.observe(3,1040));
+        assertEquals(1,selection.observe(1,1052));
+        assertEquals(0,selection.request(0,0,1060));
+        assertEquals(0,selection.observe(0,1076));
+    }
+
     @Test public void glassFollowsThemedAppContextEvenWhenSystemNightModeDisagrees() {
         var hostApplication=org.robolectric.RuntimeEnvironment.getApplication();
         var night=new android.content.res.Configuration(hostApplication.getResources().getConfiguration());
@@ -350,6 +396,24 @@ public class MessengerGlassLayoutTest {
                 var hostsField=Class.forName("app.hushmessenger.extension.glass.NativeLiquidTabs").getDeclaredField("hosts");
                 hostsField.setAccessible(true);
                 Object host=((java.util.Map<?,?>)hostsField.get(null)).get(bar);
+                // Real adapter: navigation is asynchronous, so pre-draw still
+                // reports Chat until the host app acknowledges Menu.
+                var select=host.getClass().getDeclaredMethod("selectTab",int.class);select.setAccessible(true);
+                var sync=host.getClass().getDeclaredMethod("sync");sync.setAccessible(true);
+                var getSelected=host.getClass().getDeclaredMethod("getSelected");getSelected.setAccessible(true);
+                var clicks=new java.util.concurrent.atomic.AtomicInteger();
+                bar.getChildAt(3).setOnClickListener(v->clicks.incrementAndGet());
+                select.invoke(host,3);
+                sync.invoke(host);
+                assertEquals("stale native Chat cannot retarget pill",3,getSelected.invoke(host));
+                assertEquals(1,clicks.get());
+                bar.getChildAt(0).setSelected(false);bar.getChildAt(3).setSelected(true);
+                sync.invoke(host);
+                assertEquals(3,getSelected.invoke(host));
+                select.invoke(host,3);
+                assertEquals("an explicit reselect must retain native scroll-to-top actions",2,clicks.get());
+                bar.getChildAt(3).setSelected(false);bar.getChildAt(0).setSelected(true);
+                sync.invoke(host);
                 var getIcons=host.getClass().getDeclaredMethod("getIcons");getIcons.setAccessible(true);
                 var icons=(java.util.List<?>)getIcons.invoke(host);
                 assertEquals(4,icons.size());assertNull(icons.get(0));assertNotNull(icons.get(1));

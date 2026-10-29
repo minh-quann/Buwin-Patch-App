@@ -2,6 +2,7 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
+import app.buwin.glass.NativeTabSelection
 import app.buwin.glass.RegularGlassAppearance
 import app.buwin.glass.RegularGlassIcon
 import app.buwin.glass.RegularGlassTransition
@@ -183,6 +184,7 @@ internal object NativeLiquidTabs {
         private val scope = CoroutineScope(AndroidUiDispatcher.Main + SupervisorJob())
         private val recomposer = Recomposer(scope.coroutineContext)
         private var selected by mutableIntStateOf(0)
+        private val nativeSelection = NativeTabSelection(0)
         var foregroundAlpha by mutableFloatStateOf(fadeLevels[bar] ?: 1f)
         private var compactProgress by mutableFloatStateOf(0f)
         private var sceneWidth by mutableIntStateOf(0)
@@ -316,8 +318,7 @@ internal object NativeLiquidTabs {
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
-                                    if (index in tabs.indices) tab.performClick()
-                                    selected = index
+                                    selectTab(index)
                                 },
                                 modifier = Modifier.graphicsLayer {
                                     val shift = shifts.getOrNull(index) ?: Offset.Zero
@@ -351,10 +352,7 @@ internal object NativeLiquidTabs {
                     LiquidBottomTabs(
                         selectedTabIndex = { selected },
                         onTabSelected = { index ->
-                            if (index in tabs.indices) {
-                                tabs[index].performClick()
-                            }
-                            selected = index
+                            selectTab(index)
                         },
                         backdrop = backdrop,
                         tabsCount = tabs.size,
@@ -469,6 +467,14 @@ internal object NativeLiquidTabs {
             }
         }
 
+        private fun selectTab(index: Int) {
+            if (index !in tabs.indices) return
+            val nativeIndex = tabs.indexOfFirst { it.isSelected }
+            selected = nativeSelection.request(index, nativeIndex, SystemClock.uptimeMillis())
+            // Submit once; the pre-draw scanner may still see the old native tab.
+            tabs[index].performClick()
+        }
+
         fun sync() {
             regularAppearance.followAppTheme(DarkMode.on())
             iconAccent = app.morphe.extension.facebook.theme.AccentColor.glassIconAccent(regularAppearance.targetDark)
@@ -478,8 +484,9 @@ internal object NativeLiquidTabs {
                 shifts = tabs.map { Offset(it.translationX, it.translationY) }
             }
             val index = tabs.indexOfFirst { it.isSelected }
-            if (index >= 0 && selected != index) {
-                selected = index
+            val acknowledged = nativeSelection.observe(index, SystemClock.uptimeMillis())
+            if (selected != acknowledged) {
+                selected = acknowledged
                 themeDirty = true
                 wake()
             }

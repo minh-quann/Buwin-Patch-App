@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,7 +38,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import app.buwin.glass.GlassTabGesture
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -167,9 +168,15 @@ fun LiquidBottomTabs(
             )
         }
 
+        var submittedTabIndex by remember { mutableIntStateOf(selectedTabIndex()) }
         val targetTabIndex = selectedTabIndex()
         LaunchedEffect(targetTabIndex) {
-            dampedDragAnimation.animateToValue(targetTabIndex.toFloat())
+            // The gesture already submitted its destination. A native acknowledgement
+            // must not press/release the same spring for a second time.
+            if (submittedTabIndex != targetTabIndex) {
+                submittedTabIndex = targetTabIndex
+                dampedDragAnimation.animateToValue(targetTabIndex.toFloat())
+            }
         }
 
         val interactiveHighlight = remember(animationScope) {
@@ -470,11 +477,11 @@ fun LiquidBottomTabs(
                             return raw.fastCoerceIn(0f, (tabsCount - 1).toFloat())
                         }
 
-                        // Start press animation and move pill to finger
                         down.consume()
-                        val initialTabValue = xToTabValue(down.position.x)
-                        dampedDragAnimation.press()
-                        dampedDragAnimation.updateValue(initialTabValue)
+                        val gesture = GlassTabGesture(down.position.x, down.position.y, viewConfiguration.touchSlop)
+                        // DOWN is not a drag. Feeding its absolute destination to
+                        // updateValue measures spring travel as finger velocity.
+                        // Ordinary taps take Kyant's animateToValue path on UP.
 
                         // Track finger movement
                         val pointerId = down.id
@@ -493,24 +500,29 @@ fun LiquidBottomTabs(
                                     val targetIndex = finalValue
                                         .fastRoundToInt()
                                         .fastCoerceIn(0, tabsCount - 1)
+                                    submittedTabIndex = targetIndex
                                     dampedDragAnimation.animateToValue(targetIndex.toFloat())
                                     committed = true
                                     onTabSelected(targetIndex)
                                     break
                                 }
 
-                                // Finger is still down: move pill to current finger position
-                                if (change.positionChange() != Offset.Zero || change.pressed) {
-                                    val tabValue = xToTabValue(change.position.x)
-                                    dampedDragAnimation.updateValue(tabValue)
+                                if (!change.pressed) break
+                                val wasDragging = gesture.dragging
+                                if (gesture.move(change.position.x, change.position.y)) {
+                                    if (!wasDragging) dampedDragAnimation.press()
+                                    dampedDragAnimation.updateValue(xToTabValue(change.position.x))
                                 }
                                 change.consume()
                             }
                         } finally {
                             // Cancellation (window lost, host replaced, second pointer)
                             // returns the lens to the native selection without navigation.
-                            if (!committed) dampedDragAnimation.animateToValue(selectedTabIndex().toFloat())
-                            dampedDragAnimation.release()
+                            // animateToValue owns the single release, including cancellation.
+                            if (!committed && gesture.dragging) {
+                                submittedTabIndex = selectedTabIndex()
+                                dampedDragAnimation.animateToValue(submittedTabIndex.toFloat())
+                            }
                         }
                     }
                 }
