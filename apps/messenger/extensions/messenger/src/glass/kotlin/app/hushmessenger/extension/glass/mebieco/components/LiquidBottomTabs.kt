@@ -78,6 +78,7 @@ fun LiquidBottomTabs(
     blurRadiusDp: Float = 1.2f,
     barHeightDp: Float = 56f,
     tintActiveContent: Boolean = true,
+    surfaceColor: (() -> Color)? = null,
     modifier: Modifier = Modifier,
     activeContent: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
@@ -213,7 +214,7 @@ fun LiquidBottomTabs(
                             scaleX = scale
                             scaleY = scale
                         },
-                        onDrawSurface = { drawRect(containerColor) }
+                        onDrawSurface = { drawRect(surfaceColor?.invoke() ?: containerColor) }
                     )
                     .then(interactiveHighlight.modifier)
                     .height(barHeightDp.dp)
@@ -347,7 +348,7 @@ fun LiquidBottomTabs(
                         shadow = null,
                         onDrawSurface = {
                             if (isGlassActive) {
-                                drawRect(containerColor)
+                                drawRect(surfaceColor?.invoke() ?: containerColor)
                             } else {
                                 val solidContainerColor = if (isLightTheme) Color(0xFFFFFFFF) else Color(0xFF1E1E1E)
                                 drawRect(solidContainerColor)

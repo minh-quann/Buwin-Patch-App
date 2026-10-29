@@ -2,8 +2,9 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
-import app.buwin.glass.AdaptiveIconInk
-import app.buwin.glass.AdaptiveGlassIcon
+import app.buwin.glass.RegularGlassAppearance
+import app.buwin.glass.RegularGlassIcon
+import app.buwin.glass.RegularGlassProbe
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -196,6 +197,9 @@ internal object NativeLiquidTabs {
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on())
+        private val regularAppearance = RegularGlassAppearance(DarkMode.on())
+        private var lastIconScanAt = Long.MIN_VALUE
+        private var lastArtworkSelection = -1
         private var iconAccent by mutableStateOf<Int?>(null)
         private var backdropDirty = true
         private var themeDirty = true
@@ -306,9 +310,9 @@ internal object NativeLiquidTabs {
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
+                    RegularGlassProbe(backdrop, regularAppearance, Modifier.fillMaxSize())
 
-                    val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
-                val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
+                    val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -323,12 +327,11 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     icons.getOrNull(index)?.let { bitmap ->
-                                        AdaptiveGlassIcon(
-                                            bitmap, backdrop,
+                                        RegularGlassIcon(
+                                            bitmap, regularAppearance,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
                                                 .graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            accent = if (active) iconAccent?.let { Color(it) } else null,
-                                            inkState = iconInks[index]
+                                            accent = if (active) iconAccent?.let { Color(it) } else null
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
@@ -358,6 +361,7 @@ internal object NativeLiquidTabs {
                         blurRadiusDp = 1.2f,
                         barHeightDp = NativeGlassGeometry.height(1f, compactProgress),
                         tintActiveContent = false,
+                        surfaceColor = { regularAppearance.surface },
                         isDark = darkPage,
                         activeTabColor = if (darkPage) "#FFFFFF" else "#1877F2",
                         activeContent = { tabContent(true) },
@@ -480,7 +484,11 @@ internal object NativeLiquidTabs {
             }
             val nextBadges = tabs.map { badge(it) }
             if (badges != nextBadges) badges = nextBadges
-            if (tabs.all { it.width > 0 && it.height > 0 }) {
+            val iconNow = SystemClock.uptimeMillis()
+            val needsArtwork = lastArtworkSelection != index || lastIconScanAt == Long.MIN_VALUE || iconNow-lastIconScanAt >= 160L
+            if ((!ownsTouch || icons.isEmpty()) && needsArtwork && tabs.all { it.width > 0 && it.height > 0 }) {
+                lastIconScanAt = iconNow
+                lastArtworkSelection = index
                 var changed: MutableList<Bitmap>? = null
                 tabs.forEachIndexed { i, tab ->
                     val imageView = icon(tab)
@@ -579,6 +587,7 @@ internal object NativeLiquidTabs {
                         && (!fromWindow || !NativeGlassTouchDispatcher.covered(bar, event.rawX.toInt(), event.rawY.toInt()))
                 }
                 if (!ownsTouch) return false
+                regularAppearance.setTouching(true, SystemClock.uptimeMillis())
                 wake()
                 bar.parent?.requestDisallowInterceptTouchEvent(true)
                 compose.mirror = true
@@ -586,6 +595,7 @@ internal object NativeLiquidTabs {
                 finally { compose.mirror = false }
                 if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                     ownsTouch = false
+                    regularAppearance.setTouching(false, SystemClock.uptimeMillis())
                     bar.parent?.requestDisallowInterceptTouchEvent(false)
                 }
                 return true
@@ -596,6 +606,7 @@ internal object NativeLiquidTabs {
 
         private fun cancelTouch() {
             if (!ownsTouch) return
+            regularAppearance.setTouching(false, SystemClock.uptimeMillis())
             val now = SystemClock.uptimeMillis()
             val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
             compose.mirror = true

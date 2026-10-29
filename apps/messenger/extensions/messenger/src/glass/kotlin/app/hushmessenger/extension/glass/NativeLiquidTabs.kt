@@ -2,8 +2,9 @@
 package app.hushmessenger.extension.glass
 
 import android.content.Context
-import app.buwin.glass.AdaptiveIconInk
-import app.buwin.glass.AdaptiveGlassIcon
+import app.buwin.glass.RegularGlassAppearance
+import app.buwin.glass.RegularGlassIcon
+import app.buwin.glass.RegularGlassProbe
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -200,6 +201,9 @@ internal object NativeLiquidTabs {
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on())
+        private val regularAppearance = RegularGlassAppearance(DarkMode.on())
+        private var lastIconScanAt = Long.MIN_VALUE
+        private var lastArtworkSelection = -1
         private var backdropDirty = true
         private var themeDirty = true
         private var videoProbeDirty = true
@@ -310,9 +314,9 @@ internal object NativeLiquidTabs {
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
+                    RegularGlassProbe(backdrop, regularAppearance, Modifier.fillMaxSize())
 
-                    val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
-                val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
+                    val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
                             LiquidBottomTab(
                                 onClick = {
@@ -327,11 +331,10 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     (if (active) icons else outlineIcons).getOrNull(index)?.let { bitmap ->
-                                        AdaptiveGlassIcon(
-                                            bitmap, backdrop,
+                                        RegularGlassIcon(
+                                            bitmap, regularAppearance,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
-                                                .graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            inkState = iconInks[index]
+                                                .graphicsLayer { alpha = if (active) 1f else 0.82f }
                                         )
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
@@ -361,6 +364,7 @@ internal object NativeLiquidTabs {
                         blurRadiusDp = 1.2f,
                         barHeightDp = NativeGlassGeometry.height(1f, compactProgress),
                         tintActiveContent = false,
+                        surfaceColor = { regularAppearance.surface },
                         isDark = darkPage,
                         activeTabColor = if (darkPage) "#FFFFFF" else "#1877F2",
                         activeContent = { tabContent(true) },
@@ -447,7 +451,11 @@ internal object NativeLiquidTabs {
             }
             val nextBadges = tabs.map { badge(it) }
             if (badges != nextBadges) badges = nextBadges
-            if (tabs.all { it.width > 0 && it.height > 0 }) {
+            val iconNow = SystemClock.uptimeMillis()
+            val needsArtwork = lastArtworkSelection != index || lastIconScanAt == Long.MIN_VALUE || iconNow-lastIconScanAt >= 160L
+            if ((!ownsTouch || icons.all { it == null }) && needsArtwork && tabs.all { it.width > 0 && it.height > 0 }) {
+                lastIconScanAt = iconNow
+                lastArtworkSelection = index
                 val mounted = barRef.get()?.let { NativeTabArtwork.mountedDrawables(it) }.orEmpty()
                 var changed: MutableList<Bitmap?>? = null
                 var changedOutlines: MutableList<Bitmap?>? = null
@@ -474,7 +482,7 @@ internal object NativeLiquidTabs {
                         val next = changed ?: icons.toMutableList().also { changed = it }
                         next[i] = image
                         val outlines = changedOutlines ?: outlineIcons.toMutableList().also { changedOutlines = it }
-                        outlines[i] = NativeTabArtwork.outline(image)
+                        outlines[i] = NativeTabArtwork.outlineForTab(image, i, tabs.size)
                         artwork[i] = Artwork(drawable, state, width, height)
                     }
                 }
@@ -584,6 +592,7 @@ internal object NativeLiquidTabs {
                         && (!fromWindow || !NativeGlassTouchDispatcher.covered(bar, event.rawX.toInt(), event.rawY.toInt()))
                 }
                 if (!ownsTouch) return false
+                regularAppearance.setTouching(true, SystemClock.uptimeMillis())
                 wake()
                 bar.parent?.requestDisallowInterceptTouchEvent(true)
                 compose.mirror = true
@@ -591,6 +600,7 @@ internal object NativeLiquidTabs {
                 finally { compose.mirror = false }
                 if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                     ownsTouch = false
+                    regularAppearance.setTouching(false, SystemClock.uptimeMillis())
                     bar.parent?.requestDisallowInterceptTouchEvent(false)
                 }
                 return true
@@ -606,6 +616,7 @@ internal object NativeLiquidTabs {
                 try { viewportState.dispatchTouch(event) } finally { event.recycle(); ownsContentTouch = false }
             }
             if (!ownsTouch) return
+            regularAppearance.setTouching(false, SystemClock.uptimeMillis())
             val now = SystemClock.uptimeMillis()
             val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
             compose.mirror = true

@@ -19,17 +19,37 @@ import static org.junit.Assert.*;
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void regularSurfaceShaderUsesOneBroadSignalInsteadOfIndependentIconThresholds() throws Exception {
+        var input=android.graphics.Bitmap.createBitmap(24,12,android.graphics.Bitmap.Config.ARGB_8888);
+        input.eraseColor(Color.BLACK);var paint=new android.graphics.Paint();paint.setColor(Color.WHITE);
+        new android.graphics.Canvas(input).drawRect(12,0,24,12,paint);
+        Class<?> type=Class.forName("android.graphics.RuntimeShader");
+        var shader=(android.graphics.Shader)type.getConstructor(String.class).newInstance(app.buwin.glass.RegularGlassAppearanceKt.RegularSurfaceShader);
+        type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",
+            new android.graphics.BitmapShader(input,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
+        type.getMethod("setFloatUniform",String.class,float.class,float.class).invoke(shader,"surfaceSize",24f,12f);
+        var output=android.graphics.Bitmap.createBitmap(24,12,android.graphics.Bitmap.Config.ARGB_8888);
+        var canvas=new android.graphics.Canvas(output);
+        android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(canvas,true);
+        paint.setShader(shader);canvas.drawRect(0,0,24,12,paint);
+        int signal=Color.red(output.getPixel(0,0));
+        assertTrue("mixed scene produces a luminance signal, not a binary per-icon flip",signal>50 && signal<240);
+        assertEquals(output.getPixel(0,0),output.getPixel(23,11));
+        assertEquals(Color.red(output.getPixel(12,6)),Color.green(output.getPixel(12,6)));
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void inactiveMaskIsOutlineWhileActiveMaskAndThinMenuLinesStayIntact() {
         var filled=android.graphics.Bitmap.createBitmap(60,60,android.graphics.Bitmap.Config.ARGB_8888);
         filled.eraseColor(Color.WHITE);
-        var outline=app.hushmessenger.extension.navigation.NativeTabArtwork.outline(filled);
+        var outline=app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(filled,0,4);
         assertEquals(0,Color.alpha(outline.getPixel(30,30)));
-        assertEquals(255,Color.alpha(outline.getPixel(1,30)));
+        assertTrue(app.hushmessenger.extension.navigation.NativeTabArtwork.hasInk(outline));
         assertEquals("active glyph must remain filled",Color.WHITE,filled.getPixel(30,30));
         var menu=android.graphics.Bitmap.createBitmap(60,60,android.graphics.Bitmap.Config.ARGB_8888);
         var canvas=new android.graphics.Canvas(menu);var paint=new android.graphics.Paint();paint.setColor(Color.WHITE);
         for(int y:new int[]{10,28,46})canvas.drawRect(0,y,60,y+3,paint);
-        assertSame("don't hollow already thin strokes",menu,app.hushmessenger.extension.navigation.NativeTabArtwork.outline(menu));
+        assertSame("don't hollow already thin strokes",menu,app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(menu,3,4));
     }
 
     @Test public void bothArtworkPassesShareOneBoundedColorSamplerAndIgnoreUnavailablePixels() {
@@ -41,6 +61,24 @@ public class MessengerGlassLayoutTest {
         assertTrue(ink.beginSample(1200));ink.finishSample(Color.BLACK);
         assertEquals(Integer.valueOf(Color.BLACK),ink.getTargetArgb());
     }
+    @Test public void regularSurfaceKeepsOneToneAcrossNoiseAndFreezesThroughoutDragAndSpring() {
+        var appearance=new app.buwin.glass.RegularGlassAppearance(false);
+        assertTrue(appearance.beginSample(1000));appearance.finishSample(0.05f,1000);
+        assertFalse("one dark patch must not flip the bar",appearance.getTargetDark());
+        assertFalse(appearance.beginSample(1100));assertTrue(appearance.beginSample(1240));
+        appearance.finishSample(0.05f,1240);assertTrue(appearance.getTargetDark());
+        assertTrue(appearance.beginSample(1480));appearance.finishSample(0.20f,1480);
+        assertTrue("hysteresis band retains the current appearance",appearance.getTargetDark());
+        appearance.setTouching(true,1500);assertFalse(appearance.beginSample(1720));
+        appearance.finishSample(0.9f,1720);assertTrue("in-flight readback is ignored during input",appearance.getTargetDark());
+        appearance.setTouching(false,1800);assertEquals(700,appearance.remainingHold(1800));
+        assertFalse("original spring settles without readback work",appearance.beginSample(2499));
+        assertTrue(appearance.beginSample(2500));appearance.finishSample(0.9f,2500);
+        assertTrue(appearance.getTargetDark());assertTrue(appearance.beginSample(2740));
+        appearance.finishSample(0.9f,2740);assertFalse(appearance.getTargetDark());
+        appearance.finishSample(Float.NaN,3000);assertFalse(appearance.getTargetDark());
+    }
+
     private static final class MountedGlyph extends android.graphics.drawable.Drawable {
         final android.graphics.drawable.Drawable glyph;
         MountedGlyph(android.graphics.drawable.Drawable glyph) {this.glyph=glyph;}
@@ -214,7 +252,7 @@ public class MessengerGlassLayoutTest {
                 var icons=(java.util.List<?>)getIcons.invoke(host);
                 assertEquals(4,icons.size());assertNull(icons.get(0));assertNotNull(icons.get(1));
                 ((ImageView)bar.getChildAt(0)).setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.RED));
-                android.os.SystemClock.sleep(110);
+                android.os.SystemClock.sleep(200);
                 root.getViewTreeObserver().dispatchOnPreDraw();
                 icons=(java.util.List<?>)getIcons.invoke(host);
                 assertNotNull("late native glyph must replace its blank slot",icons.get(0));
@@ -225,7 +263,7 @@ public class MessengerGlassLayoutTest {
                     View hit=bar.getChildAt(i);int x=(hit.getLeft()+hit.getRight())/2;
                     wrapper.setBounds(x-12,12,x+12,36);mountedGlyphs[i]=wrapper;
                 }
-                bar.mountDrawables(mountedGlyphs);root.getViewTreeObserver().dispatchOnPreDraw();
+                bar.mountDrawables(mountedGlyphs);android.os.SystemClock.sleep(200);root.getViewTreeObserver().dispatchOnPreDraw();
                 icons=(java.util.List<?>)getIcons.invoke(host);
                 for(Object icon:icons) {
                     assertNotNull("host must read glyphs mounted on the parent",icon);
@@ -233,8 +271,9 @@ public class MessengerGlassLayoutTest {
                     assertEquals(Color.GREEN,mask.getPixel(mask.getWidth()/2,mask.getHeight()/2));
                 }
                 var getOutlines=host.getClass().getDeclaredMethod("getOutlineIcons");getOutlines.setAccessible(true);
-                for(Object icon:(java.util.List<?>)getOutlines.invoke(host)) {
-                    var mask=(android.graphics.Bitmap)icon;
+                var normalIcons=(java.util.List<?>)getOutlines.invoke(host);
+                for(int slot=0;slot<3;slot++) {
+                    var mask=(android.graphics.Bitmap)normalIcons.get(slot);
                     assertEquals("normal content uses outline; the lens uses filled icons",0,
                         Color.alpha(mask.getPixel(mask.getWidth()/2,mask.getHeight()/2)));
                 }

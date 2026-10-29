@@ -205,33 +205,39 @@ public final class NativeTabArtwork {
         return false;
     }
 
-    /** Preserve the native silhouette, but remove only a filled glyph's interior.
-     * Thin line art (notably Menu) stays intact. Computed once per artwork change,
-     * never during backdrop/video capture or on every animation frame.
+    /** Dedicated outlines for the verified 584.1 row: Chats, People, Notifications, Menu.
+     * Unknown layouts keep native glyphs. Filled artwork is never modified.
      */
-    public static Bitmap outline(Bitmap filled) {
-        int width=filled.getWidth(),height=filled.getHeight();
-        int[] source=new int[width*height],output=new int[width*height];
-        filled.getPixels(source,0,width,0,0,width,height);
-        int radius=Math.max(1,Math.min(8,Math.round(Math.min(width,height)*0.065f)));
-        boolean removed=false;
-        for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
-            int index=y*width+x,alpha=source[index]>>>24;
-            int interior=alpha;
-            for(int dy=-radius;dy<=radius && interior>0;dy++) {
-                int yy=y+dy;
-                for(int dx=-radius;dx<=radius;dx++) {
-                    if(dx*dx+dy*dy>radius*radius)continue;
-                    int xx=x+dx;
-                    int neighbor=(xx<0||xx>=width||yy<0||yy>=height)?0:source[yy*width+xx]>>>24;
-                    interior=Math.min(interior,neighbor);
-                    if(interior==0)break;
-                }
-            }
-            removed|=interior>0;
-            output[index]=((alpha-interior)<<24)|(source[index]&0xFFFFFF);
+    public static Bitmap outlineForTab(Bitmap filled, int index, int count) {
+        if(count!=4 || index<0 || index>=3)return filled;
+        int size=Math.max(filled.getWidth(),filled.getHeight());
+        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);canvas.scale(size/24f,size/24f);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(android.graphics.Color.WHITE);paint.setStyle(android.graphics.Paint.Style.STROKE);
+        paint.setStrokeWidth(1.75f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        android.graphics.Path path=new android.graphics.Path();
+        if(index==0) {
+            path.moveTo(21,11.3f);path.cubicTo(21,16.3f,17.1f,20,11.8f,20);
+            path.cubicTo(10,20,8.3f,19.6f,6.8f,18.8f);path.lineTo(3,20.1f);path.lineTo(4.2f,16.4f);
+            path.cubicTo(3.1f,15,2.5f,13.3f,2.5f,11.3f);path.cubicTo(2.5f,6.3f,6.5f,2.7f,11.8f,2.7f);
+            path.cubicTo(17.1f,2.7f,21,6.3f,21,11.3f);path.close();canvas.drawPath(path,paint);
+        } else if(index==1) {
+            canvas.drawCircle(8.6f,6.9f,3.1f,paint);
+            path.moveTo(15.4f,4.1f);path.cubicTo(19.8f,3.6f,20.3f,10.5f,15.8f,10.7f);canvas.drawPath(path,paint);
+            path.reset();path.moveTo(2.3f,21);path.lineTo(2.3f,18.7f);
+            path.cubicTo(2.3f,15.6f,4.8f,13.5f,8.6f,13.5f);path.cubicTo(12.4f,13.5f,14.9f,15.6f,14.9f,18.7f);
+            path.lineTo(14.9f,21);path.close();canvas.drawPath(path,paint);
+            path.reset();path.moveTo(16.2f,13.7f);path.cubicTo(19.5f,14,21.6f,16,21.6f,18.9f);
+            path.lineTo(21.6f,21);path.lineTo(18,21);canvas.drawPath(path,paint);
+        } else {
+            path.moveTo(4,17.8f);path.cubicTo(5.6f,15.9f,6,14,6,10.1f);
+            path.cubicTo(6,6.7f,8.2f,4.4f,12,4.4f);path.cubicTo(15.8f,4.4f,18,6.7f,18,10.1f);
+            path.cubicTo(18,14,18.4f,15.9f,20,17.8f);path.close();canvas.drawPath(path,paint);
+            path.reset();path.moveTo(10.4f,4.4f);path.lineTo(10.4f,3.5f);
+            path.cubicTo(10.4f,1.4f,13.6f,1.4f,13.6f,3.5f);path.lineTo(13.6f,4.4f);canvas.drawPath(path,paint);
+            path.reset();path.moveTo(9.8f,20.3f);path.cubicTo(10.6f,22,13.4f,22,14.2f,20.3f);canvas.drawPath(path,paint);
         }
-        if(!removed)return filled;
-        return Bitmap.createBitmap(output,width,height,Bitmap.Config.ARGB_8888);
+        return bitmap;
     }
 }
