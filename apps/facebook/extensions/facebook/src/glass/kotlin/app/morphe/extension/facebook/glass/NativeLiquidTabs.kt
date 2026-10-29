@@ -2,10 +2,9 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
-import app.buwin.glass.GlassThemeSettings
 import app.buwin.glass.RegularGlassAppearance
 import app.buwin.glass.RegularGlassIcon
-import app.buwin.glass.RegularGlassProbe
+import app.buwin.glass.RegularGlassTransition
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -198,7 +197,7 @@ internal object NativeLiquidTabs {
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on())
-        private val regularAppearance = RegularGlassAppearance(DarkMode.on(), GlassThemeSettings.read(bar.context))
+        private val regularAppearance = RegularGlassAppearance(darkPage)
         private var lastIconScanAt = Long.MIN_VALUE
         private var lastArtworkSelection = -1
         private var iconAccent by mutableStateOf<Int?>(null)
@@ -311,7 +310,7 @@ internal object NativeLiquidTabs {
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
-                    RegularGlassProbe(backdrop, regularAppearance, Modifier.fillMaxSize())
+                    RegularGlassTransition(regularAppearance)
 
                     val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
@@ -471,7 +470,7 @@ internal object NativeLiquidTabs {
         }
 
         fun sync() {
-            barRef.get()?.let { regularAppearance.updateMode(GlassThemeSettings.read(it.context)) }
+            regularAppearance.followAppTheme(DarkMode.on())
             iconAccent = app.morphe.extension.facebook.theme.AccentColor.glassIconAccent(regularAppearance.targetDark)
             if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }

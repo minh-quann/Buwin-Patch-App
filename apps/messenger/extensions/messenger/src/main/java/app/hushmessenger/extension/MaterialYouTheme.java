@@ -33,6 +33,7 @@ public final class MaterialYouTheme {
 
     /** Whether Messenger's dark mode is on, as it last answered. Defaults to true (dark) until Messenger answers. */
     private static final AtomicBoolean DARK = new AtomicBoolean(true);
+    private static volatile boolean darkModeAnswered;
 
     /**
      * Called with each answer Messenger's dark mode controller gives, right before it returns it.
@@ -44,8 +45,11 @@ public final class MaterialYouTheme {
         if (DARK.get() != dark && DARK.getAndSet(dark) != dark) {
             publish();
         }
+        darkModeAnswered = true;
         return dark;
     }
+
+    public static boolean hasDarkModeAnswer() { return darkModeAnswered; }
 
     /** Whether Messenger's dark mode is on, as it last answered. */
     public static boolean isDarkMode() {

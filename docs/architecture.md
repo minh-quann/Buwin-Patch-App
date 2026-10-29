@@ -10,19 +10,15 @@ Các extension nằm trong `extensions/<app>/<payload>.mpe` của một MPP. Vì
 
 TikTok còn một helper không dùng được viết cho API patcher cũ; generator bỏ helper đó và bộ sinh catalog upstream khỏi bản compile. Overload thêm smali được chuyển sang API có chỉ số chèn rõ ràng. Các chế độ tràn viền/nền đen, thông số kính và hook video của TikTok/Facebook giữ cách xử lý riêng.
 
-## Core màu icon chung
+## Core giao diện kính chung
 
-`shared/glass-core` có hai chính sách. TikTok giữ nguyên `AdaptiveGlassIcon` và payload đã dùng ở commit 431e297. Facebook/Messenger dùng `RegularGlassAppearance`: một quyết định sáng/tối, một animation và một probe cho cả thanh, không tạo sampler/layer ẩn theo từng icon. Probe lấy trung bình 15 điểm trên vùng rộng đã blur, đọc duy nhất 1 pixel kết quả sau mỗi 240 ms. Ngưỡng 0.12/0.30 và thời gian xác nhận 220 ms chống đổi màu qua lại. Đây là chính sách thích nghi của Buwin, không phải thuật toán nội bộ của Apple.
+Facebook/Messenger dùng `RegularGlassAppearance` và `RegularGlassTransition`: thanh kính tự theo trạng thái sáng/tối của app, không có công tắc hoặc menu chọn mode riêng. Facebook đọc đáp án native `DarkMode`; Messenger ưu tiên đáp án bộ điều khiển dark mode của app khi hook đó có mặt, nếu chưa có thì đọc theme của context thanh tab (`isLightTheme`) rồi mới fallback cấu hình context đó. Không lấy uiMode từ application context để áp lên mọi Activity.
 
-Khi kéo viên thuốc, probe và animation màu dừng; sau khi nhả chờ 700 ms cho spring gốc ổn định. Kết quả GPU đang chờ lúc bắt đầu kéo bị bỏ qua. Icon và tint bên trong cùng viên kính nội suy theo một progress 250 ms; màu icon đọc trong graphics layer và tint đọc ở draw phase, không recompose cả hàng icon mỗi frame. Khúc xạ, blur nền/video, gesture, kích thước và các tham số spring của component gốc được giữ nguyên. Chỉ có callback màu bề mặt mới trong component; không thêm nền bọc bên ngoài thanh kính.
+Màu ảnh/video phía dưới không được đảo chế độ kính. Đã bỏ probe luminance/readback và bỏ helper lưu lựa chọn thủ công khỏi runtime hai app. Khóa cấu hình thủ công cũ bị bỏ qua. Icon và tint chuyển đồng bộ 250 ms, tạm dừng khi chạm và chờ 700 ms sau nhả; shadow/reflection theo cùng polarity. Accent Facebook vẫn giữ. Native backdrop, video và spring/gesture không đổi. TikTok tiếp tục dùng chính sách cũ và payload byte-identical trong bundle này.
 
-Phần đọc/capture glyph được giới hạn khoảng 160 ms khi trạng thái không đổi và bỏ qua khi đang kéo; đổi selected tab cho phép làm mới ngay sau thao tác.
+## Hình học outline Messenger
 
-Accent được truyền từ adapter app: TikTok giữ màu custom/wallpaper cho icon active; Facebook giữ accent preset/Material You đã bật. Không chọn accent thì dùng màu tự động. Nút tạo nhiều màu của TikTok giữ artwork riêng và inverse pass. Badge và chữ native không đi qua bộ lọc màu icon. Digest bundle bao gồm nguồn core chung.
-
-## Giao diện kính chung
-
-`GlassThemeSettings` trong core chung cung cấp lựa chọn Tự động theo nền / Sáng / Tối, dialog native và lưu cấu hình theo từng app. Facebook đặt trong Appearance, Messenger đặt dưới Liquid Glass trong Controls → Navigation. Mặc định giữ thích nghi luminance đã có. Chế độ cố định dừng probe/readback và đồng bộ màu icon, tint, shadow/reflection theo cùng trạng thái; không đổi theme toàn ứng dụng. Chế độ được áp dụng khi quay lại app, không đòi khởi động lại. Khởi tạo màu theo lựa chọn đã lưu để tránh lóe palette ngược ở frame đầu. File cấu hình core độc lập với định dạng export/import settings cũ của từng app. TikTok giữ nguyên payload trong bundle này.
+Outline tự vẽ dùng cùng canvas/aspect và bounding box nét với glyph đặc native. Vector được căn trước rasterization, cache theo slot/kích thước/vùng nét và chấp nhận sai số anti-aliasing một pixel. Không đổi cơ chế cả hàng glyph đặc phía dưới lens: icon kính đi ngang qua vẫn đặc lên. Lỗi canvas đã được tái hiện bằng fixture; chưa xác nhận nó giải quyết nguyên nhân pill giãn ngang. Audit gesture tại `outputs/PHAN-TICH-PILL-KYANT0.md` trong workspace chỉ ra khác biệt giữa full-bar DOWN tuyệt đối và click/drag của Kyant0 gốc; chưa áp dụng một sửa motion chưa kiểm chứng.
 
 ## Messenger
 

@@ -18,24 +18,17 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={35,37},manifest=Config.NONE)
 public class MessengerGlassLayoutTest {
-    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    public void regularSurfaceShaderUsesOneBroadSignalInsteadOfIndependentIconThresholds() throws Exception {
-        var input=android.graphics.Bitmap.createBitmap(24,12,android.graphics.Bitmap.Config.ARGB_8888);
-        input.eraseColor(Color.BLACK);var paint=new android.graphics.Paint();paint.setColor(Color.WHITE);
-        new android.graphics.Canvas(input).drawRect(12,0,24,12,paint);
-        Class<?> type=Class.forName("android.graphics.RuntimeShader");
-        var shader=(android.graphics.Shader)type.getConstructor(String.class).newInstance(app.buwin.glass.RegularGlassAppearanceKt.RegularSurfaceShader);
-        type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",
-            new android.graphics.BitmapShader(input,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
-        type.getMethod("setFloatUniform",String.class,float.class,float.class).invoke(shader,"surfaceSize",24f,12f);
-        var output=android.graphics.Bitmap.createBitmap(24,12,android.graphics.Bitmap.Config.ARGB_8888);
-        var canvas=new android.graphics.Canvas(output);
-        android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(canvas,true);
-        paint.setShader(shader);canvas.drawRect(0,0,24,12,paint);
-        int signal=Color.red(output.getPixel(0,0));
-        assertTrue("mixed scene produces a luminance signal, not a binary per-icon flip",signal>50 && signal<240);
-        assertEquals(output.getPixel(0,0),output.getPixel(23,11));
-        assertEquals(Color.red(output.getPixel(12,6)),Color.green(output.getPixel(12,6)));
+    @Test public void glassFollowsThemedAppContextEvenWhenSystemNightModeDisagrees() {
+        var hostApplication=org.robolectric.RuntimeEnvironment.getApplication();
+        var night=new android.content.res.Configuration(hostApplication.getResources().getConfiguration());
+        night.uiMode=(night.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            | android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        var light=new android.view.ContextThemeWrapper(hostApplication.createConfigurationContext(night),android.R.style.Theme_Material_Light);
+        assertFalse("app light beats system dark",app.buwin.glass.HostGlassTheme.isDark(light));
+        night.uiMode=(night.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            | android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        var dark=new android.view.ContextThemeWrapper(hostApplication.createConfigurationContext(night),android.R.style.Theme_Material);
+        assertTrue("app dark beats system light",app.buwin.glass.HostGlassTheme.isDark(dark));
     }
 
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -151,50 +144,41 @@ public class MessengerGlassLayoutTest {
         assertTrue(ink.beginSample(1200));ink.finishSample(Color.BLACK);
         assertEquals(Integer.valueOf(Color.BLACK),ink.getTargetArgb());
     }
-    @Test public void forcedGlassModesIgnoreReadbackAndStartWithCorrectPolarity() {
-        var appearance=new app.buwin.glass.RegularGlassAppearance(true,app.buwin.glass.GlassThemeMode.LIGHT);
+    @Test public void sharedGlassPaletteFollowsAppWithoutPickerOrBackdropDecision() {
+        var appearance=new app.buwin.glass.RegularGlassAppearance(false);
         assertFalse(appearance.getTargetDark());assertEquals(0f,appearance.getProgress().getValue(),0f);
-        assertFalse(appearance.beginSample(1000));appearance.finishSample(0f,1200);
-        assertFalse("dark backdrop cannot override forced light",appearance.getTargetDark());
-        appearance.updateMode(app.buwin.glass.GlassThemeMode.DARK);
-        assertTrue(appearance.getTargetDark());assertFalse(appearance.beginSample(1500));
-        appearance.finishSample(1f,1800);assertTrue(appearance.getTargetDark());
-        appearance.updateMode(app.buwin.glass.GlassThemeMode.AUTO);
-        assertTrue(appearance.beginSample(2000));appearance.finishSample(1f,2000);
-        assertTrue(appearance.beginSample(2240));appearance.finishSample(1f,2240);
-        assertFalse("returning to auto resumes background adaptation",appearance.getTargetDark());
+        appearance.followAppTheme(true);assertTrue(appearance.getTargetDark());
+        appearance.followAppTheme(false);assertFalse(appearance.getTargetDark());
+        var dark=new app.buwin.glass.RegularGlassAppearance(true);
+        assertTrue(dark.getTargetDark());assertEquals(1f,dark.getProgress().getValue(),0f);
     }
 
-    @Test public void sharedGlassPickerModePersistsAndUnknownValuesFallBackToAuto() {
+    @Test public void automaticGlassIgnoresOldManualChoiceAndHoldsColorDuringGesture() {
         var context=org.robolectric.RuntimeEnvironment.getApplication();
-        var prefs=context.getSharedPreferences("buwin_glass_core",0);prefs.edit().clear().commit();
+        var prefs=context.getSharedPreferences("buwin_glass_core",0);prefs.edit().putString("appearance","dark").commit();
         try {
-            assertEquals(app.buwin.glass.GlassThemeMode.AUTO,app.buwin.glass.GlassThemeSettings.read(context));
-            for(var mode:app.buwin.glass.GlassThemeMode.values()) {
-                app.buwin.glass.GlassThemeSettings.save(context,mode);
-                assertEquals(mode,app.buwin.glass.GlassThemeSettings.read(context));
-            }
-            prefs.edit().putString("appearance","future-mode").commit();
-            assertEquals(app.buwin.glass.GlassThemeMode.AUTO,app.buwin.glass.GlassThemeSettings.read(context));
+            var appearance=new app.buwin.glass.RegularGlassAppearance(false);
+            assertFalse("old manual value must not override app light mode",appearance.getTargetDark());
+            appearance.setTouching(true,1000);appearance.followAppTheme(true);
+            assertTrue(appearance.getTouching());assertTrue(appearance.getTargetDark());
+            appearance.setTouching(false,1500);assertEquals(700,appearance.remainingHold(1500));
+            assertEquals(0,appearance.remainingHold(2200));
+            appearance.followAppTheme(false);assertFalse(appearance.getTargetDark());
         } finally { prefs.edit().clear().commit(); }
     }
 
-    @Test public void regularSurfaceKeepsOneToneAcrossNoiseAndFreezesThroughoutDragAndSpring() {
-        var appearance=new app.buwin.glass.RegularGlassAppearance(false);
-        assertTrue(appearance.beginSample(1000));appearance.finishSample(0.05f,1000);
-        assertFalse("one dark patch must not flip the bar",appearance.getTargetDark());
-        assertFalse(appearance.beginSample(1100));assertTrue(appearance.beginSample(1240));
-        appearance.finishSample(0.05f,1240);assertTrue(appearance.getTargetDark());
-        assertTrue(appearance.beginSample(1480));appearance.finishSample(0.20f,1480);
-        assertTrue("hysteresis band retains the current appearance",appearance.getTargetDark());
-        appearance.setTouching(true,1500);assertFalse(appearance.beginSample(1720));
-        appearance.finishSample(0.9f,1720);assertTrue("in-flight readback is ignored during input",appearance.getTargetDark());
-        appearance.setTouching(false,1800);assertEquals(700,appearance.remainingHold(1800));
-        assertFalse("original spring settles without readback work",appearance.beginSample(2499));
-        assertTrue(appearance.beginSample(2500));appearance.finishSample(0.9f,2500);
-        assertTrue(appearance.getTargetDark());assertTrue(appearance.beginSample(2740));
-        appearance.finishSample(0.9f,2740);assertFalse(appearance.getTargetDark());
-        appearance.finishSample(Float.NaN,3000);assertFalse(appearance.getTargetDark());
+    @Test public void messengerGlassUsesNativeControllerAnswerBeforeContextFallback() throws Exception {
+        var type=MaterialYouTheme.class;var answered=type.getDeclaredField("darkModeAnswered");answered.setAccessible(true);
+        boolean oldAnswered=answered.getBoolean(null),oldDark=MaterialYouTheme.isDarkMode();
+        var context=new android.view.ContextThemeWrapper(org.robolectric.RuntimeEnvironment.getApplication(),android.R.style.Theme_Material_Light);
+        try {
+            answered.setBoolean(null,false);
+            assertFalse(app.hushmessenger.extension.glass.MessengerTheme.on(context));
+            MaterialYouTheme.darkModeAnswer(true);
+            assertTrue("native app answer beats light context",app.hushmessenger.extension.glass.MessengerTheme.on(context));
+            MaterialYouTheme.darkModeAnswer(false);
+            assertFalse(app.hushmessenger.extension.glass.MessengerTheme.on(context));
+        } finally { MaterialYouTheme.darkModeAnswer(oldDark);answered.setBoolean(null,oldAnswered); }
     }
 
     private static final class MountedGlyph extends android.graphics.drawable.Drawable {

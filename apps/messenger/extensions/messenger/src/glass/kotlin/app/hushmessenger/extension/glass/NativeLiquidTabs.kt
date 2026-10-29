@@ -2,10 +2,9 @@
 package app.hushmessenger.extension.glass
 
 import android.content.Context
-import app.buwin.glass.GlassThemeSettings
 import app.buwin.glass.RegularGlassAppearance
 import app.buwin.glass.RegularGlassIcon
-import app.buwin.glass.RegularGlassProbe
+import app.buwin.glass.RegularGlassTransition
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -201,8 +200,8 @@ internal object NativeLiquidTabs {
         private val backdropNode = RenderNode("BuwinLiquidTabsBackdrop")
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
-        private var darkPage by mutableStateOf(DarkMode.on())
-        private val regularAppearance = RegularGlassAppearance(DarkMode.on(), GlassThemeSettings.read(bar.context))
+        private var darkPage by mutableStateOf(DarkMode.on(barRef.get()?.context))
+        private val regularAppearance = RegularGlassAppearance(darkPage)
         private var lastIconScanAt = Long.MIN_VALUE
         private var lastArtworkSelection = -1
         private var backdropDirty = true
@@ -315,7 +314,7 @@ internal object NativeLiquidTabs {
 
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
-                    RegularGlassProbe(backdrop, regularAppearance, Modifier.fillMaxSize())
+                    RegularGlassTransition(regularAppearance)
 
                     val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
@@ -439,7 +438,7 @@ internal object NativeLiquidTabs {
         }
 
         fun sync() {
-            barRef.get()?.let { regularAppearance.updateMode(GlassThemeSettings.read(it.context)) }
+            regularAppearance.followAppTheme(DarkMode.on(barRef.get()?.context))
             if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {
@@ -518,8 +517,8 @@ internal object NativeLiquidTabs {
             layout()
             sync()
             if (NativeGlassBackdrop.needsRefresh(bar.rootView, excludedContainer(bar))) wake()
-            if (themeDirty || darkPage != DarkMode.on()) {
-                darkPage = DarkMode.on()
+            if (themeDirty || darkPage != DarkMode.on(barRef.get()?.context)) {
+                darkPage = DarkMode.on(barRef.get()?.context)
                 themeDirty = false
                 wake()
             }
@@ -662,7 +661,7 @@ internal object NativeLiquidTabs {
             viewport.set(barAt[0], barAt[1], barAt[0] + compose.width, barAt[1] + compose.height)
             backdropNode.setPosition(0, 0, compose.width, compose.height)
             val canvas = backdropNode.beginRecording(compose.width, compose.height)
-            val fallback = if (DarkMode.on()) 0xFF18191A.toInt() else android.graphics.Color.WHITE
+            val fallback = if (DarkMode.on(barRef.get()?.context)) 0xFF18191A.toInt() else android.graphics.Color.WHITE
             val excludedBar = excludedContainer(bar)
             try {
                 NativeGlassBackdrop.draw(
