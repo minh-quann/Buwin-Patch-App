@@ -52,6 +52,35 @@ public class MessengerGlassLayoutTest {
         assertSame("don't hollow already thin strokes",menu,app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(menu,3,4));
     }
 
+    private static android.graphics.Rect inkBounds(android.graphics.Bitmap image) {
+        int left=image.getWidth(),top=image.getHeight(),right=-1,bottom=-1;
+        for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++)
+            if(Color.alpha(image.getPixel(x,y))>16) { left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y); }
+        return right<left ? new android.graphics.Rect() : new android.graphics.Rect(left,top,right+1,bottom+1);
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void outlineAndFilledKeepTheSameCanvasAspectVisibleBoundsAndCenter() {
+        for(int[] dimensions:new int[][]{{40,64},{70,44},{60,60}})for(int slot=0;slot<3;slot++) {
+            var filled=android.graphics.Bitmap.createBitmap(dimensions[0],dimensions[1],android.graphics.Bitmap.Config.ARGB_8888);
+            var canvas=new android.graphics.Canvas(filled);var paint=new android.graphics.Paint();paint.setColor(Color.WHITE);
+            canvas.drawRect(2,3,dimensions[0]-2,dimensions[1]-3,paint);
+            var outline=app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(filled,slot,4);
+            assertEquals("same canvas width, not a forced square",filled.getWidth(),outline.getWidth());
+            assertEquals("same canvas height",filled.getHeight(),outline.getHeight());
+            var source=inkBounds(filled);var result=inkBounds(outline);
+            // Anti-aliasing can move an alpha-threshold extreme by one pixel;
+            // it must never change the canvas aspect or introduce independent padding.
+            assertTrue(Math.abs(source.left-result.left)<=1 && Math.abs(source.top-result.top)<=1
+                && Math.abs(source.right-result.right)<=1 && Math.abs(source.bottom-result.bottom)<=1);
+            assertEquals(source.exactCenterX(),result.exactCenterX(),0.5f);
+            assertEquals(source.exactCenterY(),result.exactCenterY(),0.5f);
+            assertSame("aligned outlines remain cached despite edge quantization",outline,
+                app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(filled,slot,4,outline));
+            assertEquals("native filled pixels stay intact",Color.WHITE,filled.getPixel(dimensions[0]/2,dimensions[1]/2));
+        }
+    }
+
     private static class CallbackGlyph extends android.graphics.drawable.Drawable {
         int alpha = 80;
         boolean fail;
@@ -122,6 +151,34 @@ public class MessengerGlassLayoutTest {
         assertTrue(ink.beginSample(1200));ink.finishSample(Color.BLACK);
         assertEquals(Integer.valueOf(Color.BLACK),ink.getTargetArgb());
     }
+    @Test public void forcedGlassModesIgnoreReadbackAndStartWithCorrectPolarity() {
+        var appearance=new app.buwin.glass.RegularGlassAppearance(true,app.buwin.glass.GlassThemeMode.LIGHT);
+        assertFalse(appearance.getTargetDark());assertEquals(0f,appearance.getProgress().getValue(),0f);
+        assertFalse(appearance.beginSample(1000));appearance.finishSample(0f,1200);
+        assertFalse("dark backdrop cannot override forced light",appearance.getTargetDark());
+        appearance.updateMode(app.buwin.glass.GlassThemeMode.DARK);
+        assertTrue(appearance.getTargetDark());assertFalse(appearance.beginSample(1500));
+        appearance.finishSample(1f,1800);assertTrue(appearance.getTargetDark());
+        appearance.updateMode(app.buwin.glass.GlassThemeMode.AUTO);
+        assertTrue(appearance.beginSample(2000));appearance.finishSample(1f,2000);
+        assertTrue(appearance.beginSample(2240));appearance.finishSample(1f,2240);
+        assertFalse("returning to auto resumes background adaptation",appearance.getTargetDark());
+    }
+
+    @Test public void sharedGlassPickerModePersistsAndUnknownValuesFallBackToAuto() {
+        var context=org.robolectric.RuntimeEnvironment.getApplication();
+        var prefs=context.getSharedPreferences("buwin_glass_core",0);prefs.edit().clear().commit();
+        try {
+            assertEquals(app.buwin.glass.GlassThemeMode.AUTO,app.buwin.glass.GlassThemeSettings.read(context));
+            for(var mode:app.buwin.glass.GlassThemeMode.values()) {
+                app.buwin.glass.GlassThemeSettings.save(context,mode);
+                assertEquals(mode,app.buwin.glass.GlassThemeSettings.read(context));
+            }
+            prefs.edit().putString("appearance","future-mode").commit();
+            assertEquals(app.buwin.glass.GlassThemeMode.AUTO,app.buwin.glass.GlassThemeSettings.read(context));
+        } finally { prefs.edit().clear().commit(); }
+    }
+
     @Test public void regularSurfaceKeepsOneToneAcrossNoiseAndFreezesThroughoutDragAndSpring() {
         var appearance=new app.buwin.glass.RegularGlassAppearance(false);
         assertTrue(appearance.beginSample(1000));appearance.finishSample(0.05f,1000);
@@ -335,8 +392,11 @@ public class MessengerGlassLayoutTest {
                 var normalIcons=(java.util.List<?>)getOutlines.invoke(host);
                 for(int slot=0;slot<3;slot++) {
                     var mask=(android.graphics.Bitmap)normalIcons.get(slot);
-                    assertEquals("normal content uses outline; the lens uses filled icons",0,
-                        Color.alpha(mask.getPixel(mask.getWidth()/2,mask.getHeight()/2)));
+                    int transparent=0;
+                    for(int y=0;y<mask.getHeight();y++)for(int x=0;x<mask.getWidth();x++)
+                        if(Color.alpha(mask.getPixel(x,y))<=16)transparent++;
+                    assertTrue("outline must have substantial transparent interior; a specific center pixel may hit a people stroke",
+                        transparent>mask.getWidth()*mask.getHeight()/3);
                 }
                 var stableIcons=icons;var stableOutlines=normalIcons;
                 for(int i=0;i<4;i++) {

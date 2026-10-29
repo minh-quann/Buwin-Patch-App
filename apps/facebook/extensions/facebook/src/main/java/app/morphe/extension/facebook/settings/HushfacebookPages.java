@@ -87,6 +87,16 @@ final class HushfacebookPages {
         // Keep its switch discoverable even in extension-only updated bundles.
         appearance.addPreference(toggle(context, Settings.LIQUID_GLASS,
                 L10n.t("Floating glass tabs with a spring-animated lens. Tap or slide to switch tabs. Requires Android 12 or newer. Restart Facebook after changing this setting.")));
+        Preference glassAppearance = new Preference(context);
+        glassAppearance.setKey("buwin_liquid_glass_appearance");
+        glassAppearance.setTitle(app.buwin.glass.GlassThemeSettings.title(context));
+        glassAppearance.setSummary(app.buwin.glass.GlassThemeSettings.summary(context));
+        glassAppearance.setOnPreferenceClickListener(row -> {
+            app.buwin.glass.GlassThemeSettings.showPicker(context,
+                () -> glassAppearance.setSummary(app.buwin.glass.GlassThemeSettings.summary(context)));
+            return true;
+        });
+        appearance.addPreference(glassAppearance);
         var keepGlass = toggle(context, Settings.LIQUID_GLASS_KEEP_VISIBLE,
                 L10n.t("Keeps Liquid Glass visible while scrolling Home. Turning this on turns off shrinking while scrolling. Restart Facebook after changing this setting."));
         var compactGlass = toggle(context, Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL,

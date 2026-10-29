@@ -800,12 +800,21 @@ public final class SettingsActivity extends Activity {
                 groups.add(group);
             }
             LinearLayout row = controlRow(spec[0], text.control(spec, 1), text.control(spec, 2), true);
-            if ("bubbles".equals(spec[0]) || "facebook".equals(spec[0]) || Settings.TAB_BADGES.equals(spec[0]) || OwnFont.KEY.equals(spec[0])
+            if ("liquid_glass".equals(spec[0]) || "bubbles".equals(spec[0]) || "facebook".equals(spec[0]) || Settings.TAB_BADGES.equals(spec[0]) || OwnFont.KEY.equals(spec[0])
                     || MessageLog.KEY.equals(spec[0]) || AutoReply.KEY.equals(spec[0]) || Settings.AVATAR_SHAPE.equals(spec[0])) {
                 // Below the row, where TalkBack reaches them: the row's label column hides its descendants.
                 LinearLayout wrapper = ui.column();
                 ui.add(wrapper, row, 0);
-                if ("bubbles".equals(spec[0])) addBubbleModes(wrapper);
+                if ("liquid_glass".equals(spec[0])) {
+                    Button appearance=ui.button(app.buwin.glass.GlassThemeSettings.title(this)+": "
+                        +app.buwin.glass.GlassThemeSettings.summary(this));
+                    appearance.setTag("liquid_glass_appearance");
+                    appearance.setOnClickListener(view -> app.buwin.glass.GlassThemeSettings.showPicker(this,
+                        () -> appearance.setText(app.buwin.glass.GlassThemeSettings.title(this)+": "
+                            +app.buwin.glass.GlassThemeSettings.summary(this))));
+                    ui.add(wrapper,appearance,8);
+                }
+                else if ("bubbles".equals(spec[0])) addBubbleModes(wrapper);
                 else if ("facebook".equals(spec[0])) ui.add(wrapper, controlRow(Settings.KEEP_FACEBOOK_PROFILE,
                     text.format("facebook_keep_profile"), text.format("facebook_keep_profile_help"), false), 8);
                 else if (Settings.AVATAR_SHAPE.equals(spec[0])) ui.add(wrapper, controlRow(Settings.AVATAR_ROUNDED,

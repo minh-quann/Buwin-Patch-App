@@ -237,44 +237,74 @@ public final class NativeTabArtwork {
 
     public static Bitmap outlineForTab(Bitmap filled, int index, int count, Bitmap previous) {
         if (count == 4 && index >= 0 && index < 3 && previous != null && !previous.isRecycled()
-                && previous.getWidth() == Math.max(filled.getWidth(), filled.getHeight())
-                && previous.getHeight() == previous.getWidth()) return previous;
+                && previous.getWidth() == filled.getWidth() && previous.getHeight() == filled.getHeight()
+                && matchingInkFrame(inkBounds(previous),inkBounds(filled))) return previous;
         return outlineForTab(filled, index, count);
     }
 
+    private static boolean matchingInkFrame(Rect a, Rect b) {
+        // Rasterizing a vector stroke can quantize an extreme by one pixel.
+        return Math.abs(a.left-b.left)<=1 && Math.abs(a.top-b.top)<=1
+            && Math.abs(a.right-b.right)<=1 && Math.abs(a.bottom-b.bottom)<=1;
+    }
+
     /** Dedicated outlines for the verified 584.1 row: Chats, People, Notifications, Menu.
+     * Both passes share canvas aspect, visible bounds and center. An independently
+     * padded square would change ContentScale.Fit when crossing the moving lens.
      * Unknown layouts keep native glyphs. Filled artwork is never modified.
      */
     public static Bitmap outlineForTab(Bitmap filled, int index, int count) {
         if(count!=4 || index<0 || index>=3)return filled;
-        int size=Math.max(filled.getWidth(),filled.getHeight());
-        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(bitmap);canvas.scale(size/24f,size/24f);
         android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         paint.setColor(android.graphics.Color.WHITE);paint.setStyle(android.graphics.Paint.Style.STROKE);
         paint.setStrokeWidth(1.75f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
         android.graphics.Path path=new android.graphics.Path();
+        android.graphics.Path geometry=new android.graphics.Path();
         if(index==0) {
             path.moveTo(21,11.3f);path.cubicTo(21,16.3f,17.1f,20,11.8f,20);
             path.cubicTo(10,20,8.3f,19.6f,6.8f,18.8f);path.lineTo(3,20.1f);path.lineTo(4.2f,16.4f);
             path.cubicTo(3.1f,15,2.5f,13.3f,2.5f,11.3f);path.cubicTo(2.5f,6.3f,6.5f,2.7f,11.8f,2.7f);
-            path.cubicTo(17.1f,2.7f,21,6.3f,21,11.3f);path.close();canvas.drawPath(path,paint);
+            path.cubicTo(17.1f,2.7f,21,6.3f,21,11.3f);path.close();geometry.addPath(path);
         } else if(index==1) {
-            canvas.drawCircle(8.6f,6.9f,3.1f,paint);
-            path.moveTo(15.4f,4.1f);path.cubicTo(19.8f,3.6f,20.3f,10.5f,15.8f,10.7f);canvas.drawPath(path,paint);
+            geometry.addCircle(8.6f,6.9f,3.1f,android.graphics.Path.Direction.CW);
+            path.moveTo(15.4f,4.1f);path.cubicTo(19.8f,3.6f,20.3f,10.5f,15.8f,10.7f);geometry.addPath(path);
             path.reset();path.moveTo(2.3f,21);path.lineTo(2.3f,18.7f);
             path.cubicTo(2.3f,15.6f,4.8f,13.5f,8.6f,13.5f);path.cubicTo(12.4f,13.5f,14.9f,15.6f,14.9f,18.7f);
-            path.lineTo(14.9f,21);path.close();canvas.drawPath(path,paint);
+            path.lineTo(14.9f,21);path.close();geometry.addPath(path);
             path.reset();path.moveTo(16.2f,13.7f);path.cubicTo(19.5f,14,21.6f,16,21.6f,18.9f);
-            path.lineTo(21.6f,21);path.lineTo(18,21);canvas.drawPath(path,paint);
+            path.lineTo(21.6f,21);path.lineTo(18,21);geometry.addPath(path);
         } else {
             path.moveTo(4,17.8f);path.cubicTo(5.6f,15.9f,6,14,6,10.1f);
             path.cubicTo(6,6.7f,8.2f,4.4f,12,4.4f);path.cubicTo(15.8f,4.4f,18,6.7f,18,10.1f);
-            path.cubicTo(18,14,18.4f,15.9f,20,17.8f);path.close();canvas.drawPath(path,paint);
+            path.cubicTo(18,14,18.4f,15.9f,20,17.8f);path.close();geometry.addPath(path);
             path.reset();path.moveTo(10.4f,4.4f);path.lineTo(10.4f,3.5f);
-            path.cubicTo(10.4f,1.4f,13.6f,1.4f,13.6f,3.5f);path.lineTo(13.6f,4.4f);canvas.drawPath(path,paint);
-            path.reset();path.moveTo(9.8f,20.3f);path.cubicTo(10.6f,22,13.4f,22,14.2f,20.3f);canvas.drawPath(path,paint);
+            path.cubicTo(10.4f,1.4f,13.6f,1.4f,13.6f,3.5f);path.lineTo(13.6f,4.4f);geometry.addPath(path);
+            path.reset();path.moveTo(9.8f,20.3f);path.cubicTo(10.6f,22,13.4f,22,14.2f,20.3f);geometry.addPath(path);
         }
-        return bitmap;
+        // Transform vector stroke geometry before rasterization: no second
+        // bitmap scaling pass that can blur/shift a thin outline at the seam.
+        android.graphics.Path ink=new android.graphics.Path();
+        paint.getFillPath(geometry,ink);
+        android.graphics.RectF source=new android.graphics.RectF();ink.computeBounds(source,true);
+        Rect target=inkBounds(filled);
+        if(source.isEmpty() || target.isEmpty())return filled;
+        android.graphics.Matrix matrix=new android.graphics.Matrix();
+        matrix.setRectToRect(source,new android.graphics.RectF(target),android.graphics.Matrix.ScaleToFit.FILL);
+        ink.transform(matrix);
+        Bitmap aligned=Bitmap.createBitmap(filled.getWidth(),filled.getHeight(),Bitmap.Config.ARGB_8888);
+        paint.setStyle(android.graphics.Paint.Style.FILL);
+        new Canvas(aligned).drawPath(ink,paint);
+        return aligned;
+    }
+
+    private static Rect inkBounds(Bitmap image) {
+        int width=image.getWidth(),height=image.getHeight();
+        int left=width,top=height,right=-1,bottom=-1;
+        int[] pixels=new int[width*height];
+        image.getPixels(pixels,0,width,0,0,width,height);
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++)if((pixels[y*width+x]>>>24)>16) {
+            left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+        }
+        return right<left ? new Rect() : new Rect(left,top,right+1,bottom+1);
     }
 }

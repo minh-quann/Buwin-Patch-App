@@ -33,12 +33,20 @@ import kotlinx.coroutines.isActive
  * Sampling/appearance changes pause during input and the original spring's settling.
  */
 @Stable
-class RegularGlassAppearance(initialDark: Boolean) {
-    var targetDark by mutableStateOf(initialDark)
+class RegularGlassAppearance @JvmOverloads constructor(initialDark: Boolean,
+    initialMode: GlassThemeMode = GlassThemeMode.AUTO) {
+    private val startingDark = when (initialMode) {
+        GlassThemeMode.LIGHT -> false
+        GlassThemeMode.DARK -> true
+        GlassThemeMode.AUTO -> initialDark
+    }
+    var mode by mutableStateOf(initialMode)
+        private set
+    var targetDark by mutableStateOf(startingDark)
         private set
     var touching by mutableStateOf(false)
         private set
-    val progress = Animatable(if (initialDark) 1f else 0f)
+    val progress = Animatable(if (startingDark) 1f else 0f)
     private var candidate: Boolean? = null
     private var candidateSince = 0L
     private var sampledAt = Long.MIN_VALUE
@@ -49,6 +57,13 @@ class RegularGlassAppearance(initialDark: Boolean) {
     val surface: Color get() = lerp(Color(0xFFFAFAFA).copy(alpha = 0.32f),
         Color(0xFF141619).copy(alpha = 0.34f), progress.value)
 
+    fun updateMode(value: GlassThemeMode) {
+        if (mode == value) return
+        mode = value
+        candidate = null
+        if (value != GlassThemeMode.AUTO) targetDark = value == GlassThemeMode.DARK
+    }
+
     fun setTouching(value: Boolean, now: Long) {
         if (touching == value) return
         candidate = null
@@ -57,7 +72,7 @@ class RegularGlassAppearance(initialDark: Boolean) {
     }
     fun remainingHold(now: Long): Long = (blockedUntil - now).coerceAtLeast(0L)
     fun beginSample(now: Long): Boolean {
-        if (busy || touching || now < blockedUntil
+        if (mode != GlassThemeMode.AUTO || busy || touching || now < blockedUntil
             || (sampledAt != Long.MIN_VALUE && now - sampledAt < 220L)) return false
         sampledAt = now
         busy = true
@@ -65,7 +80,7 @@ class RegularGlassAppearance(initialDark: Boolean) {
     }
     fun finishSample(luminance: Float?, now: Long) {
         busy = false
-        if (touching || now < blockedUntil || luminance == null || !luminance.isFinite()) return
+        if (mode != GlassThemeMode.AUTO || touching || now < blockedUntil || luminance == null || !luminance.isFinite()) return
         // The dead band prevents a row/photo near middle brightness from oscillating.
         val next = if (targetDark) {
             if (luminance > 0.30f) false else true
@@ -118,7 +133,7 @@ fun RegularGlassProbe(backdrop: Backdrop, appearance: RegularGlassAppearance, mo
             delay(240L)
         }
     }
-    Box(modifier.graphicsLayer { alpha = 0f }.drawPlainBackdrop(
+    if (appearance.mode == GlassThemeMode.AUTO) Box(modifier.graphicsLayer { alpha = 0f }.drawPlainBackdrop(
         backdrop = backdrop, shape = { RectangleShape }, exportedBackdrop = exported,
         effects = {
             blur(12f.dp.toPx())

@@ -2,6 +2,7 @@
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
+import app.buwin.glass.GlassThemeSettings
 import app.buwin.glass.RegularGlassAppearance
 import app.buwin.glass.RegularGlassIcon
 import app.buwin.glass.RegularGlassProbe
@@ -197,7 +198,7 @@ internal object NativeLiquidTabs {
         private var backdropVersion by mutableIntStateOf(0)
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on())
-        private val regularAppearance = RegularGlassAppearance(DarkMode.on())
+        private val regularAppearance = RegularGlassAppearance(DarkMode.on(), GlassThemeSettings.read(bar.context))
         private var lastIconScanAt = Long.MIN_VALUE
         private var lastArtworkSelection = -1
         private var iconAccent by mutableStateOf<Int?>(null)
@@ -362,7 +363,7 @@ internal object NativeLiquidTabs {
                         barHeightDp = NativeGlassGeometry.height(1f, compactProgress),
                         tintActiveContent = false,
                         surfaceColor = { regularAppearance.surface },
-                        isDark = darkPage,
+                        isDark = regularAppearance.targetDark,
                         activeTabColor = if (darkPage) "#FFFFFF" else "#1877F2",
                         activeContent = { tabContent(true) },
                         modifier = Modifier
@@ -470,7 +471,8 @@ internal object NativeLiquidTabs {
         }
 
         fun sync() {
-            iconAccent = app.morphe.extension.facebook.theme.AccentColor.glassIconAccent(darkPage)
+            barRef.get()?.let { regularAppearance.updateMode(GlassThemeSettings.read(it.context)) }
+            iconAccent = app.morphe.extension.facebook.theme.AccentColor.glassIconAccent(regularAppearance.targetDark)
             if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {
