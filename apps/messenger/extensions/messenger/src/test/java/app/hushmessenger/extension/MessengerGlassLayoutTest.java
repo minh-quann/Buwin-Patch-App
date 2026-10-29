@@ -52,6 +52,67 @@ public class MessengerGlassLayoutTest {
         assertSame("don't hollow already thin strokes",menu,app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(menu,3,4));
     }
 
+    private static class CallbackGlyph extends android.graphics.drawable.Drawable {
+        int alpha = 80;
+        boolean fail;
+        @Override public void draw(android.graphics.Canvas canvas) {
+            if (fail) throw new IllegalStateException("snapshot failure");
+            var paint = new android.graphics.Paint(); paint.setColor(Color.WHITE);
+            canvas.drawRect(getBounds(), paint);
+        }
+        @Override public void setAlpha(int value) { alpha=value; invalidateSelf(); }
+        @Override public int getAlpha() { return alpha; }
+        @Override protected void onBoundsChange(android.graphics.Rect rect) { invalidateSelf(); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    @Test public void glyphSnapshotDoesNotInvalidateMountedHostAndRestoresCustomDrawable() {
+        var glyph=new CallbackGlyph();glyph.setBounds(10,20,34,44);
+        var before=glyph.copyBounds();var invalidations=new int[1];
+        var callback=new android.graphics.drawable.Drawable.Callback() {
+            public void invalidateDrawable(android.graphics.drawable.Drawable who) { invalidations[0]++; }
+            public void scheduleDrawable(android.graphics.drawable.Drawable who,Runnable what,long when) { }
+            public void unscheduleDrawable(android.graphics.drawable.Drawable who,Runnable what) { }
+        };
+        glyph.setCallback(callback);
+        var bitmap=app.hushmessenger.extension.navigation.NativeTabArtwork.snapshot(glyph,24);
+        assertTrue(app.hushmessenger.extension.navigation.NativeTabArtwork.hasInk(bitmap));
+        assertEquals("snapshot must not send native invalidate callbacks",0,invalidations[0]);
+        assertSame(callback,glyph.getCallback());assertEquals(before,glyph.getBounds());assertEquals(80,glyph.getAlpha());
+        var cloneable=new android.graphics.drawable.ColorDrawable(Color.GREEN);
+        cloneable.setBounds(before);cloneable.setAlpha(70);cloneable.setCallback(callback);
+        int originalCloneAlpha=cloneable.getAlpha();
+        app.hushmessenger.extension.navigation.NativeTabArtwork.snapshot(cloneable,24);
+        assertEquals(0,invalidations[0]);assertEquals(originalCloneAlpha,cloneable.getAlpha());assertEquals(before,cloneable.getBounds());
+        assertSame(callback,cloneable.getCallback());
+    }
+
+    @Test public void failedGlyphSnapshotRestoresNativeCallbackBoundsAndAlpha() {
+        var glyph=new CallbackGlyph();glyph.setBounds(5,6,25,26);glyph.fail=true;
+        var nativeView=new View(org.robolectric.RuntimeEnvironment.getApplication());glyph.setCallback(nativeView);
+        try {
+            app.hushmessenger.extension.navigation.NativeTabArtwork.snapshot(glyph,24);
+            fail("Expected capture failure");
+        } catch(IllegalStateException expected) { }
+        assertSame(nativeView,glyph.getCallback());assertEquals(80,glyph.getAlpha());
+        assertEquals(new android.graphics.Rect(5,6,25,26),glyph.getBounds());
+    }
+
+    @Test public void identicalRemountKeepsTextureAndIndependentOutlineObjects() {
+        var old=android.graphics.Bitmap.createBitmap(24,24,android.graphics.Bitmap.Config.ARGB_8888);old.eraseColor(Color.WHITE);
+        var duplicate=old.copy(android.graphics.Bitmap.Config.ARGB_8888,true);
+        assertSame(old,app.hushmessenger.extension.navigation.NativeTabArtwork.reuseUnchanged(old,duplicate));
+        assertTrue("unused duplicate must be released",duplicate.isRecycled());assertFalse(old.isRecycled());
+        var different=old.copy(android.graphics.Bitmap.Config.ARGB_8888,true);different.eraseColor(Color.GREEN);
+        assertSame(different,app.hushmessenger.extension.navigation.NativeTabArtwork.reuseUnchanged(old,different));
+        var outline=app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(old,0,4);
+        assertSame("native active/tint changes must not redraw the independent outline",outline,
+            app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(different,0,4,outline));
+        assertSame("unknown layouts retain native artwork",different,
+            app.hushmessenger.extension.navigation.NativeTabArtwork.outlineForTab(different,0,5,outline));
+    }
+
     @Test public void bothArtworkPassesShareOneBoundedColorSamplerAndIgnoreUnavailablePixels() {
         var ink=new app.buwin.glass.AdaptiveIconInk();
         assertTrue(ink.beginSample(1000));assertFalse(ink.beginSample(1001));
@@ -277,6 +338,21 @@ public class MessengerGlassLayoutTest {
                     assertEquals("normal content uses outline; the lens uses filled icons",0,
                         Color.alpha(mask.getPixel(mask.getWidth()/2,mask.getHeight()/2)));
                 }
+                var stableIcons=icons;var stableOutlines=normalIcons;
+                for(int i=0;i<4;i++) {
+                    var wrapper=new MountedGlyph(new android.graphics.drawable.ColorDrawable(Color.GREEN));
+                    wrapper.setBounds(mountedGlyphs[i].getBounds());mountedGlyphs[i]=wrapper;
+                }
+                bar.mountDrawables(mountedGlyphs);android.os.SystemClock.sleep(200);root.getViewTreeObserver().dispatchOnPreDraw();
+                assertSame("identical Litho remount must not publish a new icon list",stableIcons,getIcons.invoke(host));
+                assertSame("outlines must stay cached across native remounts",stableOutlines,getOutlines.invoke(host));
+                var replacement=new MountedGlyph(new android.graphics.drawable.ColorDrawable(Color.BLUE));
+                replacement.setBounds(mountedGlyphs[0].getBounds());mountedGlyphs[0]=replacement;
+                bar.mountDrawables(mountedGlyphs);android.os.SystemClock.sleep(200);root.getViewTreeObserver().dispatchOnPreDraw();
+                var nextIcons=(java.util.List<?>)getIcons.invoke(host);
+                assertNotSame("real artwork changes still update",stableIcons,nextIcons);
+                assertSame(stableIcons.get(1),nextIcons.get(1));
+                assertSame("native glyph changes do not rebuild dedicated outlines",stableOutlines,getOutlines.invoke(host));
                 Settings.preferences.edit().putBoolean("liquid_glass",false).commit();
                 root.getViewTreeObserver().dispatchOnPreDraw();layout(root);
                 assertEquals(1f,bar.getAlpha(),0f);assertEquals(56,bar.getLayoutParams().height);

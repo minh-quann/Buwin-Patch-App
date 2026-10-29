@@ -132,23 +132,43 @@ public final class NativeTabArtwork {
     }
 
     public static Bitmap snapshot(Drawable drawable, int fallbackSize) {
-        int width = drawable.getIntrinsicWidth();
-        int height = drawable.getIntrinsicHeight();
+        // Drawing a mounted Litho glyph must not invalidate/re-layout its owner.
+        // Prefer isolated state; some custom glyphs cannot be cloned, so suppress
+        // only their callback during this synchronous UI-thread snapshot.
+        Drawable image = drawable;
+        Drawable.ConstantState state = drawable.getConstantState();
+        if (state != null) {
+            Drawable copy = state.newDrawable();
+            if (copy != drawable) {
+                image = copy.mutate();
+                image.setState(drawable.getState());
+                image.setLevel(drawable.getLevel());
+                image.setLayoutDirection(drawable.getLayoutDirection());
+            }
+        }
+        int width = image.getIntrinsicWidth();
+        int height = image.getIntrinsicHeight();
         if (width <= 0) width = Math.max(1, fallbackSize);
         if (height <= 0) height = Math.max(1, fallbackSize);
-        // Glyphs are small. An unexpected drawable must never allocate a full-screen bitmap.
         width = Math.min(width, 256);
         height = Math.min(height, 256);
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Rect bounds = drawable.copyBounds();
-        int alpha = drawable.getAlpha();
+        Rect bounds = image.copyBounds();
+        int alpha = image.getAlpha();
+        Drawable.Callback callback = image.getCallback();
+        image.setCallback(null);
         try {
-            // Messenger can fade its glyph together with the hidden native row.
-            // The mirror needs the unfaded mask, without modifying native state.
-            drawable.setAlpha(255);
-            drawable.setBounds(0, 0, width, height);
-            drawable.draw(new Canvas(bitmap));
-        } finally { drawable.setBounds(bounds); drawable.setAlpha(alpha); }
+            image.setAlpha(255);
+            image.setBounds(0, 0, width, height);
+            image.draw(new Canvas(bitmap));
+        } catch (RuntimeException error) {
+            bitmap.recycle();
+            throw error;
+        } finally {
+            image.setBounds(bounds);
+            image.setAlpha(alpha);
+            image.setCallback(callback);
+        }
         return bitmap;
     }
 
@@ -203,6 +223,23 @@ public final class NativeTabArtwork {
             for (int color : row) if ((color >>> 24)>16) return true;
         }
         return false;
+    }
+
+    /** Compose keeps the same texture/layer when Litho remounts identical artwork. */
+    public static Bitmap reuseUnchanged(Bitmap previous, Bitmap candidate) {
+        if (previous != null && !previous.isRecycled() && previous != candidate
+                && previous.sameAs(candidate)) {
+            candidate.recycle();
+            return previous;
+        }
+        return candidate;
+    }
+
+    public static Bitmap outlineForTab(Bitmap filled, int index, int count, Bitmap previous) {
+        if (count == 4 && index >= 0 && index < 3 && previous != null && !previous.isRecycled()
+                && previous.getWidth() == Math.max(filled.getWidth(), filled.getHeight())
+                && previous.getHeight() == previous.getWidth()) return previous;
+        return outlineForTab(filled, index, count);
     }
 
     /** Dedicated outlines for the verified 584.1 row: Chats, People, Notifications, Menu.

@@ -478,11 +478,20 @@ internal object NativeLiquidTabs {
                             iconRetryAt[i] = now + 100L
                             return@forEachIndexed
                         }
-                        val image = trimIcon(bitmap)
-                        val next = changed ?: icons.toMutableList().also { changed = it }
-                        next[i] = image
-                        val outlines = changedOutlines ?: outlineIcons.toMutableList().also { changedOutlines = it }
-                        outlines[i] = NativeTabArtwork.outlineForTab(image, i, tabs.size)
+                        val previousImage = icons.getOrNull(i)
+                        val image = NativeTabArtwork.reuseUnchanged(previousImage, trimIcon(bitmap))
+                        if (image !== previousImage) {
+                            val next = changed ?: icons.toMutableList().also { changed = it }
+                            next[i] = image
+                            val previousOutline = outlineIcons.getOrNull(i)
+                            val outline = NativeTabArtwork.outlineForTab(image, i, tabs.size, previousOutline)
+                            if (outline !== previousOutline) {
+                                val outlines = changedOutlines ?: outlineIcons.toMutableList().also { changedOutlines = it }
+                                outlines[i] = outline
+                            }
+                        }
+                        // Refresh source identity even when pixels are unchanged, so a
+                        // remounted drawable does not cause repeat snapshots every scan.
                         artwork[i] = Artwork(drawable, state, width, height)
                     }
                 }
