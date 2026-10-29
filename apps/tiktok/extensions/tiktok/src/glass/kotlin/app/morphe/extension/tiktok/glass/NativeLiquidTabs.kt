@@ -234,9 +234,12 @@ internal object NativeLiquidTabs {
         private val scrollListener = ViewTreeObserver.OnScrollChangedListener {
             // Coalesce scroll notifications into one source probe on the next frame.
             // Black mode has no idle sampler to discover an incoming LIVE cell.
-            sourceProbeDirty = true; nextSampleAt = 0L; wake()
+            sourceProbeDirty = true; nextSampleAt = 0L
+            // Discover incoming LIVE producers, but a scroll alone does not change
+            // the pixels of an already opaque black backdrop.
+            wake(invalidateBackdrop = !blackFeedBackground())
         }
-        private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { playerIndex.invalidate(); sourceProbeDirty = true; themeDirty = true; sceneProbeDirty = true; nextSampleAt = 0L; wake() }
+        private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { playerIndex.invalidate(); sourceProbeDirty = true; themeDirty = true; sceneProbeDirty = true; nextSampleAt = 0L; wake(invalidateBackdrop = !blackFeedBackground()) }
         private val captureFrame = object : Runnable {
             override fun run() {
                 scheduled = false; frameScheduled = false
@@ -258,6 +261,7 @@ internal object NativeLiquidTabs {
                         nextPlayersAt = now+200L
                     }
                     if (capture && !pending) snapshot(root)
+                    if (blackBackdropActive != blackFeedBackground()) backdropDirty = true
                     if (liveBackdrop.update(root, video.get(), useVideo && !NativeLivePreview.isFeedSurface(video.get()))) {
                         backdropDirty = true; liveChanged = true
                     }
@@ -316,9 +320,9 @@ internal object NativeLiquidTabs {
             return surfaceInScene.get() == null
         }
         fun sceneChanged() { if (!blackFeedBackground()) wake() }
-        private fun wake() {
+        private fun wake(invalidateBackdrop: Boolean = true) {
             if (closed) return
-            backdropDirty = true
+            if (invalidateBackdrop) backdropDirty = true
             lastWakeup = SystemClock.uptimeMillis()
             if (barRef.get() == null) return
             if (!frameScheduled) {
@@ -577,7 +581,7 @@ internal object NativeLiquidTabs {
                 }
                 if (sourceProbeDirty || blackBackdropActive != blackFeedBackground()) {
                     nextSampleAt = 0L
-                    wake()
+                    wake(invalidateBackdrop = blackBackdropActive != blackFeedBackground())
                 }
             }
             if (capture && !floatingVideoBackground() && !blackFeedBackground() && bar != null && (ambientVersion != NativeVideoAmbient.version(bar)
@@ -689,7 +693,9 @@ internal object NativeLiquidTabs {
                 capsuleCopyFailures = 0; wholeCapsuleSurface = false
                 ambientAttempted = false
                 ambientTries = 0; ambientRetryAt = 0L
-                frame = null; backdropDirty = true; sourceBounds.setEmpty(); textureRef.clear()
+                frame = null
+                if (!blackFeedBackground() || !blackBackdropActive) backdropDirty = true
+                sourceBounds.setEmpty(); textureRef.clear()
                 // select() drops stale source data but retains a bounded visual handoff.
             }
             liveTexture = false

@@ -19,7 +19,12 @@ public class NativeGlassViewportTest {
     private static final class ReelsFixture implements AutoCloseable {
         final org.robolectric.android.controller.ActivityController<Activity> activity=Robolectric.buildActivity(Activity.class).setup().visible();
         final FrameLayout root=new FrameLayout(activity.get());
-        final androidx.viewpager.widget.ViewPager pager=new androidx.viewpager.widget.ViewPager(activity.get());
+        android.view.WindowInsets reportedInsets;
+        final androidx.viewpager.widget.ViewPager pager=new androidx.viewpager.widget.ViewPager(activity.get()) {
+            @Override public android.view.WindowInsets getRootWindowInsets() {
+                return reportedInsets == null ? super.getRootWindowInsets() : reportedInsets;
+            }
+        };
         final FrameLayout tab=new FrameLayout(activity.get());
         final androidx.recyclerview.widget.RecyclerView list=new androidx.recyclerview.widget.RecyclerView(activity.get(),true);
         final FrameLayout page=new FrameLayout(activity.get());
@@ -89,6 +94,28 @@ public class NativeGlassViewportTest {
             assertEquals(caption,f.overlay.getTranslationY(),0.001f);
         }
     }
+    @Test public void edgeToEdgeReelsUsesStatusInsetsWhenPagerStartsAtZero() {
+        try(var f=new ReelsFixture()) {
+            f.reportedInsets=new android.view.WindowInsets.Builder()
+                .setInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars(),android.graphics.Insets.of(0,24,0,0)).build();
+            ((FrameLayout.LayoutParams)f.pager.getLayoutParams()).topMargin=0;
+            ((FrameLayout.LayoutParams)f.player.getLayoutParams()).topMargin=24;
+            f.layout();
+            int[] rootAt=new int[2];f.root.getLocationOnScreen(rootAt);
+            f.root.setTranslationY(-rootAt[1]); // Remove the test Activity theme's own top inset.
+            int[] before=new int[2];f.player.getLocationOnScreen(before);assertEquals(24,before[1]);
+            assertEquals(24,NativeReelsViewport.statusInset(f.pager,0));
+            f.state.update(f.bar);float scale=f.player.getScaleY();assertTrue(scale>1f);
+            int[] after=new int[2];f.player.getLocationOnScreen(after);
+            assertEquals("decoder must reach screen top",0,after[1]);
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            assertEquals(scale,f.player.getScaleY(),0.001f);
+            assertEquals("page stride stays native",944,f.page.getHeight());
+            f.state.restore();assertEquals(1f,f.player.getScaleY(),0f);
+            assertEquals(0f,f.player.getTranslationY(),0f);
+        }
+    }
+
     @Test public void reelsTopFillIsVideoOnlyAndRestoresOnLeavingTheReelsTab() {
         try(var f=new ReelsFixture()) {
             f.state.update(f.bar);float scale=f.player.getScaleY();

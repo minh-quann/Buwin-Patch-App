@@ -10,6 +10,7 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.widget.SeekBar;
 import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
@@ -72,8 +73,7 @@ final class NativeReelsViewport {
         active=true;
         if(source.getPaddingBottom()!=nativeBottom)source.setPadding(source.getPaddingLeft(),source.getPaddingTop(),source.getPaddingRight(),nativeBottom);
         int[] at=new int[2];source.getLocationOnScreen(at);
-        int inset=at[1];
-        if(inset<0 || inset>source.getRootView().getHeight()*.12f)inset=0;
+        int inset=statusInset(source,at[1]);
         // The old generic list padding enlarged Reels' viewport, not its native
         // Litho items. Keep exactly one page visible, including during pause.
         int bottom=Math.min(list.getHeight(),Math.max(1,source.getHeight()-nativeBottom));
@@ -144,6 +144,15 @@ final class NativeReelsViewport {
     private ClipState clip(ViewGroup v){ClipState s=clips.get(v);if(s==null){s=new ClipState(v);clips.put(v,s);}s.seen=true;v.setClipChildren(false);v.setClipToPadding(false);return s;}
     private void clipPath(View v,View root){while(v!=null){if(v instanceof ViewGroup)clip((ViewGroup)v);if(v==root)break;v=v.getParent() instanceof View?(View)v.getParent():null;}}
     void restore(){if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
+    // Edge-to-edge containers can start at y=0 while their decoder still respects
+    // the status inset. The container's position alone is not an inset measurement.
+    static int statusInset(View source,int sourceTop) {
+        WindowInsets insets=source.getRootWindowInsets();
+        int status=insets==null?0:insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+        int limit=Math.round(source.getRootView().getHeight()*.12f);
+        int top=sourceTop>0 && sourceTop<=limit?sourceTop:0;
+        return Math.max(top,status>0 && status<=limit?status:0);
+    }
     static float topFillFactor(int width,int height,float top,int inset){return width>0 && height>width && inset>0 && top>0 && top<=inset+2 ? (height+top)/height : 1f;}
     private static final class VideoState {
         final View view;float sx,sy,ty,ax,ay,at;
