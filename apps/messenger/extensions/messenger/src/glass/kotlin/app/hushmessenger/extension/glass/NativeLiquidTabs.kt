@@ -4,7 +4,8 @@ package app.hushmessenger.extension.glass
 import android.content.Context
 import app.buwin.glass.NativeTabSelection
 import app.buwin.glass.RegularGlassAppearance
-import app.buwin.glass.RegularGlassIcon
+import app.buwin.glass.AdaptiveGlassBarInk
+import app.buwin.glass.AdaptiveGlassIcon
 import app.buwin.glass.RegularGlassTransition
 import android.animation.ValueAnimator
 import android.content.ContextWrapper
@@ -317,6 +318,9 @@ internal object NativeLiquidTabs {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop))
                     RegularGlassTransition(regularAppearance)
+                    val barInk = AdaptiveGlassBarInk(backdrop,
+                        Modifier.matchParentSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                        fallback = regularAppearance.ink)
 
                     val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                         tabs.forEachIndexed { index, tab ->
@@ -332,8 +336,8 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     (if (active) icons else outlineIcons).getOrNull(index)?.let { bitmap ->
-                                        RegularGlassIcon(
-                                            bitmap, regularAppearance,
+                                        AdaptiveGlassIcon(
+                                            bitmap, barInk,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
                                                 .graphicsLayer { alpha = if (active) 1f else 0.82f }
                                         )

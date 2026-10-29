@@ -3,7 +3,7 @@ package app.morphe.extension.tiktok.glass
 
 import app.buwin.glass.NativeTabSelection
 import android.content.Context
-import app.buwin.glass.AdaptiveIconInk
+import app.buwin.glass.AdaptiveGlassBarInk
 import app.buwin.glass.AdaptiveGlassIcon
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -406,9 +406,12 @@ internal object NativeLiquidTabs {
                     }
                 }) {
                 Box(Modifier.fillMaxSize().layerBackdrop(sourceBackdrop))
-                val iconInks = remember { List(tabs.size) { AdaptiveIconInk() } }
+                val barInk = AdaptiveGlassBarInk(backdrop,
+                    Modifier.matchParentSize().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                    fallback = if (darkPage) Color.White else Color.Black,
+                    knownInk = if (blackBackdropActive) Color.White else null)
                 val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
-                    val tabInk = if (active) Color(accentColor ?: if (darkPage) android.graphics.Color.WHITE else android.graphics.Color.BLACK) else ink
+                    val tabInk = if (active && accentColor != null) Color(accentColor!!) else barInk.value
                     tabs.forEachIndexed { index, tab ->
                         LiquidBottomTab(
                             onClick = {
@@ -420,7 +423,7 @@ internal object NativeLiquidTabs {
                                 translationX = shift.x; translationY = shift.y
                             }
                         ) {
-                            val artwork = if (active && index == tabs.size / 2) invertedCreate
+                            val artwork = if (index == tabs.size / 2) icons.getOrNull(index)
                                 else (if (active) activeIcons else inactiveIcons).getOrNull(index) ?: icons.getOrNull(index)
                             artwork?.let { bitmap ->
                                 Box((if (index == tabs.size / 2) Modifier.size(width = 48.dp, height = 34.dp) else Modifier.size(20.dp))
@@ -430,20 +433,10 @@ internal object NativeLiquidTabs {
                                             badges.getOrNull(index)?.forEach { it.draw(canvas.nativeCanvas, size.width, size.height) }
                                         }
                                     }) {
-                                    if (index == tabs.size / 2) {
-                                        // Preserve TikTok's multicolor create artwork and inverse lens pass.
-                                        Image(bitmap.asImageBitmap(), contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                    } else {
-                                        AdaptiveGlassIcon(bitmap, backdrop,
-                                            Modifier.fillMaxSize().graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            // An opaque black source has known contrast. Passing its
-                                            // ink directly also disables the GPU->CPU luminance coroutine.
-                                            // Other modes/LIVE retain their existing adaptive policy.
-                                            accent = if (active && accentColor != null) Color(accentColor!!)
-                                                else if (blackBackdropActive) Color.White else null,
-                                            inkState = iconInks[index])
-                                    }
+                                    AdaptiveGlassIcon(bitmap, barInk,
+                                        Modifier.fillMaxSize().graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                        accent = if (active) accentColor?.let { Color(it) } else null,
+                                        multitone = index == tabs.size / 2)
                                 }
                             }
                             val text = if (index == tabs.size / 2) "" else label(tab)
@@ -958,7 +951,7 @@ internal object NativeLiquidTabs {
             }
             val resources = tab.resources
             val suffix = if (filled && !middle) "_fill" else ""
-            val theme = if (middle && !darkPage) "light" else "dark"
+            val theme = "dark" // Neutral white artwork follows the shared bar ink on GPU.
             // A side-by-side install can rename the manifest package while the native
             // resource table keeps TikTok's package. Resolve from the original bar ID.
             val resourcePackage = try { resources.getResourcePackageName(barRef.get()?.id ?: tab.id) }

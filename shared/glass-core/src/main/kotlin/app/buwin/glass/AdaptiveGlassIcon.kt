@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -27,10 +26,12 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.runtimeShaderEffect
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
-/** Share one color target between the normal and active artwork passes of a tab. */
+/** One producer per bar; both artwork passes and every tab share its color. */
 @Stable
 class AdaptiveIconInk {
     var targetArgb by mutableStateOf<Int?>(null)
@@ -54,86 +55,118 @@ class AdaptiveIconInk {
 
 const val IconColorTransitionMillis = 300
 
-/** Sample only ONE processed GPU pixel, at most ten times/second per tab. The
- * backdrop/video itself stays at its original resolution and display cadence.
- * Compose animates the resulting ink, so even an abrupt scene change fades smoothly.
+/** GPU reduces the entire capsule's backdrop to one contrast answer. Only the
+ * one-pixel result crosses to CPU, once per bar, never once per artwork/icon.
+ * Hardware bitmap readback happens on a worker, not the scrolling UI thread.
+ * This cadence only controls ink; it never limits video or lens rendering.
  */
 @Composable
-fun AdaptiveGlassIcon(bitmap: Bitmap, backdrop: Backdrop, modifier: Modifier,
-    accent: Color? = null, inkState: AdaptiveIconInk = remember { AdaptiveIconInk() }) {
-    val fallback = if (isSystemInDarkTheme()) Color.White else Color.Black
-    val target = accent ?: inkState.targetArgb?.let { Color(it) } ?: fallback
-    val ink by animateColorAsState(target, tween(IconColorTransitionMillis, easing = FastOutSlowInEasing), label = "glass icon ink")
+fun AdaptiveGlassBarInk(backdrop: Backdrop, modifier: Modifier, fallback: Color,
+    knownInk: Color? = null, inkState: AdaptiveIconInk = remember { AdaptiveIconInk() }): State<Color> {
+    val target = knownInk ?: inkState.targetArgb?.let { Color(it) } ?: fallback
+    val ink = animateColorAsState(target, tween(IconColorTransitionMillis, easing = FastOutSlowInEasing), label = "glass bar ink")
     val exported = rememberLayerBackdrop()
     val pixel = rememberGraphicsLayer()
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
 
-    LaunchedEffect(backdrop, inkState, accent) {
-        if (accent != null) return@LaunchedEffect
+    LaunchedEffect(backdrop, inkState, knownInk) {
+        if (knownInk != null) return@LaunchedEffect
         while (isActive) {
             val source = exported.graphicsLayer
             if (source.size.width > 0 && source.size.height > 0 && inkState.beginSample(SystemClock.uptimeMillis())) {
                 var argb: Int? = null
                 try {
+                    // Recording and Compose layer access remain on the UI thread.
                     pixel.record(density, direction, IntSize(1, 1)) {
-                        scale(1f / source.size.width, 1f / source.size.height, pivot = Offset.Zero) {
-                            drawLayer(source)
-                        }
+                        scale(1f / source.size.width, 1f / source.size.height, pivot = Offset.Zero) { drawLayer(source) }
                     }
                     val frame = pixel.toImageBitmap().asAndroidBitmap()
-                    val readable = if (frame.config == Bitmap.Config.HARDWARE) frame.copy(Bitmap.Config.ARGB_8888, false) else frame
-                    argb = readable.getPixel(0, 0)
-                    if (readable !== frame) readable.recycle()
+                    // Return only the scalar. withContext waits for its child even on
+                    // cancellation, so a released host cannot race bitmap disposal.
+                    try {
+                        withContext(Dispatchers.Default) {
+                            val readable = if (frame.config == Bitmap.Config.HARDWARE) frame.copy(Bitmap.Config.ARGB_8888, false) else frame
+                            try { argb = readable?.getPixel(0, 0) }
+                            finally { if (readable !== frame) readable?.recycle() }
+                        }
+                    } finally { frame.recycle() }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: RuntimeException) {
-                    // Retain readable ink if a layer is not ready or has detached.
-                } finally {
-                    inkState.finishSample(argb)
-                }
+                    // Retain the shared palette until the native layer is ready.
+                } finally { inkState.finishSample(argb) }
             }
-            delay(80L)
+            delay(100L)
         }
     }
-
-    Box(modifier) {
-        if (accent == null) {
-            // Export the unmasked luminance result. Keep this private sampler layer
-            // invisible; the visible glyph below always uses the animated color.
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = 0f }.drawPlainBackdrop(
-                backdrop = backdrop,
-                shape = { RectangleShape },
-                exportedBackdrop = exported,
-                effects = {
-                    blur(6f.dp.toPx())
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        runtimeShaderEffect("buwin-adaptive-icon", IconLuminanceShader, "content") {
-                            setFloatUniform("iconSize", size.width, size.height)
-                        }
-                    } else {
-                        colorControls(brightness = -1f, contrast = -12f, saturation = 0f)
+    if (knownInk == null) {
+        Box(modifier.graphicsLayer { alpha = 0f }.drawPlainBackdrop(
+            backdrop = backdrop, shape = { RectangleShape }, exportedBackdrop = exported,
+            effects = {
+                blur(6f.dp.toPx())
+                if (Build.VERSION.SDK_INT >= 33) {
+                    runtimeShaderEffect("buwin-adaptive-bar", BarLuminanceShader, "content") {
+                        setFloatUniform("barSize", size.width, size.height)
                     }
-                }
-            ))
-        }
-        Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(),
-            contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(ink))
+                } else colorControls(brightness = -1f, contrast = -12f, saturation = 0f)
+            }
+        ))
     }
+    return ink
 }
 
-internal const val IconLuminanceShader = """
+/** The same animated state is read at draw time by all tabs, including inactive
+ * outlines and the active filled pass. No independent sampler or animation. */
+@Composable
+fun AdaptiveGlassIcon(bitmap: Bitmap, ink: State<Color>, modifier: Modifier, accent: Color? = null,
+    multitone: Boolean = false) {
+    // The TikTok create glyph has an opaque white plate and a black plus. A flat
+    // SrcIn tint would erase the plus. Adapt its neutral tones on GPU while
+    // preserving the colored side rails and their antialiased alpha.
+    val shader = remember(multitone) {
+        if (multitone && Build.VERSION.SDK_INT >= 33) android.graphics.RuntimeShader(MultitoneInkShader) else null
+    }
+    Image(bitmap.asImageBitmap(), null,
+        modifier.graphicsLayer {
+            val color = accent ?: ink.value
+            if (multitone && shader != null && Build.VERSION.SDK_INT >= 33) {
+                shader.setFloatUniform("ink", color.red, color.green, color.blue)
+                renderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            } else if (multitone) {
+                val r = color.red; val g = color.green; val b = color.blue
+                colorFilter = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+                    2*r-1,0f,0f,0f,255*(1-r), 0f,2*g-1,0f,0f,255*(1-g),
+                    0f,0f,2*b-1,0f,255*(1-b), 0f,0f,0f,1f,0f)))
+            } else colorFilter = ColorFilter.tint(color)
+        },
+        contentScale = ContentScale.Fit)
+}
+
+internal const val MultitoneInkShader = """
 uniform shader content;
-uniform float2 iconSize;
+uniform float3 ink;
 half4 main(float2 p) {
-    float2 c = iconSize * 0.5;
-    float2 d = iconSize * 0.2;
-    half3 rgb = (content.eval(c).rgb + content.eval(c + d).rgb +
-        content.eval(c - d).rgb + content.eval(c + float2(d.x,-d.y)).rgb +
-        content.eval(c + float2(-d.x,d.y)).rgb) / 5.0;
-    float luminance = dot(toLinearSrgb(rgb), float3(0.2126, 0.7152, 0.0722));
-    // Black/white contrast crossover. One color for the whole glyph prevents
-    // text or photos behind it from cutting the icon into light/dark fragments.
+    half4 c = content.eval(p);
+    if (c.a <= 0.0) return c;
+    half3 rgb = c.rgb / c.a;
+    if (max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b)) <= 0.063) {
+        rgb = rgb * ink + (1.0 - rgb) * (1.0 - ink);
+    }
+    return half4(rgb * c.a, c.a);
+}
+"""
+
+internal const val BarLuminanceShader = """
+uniform shader content;
+uniform float2 barSize;
+half4 main(float2 p) {
+    float y = barSize.y * 0.5;
+    float luminance = 0.0;
+    for (int i = 0; i < 5; i++) {
+        half3 rgb = content.eval(float2(barSize.x * (float(i) + 0.5) / 5.0, y)).rgb;
+        luminance += dot(toLinearSrgb(rgb), float3(0.2126, 0.7152, 0.0722)) / 5.0;
+    }
     half ink = luminance > 0.179 ? 0.0 : 1.0;
     return half4(ink, ink, ink, 1.0);
 }

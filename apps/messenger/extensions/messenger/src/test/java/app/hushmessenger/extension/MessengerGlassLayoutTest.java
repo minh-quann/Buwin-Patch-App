@@ -295,6 +295,51 @@ public class MessengerGlassLayoutTest {
         assertTrue(ink.beginSample(1200));ink.finishSample(Color.BLACK);
         assertEquals(Integer.valueOf(Color.BLACK),ink.getTargetArgb());
     }
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void wholeBarContrastShaderUsesAllFiveSlotsAndReturnsOneUniformInk() throws Exception {
+        var source=android.graphics.Bitmap.createBitmap(100,20,android.graphics.Bitmap.Config.ARGB_8888);
+        var canvas=new android.graphics.Canvas(source);
+        Class<?> type=Class.forName("android.graphics.RuntimeShader");
+        var shader=(android.graphics.Shader)type.getConstructor(String.class).newInstance(app.buwin.glass.AdaptiveGlassIconKt.BarLuminanceShader);
+        type.getMethod("setFloatUniform",String.class,float.class,float.class).invoke(shader,"barSize",100f,20f);
+        type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",new android.graphics.BitmapShader(source,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
+        var output=android.graphics.Bitmap.createBitmap(100,20,android.graphics.Bitmap.Config.ARGB_8888);
+        var paint=new android.graphics.Paint();paint.setShader(shader);
+        for(int mode=0;mode<3;mode++) {
+            canvas.drawColor(Color.BLACK);
+            if(mode==1) {var white=new android.graphics.Paint();white.setColor(Color.WHITE);canvas.drawRect(80,0,100,20,white);}
+            if(mode==2)canvas.drawColor(Color.WHITE);
+            type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",new android.graphics.BitmapShader(source,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
+            var outputCanvas=new android.graphics.Canvas(output);
+            android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(outputCanvas,true);
+            outputCanvas.drawRect(0,0,100,20,paint);
+            int expected=mode==0?Color.WHITE:Color.BLACK;
+            for(int tab=0;tab<5;tab++)assertEquals("every slot must use the same whole-bar contrast",expected,output.getPixel(tab*20+10,10));
+        }
+        source.recycle();output.recycle();
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void adaptiveCreateArtworkRetainsPlusAndColoredRails() throws Exception {
+        var input=android.graphics.Bitmap.createBitmap(3,1,android.graphics.Bitmap.Config.ARGB_8888);
+        input.setPixel(0,0,Color.WHITE);input.setPixel(1,0,Color.BLACK);input.setPixel(2,0,Color.CYAN);
+        Class<?> type=Class.forName("android.graphics.RuntimeShader");
+        var shader=(android.graphics.Shader)type.getConstructor(String.class).newInstance(app.buwin.glass.AdaptiveGlassIconKt.MultitoneInkShader);
+        type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",new android.graphics.BitmapShader(input,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
+        var output=android.graphics.Bitmap.createBitmap(3,1,android.graphics.Bitmap.Config.ARGB_8888);
+        var canvas=new android.graphics.Canvas(output);
+        android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(canvas,true);
+        var paint=new android.graphics.Paint();paint.setShader(shader);
+        for(float ink:new float[]{0f,1f}) {
+            type.getMethod("setFloatUniform",String.class,float[].class).invoke(shader,"ink",new float[]{ink,ink,ink});
+            canvas.drawRect(0,0,3,1,paint);
+            assertEquals(ink==1f?Color.WHITE:Color.BLACK,output.getPixel(0,0));
+            assertEquals(ink==1f?Color.BLACK:Color.WHITE,output.getPixel(1,0));
+            assertEquals("brand rail is not flattened by adaptive tint",Color.CYAN,output.getPixel(2,0));
+        }
+        input.recycle();output.recycle();
+    }
+
     @Test public void sharedGlassPaletteFollowsAppWithoutPickerOrBackdropDecision() {
         var appearance=new app.buwin.glass.RegularGlassAppearance(false);
         assertFalse(appearance.getTargetDark());assertEquals(0f,appearance.getProgress().getValue(),0f);
@@ -401,7 +446,7 @@ public class MessengerGlassLayoutTest {
 
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void sharedLuminanceShaderCompilesAndChoosesContrastingInk() throws Exception {
-        String source=app.buwin.glass.AdaptiveGlassIconKt.IconLuminanceShader;
+        String source=app.buwin.glass.AdaptiveGlassIconKt.BarLuminanceShader;
         for(int background:new int[]{Color.WHITE,Color.BLACK,Color.GREEN,Color.BLUE}) {
             var input=android.graphics.Bitmap.createBitmap(24,24,android.graphics.Bitmap.Config.ARGB_8888);
             input.eraseColor(background);
@@ -411,7 +456,7 @@ public class MessengerGlassLayoutTest {
             var shader=(android.graphics.Shader)type.getConstructor(String.class).newInstance(source);
             type.getMethod("setInputShader",String.class,android.graphics.Shader.class).invoke(shader,"content",
                 new android.graphics.BitmapShader(input,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP));
-            type.getMethod("setFloatUniform",String.class,float.class,float.class).invoke(shader,"iconSize",24f,24f);
+            type.getMethod("setFloatUniform",String.class,float.class,float.class).invoke(shader,"barSize",24f,24f);
             var output=android.graphics.Bitmap.createBitmap(24,24,android.graphics.Bitmap.Config.ARGB_8888);
             var paint=new android.graphics.Paint();paint.setShader(shader);
             var canvas=new android.graphics.Canvas(output);
