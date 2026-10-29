@@ -184,6 +184,7 @@ final class NativeReelsViewport {
                     && decoder(child,5)==null && !rail(child,3)) {
                 LiftState state=controls.get(child);
                 if(state==null){state=new LiftState(child);controls.put(child,state);}
+                clipPath(child,page);
                 state.alignVisualBottom(safe);
             } else if(rail(group,2) && isPassiveLithoLeaf(child)
                     && child.getWidth()>=page.getWidth()*.95f
@@ -193,6 +194,7 @@ final class NativeReelsViewport {
                 // container. Its old lower edge must end at the new video seam.
                 LiftState state=controls.get(child);
                 if(state==null){state=new LiftState(child);controls.put(child,state);}
+                clipPath(child,page);
                 state.alignVisualBottom(safe+Math.round(8*child.getResources().getDisplayMetrics().density));
             } else alignMetadata(child,page,safe,depth-1);
         }

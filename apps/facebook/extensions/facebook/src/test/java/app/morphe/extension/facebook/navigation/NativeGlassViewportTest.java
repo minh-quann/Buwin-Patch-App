@@ -199,8 +199,11 @@ public class NativeGlassViewportTest {
             assertEquals("the bottom shade must not end at the old video edge",
                 barAt[1]-4*f.bar.getResources().getDisplayMetrics().density,shadeAt[1]+bottomShade.getHeight(),1.1f);
             assertEquals(railY,f.rail.getTranslationY(),0f);
+            assertFalse("overflowing music and the lowered shade must not be clipped at old bounds",metadata.getClipChildren());
+            assertFalse(f.overlay.getClipChildren());
             float offset=metadata.getTranslationY();f.state.update(f.bar);assertEquals(offset,metadata.getTranslationY(),.001f);
             f.state.restore();assertEquals(0f,metadata.getTranslationY(),0f);assertEquals(0f,bottomShade.getTranslationY(),0f);
+            assertTrue(metadata.getClipChildren());assertTrue(f.overlay.getClipChildren());
         }
     }
 
