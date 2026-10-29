@@ -90,6 +90,7 @@ public class FamilyLinksTest {
         assertNull(shadow.getNextStartedActivity());
     }
     private void selected(String url, String packageName, String activityName) {
+        shadowOf(app.getPackageManager()).addActivityIfNotPresent(new ComponentName(packageName, activityName));
         android.content.pm.ResolveInfo selected = new android.content.pm.ResolveInfo();
         selected.activityInfo = new android.content.pm.ActivityInfo();
         selected.activityInfo.packageName = packageName;
@@ -160,6 +161,77 @@ public class FamilyLinksTest {
         assertFalse(FamilyLinks.openFacebook(null, threadsView()));
         assertFalse(FamilyLinks.openFacebook(app, null));
         assertFalse(FamilyLinks.openFacebook(app, new Intent(Intent.ACTION_SEND, Uri.parse("https://facebook.com/post/1"))));
+        assertNull(shadow.getNextStartedActivity());
+    }
+
+    private static final String FB = "com.facebook.katana";
+    private static final String ALIAS = "com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity";
+
+    private ComponentName facebookAlias(boolean enabled, boolean exported) {
+        android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
+        info.packageName = FB;
+        info.applicationInfo = new android.content.pm.ApplicationInfo();
+        info.applicationInfo.packageName = FB;
+        info.applicationInfo.enabled = true;
+        android.content.pm.ActivityInfo activity = new android.content.pm.ActivityInfo();
+        activity.packageName = FB;
+        activity.name = ALIAS;
+        activity.applicationInfo = info.applicationInfo;
+        activity.enabled = enabled;
+        activity.exported = exported;
+        info.activities = new android.content.pm.ActivityInfo[] {activity};
+        shadowOf(app.getPackageManager()).installPackage(info);
+        return new ComponentName(FB, ALIAS);
+    }
+
+    @Test public void homepageOpensInstalledFacebookEvenWhenImplicitResolutionIsAChooser() {
+        ComponentName alias = facebookAlias(true, true);
+        // The real Facebook homepage has no implicit match on this phone.
+        assertTrue(FamilyLinks.openFacebookUri(app, Uri.parse("https://m.facebook.com/?log_join_id=kept")));
+        Intent opened = shadow.getNextStartedActivity();
+        assertEquals(alias, opened.getComponent());
+        assertEquals("https://m.facebook.com/?log_join_id=kept", opened.getDataString());
+        assertNull(shadow.getNextStartedActivity());
+    }
+
+    @Test public void facebookAliasEnabledAtRuntimeOverridesManifestDisabled() {
+        ComponentName alias = facebookAlias(false, true);
+        app.getPackageManager().setComponentEnabledSetting(alias,
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        assertTrue(FamilyLinks.openFacebookUri(app, Uri.parse("https://www.facebook.com/share/p/abc/")));
+        assertEquals(alias, shadow.getNextStartedActivity().getComponent());
+    }
+
+    @Test public void facebookAliasDisabledAtRuntimeIsNotStarted() {
+        ComponentName alias = facebookAlias(true, true);
+        app.getPackageManager().setComponentEnabledSetting(alias,
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP);
+        assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://facebook.com/share/p/abc/")));
+        assertNull(shadow.getNextStartedActivity());
+    }
+
+    @Test public void nonExportedAliasIsNotUsed() {
+        facebookAlias(true, false);
+        assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://facebook.com/share/p/abc/")));
+        assertNull(shadow.getNextStartedActivity());
+    }
+
+    @Test public void browserLiteIntentWithoutActionStillKeepsItsExactPost() {
+        facebookAlias(true, true);
+        Intent browserLite = new Intent().setClassName("com.facebook.orca", "com.facebook.browser.lite.BrowserLiteActivity")
+                .setData(Uri.parse("https://www.facebook.com/share/p/AbCd/?mibextid=kept"));
+        assertTrue(FamilyLinks.openFacebook(app, browserLite));
+        assertEquals(browserLite.getData(), shadow.getNextStartedActivity().getData());
+        assertNull(browserLite.getAction());
+        assertEquals("com.facebook.orca", browserLite.getComponent().getPackageName());
+    }
+
+    @Test public void messengerFacebookPreferenceDoesNotCaptureInstagramOrShopee() {
+        facebookAlias(true, true);
+        assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://instagram.com/p/abc/")));
+        assertFalse(FamilyLinks.openFacebookUri(app, Uri.parse("https://shopee.vn/item/abc")));
         assertNull(shadow.getNextStartedActivity());
     }
 

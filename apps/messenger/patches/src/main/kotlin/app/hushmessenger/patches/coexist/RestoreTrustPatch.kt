@@ -108,6 +108,14 @@ internal object SystemBrowserLaunchFingerprint : Fingerprint(
     filters = listOf(string("Start launchSystemBrowser")),
 )
 
+/** Native Facebook link helper, before Meta's CrossAppLauncher eligibility checks. */
+internal object FacebookLinkLauncherFingerprint : Fingerprint(
+    returnType = "Z",
+    parameters = listOf(CONTEXT, URI, "Lcom/facebook/auth/usersession/FbUserSession;",
+        "Lcom/facebook/messaging/linkhandling/logger/model/DeepLinkLauncherSource;"),
+    filters = listOf(string("FacebookLinksHelper#launchFb4a:1")),
+)
+
 @Suppress("unused")
 val restoreTrustPatch = bytecodePatch(
     name = "Restore screens on re-signed builds",
@@ -142,6 +150,7 @@ val restoreTrustPatch = bytecodePatch(
         val sites = listOf(threads.linkLaunchSites("Threads"), instagram.linkLaunchSites("Instagram"))
 
         SystemBrowserLaunchFingerprint.method.routeFacebookBeforeBrowser()
+        FacebookLinkLauncherFingerprint.method.routeFacebookLink()
 
         method.answerOriginalSigners(packageInfo, signers)
         FbnsPackageCheckFingerprint.method.routeFbnsSigners()
@@ -314,28 +323,50 @@ internal fun MutableMethod.routeFbnsSigners() {
 }
 
 /**
- * Keep the native browser call and coroutine bookkeeping intact on every declined launch.
- * The next const overwrites the scratch register on both paths; it must not alias either argument.
+ * Start before route selection, so both BrowserLite and the system browser are covered.
+ * The native immediate-success result is reused; failures run the untouched coroutine.
+ * Parameters are copied down because this method's p registers are above v15.
  */
 internal fun MutableMethod.routeFacebookBeforeBrowser() {
     val code = implementation!!.instructions.toList()
-    val candidates = code.withIndex().filter { (_, insn) ->
-        val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
-        insn.opcode == Opcode.INVOKE_STATIC && ref?.returnType == "Z" &&
-            ref.parameterTypes.map(CharSequence::toString) == listOf(CONTEXT, INTENT)
+    if (!AccessFlags.STATIC.isSet(accessFlags) || parameterTypes.size != 12 ||
+        parameterTypes[1] != CONTEXT || parameterTypes[3] != URI ||
+        implementation!!.registerCount - parameterTypes.size < 2) {
+        throw PatchException("Facebook links: unexpected browser coroutine signature")
     }
-    val (index, insn) = candidates.singleOrNull()
-        ?: throw PatchException("Facebook links: expected one native system-browser launch")
-    val call = insn as FiveRegisterInstruction
-    val next = code.getOrNull(index + 1)
-    val scratch = (next as? OneRegisterInstruction)?.registerA
-    if (call.registerCount != 2 || next?.opcode != Opcode.CONST_4 || scratch == null ||
-        scratch in setOf(call.registerC, call.registerD) || maxOf(scratch, call.registerC, call.registerD) > 15) {
-        throw PatchException("Facebook links: unsafe browser launch registers")
+    val results = code.withIndex().mapNotNull { (index, insn) ->
+        val field = (insn as? ReferenceInstruction)?.reference as? FieldReference
+        val next = code.getOrNull(index + 1)
+        if (insn.opcode == Opcode.SGET_OBJECT && next?.opcode == Opcode.RETURN_OBJECT &&
+            (insn as OneRegisterInstruction).registerA == (next as OneRegisterInstruction).registerA &&
+            field != null && field.type == field.definingClass) field.toString() else null
+    }.distinct()
+    val result = results.singleOrNull()
+        ?: throw PatchException("Facebook links: expected one native browser success result")
+    addInstructionsWithLabels(0, """
+        move-object/from16 v0, p1
+        move-object/from16 v1, p3
+        invoke-static {v0, v1}, Lapp/hushmessenger/extension/FamilyLinks;->openFacebookUri(Landroid/content/Context;Landroid/net/Uri;)Z
+        move-result v0
+        if-eqz v0, :original_browser
+        sget-object v0, $result
+        return-object v0
+    """.trimIndent(), ExternalLabel("original_browser", getInstruction(0)))
+}
+
+internal fun MutableMethod.routeFacebookLink() {
+    if (AccessFlags.STATIC.isSet(accessFlags) || parameterTypes.size != 4 ||
+        parameterTypes[0] != CONTEXT || parameterTypes[1] != URI ||
+        implementation!!.registerCount - parameterTypes.size - 1 < 2) {
+        throw PatchException("Facebook links: unexpected native launcher signature")
     }
-    addInstructionsWithLabels(index, """
-        invoke-static {v${call.registerC}, v${call.registerD}}, Lapp/hushmessenger/extension/FamilyLinks;->openFacebook(Landroid/content/Context;Landroid/content/Intent;)Z
-        move-result v$scratch
-        if-nez v$scratch, :after_browser
-    """.trimIndent(), ExternalLabel("after_browser", getInstruction(index + 1)))
+    addInstructionsWithLabels(0, """
+        move-object/from16 v0, p1
+        move-object/from16 v1, p2
+        invoke-static {v0, v1}, Lapp/hushmessenger/extension/FamilyLinks;->openFacebookUri(Landroid/content/Context;Landroid/net/Uri;)Z
+        move-result v0
+        if-eqz v0, :original_facebook
+        const/4 v0, 0x1
+        return v0
+    """.trimIndent(), ExternalLabel("original_facebook", getInstruction(0)))
 }

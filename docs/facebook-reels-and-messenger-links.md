@@ -8,10 +8,23 @@ Only the current portrait SurfaceView/TextureView decoder is enlarged to cover t
 
 Three regression scenarios on API 35/37 check page stride and a rendered footer pixel, pause panel placement without nested offsets, stable repeated updates and restoration on leaving the tab. These are view-level tests; the newly patched APK still needs a physical-device playback/pause/scroll check, especially for Facebook's separate SurfaceView compositor.
 
-## Messenger links
+## Messenger links — second routing repair
 
-The installed device reports Facebook domains as approved and an ordinary ACTION_VIEW resolves to Facebook. Messenger nevertheless has its own `Start launchSystemBrowser` branch using Meta's browser launcher. The existing re-signing repair only addressed Threads and Instagram family launchers; it did not repair this Facebook-to-browser route.
+Reproduced on the physical Honor: the accessibility button `Ứng dụng Facebook` opened Messenger's `com.facebook.browser.lite.BrowserLiteActivity`, not the system-browser branch intercepted by the first repair. The resulting intent had data `https://m.facebook.com/` with a query and no action. On this device an ordinary VIEW/BROWSABLE resolution of that homepage returned Honor's resolver, while `fb://feed` with Facebook's package had no implicit handler. Facebook domains were approved and user link handling was allowed. Therefore domain approval alone and the old VIEW-only/default-resolver guards could not handle this flow.
 
-Immediately before the native system-browser call, the re-signing repair now asks FamilyLinks.openFacebook whether Android selected a Facebook handler for this Facebook HTTP(S) URL. The helper uses a clean VIEW/BROWSABLE resolution, accepts the selected Facebook activity (including a renamed package), and starts that explicit activity with the unchanged URL. A successful launch skips the original browser call once; declines and failures preserve the original call and coroutine bookkeeping. It does not change Android link preferences or force Facebook when the user selected a browser. Unrelated hosts, embedded credentials and non-web actions are ignored. No URLs are logged.
+The installed APK was pulled and verified to contain the first repair, ruling out an unchanged Messenger APK as the explanation for that reproduction. Facebook's enabled exported `CatchAllUriAliasActivity` could be started explicitly with the homepage using ADB. Its manifest default is enabled=false; runtime component overrides must be checked before using manifest ActivityInfo.enabled.
 
-The injected scratch register must be dead at the call and immediately overwritten by the native const on both branches. Unexpected bytecode shapes stop patching rather than risking register corruption. Runtime regressions cover posts/reels/short URLs, renamed packages, original intent immutability, one launch, browser selections, missing/refused apps and spoofed domains on API 35/37. CLI validation checks the actual stock 584.1 arm64 APK; other listed APK variants require separate validation if their call shape differs.
+The repair now runs at entry to the shared browser coroutine, before either BrowserLite or the external-browser branch. It copies high parameter registers down and reuses the coroutine's existing immediate-success result only after a successful app launch. A second hook at FacebookLinksHelper#launchFb4a:1 covers the native Facebook web-link path before Meta's CrossAppLauncher eligibility checks. Failed/declined launches execute the untouched native code. Binder caller trust and MessengerSignature remain unchanged.
+
+For Facebook HTTP(S) URLs, Messenger now prefers installed Facebook's known exported link handlers directly. It respects explicit component/application disable states, including runtime aliases enabled over a disabled manifest default. A remaining default-resolution path supports renamed Facebook packages and Lite. This is app-first routing inside Messenger: it does not require Facebook's homepage to match an implicit Android App Link filter. It does not change Android link preferences. URLs, queries and fragments are preserved. Unrelated hosts, embedded credentials and non-web actions remain native; no URL is logged. Unknown or unavailable handlers fall back to Messenger.
+
+Regression tests include no implicit homepage handler, missing intent action, runtime alias enable/disable, non-exported handlers, immutable original intents, failed starts, spoofed hosts, and unaffected Instagram/Shopee. Tests alone do not validate the final runtime on a signed production install. CLI --validate and serialized DEX inspection check the actual stock 584.1 arm64 patch sites and success/fallback branches.
+
+Run the serialized check after patching the stock 584.1 arm64 APK:
+
+```sh
+javac -cp /path/to/morphe-desktop.jar -d /tmp/buwin-link-check apps/messenger/scripts/VerifyFacebookLinkHooks.java
+java -cp /tmp/buwin-link-check:/path/to/morphe-desktop.jar VerifyFacebookLinkHooks /path/to/patched-messenger.apk
+```
+
+The checker verifies both native sites occur once, the static coroutine versus instance launcher parameter offsets, the immediate-success result, and that declines land at the original method entry.

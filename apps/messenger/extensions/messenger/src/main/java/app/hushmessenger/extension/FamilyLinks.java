@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.content.pm.ActivityInfo;
+import android.content.ComponentName;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import java.util.Locale;
@@ -24,31 +26,64 @@ public final class FamilyLinks {
     private FamilyLinks() {}
 
     /**
-     * Before Messenger's browser-only launcher: honor Android's selected Facebook handler.
-     * Return true only after a successful start, so the caller can skip the browser exactly once.
-     * No launch happens when the user selected a browser or disabled supported links.
+     * Facebook must be tried before either Messenger browser (including BrowserLite).
+     * Resolve Facebook's exported handlers directly: the homepage need not match an
+     * implicit App Link filter, and an icon alias may override manifest enabled=false.
      */
     public static boolean openFacebook(Context context, Intent original) {
-        if (context == null || original == null || !Intent.ACTION_VIEW.equals(original.getAction())) return false;
-        Uri uri = original.getData();
-        if (!facebookWebLink(uri)) return false;
+        if (original == null || (original.getAction() != null
+                && !Intent.ACTION_VIEW.equals(original.getAction()))) return false;
+        return openFacebookUri(context, original.getData());
+    }
+
+    public static boolean openFacebookUri(Context context, Uri uri) {
+        if (context == null || !facebookWebLink(uri)) return false;
+        PackageManager packages = context.getPackageManager();
+        String[] handlers = {"com.facebook.katana.IntentUriHandler",
+                "com.facebook.deeplinking.aliasactivity.CatchAllUriAliasActivity"};
+        for (String handler : handlers) {
+            ComponentName component = new ComponentName("com.facebook.katana", handler);
+            try {
+                ActivityInfo info = packages.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS);
+                if (usable(packages, info) && start(context, component, uri)) return true;
+            } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+                // This Facebook build may expose another alias. Keep looking.
+            }
+        }
         try {
             Intent view = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);
-            ResolveInfo resolved = context.getPackageManager().resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
-            if (resolved == null || resolved.activityInfo == null || !resolved.activityInfo.exported
-                    || !resolved.activityInfo.enabled) return false;
-            String activity = resolved.activityInfo.name;
-            // Class names survive "install beside" package renaming. A chooser or a browser is not Facebook.
-            if (activity == null || !(activity.startsWith("com.facebook.katana.")
-                    || activity.startsWith("com.facebook.deeplinking.")
-                    || activity.startsWith("com.facebook.lite."))) return false;
-            view.setClassName(resolved.activityInfo.packageName, activity);
-            if (!(context instanceof Activity)) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ResolveInfo resolved = packages.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+            if (resolved == null || !facebookActivity(resolved.activityInfo) || !usable(packages, resolved.activityInfo)) return false;
+            return start(context, new ComponentName(resolved.activityInfo.packageName, resolved.activityInfo.name), uri);
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
+    private static boolean facebookActivity(ActivityInfo info) {
+        return info != null && info.name != null && (info.name.startsWith("com.facebook.katana.")
+                || info.name.startsWith("com.facebook.deeplinking.") || info.name.startsWith("com.facebook.lite."));
+    }
+
+    private static boolean usable(PackageManager packages, ActivityInfo info) {
+        if (info == null || !info.exported || info.packageName == null || info.name == null) return false;
+        int setting = packages.getComponentEnabledSetting(new ComponentName(info.packageName, info.name));
+        if (setting != PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                && (setting != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || !info.enabled)) return false;
+        int appSetting = packages.getApplicationEnabledSetting(info.packageName);
+        return appSetting == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                || (appSetting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                && (info.applicationInfo == null || info.applicationInfo.enabled));
+    }
+
+    private static boolean start(Context context, ComponentName component, Uri uri) {
+        Intent view = new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).setComponent(component);
+        if (!(context instanceof Activity)) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
             context.startActivity(view);
             return true;
         } catch (RuntimeException refused) {
-            // Do not log the URL: it may contain a private post or signed query parameters.
-            Log.w("Buwin", "Facebook link handler unavailable; keeping Messenger's browser route");
+            Log.w("Buwin", "Facebook handler refused the link; keeping Messenger's fallback");
             return false;
         }
     }
