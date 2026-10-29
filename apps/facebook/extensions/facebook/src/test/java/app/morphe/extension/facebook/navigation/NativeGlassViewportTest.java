@@ -157,6 +157,53 @@ public class NativeGlassViewportTest {
         }
     }
 
+    @Test public void nativePassiveScrimFollowsDecoderInsteadOfLeavingOldStatusAndBottomEdges() {
+        try(var f=new ReelsFixture()) {
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
+            var scrim=new com.facebook.litho.ComponentHost(f.activity.get());
+            scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x44000000,0x00000000,0x66000000}));
+            f.page.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+            var touchOverlay=new com.facebook.litho.ComponentHost(f.activity.get());touchOverlay.setClickable(true);
+            f.page.addView(touchOverlay,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            float originalPivot=scrim.getPivotY();
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            int[] a=new int[2],b=new int[2];f.player.getLocationOnScreen(a);scrim.getLocationOnScreen(b);
+            assertEquals("native shade starts at the same top as its decoder",a[1],b[1]);
+            assertEquals(f.player.getScaleY(),scrim.getScaleY(),.001f);
+            assertEquals(f.player.getPivotY(),scrim.getPivotY(),.001f);
+            assertEquals("the old shade edge tracks the decoder's old bottom",a[1]+820*f.player.getScaleY(),b[1]+820*scrim.getScaleY(),1.1f);
+            assertEquals(1f,touchOverlay.getScaleY(),0f);
+            f.page.setTranslationY(-100);f.state.update(f.bar);
+            f.player.getLocationOnScreen(a);scrim.getLocationOnScreen(b);assertEquals(a[1],b[1]);
+            f.state.restore();assertEquals(1f,scrim.getScaleY(),0f);assertEquals(0f,scrim.getTranslationY(),0f);
+            assertEquals(originalPivot,scrim.getPivotY(),0f);
+        }
+    }
+    @Test public void nameMusicBlockAnchorsItsOverflowNearSeamAndRestoresWithoutMovingRailButtons() {
+        try(var f=new ReelsFixture()) {
+            var metadata=new FrameLayout(f.activity.get());
+            var params=new FrameLayout.LayoutParams(500,100,Gravity.BOTTOM|Gravity.LEFT);params.bottomMargin=120;
+            var overflow=new View(f.activity.get());metadata.addView(overflow,new FrameLayout.LayoutParams(-1,140));
+            f.overlay.addView(metadata,params);
+            var bottomShade=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shadeParams=new FrameLayout.LayoutParams(-1,80,Gravity.BOTTOM);shadeParams.bottomMargin=50;
+            f.overlay.addView(bottomShade,shadeParams);f.layout();
+            int[] original=new int[2];overflow.getLocationOnScreen(original);
+            float railY=f.rail.getTranslationY();
+            for(int i=0;i<10;i++)f.state.update(f.bar);
+            int[] at=new int[2],barAt=new int[2];overflow.getLocationOnScreen(at);f.bar.getLocationOnScreen(barAt);
+            assertEquals("metadata ends 8dp above the seam",barAt[1]-12*f.bar.getResources().getDisplayMetrics().density,at[1]+overflow.getHeight(),1.1f);
+            assertTrue("an already high caption must be allowed down",at[1]>original[1]);
+            int[] shadeAt=new int[2];bottomShade.getLocationOnScreen(shadeAt);
+            assertEquals("the bottom shade must not end at the old video edge",
+                barAt[1]-4*f.bar.getResources().getDisplayMetrics().density,shadeAt[1]+bottomShade.getHeight(),1.1f);
+            assertEquals(railY,f.rail.getTranslationY(),0f);
+            float offset=metadata.getTranslationY();f.state.update(f.bar);assertEquals(offset,metadata.getTranslationY(),.001f);
+            f.state.restore();assertEquals(0f,metadata.getTranslationY(),0f);assertEquals(0f,bottomShade.getTranslationY(),0f);
+        }
+    }
+
     @Test public void reelsTopFillIsVideoOnlyAndRestoresOnLeavingTheReelsTab() {
         try(var f=new ReelsFixture()) {
             f.state.update(f.bar);float scale=f.player.getScaleY();
