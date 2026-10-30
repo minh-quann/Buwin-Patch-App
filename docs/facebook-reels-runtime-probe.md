@@ -1,0 +1,9 @@
+# Bounded Reels runtime probe
+
+The physical Honor still shows the hard brightness boundary and clipped lower content after the native-dimmer change. The screenshot is sufficient to establish the visible defect; additional screenshots are not a substitute for identifying the actual drawing path.
+
+Read-only encoded view dumps confirm the list's native item is 2544 px tall while the custom clip ends 2454 px below the list top. The adapter currently applies that clip to both the list and its enclosing pager, so it also affects metadata/actions. WindowManager's current Facebook window has no DIM_BEHIND flag, ruling out that specific system-window dim mechanism for this capture. These findings do not identify the exact native shade drawable.
+
+NativeReelsDiagnostics adds a temporary bounded log probe before shade suppression. It reports layout bounds/clip/alpha, background and foreground drawable types, actual Litho A0X mounted drawable types, supported color/gradient properties, wrapper current content and native Paint color/alpha/shader classes. It does not read text, descriptions, links, bitmap pixels, media or account data. It does not change the native UI. Each active Reels session is limited to six reports, at least 10 seconds apart, up to 180 scanned views and 40 wide hosts per report, with a maximum of 12 mounted items per host. Logging stops after that bound. Tag: BuwinReelsProbe; marker: native-dimmer-probe-v1.
+
+This bundle is diagnostic, not a claim that the remaining overlay/clipping is fixed. Full extension build and 171 existing API 35/37 regressions pass. A repatched Facebook must run this code on the Honor to collect information that ordinary ADB view hierarchy cannot expose. The intended next change must target the observed drawing path and native viewport sizing instead of widening geometry heuristics again. No APK was built, installed, launched or navigated by the agent.

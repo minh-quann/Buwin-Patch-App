@@ -24,6 +24,7 @@ final class NativeReelsViewport {
     private final Map<android.graphics.drawable.Drawable, ShadeState> shades=new IdentityHashMap<>();
     private final Map<Class<?>,java.lang.reflect.Method> drawableReaders=new java.util.HashMap<>();
     private boolean shadeReported;
+    private final NativeReelsDiagnostics diagnostics=new NativeReelsDiagnostics();
     private long nextStatusScan;
     private final java.lang.ref.WeakReference<ViewGroup> noRoot = new java.lang.ref.WeakReference<>(null);
     private java.lang.ref.WeakReference<ViewGroup> knownRoot=noRoot, knownList=noRoot;
@@ -129,7 +130,10 @@ final class NativeReelsViewport {
         // Do not translate Litho hosts, their caption/rail, or scrubber parents.
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
-        if(player!=null)alignShadeDrawables(branch,page,seam,inset,14);
+        if(player!=null) {
+            diagnostics.report(branch,page,player,inset,seam);
+            alignShadeDrawables(branch,page,seam,inset,14);
+        }
         View seek=findSeek(branch,12);
         if(seek!=null && seek.isShown()) {
             LiftState state=controls.get(seek);
@@ -257,7 +261,7 @@ final class NativeReelsViewport {
     }
     private ClipState clip(ViewGroup v){ClipState s=clips.get(v);if(s==null){s=new ClipState(v);clips.put(v,s);}s.seen=true;v.setClipChildren(false);v.setClipToPadding(false);return s;}
     private void clipPath(View v,View root){while(v!=null){if(v instanceof ViewGroup)clip((ViewGroup)v);if(v==root)break;v=v.getParent() instanceof View?(View)v.getParent():null;}}
-    void restore(){knownRoot=noRoot;knownList=noRoot;for(ShadeState s:shades.values())s.restore();shades.clear();drawableReaders.clear();shadeReported=false;for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
+    void restore(){diagnostics.reset();knownRoot=noRoot;knownList=noRoot;for(ShadeState s:shades.values())s.restore();shades.clear();drawableReaders.clear();shadeReported=false;for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
     // Facebook draws a separate status-band View after its content. Making the
     // Window transparent cannot expose a decoder underneath that opaque sibling.
     // Never fade a header/container or SystemUI; only app-owned status-sized leaves.
