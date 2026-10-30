@@ -16,9 +16,10 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 internal object FacebookSsoResolverFingerprint : Fingerprint(
     returnType = "Lcom/facebook/fblibraries/fblogin/FirstPartySsoSessionInfo;",
-    filters = listOf(string("UnifiedSsoLoginUtil"), string("UserValuesProvider"),
-        string("FirstPartyUserValuesProvider"),
-        methodCall(definingClass = "Landroid/content/pm/PackageManager;", name = "checkSignatures")),
+    // Fingerprint filters are ordered: the signature check precedes both provider literals.
+    filters = listOf(string("UnifiedSsoLoginUtil"),
+        methodCall(definingClass = "Landroid/content/pm/PackageManager;", name = "checkSignatures"),
+        string("UserValuesProvider"), string("FirstPartyUserValuesProvider")),
 )
 
 /** Change only the native same-key branch; keep native first-party validation and session handling. */
