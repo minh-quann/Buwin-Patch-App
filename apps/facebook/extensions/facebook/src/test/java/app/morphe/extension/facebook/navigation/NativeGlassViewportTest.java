@@ -259,6 +259,76 @@ public class NativeGlassViewportTest {
         }
     }
 
+    @Test public void homeFeedContainingAnInlineReelNeverGetsReelsClipping() {
+        try(var f=new ReelsFixture()) {
+            f.list.setId(android.R.id.list);
+            assertNull(NativeReelsViewport.findList(f.pager));
+            f.state.update(f.bar);f.layout();f.state.update(f.bar);
+            assertNull(f.list.getClipBounds());assertNull(f.pager.getClipBounds());
+            assertEquals(0,f.pager.getPaddingBottom());assertEquals(80,f.list.getPaddingBottom());
+            assertEquals(1f,f.player.getScaleY(),0f);
+        }
+    }
+    @Test public void cachedReelsListReusedAsHomeFeedReleasesBlackFooterClip() {
+        try(var f=new ReelsFixture()) {
+            f.state.update(f.bar);assertNotNull(f.list.getClipBounds());
+            f.list.setId(android.R.id.list);f.state.update(f.bar);
+            assertNull(f.list.getClipBounds());assertNull(f.pager.getClipBounds());
+            assertEquals(80,f.list.getPaddingBottom());assertEquals(1f,f.player.getScaleY(),0f);
+        }
+    }
+    @Test public void pausedTimeRowStaysEightDpAboveTrackAndRestoresWithoutMovingCaption() {
+        try(var f=new ReelsFixture()) {
+            var row=new FrameLayout(f.activity.get());
+            for(int i=0;i<3;i++) {
+                var text=new android.widget.TextView(f.activity.get());text.setText(i==0?"0:16":i==1?"/":"1:14");
+                var lp=new FrameLayout.LayoutParams(50,30);lp.leftMargin=10+i*50;row.addView(text,lp);
+            }
+            var lp=new FrameLayout.LayoutParams(180,60);lp.topMargin=750;f.tab.addView(row,lp);
+            f.pause.setVisibility(View.VISIBLE);f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            int[] textAt=new int[2];row.getChildAt(0).getLocationOnScreen(textAt);
+            assertEquals(8*f.bar.getResources().getDisplayMetrics().density,trackCenter(f.seek)-textAt[1]-30,1.1f);
+            assertEquals(0f,f.overlay.getTranslationY(),0f);
+            f.pause.setVisibility(View.GONE);f.state.update(f.bar);assertEquals(0f,row.getTranslationY(),0f);
+        }
+    }
+    @Test public void lithoWrappedHeaderShadeExtendsAboveInsetWithoutMovingHeaderOrIcon() {
+        try(var f=new ReelsFixture()) {
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x55000000,0x00000000});
+            shade.setBounds(0,0,600,160);var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,160);
+            var icon=new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);icon.setBounds(0,0,80,80);
+            host.mountedDrawables.add(wrapped);host.mountedDrawables.add(icon);
+            f.tab.addView(host,new FrameLayout.LayoutParams(-1,160));f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            int[] at=new int[2];host.getLocationOnScreen(at);
+            assertEquals(new android.graphics.Rect(0,-at[1],600,160),wrapped.getBounds());
+            assertEquals(new android.graphics.Rect(0,0,600,160+at[1]),shade.getBounds());
+            var pixels=android.graphics.Bitmap.createBitmap(600,220,android.graphics.Bitmap.Config.ARGB_8888);
+            var canvas=new android.graphics.Canvas(pixels);canvas.translate(0,at[1]);wrapped.draw(canvas);
+            assertTrue("wrapped shade really paints the formerly empty status band",android.graphics.Color.alpha(pixels.getPixel(300,10))>0);
+            assertTrue("shade has no hard brightness jump at the old inset",
+                Math.abs(android.graphics.Color.alpha(pixels.getPixel(300,at[1]-1))-android.graphics.Color.alpha(pixels.getPixel(300,at[1])))<=2);
+            pixels.recycle();
+            assertEquals(0f,host.getTranslationY(),0f);assertEquals(1f,host.getScaleY(),0f);
+            assertEquals(new android.graphics.Rect(0,0,80,80),icon.getBounds());
+            f.state.restore();assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());
+            assertEquals(new android.graphics.Rect(0,0,600,160),shade.getBounds());
+        }
+    }
+    @Test public void scaledLithoWrapperIsLeftNativeRatherThanGuessingItsTransform() {
+        try(var f=new ReelsFixture()) {
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.ColorDrawable(0x33000000);shade.setBounds(0,0,600,160);
+            var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,160);wrapped.A01=new android.graphics.Matrix();wrapped.A01.setScale(2,2);
+            host.mountedDrawables.add(wrapped);f.tab.addView(host,new FrameLayout.LayoutParams(-1,160));f.layout();f.state.update(f.bar);
+            assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());assertEquals(wrapped.getBounds(),shade.getBounds());
+        }
+    }
+
     @Test public void reelsTopFillIsVideoOnlyAndRestoresOnLeavingTheReelsTab() {
         try(var f=new ReelsFixture()) {
             f.state.update(f.bar);float scale=f.player.getScaleY();

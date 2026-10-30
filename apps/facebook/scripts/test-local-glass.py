@@ -97,6 +97,7 @@ def main():
         'androidx/viewpager/widget/ViewPager.java',
         'androidx/recyclerview/widget/RecyclerView.java',
         'com/facebook/litho/ComponentHost.java',
+        'X/MatrixShade.java',
         'app/morphe/extension/facebook/navigation/NativeGlassViewportTest.java',
         'app/morphe/extension/facebook/navigation/NativeGlassBarTest.java',
         'app/morphe/extension/facebook/navigation/NativeGlassBackdropTest.java',
@@ -112,6 +113,17 @@ def main():
     compile_cp = os.pathsep.join(map(str, [android, extension, *libraries, *tests]))
     run(['javac', '-encoding', 'UTF-8', '-source', '17', '-target', '17', '-cp', compile_cp,
          '-d', classes, *sources])
+    # Match the native obfuscated wrapper name from the APK without adding any
+    # test-only branch to production. Rewrite the UTF8 constant length as well.
+    old, new = b'X/MatrixShade', b'X/1QZ'
+    import struct
+    for compiled in classes.rglob('*.class'):
+        data = compiled.read_bytes()
+        # Replace a complete CONSTANT_Utf8 payload, adjusting its u2 length.
+        marker = struct.pack('>H', len(old)) + old
+        data = data.replace(marker, struct.pack('>H', len(new)) + new)
+        compiled.write_bytes(data)
+    (classes / 'X/MatrixShade.class').rename(classes / 'X/1QZ.class')
     cp = os.pathsep.join(map(str, [classes, extension, *libraries, *tests, *android_all]))
     sdk_jars = work / 'sdk-jars'
     sdk_jars.mkdir(exist_ok=True)

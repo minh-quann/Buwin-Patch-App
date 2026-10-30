@@ -36,7 +36,7 @@ final class NativeReelsViewport {
     ViewGroup resolveList(ViewGroup source) {
         ViewGroup held=knownList.get();Rect visible=new Rect();
         if(knownRoot.get()==source && held!=null && held.isShown() && held.getGlobalVisibleRect(visible)) {
-            for(View v=held;v!=null;v=v.getParent() instanceof View?(View)v.getParent():null)if(v==source)return held;
+            for(View v=held;v!=null;v=v.getParent() instanceof View?(View)v.getParent():null)if(v.getId()==android.R.id.list || v instanceof android.widget.AbsListView)break;else if(v==source)return held;
         }
         ViewGroup found=findList(source);
         knownRoot=new java.lang.ref.WeakReference<>(found==null?null:source);
@@ -51,6 +51,9 @@ final class NativeReelsViewport {
             if(v.getVisibility()!=View.VISIBLE || !v.getGlobalVisibleRect(visible)) continue;
             if(!(v instanceof ViewGroup)) continue;
             ViewGroup g=(ViewGroup)v;
+            // News Feed can embed full-height Reels with their own action rails.
+            // Its Android list ID is semantic and survives app obfuscation.
+            if(g.getId()==android.R.id.list || g instanceof android.widget.AbsListView)continue;
             if(inherits(g,"androidx.recyclerview.widget.RecyclerView") && g.getWidth()>=root.getWidth()*.9f
                     && g.getHeight()>=root.getHeight()*.6f) {
                 for(int i=0;i<g.getChildCount();i++) {
@@ -119,18 +122,20 @@ final class NativeReelsViewport {
             if(video==null)video=new VideoState(player);
             video.apply(inset,seam,Math.round(bar.getHeight()+inset),page,list);
             clearStatusScrims(source.getRootView(),inset);
-            if(video.ay>video.sy)alignShadeDrawables(page,page,seam,8);
+
         }
         // The decoder can detach or become hidden during pause/resume. Keep
         // this page classified as Reels; never fall through to feed padding.
         // Do not translate Litho hosts, their caption/rail, or scrubber parents.
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
+        if(player!=null && video.ay>video.sy)alignShadeDrawables(branch,page,seam,inset,14);
         View seek=findSeek(branch,12);
         if(seek!=null && seek.isShown()) {
             LiftState state=controls.get(seek);
             if(state==null){state=new LiftState(seek);controls.put(seek,state);}
             state.alignTrack((SeekBar)seek,seam);
+            alignTimeRow((SeekBar)seek,seam,Math.round(8*density));
         }
         shades.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         controls.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
@@ -144,11 +149,11 @@ final class NativeReelsViewport {
             if(window!=null){statusColor=window.getStatusBarColor();statusContrast=window.isStatusBarContrastEnforced();window.setStatusBarColor(Color.TRANSPARENT);window.setStatusBarContrastEnforced(false);}
         }
     }
-    /** Change only identifiable full-frame shade DRAWABLE bounds. A host with
-     * no child Views can still mount text/icons; never move that host itself. */
-    private void alignShadeDrawables(View v,View page,int seam,int depth) {
+    /** Litho mounts gradients inside a MatrixDrawable. Read only the verified
+     * wrapper, and require an identity matrix; no guesses about custom draws. */
+    private void alignShadeDrawables(View v,View page,int seam,int inset,int depth) {
         if(depth<=0 || v.getVisibility()!=View.VISIBLE)return;
-        if(inherits(v,"com.facebook.litho.ComponentHost") && v.getWidth()>=page.getWidth()*.95f && v.getHeight()>=page.getHeight()*.9f) {
+        if(inherits(v,"com.facebook.litho.ComponentHost") && v.getWidth()>=page.getWidth()*.9f) {
             Class<?> type=v.getClass();
             if(!drawableReaders.containsKey(type)) {
                 java.lang.reflect.Method reader=null;
@@ -160,31 +165,80 @@ final class NativeReelsViewport {
                 Object mounted=reader==null?null:reader.invoke(v);
                 if(mounted instanceof Iterable<?>)for(Object item:(Iterable<?>)mounted) {
                     if(!(item instanceof android.graphics.drawable.Drawable))continue;
-                    android.graphics.drawable.Drawable d=(android.graphics.drawable.Drawable)item;
-                    boolean shade=false;
-                    if(d instanceof android.graphics.drawable.GradientDrawable) {
-                        android.graphics.drawable.GradientDrawable g=(android.graphics.drawable.GradientDrawable)d;
-                        int[] colors=g.getColors();shade=g.getGradientType()==android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT && colors!=null && colors.length>1;
-                        if(shade)for(int c:colors)if((c&0x00ffffff)!=0){shade=false;break;}
-                    } else if(d instanceof android.graphics.drawable.ColorDrawable) {
-                        int c=((android.graphics.drawable.ColorDrawable)d).getColor();
-                        shade=(c&0x00ffffff)==0 && Color.alpha(c)>0 && Color.alpha(c)<255;
+                    android.graphics.drawable.Drawable outer=(android.graphics.drawable.Drawable)item, d=outer;
+                    boolean matrix=outer.getClass().getName().equals("X.1QZ");
+                    if(matrix) {
+                        java.lang.reflect.Field field=outer.getClass().getDeclaredField("A01");field.setAccessible(true);
+                        Object transform=field.get(outer);
+                        if(transform!=null && (!(transform instanceof android.graphics.Matrix) || !((android.graphics.Matrix)transform).isIdentity()))continue;
+                        d=outer.getCurrent();
                     }
-                    Rect bounds=d.getBounds();
-                    if(!shade || bounds.width()<page.getWidth()*.9f || bounds.height()<video.view.getHeight()*.9f)continue;
-                    ShadeState state=shades.get(d);
-                    if(state==null){state=new ShadeState(d);shades.put(d,state);}
+                    if(!blackShade(d))continue;
+                    Rect bounds=outer.getBounds();
+                    if(bounds.width()<page.getWidth()*.9f)continue;
                     int[] at=new int[2];v.getLocationOnScreen(at);
-                    state.apply(new Rect(bounds.left,-at[1],bounds.right,seam-at[1]));
-                    if(!shadeReported){shadeReported=true;android.util.Log.d("buwin: ReelsViewport","Aligned native black shade drawable to filled video: "+d.getClass().getName());}
+                    ShadeState existing=shades.get(outer);
+                    Rect nativeBounds=existing==null?bounds:existing.nativeBounds;
+                    boolean full=nativeBounds.height()>=video.view.getHeight()*.9f;
+                    int top=at[1]+nativeBounds.top;
+                    boolean header=top>=0 && top<=inset+2 && nativeBounds.height()>0;
+                    if(!full && !header)continue;
+                    if(matrix && (d.getBounds().left!=0 || d.getBounds().top!=0))continue;
+                    Rect target=new Rect(bounds.left,-at[1],bounds.right,full?seam-at[1]:nativeBounds.bottom);
+                    applyShade(outer,target);
+                    if(matrix)applyShade(d,new Rect(0,0,target.width(),target.height()));
+                    clipPath(v,v.getRootView());
+                    if(!shadeReported){shadeReported=true;android.util.Log.d("buwin: ReelsViewport","Aligned black shade: "+outer.getClass().getName()+" -> "+d.getClass().getName());}
                 }
-            }catch(ReflectiveOperationException | RuntimeException ignored) {
-                // Unknown native mount APIs/content remain entirely native.
-            }
+            }catch(ReflectiveOperationException | RuntimeException ignored) { }
         }
         if(v instanceof ViewGroup) {
             ViewGroup group=(ViewGroup)v;
-            for(int i=0;i<group.getChildCount();i++)alignShadeDrawables(group.getChildAt(i),page,seam,depth-1);
+            for(int i=0;i<group.getChildCount();i++)alignShadeDrawables(group.getChildAt(i),page,seam,inset,depth-1);
+        }
+    }
+    private static boolean blackShade(android.graphics.drawable.Drawable d) {
+        if(d instanceof android.graphics.drawable.GradientDrawable) {
+            android.graphics.drawable.GradientDrawable g=(android.graphics.drawable.GradientDrawable)d;
+            int[] colors=g.getColors();
+            if(g.getGradientType()!=android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT || colors==null || colors.length<2)return false;
+            boolean visible=false;
+            for(int color:colors){if((color&0x00ffffff)!=0)return false;visible|=Color.alpha(color)>0;}
+            return visible;
+        }
+        if(d instanceof android.graphics.drawable.ColorDrawable) {
+            int color=((android.graphics.drawable.ColorDrawable)d).getColor();
+            return (color&0x00ffffff)==0 && Color.alpha(color)>0 && Color.alpha(color)<255;
+        }
+        return false;
+    }
+    private void applyShade(android.graphics.drawable.Drawable drawable,Rect bounds) {
+        ShadeState state=shades.get(drawable);
+        if(state==null){state=new ShadeState(drawable);shades.put(drawable,state);}
+        state.apply(bounds);
+    }
+    /** The native timeline's three TextViews are in their own sibling row,
+     * separate from the caption. Keep that row next to the adjusted track. */
+    private void alignTimeRow(SeekBar track,int center,int gap) {
+        View parent=track.getParent() instanceof View?(View)track.getParent():null;
+        if(parent==null || !(parent.getParent() instanceof ViewGroup))return;
+        ViewGroup owner=(ViewGroup)parent.getParent();
+        for(int i=0;i<owner.getChildCount();i++) {
+            View v=owner.getChildAt(i);
+            if(v==parent || !v.isShown() || !(v instanceof ViewGroup))continue;
+            ViewGroup row=(ViewGroup)v;int times=0;int bottom=Integer.MIN_VALUE;boolean other=false;
+            for(int j=0;j<row.getChildCount();j++) {
+                View child=row.getChildAt(j);
+                if(!(child instanceof android.widget.TextView)){other=true;break;}
+                String text=((android.widget.TextView)child).getText().toString().trim();
+                if(text.matches("\\d{1,3}:\\d{2}(?::\\d{2})?"))times++;
+                else if(!text.equals("/") && !text.isEmpty()){other=true;break;}
+                int[] at=new int[2];child.getLocationOnScreen(at);bottom=Math.max(bottom,at[1]+child.getHeight());
+            }
+            if(other || times!=2 || row.getChildCount()>3)continue;
+            LiftState state=controls.get(row);
+            if(state==null){state=new LiftState(row);controls.put(row,state);}
+            state.alignBottom(bottom,center-gap);
         }
     }
     private static View findSeek(View v,int depth) {
@@ -271,6 +325,11 @@ final class NativeReelsViewport {
                 : track.getPaddingTop()+(track.getHeight()-track.getPaddingTop()-track.getPaddingBottom())*.5f;
             float originalCenter=p[1]+local-view.getTranslationY()+nativeY;
             applied=nativeY+center-originalCenter;view.setTranslationY(applied);
+        }
+        void alignBottom(int currentBottom,int target) {
+            seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
+            applied=view.getTranslationY()+target-currentBottom;
+            if(view.getTranslationY()!=applied)view.setTranslationY(applied);
         }
         void restore(){if(view.getTranslationY()==applied)view.setTranslationY(nativeY);}
     }

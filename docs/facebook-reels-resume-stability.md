@@ -1,3 +1,5 @@
+> Follow-up: [Home/header/timeline correction](facebook-reels-home-header-timeline.md) supersedes the shade and time-row limitations below.
+
 # Reels identity through pause/resume, and native shade drawable bounds
 
 Read-only capture from the physical Honor again shows misplaced/missing native controls after resume and a brightness boundary exactly at the old 144 px status inset. The video image itself extends to screen y=0: fill is present; its native shading is not aligned with that extended region. The installed APK was pulled and verified to contain the previous recovery's timelineText/controls implementation, so this is not explained by an unpatched install. ADB must target the Honor serial explicitly because an emulator is now also attached.
