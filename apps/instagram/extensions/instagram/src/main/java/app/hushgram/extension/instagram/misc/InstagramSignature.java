@@ -204,6 +204,32 @@ public final class InstagramSignature {
     }
 
     /**
+     * Keep the stock cross-certificate SSO route for a same-key patched Facebook. The middle
+     * argument is deliberately unused: matching the resolver's three native arguments permits a
+     * register-range call without allocating or truncating high parameter registers.
+     * Native builds choose FirstPartyUserValuesProvider because Meta signs the two apps differently.
+     */
+    public static String facebookSsoProvider(Context context, Object unusedResolver, String sourcePackage) {
+        final String unchanged = "UserValuesProvider";
+        try {
+            if (context == null || !FACEBOOK.equals(sourcePackage)
+                    || !OwnPackage.name().equals(context.getPackageName()) || Process.isIsolated()) return unchanged;
+            PackageManager packages = context.getPackageManager();
+            PackageInfo self = packages.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo source = packages.getPackageInfo(FACEBOOK, PackageManager.GET_SIGNING_CERTIFICATES);
+            if (!packageUid(self, context.getPackageName(), Process.myUid()) || source.applicationInfo == null
+                    || !FACEBOOK.equals(source.applicationInfo.packageName)
+                    || !UserHandle.getUserHandleForUid(source.applicationInfo.uid).equals(Process.myUserHandle())) return unchanged;
+            if (familySigners(FACEBOOK, currentSigners(source), currentSigners(self)) == null) return unchanged;
+            HookStatus.counted(FamilyNames.RESTORE_TRUST, "Facebook SSO uses native first-party provider");
+            return "FirstPartyUserValuesProvider";
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.RESTORE_TRUST, "Facebook SSO provider", failure);
+            return unchanged;
+        }
+    }
+
+    /**
      * A named family app calling a SameKey provider with this build's real current key. The patch
      * asks only after that provider's native policy returned false. Other provider policies never
      * reach this helper, and a refusal keeps the original decision.

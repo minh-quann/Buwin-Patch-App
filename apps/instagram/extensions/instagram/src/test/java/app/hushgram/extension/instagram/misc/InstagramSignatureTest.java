@@ -83,6 +83,34 @@ public class InstagramSignatureTest {
         HookStatus.clear();
     }
 
+    @Test public void sameKeyFacebookUsesTheStockFirstPartySsoRoute() {
+        context = new ContextWrapper(context) { @Override public String getPackageName() { return OwnPackage.name(); } };
+        packages.installPackage(thisApp(OUR_KEY));
+        packages.installPackage(family(InstagramSignature.FACEBOOK, OUR_KEY));
+        assertEquals("FirstPartyUserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+    }
+    @Test public void ssoRouteKeepsOtherAppsAndDifferentOrUnknownKeysUnchanged() {
+        context = new ContextWrapper(context) { @Override public String getPackageName() { return OwnPackage.name(); } };
+        packages.installPackage(thisApp(OUR_KEY));
+        packages.installPackage(family(InstagramSignature.FACEBOOK, OTHER_KEY));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+        packages.installPackage(family(InstagramSignature.FACEBOOK));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+        packages.installPackage(family(InstagramSignature.FACEBOOK, OUR_KEY));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.MESSENGER));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(null, null, InstagramSignature.FACEBOOK));
+    }
+    @Test public void ssoRouteDoesNotOverrideMetaSignedOrForeignUserPackages() {
+        context = new ContextWrapper(context) { @Override public String getPackageName() { return OwnPackage.name(); } };
+        Signature meta = InstagramSignature.originalSigners(thisApp(OUR_KEY)).get(0);
+        packages.installPackage(thisApp(meta));
+        packages.installPackage(family(InstagramSignature.FACEBOOK, meta));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+        packages.installPackage(thisApp(OUR_KEY));
+        packages.installPackage(packageInfo(InstagramSignature.FACEBOOK, 112345, OUR_KEY));
+        assertEquals("UserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+    }
+
     /** A PackageInfo whose SigningInfo holds [current], as PackageManager fills it on API 28 and up. */
     private static PackageInfo packageInfo(String packageName, int uid, Signature... current) {
         PackageInfo info = new PackageInfo();

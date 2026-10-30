@@ -65,6 +65,7 @@ val restoreTrustPatch = bytecodePatch(
         }
         val providerDecisions = sameKeyProviderDecisions(providerRoles)
         method.answerOriginalSigners(packageInfo, signers)
+        FacebookSsoResolverFingerprint.method.routeFacebookSsoProvider()
         providerDecisions.forEach { target ->
             mutableClassDefBy(target.method.definingClass).methods.single {
                 it.name == target.method.name && it.parameterTypes.isEmpty() && it.returnType == "V"

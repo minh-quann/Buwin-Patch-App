@@ -47,7 +47,7 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * Meta's apps is picked too.
  *
  * <p>The caller is trusted only when all of these hold: its package is, by an exact name, one of the
- * Meta apps signed with Facebook's own certificate, that package is the one the calling uid owns (so
+ * verified Meta apps, that package is the one the calling uid owns (so
  * the read really is the current IPC's caller and not this app's own read or a look at some other
  * package), this build is re-signed, and the certificate the caller carries now equals the one this
  * build carries. A caller with another signer, a name that only looks like a family app's, an unknown
@@ -64,20 +64,23 @@ public final class FamilySignatureTrust {
     }
 
     /**
-     * The Meta apps signed with Facebook's own certificate, by their exact package names. A name has
+     * The Meta apps supported by the caller signer adapter, by exact package names. A name has
      * to match one of these exactly; a lookalike such as {@code com.facebook.orca.x} is not one of
      * them. The signing certificate is what makes the caller safe to trust; this list keeps the
      * widening to the apps whose Meta-signed build carries the certificate the caller is answered.
      * Messenger 580 carries the same rotated pair as Facebook 580, and Messenger Lite 338 and
-     * Facebook Lite 530 the original Facebook certificate alone. Instagram and Instagram Lite are
-     * Meta's too, but signed with Instagram's own certificate, so Facebook's would be a wrong answer
-     * for them.
+     * Facebook Lite 530 the original Facebook certificate alone. Instagram is included separately: FacebookSignature answers its actual Instagram
+     * certificate lineage after these same current-key and caller checks. Instagram Lite remains
+     * outside this list until its separate flow is verified.
      */
+    public static final String INSTAGRAM = "com.instagram.android";
+
     static final Set<String> FAMILY_PACKAGES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "com.facebook.katana", // Facebook
             "com.facebook.orca",   // Messenger
             "com.facebook.mlite",  // Messenger Lite
-            "com.facebook.lite"    // Facebook Lite
+            "com.facebook.lite",   // Facebook Lite
+            "com.instagram.android" // Instagram (its own Meta certificates, not Facebook's)
     )));
 
     /**
@@ -137,7 +140,8 @@ public final class FamilySignatureTrust {
         // for packages Facebook looks up for other reasons. Only the current IPC's caller is widened:
         // the family package has to be the one the calling uid owns, and that uid can't be our own.
         int callingUid = Binder.getCallingUid();
-        if (callingUid == Process.myUid()) return false;
+        if (callingUid == Process.myUid() || !android.os.UserHandle.getUserHandleForUid(callingUid)
+                .equals(Process.myUserHandle())) return false;
         if (!owns(packages, callingUid, caller)) return false;
 
         // From here the family package is the app now calling in. Count the check under Restore

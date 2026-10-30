@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 import app.morphe.extension.facebook.coexist.FamilySignatureTrust;
+import app.morphe.extension.facebook.coexist.InstagramSigners;
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.shared.diagnostics.HookStatus;
 
@@ -81,7 +82,9 @@ public final class FacebookSignature {
         // app the current IPC comes from. FamilySignatureTrust counts it under this same patch and
         // takes Facebook's own path for anyone else.
         if (FamilySignatureTrust.isSameKeyFamilyCaller(info)) {
-            return meta();
+            // Instagram uses a distinct Meta identity. Giving it Facebook's certificate
+            // would still fail the native trusted-app policy for Instagram.
+            return FamilySignatureTrust.INSTAGRAM.equals(info.packageName) ? InstagramSigners.meta() : meta();
         }
         return null;
     }
