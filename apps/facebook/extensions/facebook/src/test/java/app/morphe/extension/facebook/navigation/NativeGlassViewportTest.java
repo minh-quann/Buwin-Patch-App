@@ -237,7 +237,7 @@ public class NativeGlassViewportTest {
         }
     }
 
-    @Test public void onlyKnownNativeBlackShadeDrawableBoundsExtendIntoStatusNeverTheirHostOrIcon() {
+    @Test public void recognizedFullFrameBlackDrawablesAreSuppressedWithoutMovingHostsOrIcons() {
         try(var f=new ReelsFixture()) {
             f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
             var host=new com.facebook.litho.ComponentHost(f.activity.get());
@@ -247,15 +247,13 @@ public class NativeGlassViewportTest {
             var colored=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{android.graphics.Color.RED,android.graphics.Color.BLUE});
             for(var d:new android.graphics.drawable.Drawable[]{shade,black,icon,colored}){d.setBounds(0,0,600,820);host.mountedDrawables.add(d);}
             f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            int shadeAlpha=shade.getAlpha(),blackAlpha=black.getAlpha();
             for(int i=0;i<5;i++)f.state.update(f.bar);
-            int[] hostAt=new int[2],barAt=new int[2];host.getLocationOnScreen(hostAt);f.bar.getLocationOnScreen(barAt);
-            var target=new android.graphics.Rect(0,-hostAt[1],600,barAt[1]-4-hostAt[1]);
-            assertEquals(target,shade.getBounds());assertEquals(target,black.getBounds());
-            assertEquals(new android.graphics.Rect(0,0,600,820),icon.getBounds());assertEquals(icon.getBounds(),colored.getBounds());
+            assertEquals(0,shade.getAlpha());assertEquals(0,black.getAlpha());
+            assertEquals(255,icon.getAlpha());assertEquals(255,colored.getAlpha());
+            assertEquals(new android.graphics.Rect(0,0,600,820),shade.getBounds());assertEquals(shade.getBounds(),black.getBounds());
             assertEquals(1f,host.getScaleY(),0f);assertEquals(0f,host.getTranslationY(),0f);
-            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));f.layout();f.state.update(f.bar);
-            assertEquals("letterboxed media restores native shades",new android.graphics.Rect(0,0,600,820),shade.getBounds());
-            f.state.restore();assertEquals(new android.graphics.Rect(0,0,600,820),black.getBounds());
+            f.state.restore();assertEquals(shadeAlpha,shade.getAlpha());assertEquals(blackAlpha,black.getAlpha());
         }
     }
 
@@ -293,9 +291,8 @@ public class NativeGlassViewportTest {
             f.pause.setVisibility(View.GONE);f.state.update(f.bar);assertEquals(0f,row.getTranslationY(),0f);
         }
     }
-    @Test public void lithoWrappedHeaderShadeExtendsAboveInsetWithoutMovingHeaderOrIcon() {
+    @Test public void wrappedHeaderShadeIsRemovedRatherThanExtendedOverTheVideo() {
         try(var f=new ReelsFixture()) {
-            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
             var host=new com.facebook.litho.ComponentHost(f.activity.get());
             var shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x55000000,0x00000000});
             shade.setBounds(0,0,600,160);var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,160);
@@ -303,29 +300,55 @@ public class NativeGlassViewportTest {
             host.mountedDrawables.add(wrapped);host.mountedDrawables.add(icon);
             f.tab.addView(host,new FrameLayout.LayoutParams(-1,160));f.layout();
             for(int i=0;i<8;i++)f.state.update(f.bar);
-            int[] at=new int[2];host.getLocationOnScreen(at);
-            assertEquals(new android.graphics.Rect(0,-at[1],600,160),wrapped.getBounds());
-            assertEquals(new android.graphics.Rect(0,0,600,160+at[1]),shade.getBounds());
-            var pixels=android.graphics.Bitmap.createBitmap(600,220,android.graphics.Bitmap.Config.ARGB_8888);
-            var canvas=new android.graphics.Canvas(pixels);canvas.translate(0,at[1]);wrapped.draw(canvas);
-            assertTrue("wrapped shade really paints the formerly empty status band",android.graphics.Color.alpha(pixels.getPixel(300,10))>0);
-            assertTrue("shade has no hard brightness jump at the old inset",
-                Math.abs(android.graphics.Color.alpha(pixels.getPixel(300,at[1]-1))-android.graphics.Color.alpha(pixels.getPixel(300,at[1])))<=2);
-            pixels.recycle();
+            assertEquals(0,shade.getAlpha());assertEquals(255,icon.getAlpha());
+            assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());assertEquals(wrapped.getBounds(),shade.getBounds());
             assertEquals(0f,host.getTranslationY(),0f);assertEquals(1f,host.getScaleY(),0f);
-            assertEquals(new android.graphics.Rect(0,0,80,80),icon.getBounds());
-            f.state.restore();assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());
-            assertEquals(new android.graphics.Rect(0,0,600,160),shade.getBounds());
+            var pixels=android.graphics.Bitmap.createBitmap(600,220,android.graphics.Bitmap.Config.ARGB_8888);
+            var canvas=new android.graphics.Canvas(pixels);canvas.drawColor(android.graphics.Color.WHITE);canvas.translate(0,24);wrapped.draw(canvas);
+            assertEquals("status and video receive the same undimmed pixels",pixels.getPixel(300,10),pixels.getPixel(300,50));pixels.recycle();
+            f.state.restore();assertEquals(255,shade.getAlpha());
         }
     }
-    @Test public void scaledLithoWrapperIsLeftNativeRatherThanGuessingItsTransform() {
+    @Test public void wrappedSolidGradientDimmerCanBeRemovedWithoutTouchingItsNonIdentityMatrix() {
         try(var f=new ReelsFixture()) {
-            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
             var host=new com.facebook.litho.ComponentHost(f.activity.get());
-            var shade=new android.graphics.drawable.ColorDrawable(0x33000000);shade.setBounds(0,0,600,160);
-            var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,160);wrapped.A01=new android.graphics.Matrix();wrapped.A01.setScale(2,2);
-            host.mountedDrawables.add(wrapped);f.tab.addView(host,new FrameLayout.LayoutParams(-1,160));f.layout();f.state.update(f.bar);
-            assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());assertEquals(wrapped.getBounds(),shade.getBounds());
+            var shade=new android.graphics.drawable.GradientDrawable();shade.setColor(0x33000000);shade.setBounds(0,0,600,944);
+            var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,944);wrapped.A01=new android.graphics.Matrix();wrapped.A01.setScale(2,2);
+            var nativeMatrix=new android.graphics.Matrix(wrapped.A01);
+            host.mountedDrawables.add(wrapped);f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            assertEquals(0,shade.getAlpha());assertEquals(nativeMatrix,wrapped.A01);
+            assertEquals(new android.graphics.Rect(0,0,600,944),wrapped.getBounds());
+            f.state.restore();assertEquals(255,shade.getAlpha());
+        }
+    }
+    @Test public void nativeViewBackgroundAndForegroundDimNeitherVideoNorStatusAndRestoreNativeAlpha() {
+        try(var f=new ReelsFixture()) {
+            var host=new FrameLayout(f.activity.get());
+            var bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0x55000000);
+            var fg=new android.graphics.drawable.ColorDrawable(0x33000000);
+            host.setBackground(bg);host.setForeground(fg);f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            int bgAlpha=bg.getAlpha(),fgAlpha=fg.getAlpha();
+            var pixels=android.graphics.Bitmap.createBitmap(600,1024,android.graphics.Bitmap.Config.ARGB_8888);var canvas=new android.graphics.Canvas(pixels);
+            canvas.drawColor(android.graphics.Color.WHITE);canvas.save();canvas.translate(0,24);host.draw(canvas);canvas.restore();
+            assertNotEquals("fixture reproduces the original status/video brightness boundary",pixels.getPixel(300,10),pixels.getPixel(300,50));
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            canvas.drawColor(android.graphics.Color.WHITE);canvas.save();canvas.translate(0,24);host.draw(canvas);canvas.restore();
+            assertEquals(pixels.getPixel(300,10),pixels.getPixel(300,50));assertEquals(1f,host.getAlpha(),0f);pixels.recycle();
+            fg.setAlpha(70);int animatedAlpha=fg.getAlpha();f.state.update(f.bar);assertEquals(0,fg.getAlpha());
+            f.state.restore();assertEquals(bgAlpha,bg.getAlpha());assertEquals(animatedAlpha,fg.getAlpha());assertTrue(fgAlpha>0);
+            fg.setAlpha(255);assertEquals("native base color must not be rewritten",fgAlpha,fg.getAlpha());
+        }
+    }
+    @Test public void buttonCirclesOpaqueBlackBasesAndColoredShadesRemainNative() {
+        try(var f=new ReelsFixture()) {
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var circle=new android.graphics.drawable.GradientDrawable();circle.setColor(0x66000000);circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            var opaque=new android.graphics.drawable.GradientDrawable();opaque.setColor(android.graphics.Color.BLACK);
+            var colored=new android.graphics.drawable.GradientDrawable();colored.setColor(0x55333333);
+            for(var d:new android.graphics.drawable.Drawable[]{circle,opaque,colored}){d.setBounds(0,0,600,944);host.mountedDrawables.add(d);}
+            f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();f.state.update(f.bar);
+            assertEquals(255,circle.getAlpha());assertEquals(255,opaque.getAlpha());assertEquals(255,colored.getAlpha());
         }
     }
 

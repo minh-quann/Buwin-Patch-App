@@ -129,7 +129,7 @@ final class NativeReelsViewport {
         // Do not translate Litho hosts, their caption/rail, or scrubber parents.
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
-        if(player!=null && video.ay>video.sy)alignShadeDrawables(branch,page,seam,inset,14);
+        if(player!=null)alignShadeDrawables(branch,page,seam,inset,14);
         View seek=findSeek(branch,12);
         if(seek!=null && seek.isShown()) {
             LiftState state=controls.get(seek);
@@ -149,73 +149,81 @@ final class NativeReelsViewport {
             if(window!=null){statusColor=window.getStatusBarColor();statusContrast=window.isStatusBarContrastEnforced();window.setStatusBarColor(Color.TRANSPARENT);window.setStatusBarContrastEnforced(false);}
         }
     }
-    /** Litho mounts gradients inside a MatrixDrawable. Read only the verified
-     * wrapper, and require an identity matrix; no guesses about custom draws. */
+    /** Remove only recognized native black shading over the filled Reels video.
+     * Background/foreground properties are independent of Litho mounted content.
+     * Never alter a host alpha, decoder, button circle, bitmap or text drawable. */
     private void alignShadeDrawables(View v,View page,int seam,int inset,int depth) {
-        if(depth<=0 || v.getVisibility()!=View.VISIBLE)return;
-        if(inherits(v,"com.facebook.litho.ComponentHost") && v.getWidth()>=page.getWidth()*.9f) {
-            Class<?> type=v.getClass();
-            if(!drawableReaders.containsKey(type)) {
-                java.lang.reflect.Method reader=null;
-                try {reader=type.getMethod("A0X");}catch(ReflectiveOperationException ignored){}
-                drawableReaders.put(type,reader);
-            }
-            java.lang.reflect.Method reader=drawableReaders.get(type);
-            try {
-                Object mounted=reader==null?null:reader.invoke(v);
-                if(mounted instanceof Iterable<?>)for(Object item:(Iterable<?>)mounted) {
-                    if(!(item instanceof android.graphics.drawable.Drawable))continue;
-                    android.graphics.drawable.Drawable outer=(android.graphics.drawable.Drawable)item, d=outer;
-                    boolean matrix=outer.getClass().getName().equals("X.1QZ");
-                    if(matrix) {
-                        java.lang.reflect.Field field=outer.getClass().getDeclaredField("A01");field.setAccessible(true);
-                        Object transform=field.get(outer);
-                        if(transform!=null && (!(transform instanceof android.graphics.Matrix) || !((android.graphics.Matrix)transform).isIdentity()))continue;
-                        d=outer.getCurrent();
-                    }
-                    if(!blackShade(d))continue;
-                    Rect bounds=outer.getBounds();
-                    if(bounds.width()<page.getWidth()*.9f)continue;
-                    int[] at=new int[2];v.getLocationOnScreen(at);
-                    ShadeState existing=shades.get(outer);
-                    Rect nativeBounds=existing==null?bounds:existing.nativeBounds;
-                    boolean full=nativeBounds.height()>=video.view.getHeight()*.9f;
-                    int top=at[1]+nativeBounds.top;
-                    boolean header=top>=0 && top<=inset+2 && nativeBounds.height()>0;
-                    if(!full && !header)continue;
-                    if(matrix && (d.getBounds().left!=0 || d.getBounds().top!=0))continue;
-                    Rect target=new Rect(bounds.left,-at[1],bounds.right,full?seam-at[1]:nativeBounds.bottom);
-                    applyShade(outer,target);
-                    if(matrix)applyShade(d,new Rect(0,0,target.width(),target.height()));
-                    clipPath(v,v.getRootView());
-                    if(!shadeReported){shadeReported=true;android.util.Log.d("buwin: ReelsViewport","Aligned black shade: "+outer.getClass().getName()+" -> "+d.getClass().getName());}
+        if(depth<=0 || !v.isShown())return;
+        if(v instanceof ViewGroup && v.getWidth()>=page.getWidth()*.9f) {
+            suppressShade(v,v.getBackground(),page,inset,"background");
+            suppressShade(v,v.getForeground(),page,inset,"foreground");
+            if(inherits(v,"com.facebook.litho.ComponentHost")) {
+                Class<?> type=v.getClass();
+                if(!drawableReaders.containsKey(type)) {
+                    java.lang.reflect.Method reader=null;
+                    try {reader=type.getMethod("A0X");}catch(ReflectiveOperationException ignored){}
+                    drawableReaders.put(type,reader);
                 }
-            }catch(ReflectiveOperationException | RuntimeException ignored) { }
+                java.lang.reflect.Method reader=drawableReaders.get(type);
+                try {
+                    Object mounted=reader==null?null:reader.invoke(v);
+                    if(mounted instanceof Iterable<?>)for(Object item:(Iterable<?>)mounted)
+                        if(item instanceof android.graphics.drawable.Drawable)
+                            suppressShade(v,(android.graphics.drawable.Drawable)item,page,inset,"mounted");
+                }catch(ReflectiveOperationException | RuntimeException ignored) { }
+            }
         }
         if(v instanceof ViewGroup) {
             ViewGroup group=(ViewGroup)v;
             for(int i=0;i<group.getChildCount();i++)alignShadeDrawables(group.getChildAt(i),page,seam,inset,depth-1);
         }
     }
+    private void suppressShade(View host,android.graphics.drawable.Drawable outer,View page,int inset,String origin) {
+        if(outer==null)return;
+        android.graphics.drawable.Drawable d=outer;
+        try {
+            // The verified native wrapper delegates getCurrent to its content.
+            // Suppressing that shade does not require changing/cloning its matrix.
+            if(outer.getClass().getName().equals("X.1QZ"))d=outer.getCurrent();
+        }catch(RuntimeException ignored){return;}
+        if(d==null)return;
+        ShadeState existing=shades.get(d);
+        if(!blackShade(d) && !(existing!=null && d instanceof android.graphics.drawable.ColorDrawable
+                && d.getAlpha()==0 && ((((android.graphics.drawable.ColorDrawable)d).getColor()&0x00ffffff)==0)))return;
+        Rect bounds=outer.getBounds();
+        if(bounds.width()<page.getWidth()*.9f)return;
+        int[] at=new int[2];host.getLocationOnScreen(at);
+        boolean full=bounds.height()>=video.view.getHeight()*.9f && host.getHeight()>=page.getHeight()*.9f;
+        int top=at[1]+bounds.top;
+        boolean header=top>=0 && top<=inset+2 && bounds.height()>0 && bounds.height()<=page.getHeight()*.4f;
+        if(!full && !header)return;
+        if(existing==null){existing=new ShadeState(d);shades.put(d,existing);}
+        existing.suppress();
+        if(!shadeReported){shadeReported=true;android.util.Log.w("buwin: ReelsViewport","Suppressed native Reels shade: "+origin+" "+host.getClass().getName()+" "+outer.getClass().getName()+" -> "+d.getClass().getName());}
+    }
     private static boolean blackShade(android.graphics.drawable.Drawable d) {
         if(d instanceof android.graphics.drawable.GradientDrawable) {
             android.graphics.drawable.GradientDrawable g=(android.graphics.drawable.GradientDrawable)d;
+            // Facebook also uses GradientDrawable for the round pause/skip buttons.
+            if(g.getShape()!=android.graphics.drawable.GradientDrawable.RECTANGLE)return false;
             int[] colors=g.getColors();
-            if(g.getGradientType()!=android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT || colors==null || colors.length<2)return false;
-            boolean visible=false;
-            for(int color:colors){if((color&0x00ffffff)!=0)return false;visible|=Color.alpha(color)>0;}
-            return visible;
+            if(colors==null || colors.length==0) {
+                android.content.res.ColorStateList color=g.getColor();
+                return color!=null && translucentBlack(color.getColorForState(g.getState(),color.getDefaultColor()));
+            }
+            if(g.getGradientType()!=android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT)return false;
+            boolean visible=false,translucent=false;
+            for(int color:colors) {
+                if((color&0x00ffffff)!=0)return false;
+                visible|=Color.alpha(color)>0;translucent|=Color.alpha(color)<255;
+            }
+            return visible && translucent;
         }
-        if(d instanceof android.graphics.drawable.ColorDrawable) {
-            int color=((android.graphics.drawable.ColorDrawable)d).getColor();
-            return (color&0x00ffffff)==0 && Color.alpha(color)>0 && Color.alpha(color)<255;
-        }
-        return false;
+        return d instanceof android.graphics.drawable.ColorDrawable
+            && translucentBlack(((android.graphics.drawable.ColorDrawable)d).getColor());
     }
-    private void applyShade(android.graphics.drawable.Drawable drawable,Rect bounds) {
-        ShadeState state=shades.get(drawable);
-        if(state==null){state=new ShadeState(drawable);shades.put(drawable,state);}
-        state.apply(bounds);
+    private static boolean translucentBlack(int color) {
+        return (color&0x00ffffff)==0 && Color.alpha(color)>0 && Color.alpha(color)<255;
     }
     /** The native timeline's three TextViews are in their own sibling row,
      * separate from the caption. Keep that row next to the adjusted track. */
@@ -335,13 +343,27 @@ final class NativeReelsViewport {
     }
     private static final class ShadeState {
         final android.graphics.drawable.Drawable drawable;
-        Rect nativeBounds,applied;boolean seen;
-        ShadeState(android.graphics.drawable.Drawable d){drawable=d;nativeBounds=new Rect(d.getBounds());}
-        void apply(Rect bounds) {
-            seen=true;if(applied!=null && !applied.equals(drawable.getBounds()))nativeBounds.set(drawable.getBounds());
-            applied=new Rect(bounds);if(!bounds.equals(drawable.getBounds()))drawable.setBounds(bounds);
+        int nativeAlpha;boolean seen;
+        ShadeState(android.graphics.drawable.Drawable d){drawable=d;nativeAlpha=d.getAlpha();}
+        void suppress() {
+            seen=true;
+            // Preserve native animation/remount alpha rewrites for later restoration.
+            if(drawable.getAlpha()!=0){nativeAlpha=drawable.getAlpha();drawable.setAlpha(0);}
         }
-        void restore(){if(applied!=null && applied.equals(drawable.getBounds()))drawable.setBounds(nativeBounds);}
+        void restore() {
+            if(drawable.getAlpha()!=0)return;
+            if(drawable instanceof android.graphics.drawable.ColorDrawable) {
+                // ColorDrawable.getAlpha reports the COMPOSITED color alpha,
+                // while setAlpha multiplies the base color's alpha. Passing the
+                // getter back to the setter would darken future uses repeatedly.
+                drawable.setAlpha(255);
+                int base=drawable.getAlpha();
+                for(int alpha=0;alpha<=255;alpha++) {
+                    if((base*(alpha+(alpha>>7))>>8)==nativeAlpha){drawable.setAlpha(alpha);return;}
+                }
+            }
+            drawable.setAlpha(nativeAlpha);
+        }
     }
     private static final class ClipState {
         final ViewGroup view;final boolean children,padding;final Rect original;Rect applied;boolean seen;

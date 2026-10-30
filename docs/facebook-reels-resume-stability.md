@@ -1,3 +1,5 @@
+> Follow-up: [native shade suppression](facebook-reels-native-dimmer.md) supersedes the previous shade-bounds extension.
+
 > Follow-up: [Home/header/timeline correction](facebook-reels-home-header-timeline.md) supersedes the shade and time-row limitations below.
 
 # Reels identity through pause/resume, and native shade drawable bounds

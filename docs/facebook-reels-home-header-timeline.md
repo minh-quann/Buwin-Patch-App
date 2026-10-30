@@ -1,3 +1,5 @@
+> Follow-up: [native shade suppression](facebook-reels-native-dimmer.md) supersedes the previous shade-bounds extension.
+
 # Home feed, Reels header shading and paused timeline
 
 The October 30 read-only Honor captures show a hard brightness boundary at y=144 and native timestamp labels overlapping the caption while the actual SeekBar is lower. A previous capture also shows a black strip behind the floating tabs on Home. These observations do not establish a single common cause.
