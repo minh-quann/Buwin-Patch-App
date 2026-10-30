@@ -28,8 +28,10 @@ def main():
     with ZipFile(args.base) as base:
         headers = dict(line.split(': ', 1) for line in base.read('META-INF/MANIFEST.MF')
             .decode().replace('\r\n ', '').splitlines() if ': ' in line)
-        if headers.get('Buwin-Source-Commit') not in (commit, parent):
-            raise ValueError('Unexpected base source revision')
+        base_commit = headers.get('Buwin-Source-Commit', '')
+        if not base_commit or subprocess.run(['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', base_commit, commit],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+            raise ValueError('Base source revision is not an ancestor of this build')
         payloads = {name: base.read(name) for name in base.namelist()}
         for name in list(payloads):
             if name.endswith('.class') and name.startswith(SCOPES): del payloads[name]
