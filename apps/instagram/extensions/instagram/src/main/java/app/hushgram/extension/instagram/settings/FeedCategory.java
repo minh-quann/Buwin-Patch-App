@@ -28,6 +28,7 @@ final class FeedCategory {
     private FeedCategory() { }
 
     static void add(HushgramPreferenceFragment page, PreferenceScreen screen, Context context, Set<PatchFamily> build) {
+        boolean glassBar = build.contains(PatchFamily.GLASS_TAB_BAR);
         boolean suggestions = build.contains(PatchFamily.FEED_SUGGESTIONS);
         boolean following = build.contains(PatchFamily.FOLLOWING_FEED);
         boolean swipe = build.contains(PatchFamily.SWIPE_TO_CREATE);
@@ -46,11 +47,22 @@ final class FeedCategory {
         boolean roundedCorners = build.contains(PatchFamily.ROUNDED_POST_CORNERS);
         boolean fullScreen = build.contains(PatchFamily.FULL_SCREEN_BARS);
         boolean feedFollow = build.contains(PatchFamily.FEED_FOLLOW);
-        PreferenceCategory feed = suggestions || following || swipe || fullResolution || homeFeed || tabSwipe
+        PreferenceCategory feed = glassBar || suggestions || following || swipe || fullResolution || homeFeed || tabSwipe
                 || askLike || askRefresh || postTime || hiddenLikes || backHome || homePlace || feedSound || feedTapPause || longPressZoom || roundedCorners
                 || fullScreen || feedFollow
                 ? category(screen, L10n.t("Feed"), SettingsIcons.FEED,
                         L10n.t("Choose what Home shows and how it behaves.")) : null;
+        if (glassBar) {
+            android.preference.ListPreference row = new android.preference.ListPreference(context);
+            row.setKey(Settings.GLASS_FEED_SCROLL.key);
+            row.setTitle("Thanh Liquid Glass khi cuộn");
+            row.setDialogTitle("Thanh Liquid Glass khi cuộn");
+            row.setEntries(new CharSequence[]{"Thu nhỏ (mặc định)", "Ẩn khi cuộn", "Giữ nguyên"});
+            row.setEntryValues(new CharSequence[]{"SHRINK", "HIDE", "KEEP"});
+            row.setValue(Settings.GLASS_FEED_SCROLL.savedValue().name());
+            row.setSummary("Cuộn lên, về đầu bảng tin hoặc đổi tab để khôi phục. Khởi động lại Instagram sau khi đổi.");
+            feed.addPreference(row);
+        }
         if (following) {
             feed.addPreference(toggle(context, Settings.START_ON_FOLLOWING, L10n.t("Start Home on Following"),
                     L10n.t("Opens Home on posts from accounts you follow instead of For you. Tap the top of Home to "

@@ -944,7 +944,7 @@ public class Settings extends BaseSettings {
     /**
      * Instants, Instagram's no-edit camera for friends, everywhere Instagram offers it
      * ({@link app.hushgram.extension.instagram.direct.Instants}). Instagram settles what it shows when
-     * it starts, so a change takes a restart. Off to start.
+     * it starts, so a change takes a restart. Enabled by default in Buwin.
      */
     public static final BooleanSetting HIDE_INSTANTS =
             new BooleanSetting("hushgram_hide_instants", FALSE, true);
@@ -994,10 +994,10 @@ public class Settings extends BaseSettings {
     /**
      * Instagram's tab bar is drawn as a floating, rounded glass pill
      * ({@link app.hushgram.extension.instagram.misc.GlassTabBar}). Instagram builds the bar as it
-     * starts, so a change takes a restart. Off to start.
+     * starts, so a change takes a restart. Enabled by default in Buwin.
      */
     public static final BooleanSetting GLASS_TAB_BAR =
-            new BooleanSetting("hushgram_glass_tab_bar", FALSE, true);
+            new BooleanSetting("hushgram_glass_tab_bar", TRUE, true);
 
     /**
      * The status bar and the navigation bar hide while Reels shows, in the Reels tab and in the full
@@ -1093,13 +1093,16 @@ public class Settings extends BaseSettings {
      * for a restart. Off to start.
      */
     public static final BooleanSetting GLASS_TAB_BAR_LIQUID =
-            new BooleanSetting("hushgram_glass_tab_bar_liquid", FALSE, true, parent(GLASS_TAB_BAR));
+            new BooleanSetting("hushgram_glass_tab_bar_liquid", TRUE, true, parent(GLASS_TAB_BAR));
 
     /**
      * Under {@link #GLASS_TAB_BAR_LIQUID}: scrolling a list down leaves the liquid pill full size rather than
      * shrinking it to the tab you're on and Search (#256). Hide the tab bar as you scroll and the Reels wait
      * still work as set. Read as the bar is built, so a change asks for a restart. Off to start.
      */
+    public static final EnumSetting<app.hushgram.extension.instagram.misc.GlassFeedScroll> GLASS_FEED_SCROLL =
+            new EnumSetting<>("buwin_glass_feed_scroll", app.hushgram.extension.instagram.misc.GlassFeedScroll.SHRINK, true, parent(GLASS_TAB_BAR));
+
     public static final BooleanSetting GLASS_TAB_BAR_KEEP_SIZE =
             new BooleanSetting("hushgram_glass_tab_bar_keep_size", FALSE, true, parent(GLASS_TAB_BAR_LIQUID));
 
@@ -1788,7 +1791,7 @@ public class Settings extends BaseSettings {
 
     /**
      * Reels is off the tab bar, and a start or a switch meant for it lands on Home. Instagram builds
-     * its tab list as it starts, so a change takes a restart. Off to start.
+     * its tab list as it starts, so a change takes a restart. Enabled by default in Buwin.
      */
     public static final BooleanSetting HIDE_REELS_TAB =
             new BooleanSetting("hushgram_hide_reels_tab", FALSE, true);
@@ -1820,7 +1823,7 @@ public class Settings extends BaseSettings {
     /**
      * Activity (Instagram's notifications screen, the one the heart on Home's header opens) is put on
      * the tab bar, before Profile, when Instagram's tab list leaves it out (#156). Tab order can move
-     * it like any tab. The list is built as Instagram starts, so a change takes a restart. Off to start.
+     * it like any tab. The list is built as Instagram starts, so a change takes a restart. Enabled by default in Buwin.
      */
     public static final BooleanSetting SHOW_ACTIVITY_TAB =
             new BooleanSetting("hushgram_show_activity_tab", FALSE, true);

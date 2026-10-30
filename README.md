@@ -10,7 +10,7 @@ Một repo và một bundle Morphe cho TikTok, Facebook, Instagram, Messenger v�
 | Messenger | SysAdminDoc/HushMessenger | 584.1.0.61.98 |
 | Telegram | SysAdminDoc/HushTelegram | 13.1.1 Play / 13.1.0 telegram.org |
 
-Renderer TikTok/Facebook giữ nguyên. Settings ba app mới mang tên Buwin. Messenger có Liquid Glass riêng: thanh nổi, nội dung phía sau, hàng tab native bị ẩn toàn bộ để nền của nó không bọc kính.
+Renderer Instagram dùng cùng Compose/Kyant với Facebook; Feed có Thu nhỏ (mặc định), Ẩn khi cuộn và Giữ nguyên. Xem `docs/instagram-liquid-glass.md`. Renderer TikTok/Facebook giữ nguyên. Settings ba app mới mang tên Buwin. Messenger có Liquid Glass riêng: thanh nổi, nội dung phía sau, hàng tab native bị ẩn toàn bộ để nền của nó không bọc kính.
 
 ## Build local
 

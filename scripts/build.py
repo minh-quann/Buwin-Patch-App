@@ -122,7 +122,7 @@ def main():
     payloads={}
     for app in args.apps:
         project=ROOT/'apps'/app
-        if app in ('instagram','telegram'):
+        if app == 'telegram':
             target=compile_plain(app,sdk,out)
             payloads[f'extensions/{app}/{app}.mpe']=(target/(app+'.mpe')).read_bytes()
             payloads[f'extensions/{app}/shared.mpe']=(target/'shared.mpe').read_bytes()
@@ -130,7 +130,7 @@ def main():
             run([sys.executable,project/'scripts/build-local-extension.py','--android-platform','android-37.0'],cwd=project)
             target=project/f'extensions/{app}/build/local-extension'
             payloads[f'extensions/{app}/{app}.mpe']=(target/'classes.dex').read_bytes()
-            if app=='facebook':payloads[f'extensions/{app}/shared.mpe']=(target/'shared.dex').read_bytes()
+            if app in ('facebook','instagram'):payloads[f'extensions/{app}/shared.mpe']=(target/'shared.dex').read_bytes()
             if app=='tiktok':
                 # The TikTok local builder emits a self-contained runtime (including shared classes).
                 # Its shared extension dependency must still exist, so compile that same source alone.

@@ -4,6 +4,8 @@
  */
 package app.hushgram.extension.instagram.misc;
 
+import app.hushgram.extension.instagram.glass.NativeGlassRenderer;
+
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Application;
@@ -38,6 +40,7 @@ import android.os.SystemClock;
 import android.os.Trace;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -711,6 +714,22 @@ public final class GlassTabBar {
      */
     private static final WeakHashMap<View, WeakReference<Glass>> applied = new WeakHashMap<>();
 
+    public static void nativeGlassTouch(View view, MotionEvent event) {
+        WeakReference<Glass> reference = applied.get(view);
+        Glass glass = reference == null ? null : reference.get();
+        if (glass != null && glass.scrollHide != null) glass.scrollHide.onTouch(event);
+    }
+
+    public static void nativeGlassHaptic(View view) {
+        if (Settings.GLASS_TAB_BAR_HAPTICS.get()) Haptics.tick(view, Settings.GLASS_TAB_BAR_HAPTIC_STYLE.get());
+    }
+
+    public static int nativeGlassRoom() {
+        return liftPx(Settings.GLASS_TAB_BAR_LIFT.get(), Settings.GLASS_TAB_BAR_FLOAT.get(),
+                app.hushgram.extension.shared.Utils.getContext().getResources().getDisplayMetrics().density)
+                + navRoom(Settings.GLASS_TAB_BAR_FLOAT.get());
+    }
+
     private GlassTabBar() {
     }
 
@@ -1363,10 +1382,10 @@ public final class GlassTabBar {
             this.lift = liftPx(Settings.GLASS_TAB_BAR_LIFT.get(), floating, density);
             this.room = lift;
             this.liquid = Settings.GLASS_TAB_BAR_LIQUID.get();
-            boolean hideOnScroll = Settings.GLASS_TAB_BAR_HIDE_ON_SCROLL.get();
+            boolean hideOnScroll = Settings.GLASS_FEED_SCROLL.get() == GlassFeedScroll.HIDE;
             // The liquid look shrinks the bar as a list scrolls down, unless a scroll is to take it away altogether
             // or the pill is to keep its full size (#256).
-            boolean shrinkOnScroll = liquid && !hideOnScroll && !Settings.GLASS_TAB_BAR_KEEP_SIZE.get();
+            boolean shrinkOnScroll = liquid && Settings.GLASS_FEED_SCROLL.get() == GlassFeedScroll.SHRINK;
             GlassReelsHide hideOnReels = Settings.GLASS_TAB_BAR_REELS_HIDE.get();
             long reelsMillis = hideOnReels == null ? 0L : hideOnReels.millis;
             this.scrollHide = hideOnScroll || shrinkOnScroll || reelsMillis > 0
@@ -1409,7 +1428,7 @@ public final class GlassTabBar {
         }
 
         void watchSlides(Window window) {
-            if (slide == null) return;
+            if (slide == null || (liquid && Build.VERSION.SDK_INT >= 31)) return;
             try {
                 GlassTabSlide.install(window, slide);
                 HookStatus.counted(FamilyNames.GLASS_TAB_BAR, GlassTabSlide.COUNT_WATCHING);
@@ -1429,6 +1448,7 @@ public final class GlassTabBar {
          * while paused, with no tab marked selected or with Search selected, which has no tab to shrink to.
          */
         @Override public boolean shrink(boolean on, boolean now) {
+            if (NativeGlassRenderer.active(bar)) return NativeGlassRenderer.shrink(bar, on, now);
             if (on) {
                 if (!liquidNow()) return false;
                 View selected = selectedTab();
@@ -1493,6 +1513,10 @@ public final class GlassTabBar {
          * moved goes back.
          */
         private void arrangeTabs() {
+            if (liquid && Build.VERSION.SDK_INT >= 31 && !HushgramPause.isPaused()) {
+                putTabsBack();
+                return;
+            }
             if (!liquidNow() || !pill.pillBounds(whole)) {
                 if (!shifted.isEmpty() || !faded.isEmpty() || !tucked.isEmpty()) putTabsBack();
                 return;
@@ -1768,7 +1792,7 @@ public final class GlassTabBar {
             ViewGroup.LayoutParams params = bar.getLayoutParams();
             if (params != null && params.height > 0) {
                 if (originalBarHeight < 0) originalBarHeight = params.height;
-                int wanted = barHeightPx(height, originalBarHeight, density) + room;
+                int wanted = (liquid && Build.VERSION.SDK_INT >= 31 ? dp(height == GlassHeight.TALL ? 88 : 80) : barHeightPx(height, originalBarHeight, density)) + room;
                 if (params.height != wanted) {
                     params.height = wanted;
                     bar.setLayoutParams(params);
@@ -2137,6 +2161,11 @@ public final class GlassTabBar {
             } finally {
                 Trace.endSection();
             }
+            if (liquid && Build.VERSION.SDK_INT >= 31 && !HushgramPause.isPaused()) {
+                NativeGlassRenderer.attach(bar);
+            } else {
+                NativeGlassRenderer.release(bar);
+            }
             recordUnder();
             if (!layOutAgain) return true;
             if (now - heldBackAt < HOLD_BACK_MS) return true;
@@ -2153,7 +2182,7 @@ public final class GlassTabBar {
          * one works again ({@link BlurTries}, #262).
          */
         private void recordUnder() {
-            if (!blurWanted) return;
+            if (NativeGlassRenderer.active(bar) || !blurWanted) return;
             if (HushgramPause.isPaused()) {
                 pill.cancelCatchUp();
                 return;
@@ -2193,6 +2222,7 @@ public final class GlassTabBar {
         }
 
         @Override public void onViewDetachedFromWindow(@NonNull View view) {
+            NativeGlassRenderer.release(bar);
             if (scrollHide != null) scrollHide.restoreNow();
             showAfterAStory();
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -2203,6 +2233,7 @@ public final class GlassTabBar {
 
         /** For good: the bar's activity is destroyed. Its listeners come off and the backdrop is let go. */
         void dispose() {
+            NativeGlassRenderer.release(bar);
             bar.removeOnAttachStateChangeListener(this);
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
             ValueAnimator running = compacting;
@@ -2261,6 +2292,7 @@ public final class GlassTabBar {
             }
 
             @Override public void draw(@NonNull Canvas canvas) {
+                if (NativeGlassRenderer.active(bar)) return;
                 Trace.beginSection("hushgram:pillDraw");
                 try {
                     drawPill(canvas);

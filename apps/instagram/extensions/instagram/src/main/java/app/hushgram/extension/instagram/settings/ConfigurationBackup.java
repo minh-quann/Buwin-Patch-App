@@ -154,6 +154,7 @@ public final class ConfigurationBackup {
             settings.put(Settings.TAB_ORDER.key, Settings.TAB_ORDER);
         }
         if (PatchFamily.GLASS_TAB_BAR.inBuild()) {
+            settings.put(Settings.GLASS_FEED_SCROLL.key, Settings.GLASS_FEED_SCROLL);
             settings.put(Settings.GLASS_TAB_BAR_HAPTIC_STYLE.key, Settings.GLASS_TAB_BAR_HAPTIC_STYLE);
             settings.put(Settings.GLASS_TAB_BAR_BLUR_STRENGTH.key, Settings.GLASS_TAB_BAR_BLUR_STRENGTH);
             settings.put(Settings.GLASS_TAB_BAR_OPACITY.key, Settings.GLASS_TAB_BAR_OPACITY);

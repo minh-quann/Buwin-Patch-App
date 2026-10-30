@@ -38,7 +38,7 @@ Outline tự vẽ dùng cùng canvas/aspect và bounding box nét với glyph đ
 
 ## Instagram và Telegram
 
-Mục cài đặt đổi thành Buwin; package, khóa cấu hình và thông tin ghi nhận nguồn giữ nguyên. Chưa thay renderer Instagram hoặc thêm kính Telegram ở lượt này.
+Mục cài đặt đổi thành Buwin; package, khóa cấu hình và thông tin ghi nhận nguồn giữ nguyên. Instagram dùng renderer Compose/Kyant của Facebook khi bật Liquid glass trên Android 12+; xem `instagram-liquid-glass.md`. Telegram chưa có kính.
 
 Một lỗi hợp đồng upstream của Telegram được sửa: `ProxyPromotions.isSponsoredProxyDialog` phải public static, đúng như patch kiểm tra và viết lại. Bản build D8 giữ quyền truy cập Java thật nên package-private làm patch mặc định dừng.
 
