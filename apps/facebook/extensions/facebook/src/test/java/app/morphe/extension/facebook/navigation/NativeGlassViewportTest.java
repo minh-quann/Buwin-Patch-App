@@ -352,6 +352,53 @@ public class NativeGlassViewportTest {
         }
     }
 
+    @Test public void observedPairedShapeHeaderBackgroundsBecomeTransparentWithoutDarkeningStatus() {
+        try(var f=new ReelsFixture()) {
+            var header=new com.facebook.litho.ComponentHost(f.activity.get());
+            var first=new com.facebook.litho.ComponentHost(f.activity.get());
+            var second=new com.facebook.litho.ComponentHost(f.activity.get());
+            var a=new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape());a.getPaint().setColor(0x55000000);
+            var b=new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape());
+            b.getPaint().setShader(new android.graphics.LinearGradient(0,0,0,100,0x55000000,0,android.graphics.Shader.TileMode.CLAMP));
+            first.setBackground(a);second.setBackground(b);header.addView(first,new FrameLayout.LayoutParams(-1,50));
+            var lp=new FrameLayout.LayoutParams(-1,100);lp.topMargin=50;header.addView(second,lp);
+            var icon=new View(f.activity.get());icon.setBackgroundColor(android.graphics.Color.BLUE);header.addView(icon,new FrameLayout.LayoutParams(20,20));
+            f.tab.addView(header,new FrameLayout.LayoutParams(-1,120));f.layout();
+            var pixels=android.graphics.Bitmap.createBitmap(600,200,android.graphics.Bitmap.Config.ARGB_8888);var c=new android.graphics.Canvas(pixels);
+            c.drawColor(android.graphics.Color.WHITE);c.save();c.translate(0,24);header.draw(c);c.restore();
+            assertNotEquals(pixels.getPixel(300,10),pixels.getPixel(300,40));
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            assertEquals(0,a.getAlpha());assertEquals("fade starts BELOW inset and must also go",0,b.getAlpha());
+            c.drawColor(android.graphics.Color.WHITE);c.save();c.translate(0,24);header.draw(c);c.restore();
+            assertEquals(pixels.getPixel(300,10),pixels.getPixel(300,40));assertEquals(pixels.getPixel(300,10),pixels.getPixel(300,100));
+            assertEquals(android.graphics.Color.BLUE,pixels.getPixel(5,30));assertEquals(1f,header.getAlpha(),0f);pixels.recycle();
+            f.state.restore();assertEquals(255,a.getAlpha());assertEquals(255,b.getAlpha());
+        }
+    }
+    @Test public void unrelatedShapeBackgroundAndFooterFadeAreNotRemoved() {
+        try(var f=new ReelsFixture()) {
+            var footer=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape());shade.getPaint().setColor(0x55000000);
+            footer.setBackground(shade);f.page.addView(footer,new FrameLayout.LayoutParams(-1,100,Gravity.BOTTOM));
+            f.layout();f.state.update(f.bar);assertEquals(255,shade.getAlpha());
+        }
+    }
+    @Test public void captionColumnIncludingOverflowClearsSeamWhileRailAndPlayerStayNative() {
+        try(var f=new ReelsFixture()) {
+            var caption=new FrameLayout(f.activity.get());caption.setBackgroundColor(android.graphics.Color.GREEN);
+            var overflowing=new View(f.activity.get());overflowing.setBackgroundColor(android.graphics.Color.BLUE);
+            var inner=new FrameLayout.LayoutParams(-1,200);inner.topMargin=10;caption.addView(overflowing,inner);
+            f.overlay.addView(caption,new FrameLayout.LayoutParams(500,180,Gravity.BOTTOM));f.layout();
+            for(int i=0;i<12;i++)f.state.update(f.bar);
+            int[] at=new int[2],barAt=new int[2];overflowing.getLocationOnScreen(at);f.bar.getLocationOnScreen(barAt);
+            assertTrue(at[1]+overflowing.getHeight()<=barAt[1]-12*f.bar.getResources().getDisplayMetrics().density+1);
+            float shift=caption.getTranslationY();assertTrue(shift<0);
+            for(int i=0;i<12;i++)f.state.update(f.bar);assertEquals(shift,caption.getTranslationY(),.01f);
+            assertEquals(0f,f.rail.getTranslationY(),0f);assertEquals(0f,f.overlay.getTranslationY(),0f);
+            f.state.restore();assertEquals(0f,caption.getTranslationY(),0f);
+        }
+    }
+
     @Test public void reelsTopFillIsVideoOnlyAndRestoresOnLeavingTheReelsTab() {
         try(var f=new ReelsFixture()) {
             f.state.update(f.bar);float scale=f.player.getScaleY();

@@ -24,7 +24,6 @@ final class NativeReelsViewport {
     private final Map<android.graphics.drawable.Drawable, ShadeState> shades=new IdentityHashMap<>();
     private final Map<Class<?>,java.lang.reflect.Method> drawableReaders=new java.util.HashMap<>();
     private boolean shadeReported;
-    private final NativeReelsDiagnostics diagnostics=new NativeReelsDiagnostics();
     private long nextStatusScan;
     private final java.lang.ref.WeakReference<ViewGroup> noRoot = new java.lang.ref.WeakReference<>(null);
     private java.lang.ref.WeakReference<ViewGroup> knownRoot=noRoot, knownList=noRoot;
@@ -131,9 +130,9 @@ final class NativeReelsViewport {
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
         if(player!=null) {
-            diagnostics.report(branch,page,player,inset,seam);
             alignShadeDrawables(branch,page,seam,inset,14);
         }
+        if(page!=null)alignCaptionColumn(page,page,seam-Math.round(8*density),bar.getHeight(),12);
         View seek=findSeek(branch,12);
         if(seek!=null && seek.isShown()) {
             LiftState state=controls.get(seek);
@@ -192,18 +191,80 @@ final class NativeReelsViewport {
         }catch(RuntimeException ignored){return;}
         if(d==null)return;
         ShadeState existing=shades.get(d);
-        if(!blackShade(d) && !(existing!=null && d instanceof android.graphics.drawable.ColorDrawable
+        boolean headerShape=d instanceof android.graphics.drawable.ShapeDrawable && nativeHeaderShape(host,page,inset);
+        if(!headerShape && !blackShade(d) && !(existing!=null && d instanceof android.graphics.drawable.ColorDrawable
                 && d.getAlpha()==0 && ((((android.graphics.drawable.ColorDrawable)d).getColor()&0x00ffffff)==0)))return;
         Rect bounds=outer.getBounds();
         if(bounds.width()<page.getWidth()*.9f)return;
         int[] at=new int[2];host.getLocationOnScreen(at);
         boolean full=bounds.height()>=video.view.getHeight()*.9f && host.getHeight()>=page.getHeight()*.9f;
         int top=at[1]+bounds.top;
-        boolean header=top>=0 && top<=inset+2 && bounds.height()>0 && bounds.height()<=page.getHeight()*.4f;
+        boolean header=headerShape || top>=0 && top<=inset+2 && bounds.height()>0 && bounds.height()<=page.getHeight()*.4f;
         if(!full && !header)return;
         if(existing==null){existing=new ShadeState(d);shades.put(d,existing);}
         existing.suppress();
         if(!shadeReported){shadeReported=true;android.util.Log.w("buwin: ReelsViewport","Suppressed native Reels shade: "+origin+" "+host.getClass().getName()+" "+outer.getClass().getName()+" -> "+d.getClass().getName());}
+    }
+    /** Observed on the Honor: two contiguous full-width ShapeDrawable strips
+     * are the backgrounds of the Reels header's separate Litho branch. The
+     * second strip starts below the inset, so matching only y=inset misses it. */
+    private static boolean nativeHeaderShape(View host,View page,int inset) {
+        for(View v=host;v!=null;v=v.getParent() instanceof View?(View)v.getParent():null)if(v==page)return false;
+        View ancestor=host.getParent() instanceof View?(View)host.getParent():null;
+        for(int depth=0;ancestor instanceof ViewGroup && depth<3;depth++) {
+            ViewGroup group=(ViewGroup)ancestor;
+            int[] at=new int[2];group.getLocationOnScreen(at);
+            if(inherits(group,"com.facebook.litho.ComponentHost") && group.getWidth()>=page.getWidth()*.9f
+                    && group.getHeight()<=page.getHeight()*.4f && at[1]>=0 && at[1]<=inset+2) {
+                int previousBottom=-1,count=0;
+                for(int i=0;i<group.getChildCount();i++) {
+                    View strip=group.getChildAt(i);
+                    if(!strip.isShown() || strip.getWidth()<page.getWidth()*.9f
+                            || !(strip.getBackground() instanceof android.graphics.drawable.ShapeDrawable))continue;
+                    android.graphics.drawable.ShapeDrawable d=(android.graphics.drawable.ShapeDrawable)strip.getBackground();
+                    android.graphics.drawable.shapes.Shape shape=d.getShape();
+                    if(shape!=null && !(shape instanceof android.graphics.drawable.shapes.RectShape))continue;
+                    if(count==0 && strip.getTop()==0 || count==1 && Math.abs(strip.getTop()-previousBottom)<=2) {
+                        count++;previousBottom=strip.getBottom();
+                    }
+                }
+                if(count>=2)return true;
+            }
+            ancestor=group.getParent() instanceof View?(View)group.getParent():null;
+        }
+        return false;
+    }
+    /** Move only the left caption column paired with a native right action rail.
+     * Include overflowing child hosts so the last description line clears the
+     * clip, without translating the rail, page, decoder or scrubber parent. */
+    private void alignCaptionColumn(View v,View page,int bottom,int maxLift,int depth) {
+        if(depth<=0 || !v.isShown() || !(v instanceof ViewGroup))return;
+        ViewGroup group=(ViewGroup)v;
+        if(group.getWidth()>=page.getWidth()*.9f) {
+            boolean right=false;
+            for(int i=0;i<group.getChildCount();i++) {
+                View child=group.getChildAt(i);
+                if(child.isShown() && child.getWidth()>0 && child.getWidth()<=page.getWidth()*.25f
+                        && child.getRight()>=page.getWidth()*.9f && child.getHeight()>=page.getHeight()*.3f)right=true;
+            }
+            if(right)for(int i=0;i<group.getChildCount();i++) {
+                View child=group.getChildAt(i);
+                if(!(child instanceof ViewGroup) || !child.isShown() || child.getLeft()>page.getWidth()*.1f
+                        || child.getWidth()<page.getWidth()*.65f || child.getWidth()>page.getWidth()*.95f)continue;
+                LiftState state=controls.get(child);
+                if(state==null){state=new LiftState(child);controls.put(child,state);}
+                state.clearBottom(visualBottom(child,6),bottom,maxLift);
+            }
+        }
+        for(int i=0;i<group.getChildCount();i++)alignCaptionColumn(group.getChildAt(i),page,bottom,maxLift,depth-1);
+    }
+    private static int visualBottom(View v,int depth) {
+        int[] at=new int[2];v.getLocationOnScreen(at);int bottom=at[1]+v.getHeight();
+        if(depth>0 && v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i).isShown())bottom=Math.max(bottom,visualBottom(g.getChildAt(i),depth-1));
+        }
+        return bottom;
     }
     private static boolean blackShade(android.graphics.drawable.Drawable d) {
         if(d instanceof android.graphics.drawable.GradientDrawable) {
@@ -261,7 +322,7 @@ final class NativeReelsViewport {
     }
     private ClipState clip(ViewGroup v){ClipState s=clips.get(v);if(s==null){s=new ClipState(v);clips.put(v,s);}s.seen=true;v.setClipChildren(false);v.setClipToPadding(false);return s;}
     private void clipPath(View v,View root){while(v!=null){if(v instanceof ViewGroup)clip((ViewGroup)v);if(v==root)break;v=v.getParent() instanceof View?(View)v.getParent():null;}}
-    void restore(){diagnostics.reset();knownRoot=noRoot;knownList=noRoot;for(ShadeState s:shades.values())s.restore();shades.clear();drawableReaders.clear();shadeReported=false;for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
+    void restore(){knownRoot=noRoot;knownList=noRoot;for(ShadeState s:shades.values())s.restore();shades.clear();drawableReaders.clear();shadeReported=false;for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
     // Facebook draws a separate status-band View after its content. Making the
     // Window transparent cannot expose a decoder underneath that opaque sibling.
     // Never fade a header/container or SystemUI; only app-owned status-sized leaves.
@@ -337,6 +398,12 @@ final class NativeReelsViewport {
                 : track.getPaddingTop()+(track.getHeight()-track.getPaddingTop()-track.getPaddingBottom())*.5f;
             float originalCenter=p[1]+local-view.getTranslationY()+nativeY;
             applied=nativeY+center-originalCenter;view.setTranslationY(applied);
+        }
+        void clearBottom(int currentBottom,int target,int limit) {
+            seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
+            float original=currentBottom-view.getTranslationY()+nativeY;
+            applied=nativeY+Math.max(-limit,Math.min(0,target-original));
+            if(view.getTranslationY()!=applied)view.setTranslationY(applied);
         }
         void alignBottom(int currentBottom,int target) {
             seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
