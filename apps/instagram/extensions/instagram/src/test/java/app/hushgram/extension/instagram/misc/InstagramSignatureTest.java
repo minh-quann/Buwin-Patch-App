@@ -74,12 +74,14 @@ public class InstagramSignatureTest {
         context = RuntimeEnvironment.getApplication();
         packages = shadowOf(context.getPackageManager());
         InstagramSignature.ownSigners = null;
+        InstagramSignature.ssoContext.clear();
         HookStatus.clear();
     }
 
     @After
     public void tearDown() {
         InstagramSignature.ownSigners = null;
+        InstagramSignature.ssoContext.clear();
         HookStatus.clear();
     }
 
@@ -88,6 +90,45 @@ public class InstagramSignatureTest {
         packages.installPackage(thisApp(OUR_KEY));
         packages.installPackage(family(InstagramSignature.FACEBOOK, OUR_KEY));
         assertEquals("FirstPartyUserValuesProvider", InstagramSignature.facebookSsoProvider(context, null, InstagramSignature.FACEBOOK));
+    }
+
+    private Context startupContext() {
+        return new ContextWrapper(context) {
+            @Override public String getPackageName() { return OwnPackage.name(); }
+            @Override public Context getApplicationContext() { return this; }
+        };
+    }
+
+    @Test public void startupSsoResolvesLegacyPackageInfoBeforeSettingsExist() {
+        context = startupContext();
+        packages.installPackage(thisApp(OUR_KEY));
+        packages.installPackage(family(InstagramSignature.FACEBOOK, OUR_KEY));
+        PackageInfo legacyFacebook = family(InstagramSignature.FACEBOOK); // GET_SIGNATURES record.
+        SettingsContextRule.withoutContext(() -> {
+            assertNull(InstagramSignature.originalSigners(legacyFacebook));
+            InstagramSignature.prepareFacebookSso(context);
+            List<Signature> result = InstagramSignature.originalSigners(legacyFacebook);
+            assertNotNull(result);
+            assertEquals(1, result.size());
+            // A new signer must be read again from PackageManager; no trust result is cached.
+            packages.installPackage(family(InstagramSignature.FACEBOOK, OTHER_KEY));
+            assertNull(InstagramSignature.originalSigners(legacyFacebook));
+        });
+    }
+
+    @Test public void startupSsoRejectsUnverifiedContextAndDifferentKeys() {
+        context = startupContext();
+        packages.installPackage(packageInfo(OwnPackage.name(), Process.myUid() + 1, OUR_KEY));
+        SettingsContextRule.withoutContext(() -> {
+            InstagramSignature.prepareFacebookSso(context);
+            assertNull(InstagramSignature.ssoContext.get());
+            assertNull(InstagramSignature.ownSigners);
+            packages.installPackage(thisApp(OUR_KEY));
+            packages.installPackage(family(InstagramSignature.FACEBOOK, OTHER_KEY));
+            InstagramSignature.prepareFacebookSso(context);
+            assertNotNull(InstagramSignature.ssoContext.get());
+            assertNull(InstagramSignature.originalSigners(family(InstagramSignature.FACEBOOK)));
+        });
     }
     @Test public void ssoRouteKeepsOtherAppsAndDifferentOrUnknownKeysUnchanged() {
         context = new ContextWrapper(context) { @Override public String getPackageName() { return OwnPackage.name(); } };

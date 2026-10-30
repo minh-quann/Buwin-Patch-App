@@ -22,6 +22,20 @@ internal object FacebookSsoResolverFingerprint : Fingerprint(
         string("UserValuesProvider"), string("FirstPartyUserValuesProvider")),
 )
 
+internal object FacebookStartupSsoFingerprint : Fingerprint(
+    filters = listOf(string("InstagramSsoLoginUtil"),
+        string("Exception occurred while resolving sso session from %s")),
+)
+
+/** Supply the real Application context before native provider identity construction caches it. */
+internal fun MutableMethod.prepareFacebookStartupSso() {
+    if (!AccessFlags.STATIC.isSet(accessFlags) ||
+        parameterTypes.size != 2 || parameterTypes[0].toString() != "Landroid/content/Context;" ||
+        !parameterTypes[1].startsWith("L") || !returnType.startsWith("L"))
+        throw PatchException("Restore trust: native startup SSO arguments changed")
+    addInstruction(0, "invoke-static/range { p0 .. p0 }, Lapp/hushgram/extension/instagram/misc/InstagramSignature;->prepareFacebookSso(Landroid/content/Context;)V")
+}
+
 /** Change only the native same-key branch; keep native first-party validation and session handling. */
 internal fun MutableMethod.routeFacebookSsoProvider() {
     val parameters = parameterTypes.map(CharSequence::toString)

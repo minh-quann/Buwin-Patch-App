@@ -28,6 +28,18 @@ public class VerifySsoPatch {
    check(((OffsetInstruction)ins.get(0)).getCodeOffset()==2,"native branch label changed");
   }
   refused(fixture(30,false,true));refused(fixture(30,true,false));
+  patch=Class.forName("app.buwin.bundle.instagram.patches.instagram.misc.resignedtrust.FacebookSsoKt").getDeclaredMethod("prepareFacebookStartupSso",MutableMethod.class);
+  for(int registers:new int[]{30,300}){
+   var params=List.of(new ImmutableMethodParameter("Landroid/content/Context;",null,null),new ImmutableMethodParameter("Lfixture/Session;",null,null));
+   var m=new MutableMethod(new ImmutableMethod("Lfixture/Startup;","resolve",params,"Lfixture/Account;",AccessFlags.STATIC.getValue(),Set.of(),Set.of(),new ImmutableMethodImplementation(registers,List.of(new ImmutableInstruction11x(Opcode.RETURN_OBJECT,0)),null,null)));
+   patch.invoke(null,m);
+   var ins=m.getImplementation().getInstructions();
+   check(ins.get(0).getOpcode()==Opcode.INVOKE_STATIC_RANGE,"missing startup range call");
+   var range=(RegisterRangeInstruction)ins.get(0);
+   check(range.getStartRegister()==registers-2&&range.getRegisterCount()==1,"startup context register truncated");
+   check(ins.get(1).getOpcode()==Opcode.RETURN_OBJECT,"startup native body changed");
+  }
+  refused(fixture(30,true,true));
   System.out.println("PASS: SSO patch preserves branch labels, result register and high p0..p2 registers; changed shapes refused");
  }
 }

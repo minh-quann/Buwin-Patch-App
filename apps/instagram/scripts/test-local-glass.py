@@ -96,6 +96,7 @@ def main():
         'app/hushgram/extension/instagram/reels/BurnInGuardForTests.java',
         'app/hushgram/extension/instagram/misc/GlassScrollHideTest.java',
         'app/hushgram/extension/instagram/navigation/NativeGlassHostTest.java',
+        'app/hushgram/extension/instagram/navigation/NativeTabArtworkTest.java',
         'app/hushgram/extension/instagram/settings/GlassFeedSettingsTest.java')]
     # Upstream defaults to API 23, absent from the offline SDK cache. On API 35,
     # decor adds an action-bar offset: resolve bar touches in screen coordinates.
@@ -127,6 +128,7 @@ def main():
          '-cp', cp, 'org.junit.runner.JUnitCore',
          'app.hushgram.extension.instagram.misc.GlassScrollHideTest',
          'app.hushgram.extension.instagram.navigation.NativeGlassHostTest',
+         'app.hushgram.extension.instagram.navigation.NativeTabArtworkTest',
          'app.hushgram.extension.instagram.settings.GlassFeedSettingsTest'])
 
 

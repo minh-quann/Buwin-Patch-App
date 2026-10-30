@@ -10,9 +10,37 @@ import android.widget.ImageView;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
-/** Facebook tabs are custom Views, not ImageViews (584: X.2Bp owns its glyph). */
+/** Native Instagram tab artwork, including the full-color profile image. */
 public final class NativeTabArtwork {
     private NativeTabArtwork() { }
+
+    /** Identify by resource name, so hiding or reordering tabs never tints a different slot. */
+    public static boolean isProfileTab(View view) {
+        if (view == null || view.getId() == View.NO_ID) return false;
+        try {
+            String name = view.getResources().getResourceEntryName(view.getId());
+            return "profile_tab".equals(name) || "profile_tab_layout".equals(name)
+                    || "profile_tab_icon_view".equals(name);
+        } catch (android.content.res.Resources.NotFoundException missing) { return false; }
+    }
+
+    /** Prefer the profile photo itself over its dropdown, notification dot or badge. */
+    public static View profileImage(View tab) {
+        if (!isProfileTab(tab)) return null;
+        int id = tab.getResources().getIdentifier("profile_tab_icon_view", "id", tab.getContext().getPackageName());
+        return id == 0 ? null : tab.findViewById(id);
+    }
+
+    /** Reuse a stable frame, but notice asynchronous updates inside the same native Drawable. */
+    public static Bitmap reuseUnchanged(Bitmap previous, Bitmap fresh) {
+        if (previous != null && !previous.isRecycled() && previous != fresh
+                && previous.getWidth() == fresh.getWidth() && previous.getHeight() == fresh.getHeight()
+                && previous.sameAs(fresh)) {
+            fresh.recycle();
+            return previous;
+        }
+        return fresh;
+    }
 
     public static Drawable drawable(View view) {
         if (view instanceof ImageView) return ((ImageView) view).getDrawable();

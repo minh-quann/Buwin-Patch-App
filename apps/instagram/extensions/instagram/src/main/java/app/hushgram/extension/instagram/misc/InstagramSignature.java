@@ -21,6 +21,7 @@ import android.util.Base64;
 import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -71,6 +72,25 @@ import app.hushgram.extension.shared.diagnostics.HookStatus;
 public final class InstagramSignature {
 
     private InstagramSignature() {}
+
+    static volatile WeakReference<Context> ssoContext = new WeakReference<>(null);
+
+    /** The native startup SSO task can run before the settings/activity context exists. */
+    public static void prepareFacebookSso(Context context) {
+        try {
+            if (context == null || Process.isIsolated()) return;
+            Context app = context.getApplicationContext();
+            if (app == null || !OwnPackage.name().equals(app.getPackageName())) return;
+            PackageInfo self = app.getPackageManager().getPackageInfo(app.getPackageName(),
+                    PackageManager.GET_SIGNING_CERTIFICATES);
+            if (!packageUid(self, app.getPackageName(), Process.myUid())) return;
+            ssoContext = new WeakReference<>(app);
+            rememberOwnSigners(self);
+            HookStatus.counted(FamilyNames.RESTORE_TRUST, "native SSO signer context ready");
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.RESTORE_TRUST, "native SSO signer context", failure);
+        }
+    }
 
     /** Threads, Facebook and Messenger, by their exact package names. */
     static final String THREADS = "com.instagram.barcelona";
@@ -214,6 +234,7 @@ public final class InstagramSignature {
         try {
             if (context == null || !FACEBOOK.equals(sourcePackage)
                     || !OwnPackage.name().equals(context.getPackageName()) || Process.isIsolated()) return unchanged;
+            prepareFacebookSso(context);
             PackageManager packages = context.getPackageManager();
             PackageInfo self = packages.getPackageInfo(context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
             PackageInfo source = packages.getPackageInfo(FACEBOOK, PackageManager.GET_SIGNING_CERTIFICATES);
@@ -401,8 +422,7 @@ public final class InstagramSignature {
     @Nullable
     private static Signature[] signersFromPackageManager(@Nullable String packageName)
             throws PackageManager.NameNotFoundException {
-        if (!Utils.settingsReady()) return null;
-        Context context = Utils.getContext();
+        Context context = Utils.settingsReady() ? Utils.getContext() : ssoContext.get();
         if (context == null) return null;
         PackageManager packages = context.getPackageManager();
         if (packages == null) return null;

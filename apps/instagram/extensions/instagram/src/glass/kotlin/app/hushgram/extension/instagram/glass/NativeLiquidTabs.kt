@@ -24,6 +24,7 @@ import android.view.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,6 +201,7 @@ internal object NativeLiquidTabs {
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on(barRef.get()?.context))
         private val regularAppearance = RegularGlassAppearance(darkPage)
+        private var lastAvatarCaptureAt = Long.MIN_VALUE
         private var lastIconScanAt = Long.MIN_VALUE
         private var lastArtworkSelection = -1
         private var iconAccent by mutableStateOf<Int?>(null)
@@ -331,12 +333,17 @@ internal object NativeLiquidTabs {
                             ) {
                                 Box(Modifier.size((36f * (1f - 0.18f * compactProgress)).dp), contentAlignment = Alignment.Center) {
                                     icons.getOrNull(index)?.let { bitmap ->
-                                        AdaptiveGlassIcon(
-                                            bitmap, barInk,
-                                            Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
-                                                .graphicsLayer { alpha = if (active) 1f else 0.82f },
-                                            accent = if (active) iconAccent?.let { Color(it) } else null
-                                        )
+                                        val avatar = NativeTabArtwork.isProfileTab(tab)
+                                        val artworkModifier = Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
+                                        if (avatar) {
+                                            // A photo must never pass through the monochrome ink mask.
+                                            Image(bitmap.asImageBitmap(), null,
+                                                artworkModifier.clip(CircleShape), contentScale = ContentScale.Crop)
+                                        } else {
+                                            AdaptiveGlassIcon(bitmap, barInk,
+                                                artworkModifier.graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                                accent = if (active) iconAccent?.let { Color(it) } else null)
+                                        }
                                     }
                                     val badge = badges.getOrNull(index).orEmpty()
                                     if (badge.isNotEmpty()) BasicText(
@@ -455,20 +462,25 @@ internal object NativeLiquidTabs {
                 var changed: MutableList<Bitmap>? = null
                 tabs.forEachIndexed { i, tab ->
                     val imageView = icon(tab)
-                    val view = imageView ?: tab
+                    val view = NativeTabArtwork.profileImage(tab) ?: imageView ?: tab
                     val drawable = NativeTabArtwork.drawable(view)
                     val state = 31 * (drawable?.state?.contentHashCode() ?: view.drawableState.contentHashCode()) + if (tab.isSelected) 1 else 0
                     val width = view.width
                     val height = view.height
                     val previous = artwork[i]
-                    if (previous == null || previous.drawable !== drawable || previous.state != state
+                    val avatarDue = NativeTabArtwork.isProfileTab(tab) &&
+                        (lastAvatarCaptureAt == Long.MIN_VALUE || iconNow - lastAvatarCaptureAt >= 500L)
+                    if (avatarDue || previous == null || previous.drawable !== drawable || previous.state != state
                         || previous.width != width || previous.height != height) {
                         val bitmap = if (drawable != null) NativeTabArtwork.snapshot(drawable,
                             (26 * view.resources.displayMetrics.density).toInt())
-                        else renderIcon(view, imageView == null)
-                        val image = trimIcon(bitmap)
-                        val next = changed ?: icons.toMutableList().also { changed = it }
-                        if (i < next.size) next[i] = image else next.add(image)
+                        else renderIcon(view, view !is android.widget.ImageView)
+                        if (NativeTabArtwork.isProfileTab(tab)) lastAvatarCaptureAt = iconNow
+                        val image = NativeTabArtwork.reuseUnchanged(icons.getOrNull(i), trimIcon(bitmap))
+                        if (icons.getOrNull(i) !== image) {
+                            val next = changed ?: icons.toMutableList().also { changed = it }
+                            if (i < next.size) next[i] = image else next.add(image)
+                        }
                         artwork[i] = Artwork(drawable, state, width, height)
                     }
                 }
