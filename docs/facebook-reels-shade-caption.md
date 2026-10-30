@@ -1,3 +1,5 @@
+> Superseded by `facebook-reels-native-layout-recovery.md`: geometry-only host classification caused pause/letterbox UI regressions and has been removed. The description below records the rejected implementation, not current behavior.
+
 # Reels shade alignment and name/music bottom anchor
 
 A new user-requested screenshot and Facebook activity hierarchy were read without taps or activity changes. Video now fills the status area, but the image has abrupt shade boundaries at the old 144 px status inset and near the old native decoder bottom. This suggests native shading was left in its old coordinate frame; a single screenshot does not establish that a uniform black filter covers the entire video.

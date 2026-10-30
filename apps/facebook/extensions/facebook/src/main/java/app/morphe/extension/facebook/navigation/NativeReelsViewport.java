@@ -21,7 +21,6 @@ final class NativeReelsViewport {
     private final Map<ViewGroup, ClipState> clips = new IdentityHashMap<>();
     private final Map<View, LiftState> controls = new IdentityHashMap<>();
     private final Map<View, Float> statusScrims = new IdentityHashMap<>();
-    private final Map<View, DecorationState> decorations = new IdentityHashMap<>();
     private long nextStatusScan;
     private VideoState video;
     private Window window;
@@ -88,7 +87,6 @@ final class NativeReelsViewport {
         int bottom=Math.min(list.getHeight(),Math.max(1,seam-listAt[1]));
         for(ClipState s:clips.values())s.seen=false;
         for(LiftState s:controls.values())s.seen=false;
-        for(DecorationState s:decorations.values())s.seen=false;
         clipPath(list,source.getRootView());
         clip(list).bounds(new Rect(0,-inset,list.getWidth(),bottom));
         clip(source).bounds(new Rect(0,-inset,source.getWidth(),Math.max(1,seam-at[1])));
@@ -105,17 +103,13 @@ final class NativeReelsViewport {
             if(video==null)video=new VideoState(player);
             video.apply(inset,seam,Math.round(bar.getHeight()+inset),page,list);
             clearStatusScrims(source.getRootView(),inset);
-            alignVideoDecorations(page,page,8);
         }
         int safe=seam-Math.round(8*density);
-        if(page!=null) {
-            liftLower(page,page,safe,8);
-            alignMetadata(page,page,safe,8);
-        }
         // Pause scrubbing lives beside the RecyclerView, not inside its page.
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
         View seek=findSeek(branch,12);
+        View scrubPanel=null;
         if(seek!=null) {
             View candidate=seek;
             while(candidate.getParent() instanceof ViewGroup && candidate.getParent()!=branch) {
@@ -123,11 +117,16 @@ final class NativeReelsViewport {
                 if(parent.getHeight()>source.getHeight()*.6f || decoder(parent,5)!=null)break;
                 candidate=parent;
             }
+            scrubPanel=candidate;
             LiftState state=controls.get(candidate);
             if(state==null){state=new LiftState(candidate);controls.put(candidate,state);}
             state.alignTrack((SeekBar)seek,seam);
         }
-        decorations.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
+        // Paused timelines and letterboxed media have a different native overlay
+        // tree (including a large preview beside the caption). Never rearrange it.
+        boolean expanded=scrubPanel!=null && timelineText(scrubPanel,7);
+        boolean filledPortrait=video!=null && video.ay>video.sy;
+        if(page!=null && filledPortrait && !expanded)liftLower(page,page,safe,8);
         controls.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         clips.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         if(window==null) {
@@ -147,67 +146,27 @@ final class NativeReelsViewport {
             int[] p=new int[2],q=new int[2];child.getLocationOnScreen(p);page.getLocationOnScreen(q);
             if(child instanceof ViewGroup && child.getWidth()>=page.getWidth()*.9f
                     && p[1]>=q[1]+page.getHeight()/3 && decoder(child,5)==null && rail(child,5)) {
-                lift(child,safe); // Keep the rail grouped; metadata has its own bottom anchor.
+                // Move one native owner, including all its mounted drawables and
+                // clip relationships. Never translate caption/rail descendants.
+                LiftState state=controls.get(child);
+                if(state==null){state=new LiftState(child);controls.put(child,state);}
+                state.alignLayoutBottom(safe);
             } else liftLower(child,page,safe,depth-1);
         }
     }
-    /** Only passive full-page Litho leaves: native video shade/poster drawing,
-     * never the Reels header, action rail, caption or clickable touch overlays. */
-    private void alignVideoDecorations(View v,View page,int depth) {
-        if(depth<=0 || !(v instanceof ViewGroup) || v.getVisibility()!=View.VISIBLE)return;
-        ViewGroup group=(ViewGroup)v;
-        if(v!=page && isPassiveLithoLeaf(v)
-                && v.getWidth()>=page.getWidth()*.95f && v.getHeight()>=page.getHeight()*.9f
-                && v.getHeight()<=page.getHeight()+Math.round(4*v.getResources().getDisplayMetrics().density)) {
-            DecorationState state=decorations.get(v);
-            if(state==null){state=new DecorationState(v);decorations.put(v,state);}
-            state.apply(video);
-            return;
+    private static boolean timelineText(View v,int depth) {
+        if(v.getVisibility()!=View.VISIBLE)return false;
+        if(v instanceof android.widget.TextView) {
+            CharSequence text=((android.widget.TextView)v).getText();
+            if(text!=null && TIME.matcher(text).find())return true;
         }
-        for(int i=0;i<group.getChildCount();i++)alignVideoDecorations(group.getChildAt(i),page,depth-1);
-    }
-    private static boolean isPassiveLithoLeaf(View view) {
-        return view instanceof ViewGroup && ((ViewGroup)view).getChildCount()==0
-            && inherits(view,"com.facebook.litho.ComponentHost") && !view.isClickable()
-            && !view.isFocusable() && view.getContentDescription()==null;
-    }
-    /** The left name/music block is separate from the taller right action rail.
-     * Its painted descendants can overflow Litho's nominal host bounds. */
-    private void alignMetadata(View v,View page,int safe,int depth) {
-        if(depth<=0 || !(v instanceof ViewGroup) || v.getVisibility()!=View.VISIBLE)return;
-        ViewGroup group=(ViewGroup)v;
-        for(int i=0;i<group.getChildCount();i++) {
-            View child=group.getChildAt(i);if(child.getVisibility()!=View.VISIBLE || !(child instanceof ViewGroup))continue;
-            if(rail(group,2) && child.getWidth()>=page.getWidth()*.6f && child.getRight()<=page.getWidth()*.94f
-                    && child.getHeight()>24*child.getResources().getDisplayMetrics().density
-                    && child.getHeight()<page.getHeight()*.3f && child.getBottom()>=group.getHeight()*.7f
-                    && decoder(child,5)==null && !rail(child,3)) {
-                LiftState state=controls.get(child);
-                if(state==null){state=new LiftState(child);controls.put(child,state);}
-                clipPath(child,page);
-                state.alignVisualBottom(safe);
-            } else if(rail(group,2) && isPassiveLithoLeaf(child)
-                    && child.getWidth()>=page.getWidth()*.95f
-                    && child.getHeight()>=32*child.getResources().getDisplayMetrics().density
-                    && child.getHeight()<page.getHeight()*.3f && child.getBottom()>=group.getHeight()*.6f) {
-                // Facebook's short bottom shade is a sibling of the name/rail
-                // container. Its old lower edge must end at the new video seam.
-                LiftState state=controls.get(child);
-                if(state==null){state=new LiftState(child);controls.put(child,state);}
-                clipPath(child,page);
-                state.alignVisualBottom(safe+Math.round(8*child.getResources().getDisplayMetrics().density));
-            } else alignMetadata(child,page,safe,depth-1);
-        }
-    }
-    private static float visualBottom(View v,int depth) {
-        int[] pos=new int[2];v.getLocationOnScreen(pos);float result=pos[1]+v.getHeight();
         if(depth>0 && v instanceof ViewGroup) {
             ViewGroup group=(ViewGroup)v;
-            for(int i=0;i<group.getChildCount();i++)if(group.getChildAt(i).getVisibility()==View.VISIBLE)
-                result=Math.max(result,visualBottom(group.getChildAt(i),depth-1));
+            for(int i=0;i<group.getChildCount();i++)if(timelineText(group.getChildAt(i),depth-1))return true;
         }
-        return result;
+        return false;
     }
+    private static final java.util.regex.Pattern TIME=java.util.regex.Pattern.compile("(?:\\d{1,3}:)?\\d{1,3}:\\d{2}");
     private static View findSeek(View v,int depth) {
         if(v.getVisibility()!=View.VISIBLE)return null;
         if(v instanceof SeekBar)return v;
@@ -217,7 +176,7 @@ final class NativeReelsViewport {
     private void lift(View v,int safe){LiftState s=controls.get(v);if(s==null){s=new LiftState(v);controls.put(v,s);}s.apply(safe);}
     private ClipState clip(ViewGroup v){ClipState s=clips.get(v);if(s==null){s=new ClipState(v);clips.put(v,s);}s.seen=true;v.setClipChildren(false);v.setClipToPadding(false);return s;}
     private void clipPath(View v,View root){while(v!=null){if(v instanceof ViewGroup)clip((ViewGroup)v);if(v==root)break;v=v.getParent() instanceof View?(View)v.getParent():null;}}
-    void restore(){for(DecorationState s:decorations.values())s.restore();decorations.clear();for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
+    void restore(){for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
     // Facebook draws a separate status-band View after its content. Making the
     // Window transparent cannot expose a decoder underneath that opaque sibling.
     // Never fade a header/container or SystemUI; only app-owned status-sized leaves.
@@ -255,7 +214,7 @@ final class NativeReelsViewport {
     }
     static float topFillFactor(int width,int height,float top,int inset){return width>0 && height>width && inset>0 && top>0 && top<=inset+2 ? (height+top)/height : 1f;}
     private static final class VideoState {
-        final View view;float sx,sy,ty,ax,ay,at,nativeLeft,nativeTop;
+        final View view;float sx,sy,ty,ax,ay,at;
         VideoState(View v){view=v;sx=ax=v.getScaleX();sy=ay=v.getScaleY();ty=at=v.getTranslationY();}
         void apply(int inset,int seam,int maxExtension,View page,View list){
             float actualX=view.getScaleX(), actualY=view.getScaleY(), actualTranslation=view.getTranslationY();
@@ -265,9 +224,7 @@ final class NativeReelsViewport {
             if(actualY!=ay)sy=actualY;
             if(actualTranslation!=at)ty=actualTranslation;
             int[] pos=new int[2];view.getLocationOnScreen(pos);
-            nativeLeft=pos[0]+view.getPivotX()*(actualX==ax?ax-sx:0f);
-            nativeTop=pos[1]+view.getPivotY()*ownScaleY-ownTranslation;
-            float top=Math.round(nativeTop);
+            float top=Math.round(pos[1]+view.getPivotY()*ownScaleY-ownTranslation);
             // A cell's current scroll offset is not part of its video crop policy.
             // Anchor the transform to the stationary RecyclerView across swipes.
             int[] pageAt=new int[2],listAt=new int[2];page.getLocationOnScreen(pageAt);list.getLocationOnScreen(listAt);
@@ -287,9 +244,10 @@ final class NativeReelsViewport {
         final View view;float nativeY,applied;boolean seen;
         LiftState(View v){view=v;nativeY=applied=v.getTranslationY();}
         void apply(int safe){seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();int[] p=new int[2];view.getLocationOnScreen(p);float bottom=p[1]+view.getHeight()-view.getTranslationY()+nativeY;applied=nativeY-Math.max(0,bottom-safe);view.setTranslationY(applied);}
-        void alignVisualBottom(int bottom) {
+        void alignLayoutBottom(int bottom) {
             seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
-            float original=visualBottom(view,6)-view.getTranslationY()+nativeY;
+            int[] pos=new int[2];view.getLocationOnScreen(pos);
+            float original=pos[1]+view.getHeight()-view.getTranslationY()+nativeY;
             applied=nativeY+bottom-original;view.setTranslationY(applied);
         }
         void alignTrack(SeekBar track,int center) {
@@ -303,35 +261,6 @@ final class NativeReelsViewport {
             applied=nativeY+center-originalCenter;view.setTranslationY(applied);
         }
         void restore(){if(view.getTranslationY()==applied)view.setTranslationY(nativeY);}
-    }
-    private static final class DecorationState {
-        final View view;
-        float sx,sy,tx,ty,px,py,ax,ay,atx,aty,apx,apy;
-        boolean seen;
-        DecorationState(View v) {
-            view=v;sx=ax=v.getScaleX();sy=ay=v.getScaleY();tx=atx=v.getTranslationX();ty=aty=v.getTranslationY();
-            px=apx=v.getPivotX();py=apy=v.getPivotY();
-        }
-        void apply(VideoState video) {
-            seen=true;
-            float ownX=view.getScaleX()==ax?ax-sx:0f,ownY=view.getScaleY()==ay?ay-sy:0f;
-            float ownTX=view.getTranslationX()==atx?atx-tx:0f,ownTY=view.getTranslationY()==aty?aty-ty:0f;
-            int[] pos=new int[2];view.getLocationOnScreen(pos);
-            float left=pos[0]+view.getPivotX()*ownX-ownTX,top=pos[1]+view.getPivotY()*ownY-ownTY;
-            if(view.getScaleX()!=ax)sx=view.getScaleX();if(view.getScaleY()!=ay)sy=view.getScaleY();
-            if(view.getTranslationX()!=atx)tx=view.getTranslationX();if(view.getTranslationY()!=aty)ty=view.getTranslationY();
-            if(view.getPivotX()!=apx)px=view.getPivotX();if(view.getPivotY()!=apy)py=view.getPivotY();
-            float factor=video.sy==0f?1f:video.ay/video.sy;
-            apx=video.nativeLeft+video.view.getPivotX()-left;apy=video.nativeTop+video.view.getPivotY()-top;
-            ax=sx*factor;ay=sy*factor;atx=tx;aty=ty+video.at-video.ty;
-            view.setPivotX(apx);view.setPivotY(apy);view.setScaleX(ax);view.setScaleY(ay);
-            view.setTranslationX(atx);view.setTranslationY(aty);
-        }
-        void restore() {
-            if(view.getScaleX()==ax)view.setScaleX(sx);if(view.getScaleY()==ay)view.setScaleY(sy);
-            if(view.getTranslationX()==atx)view.setTranslationX(tx);if(view.getTranslationY()==aty)view.setTranslationY(ty);
-            if(view.getPivotX()==apx)view.setPivotX(px);if(view.getPivotY()==apy)view.setPivotY(py);
-        }
     }
     private static final class ClipState {
         final ViewGroup view;final boolean children,padding;final Rect original;Rect applied;boolean seen;

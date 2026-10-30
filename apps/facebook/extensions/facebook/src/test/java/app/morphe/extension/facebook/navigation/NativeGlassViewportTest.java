@@ -157,53 +157,57 @@ public class NativeGlassViewportTest {
         }
     }
 
-    @Test public void nativePassiveScrimFollowsDecoderInsteadOfLeavingOldStatusAndBottomEdges() {
+    @Test public void squarePauseLayoutKeepsPreviewCaptionRailAndMountedDrawingInNativeCoordinates() {
         try(var f=new ReelsFixture()) {
-            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
-            var scrim=new com.facebook.litho.ComponentHost(f.activity.get());
-            scrim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x44000000,0x00000000,0x66000000}));
-            f.page.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
-            var touchOverlay=new com.facebook.litho.ComponentHost(f.activity.get());touchOverlay.setClickable(true);
-            f.page.addView(touchOverlay,new FrameLayout.LayoutParams(-1,-1));f.layout();
-            float originalPivot=scrim.getPivotY();
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));
+            var left=new FrameLayout(f.activity.get());
+            var caption=new FrameLayout(f.activity.get());
+            var avatar=new View(f.activity.get());avatar.setBackgroundColor(android.graphics.Color.BLUE);
+            caption.addView(avatar,new FrameLayout.LayoutParams(60,60));
+            var captionParams=new FrameLayout.LayoutParams(500,80);captionParams.topMargin=270;
+            left.addView(caption,captionParams);
+            var preview=new View(f.activity.get());left.addView(preview,new FrameLayout.LayoutParams(500,250));
+            f.overlay.addView(left,new FrameLayout.LayoutParams(500,360));
+            var mounted=new com.facebook.litho.ComponentHost(f.activity.get());
+            mounted.setBackgroundColor(android.graphics.Color.TRANSPARENT);f.page.addView(mounted,new FrameLayout.LayoutParams(-1,-1));
+            var duration=new android.widget.TextView(f.activity.get());duration.setText("0:46 / 5:01");
+            f.pause.addView(duration,new FrameLayout.LayoutParams(200,30));f.pause.setVisibility(View.VISIBLE);f.layout();
             for(int i=0;i<10;i++)f.state.update(f.bar);
-            int[] a=new int[2],b=new int[2];f.player.getLocationOnScreen(a);scrim.getLocationOnScreen(b);
-            assertEquals("native shade starts at the same top as its decoder",a[1],b[1]);
-            assertEquals(f.player.getScaleY(),scrim.getScaleY(),.001f);
-            assertEquals(f.player.getPivotY(),scrim.getPivotY(),.001f);
-            assertEquals("the old shade edge tracks the decoder's old bottom",a[1]+820*f.player.getScaleY(),b[1]+820*scrim.getScaleY(),1.1f);
-            assertEquals(1f,touchOverlay.getScaleY(),0f);
-            f.page.setTranslationY(-100);f.state.update(f.bar);
-            f.player.getLocationOnScreen(a);scrim.getLocationOnScreen(b);assertEquals(a[1],b[1]);
-            f.state.restore();assertEquals(1f,scrim.getScaleY(),0f);assertEquals(0f,scrim.getTranslationY(),0f);
-            assertEquals(originalPivot,scrim.getPivotY(),0f);
+            assertEquals(1f,f.player.getScaleY(),0f);assertEquals(0f,f.player.getTranslationY(),0f);
+            for(View v:new View[]{f.overlay,left,caption,avatar,preview,f.rail,mounted}) {
+                assertEquals("native drawing/controls must not be guessed to be a shade",0f,v.getTranslationY(),0f);
+                assertEquals(1f,v.getScaleY(),0f);
+            }
+            var bitmap=android.graphics.Bitmap.createBitmap(600,1024,android.graphics.Bitmap.Config.ARGB_8888);
+            f.root.draw(new android.graphics.Canvas(bitmap));
+            int[] avatarAt=new int[2],rootAt=new int[2];avatar.getLocationOnScreen(avatarAt);f.root.getLocationOnScreen(rootAt);
+            assertEquals("native avatar pixels must survive pause/letterbox layout",android.graphics.Color.BLUE,
+                bitmap.getPixel(avatarAt[0]-rootAt[0]+30,avatarAt[1]-rootAt[1]+30));
+            for(int y:new int[]{0,59})for(int x:new int[]{0,59})assertEquals("avatar edges remain visible",android.graphics.Color.BLUE,
+                bitmap.getPixel(avatarAt[0]-rootAt[0]+x,avatarAt[1]-rootAt[1]+y));bitmap.recycle();
+            assertTrue("retain native mounted-content clipping",caption.getClipChildren());
+            assertTrue(left.getClipChildren());assertTrue(f.overlay.getClipChildren());
+            assertEquals(944,f.page.getHeight());assertEquals(944,f.next.getTop());
         }
     }
-    @Test public void nameMusicBlockAnchorsItsOverflowNearSeamAndRestoresWithoutMovingRailButtons() {
+    @Test public void expandedPortraitTimelineRestoresNativeOverlayOwnerAndDoesNotMoveItsChildren() {
         try(var f=new ReelsFixture()) {
             var metadata=new FrameLayout(f.activity.get());
-            var params=new FrameLayout.LayoutParams(500,100,Gravity.BOTTOM|Gravity.LEFT);params.bottomMargin=120;
-            var overflow=new View(f.activity.get());metadata.addView(overflow,new FrameLayout.LayoutParams(-1,140));
-            f.overlay.addView(metadata,params);
-            var bottomShade=new com.facebook.litho.ComponentHost(f.activity.get());
-            var shadeParams=new FrameLayout.LayoutParams(-1,80,Gravity.BOTTOM);shadeParams.bottomMargin=50;
-            f.overlay.addView(bottomShade,shadeParams);f.layout();
-            int[] original=new int[2];overflow.getLocationOnScreen(original);
-            float railY=f.rail.getTranslationY();
+            var params=new FrameLayout.LayoutParams(500,100,Gravity.BOTTOM|Gravity.LEFT);params.bottomMargin=100;
+            var name=new android.widget.TextView(f.activity.get());name.setText("Creator");
+            metadata.addView(name,new FrameLayout.LayoutParams(400,40));f.overlay.addView(metadata,params);f.layout();
+            f.state.update(f.bar);assertTrue(f.overlay.getTranslationY()!=0f);
+            var duration=new android.widget.TextView(f.activity.get());duration.setText("0:46");
+            f.pause.addView(duration,new FrameLayout.LayoutParams(200,30));f.pause.setVisibility(View.VISIBLE);f.layout();
             for(int i=0;i<10;i++)f.state.update(f.bar);
-            int[] at=new int[2],barAt=new int[2];overflow.getLocationOnScreen(at);f.bar.getLocationOnScreen(barAt);
-            assertEquals("metadata ends 8dp above the seam",barAt[1]-12*f.bar.getResources().getDisplayMetrics().density,at[1]+overflow.getHeight(),1.1f);
-            assertTrue("an already high caption must be allowed down",at[1]>original[1]);
-            int[] shadeAt=new int[2];bottomShade.getLocationOnScreen(shadeAt);
-            assertEquals("the bottom shade must not end at the old video edge",
-                barAt[1]-4*f.bar.getResources().getDisplayMetrics().density,shadeAt[1]+bottomShade.getHeight(),1.1f);
-            assertEquals(railY,f.rail.getTranslationY(),0f);
-            assertFalse("overflowing music and the lowered shade must not be clipped at old bounds",metadata.getClipChildren());
-            assertFalse(f.overlay.getClipChildren());
-            float offset=metadata.getTranslationY();f.state.update(f.bar);assertEquals(offset,metadata.getTranslationY(),.001f);
-            f.state.restore();assertEquals(0f,metadata.getTranslationY(),0f);assertEquals(0f,bottomShade.getTranslationY(),0f);
+            assertEquals("expanded timeline releases the native caption/rail owner",0f,f.overlay.getTranslationY(),0f);
+            assertEquals(0f,metadata.getTranslationY(),0f);assertEquals(0f,name.getTranslationY(),0f);assertEquals(0f,f.rail.getTranslationY(),0f);
             assertTrue(metadata.getClipChildren());assertTrue(f.overlay.getClipChildren());
+            duration.setVisibility(View.GONE);f.state.update(f.bar);assertTrue(f.overlay.getTranslationY()!=0f);
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));f.layout();f.state.update(f.bar);
+            assertEquals("a recycled player switching to square releases the portrait owner transform",0f,f.overlay.getTranslationY(),0f);
+            assertEquals(1f,f.player.getScaleY(),0f);
+            f.state.restore();assertEquals(0f,f.overlay.getTranslationY(),0f);
         }
     }
 
