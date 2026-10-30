@@ -1,3 +1,5 @@
+> Superseded by `facebook-reels-resume-stability.md`: decoder-dependent classification and the remaining single-owner translation were also unsafe across resume and have been removed.
+
 # Recover native Reels pause and letterbox layouts
 
 On 2026-10-30 the user requested a screenshot of extensive UI breakage. Read-only ADB screencap and Facebook activity dump show a paused, square 1320x1320 decoder in a tall Reel, the expanded timeline (0:46 / 5:01), cropped right-side glyphs, and nearly missing name/music/avatar. No taps or activity switches were performed.

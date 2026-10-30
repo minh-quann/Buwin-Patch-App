@@ -83,7 +83,7 @@ public class NativeGlassViewportTest {
     @Test public void reelsPausePanelAndCaptionMoveAsGroupsWithoutChangingVideoOrPageStride() {
         try(var f=new ReelsFixture()) {
             f.state.update(f.bar);float scale=f.player.getScaleY();float videoY=f.player.getTranslationY();
-            float caption=f.overlay.getTranslationY();assertTrue(caption<0);
+            float caption=f.overlay.getTranslationY();assertEquals(0f,caption,0f);
             assertEquals("do not translate individual rail buttons",0f,f.rail.getTranslationY(),0f);
             f.pause.setVisibility(View.VISIBLE);f.layout();
             for(int i=0;i<10;i++)f.state.update(f.bar);
@@ -196,18 +196,66 @@ public class NativeGlassViewportTest {
             var params=new FrameLayout.LayoutParams(500,100,Gravity.BOTTOM|Gravity.LEFT);params.bottomMargin=100;
             var name=new android.widget.TextView(f.activity.get());name.setText("Creator");
             metadata.addView(name,new FrameLayout.LayoutParams(400,40));f.overlay.addView(metadata,params);f.layout();
-            f.state.update(f.bar);assertTrue(f.overlay.getTranslationY()!=0f);
+            f.state.update(f.bar);assertEquals(0f,f.overlay.getTranslationY(),0f);
             var duration=new android.widget.TextView(f.activity.get());duration.setText("0:46");
             f.pause.addView(duration,new FrameLayout.LayoutParams(200,30));f.pause.setVisibility(View.VISIBLE);f.layout();
             for(int i=0;i<10;i++)f.state.update(f.bar);
             assertEquals("expanded timeline releases the native caption/rail owner",0f,f.overlay.getTranslationY(),0f);
             assertEquals(0f,metadata.getTranslationY(),0f);assertEquals(0f,name.getTranslationY(),0f);assertEquals(0f,f.rail.getTranslationY(),0f);
             assertTrue(metadata.getClipChildren());assertTrue(f.overlay.getClipChildren());
-            duration.setVisibility(View.GONE);f.state.update(f.bar);assertTrue(f.overlay.getTranslationY()!=0f);
+            duration.setVisibility(View.GONE);f.state.update(f.bar);assertEquals(0f,f.overlay.getTranslationY(),0f);
             f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));f.layout();f.state.update(f.bar);
             assertEquals("a recycled player switching to square releases the portrait owner transform",0f,f.overlay.getTranslationY(),0f);
             assertEquals(1f,f.player.getScaleY(),0f);
             f.state.restore();assertEquals(0f,f.overlay.getTranslationY(),0f);
+        }
+    }
+
+    @Test public void detachedDecoderDuringPauseResumeNeverFallsBackToFeedPadding() {
+        try(var f=new ReelsFixture()) {
+            for(int cycle=0;cycle<3;cycle++) {
+                f.state.update(f.bar);
+                f.player.setVisibility(View.GONE);f.state.update(f.bar);
+                assertEquals("Reels native reserve must survive temporary decoder loss",56,f.pager.getPaddingBottom());
+                assertEquals("do not apply feed padding during pause",0,f.list.getPaddingBottom());
+                f.page.removeView(f.player);f.state.update(f.bar);
+                assertEquals(56,f.pager.getPaddingBottom());assertEquals(0,f.list.getPaddingBottom());
+                f.page.addView(f.player,0,new FrameLayout.LayoutParams(-1,-1));f.player.setVisibility(View.VISIBLE);f.layout();f.state.update(f.bar);
+                assertEquals(56,f.pager.getPaddingBottom());assertEquals(0,f.list.getPaddingBottom());
+                assertEquals(0f,f.overlay.getTranslationY(),0f);assertEquals(0f,f.rail.getTranslationY(),0f);
+                assertEquals(944,f.page.getHeight());assertEquals(944,f.next.getTop());
+            }
+        }
+    }
+    @Test public void reelsRailClassifiesLoadingPageBeforeItsDecoderIsMounted() {
+        try(var f=new ReelsFixture()) {
+            f.page.removeView(f.player);f.state.update(f.bar);
+            assertSame(f.list,NativeReelsViewport.findList(f.pager));
+            assertEquals(56,f.pager.getPaddingBottom());assertEquals(0,f.list.getPaddingBottom());
+            f.page.addView(f.player,0,new FrameLayout.LayoutParams(-1,-1));f.layout();f.state.update(f.bar);
+            assertEquals(56,f.pager.getPaddingBottom());assertEquals(0,f.list.getPaddingBottom());
+        }
+    }
+
+    @Test public void onlyKnownNativeBlackShadeDrawableBoundsExtendIntoStatusNeverTheirHostOrIcon() {
+        try(var f=new ReelsFixture()) {
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x55000000,0x00000000});
+            var black=new android.graphics.drawable.ColorDrawable(0x33000000);
+            var icon=new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);
+            var colored=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{android.graphics.Color.RED,android.graphics.Color.BLUE});
+            for(var d:new android.graphics.drawable.Drawable[]{shade,black,icon,colored}){d.setBounds(0,0,600,820);host.mountedDrawables.add(d);}
+            f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            for(int i=0;i<5;i++)f.state.update(f.bar);
+            int[] hostAt=new int[2],barAt=new int[2];host.getLocationOnScreen(hostAt);f.bar.getLocationOnScreen(barAt);
+            var target=new android.graphics.Rect(0,-hostAt[1],600,barAt[1]-4-hostAt[1]);
+            assertEquals(target,shade.getBounds());assertEquals(target,black.getBounds());
+            assertEquals(new android.graphics.Rect(0,0,600,820),icon.getBounds());assertEquals(icon.getBounds(),colored.getBounds());
+            assertEquals(1f,host.getScaleY(),0f);assertEquals(0f,host.getTranslationY(),0f);
+            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));f.layout();f.state.update(f.bar);
+            assertEquals("letterboxed media restores native shades",new android.graphics.Rect(0,0,600,820),shade.getBounds());
+            f.state.restore();assertEquals(new android.graphics.Rect(0,0,600,820),black.getBounds());
         }
     }
 

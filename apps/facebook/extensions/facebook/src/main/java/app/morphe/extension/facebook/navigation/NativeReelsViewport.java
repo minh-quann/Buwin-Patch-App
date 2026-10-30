@@ -21,13 +21,28 @@ final class NativeReelsViewport {
     private final Map<ViewGroup, ClipState> clips = new IdentityHashMap<>();
     private final Map<View, LiftState> controls = new IdentityHashMap<>();
     private final Map<View, Float> statusScrims = new IdentityHashMap<>();
+    private final Map<android.graphics.drawable.Drawable, ShadeState> shades=new IdentityHashMap<>();
+    private final Map<Class<?>,java.lang.reflect.Method> drawableReaders=new java.util.HashMap<>();
+    private boolean shadeReported;
     private long nextStatusScan;
+    private final java.lang.ref.WeakReference<ViewGroup> noRoot = new java.lang.ref.WeakReference<>(null);
+    private java.lang.ref.WeakReference<ViewGroup> knownRoot=noRoot, knownList=noRoot;
     private VideoState video;
     private Window window;
     private int statusColor;
     private boolean statusContrast;
     boolean active;
 
+    ViewGroup resolveList(ViewGroup source) {
+        ViewGroup held=knownList.get();Rect visible=new Rect();
+        if(knownRoot.get()==source && held!=null && held.isShown() && held.getGlobalVisibleRect(visible)) {
+            for(View v=held;v!=null;v=v.getParent() instanceof View?(View)v.getParent():null)if(v==source)return held;
+        }
+        ViewGroup found=findList(source);
+        knownRoot=new java.lang.ref.WeakReference<>(found==null?null:source);
+        knownList=new java.lang.ref.WeakReference<>(found);
+        return found;
+    }
     static ViewGroup findList(ViewGroup root) {
         ArrayDeque<View> queue = new ArrayDeque<>();queue.add(root);
         Rect visible=new Rect();int budget=400;
@@ -40,7 +55,7 @@ final class NativeReelsViewport {
                     && g.getHeight()>=root.getHeight()*.6f) {
                 for(int i=0;i<g.getChildCount();i++) {
                     View page=g.getChildAt(i);
-                    if(page.getHeight()>=root.getHeight()*.6f && decoder(page,8)!=null && rail(page,8)) return g;
+                    if(page.getHeight()>=root.getHeight()*.6f && rail(page,8)) return g;
                 }
             }
             for(int i=0;i<g.getChildCount();i++)queue.add(g.getChildAt(i));
@@ -87,6 +102,7 @@ final class NativeReelsViewport {
         int bottom=Math.min(list.getHeight(),Math.max(1,seam-listAt[1]));
         for(ClipState s:clips.values())s.seen=false;
         for(LiftState s:controls.values())s.seen=false;
+        for(ShadeState s:shades.values())s.seen=false;
         clipPath(list,source.getRootView());
         clip(list).bounds(new Rect(0,-inset,list.getWidth(),bottom));
         clip(source).bounds(new Rect(0,-inset,source.getWidth(),Math.max(1,seam-at[1])));
@@ -103,30 +119,20 @@ final class NativeReelsViewport {
             if(video==null)video=new VideoState(player);
             video.apply(inset,seam,Math.round(bar.getHeight()+inset),page,list);
             clearStatusScrims(source.getRootView(),inset);
+            if(video.ay>video.sy)alignShadeDrawables(page,page,seam,8);
         }
-        int safe=seam-Math.round(8*density);
-        // Pause scrubbing lives beside the RecyclerView, not inside its page.
+        // The decoder can detach or become hidden during pause/resume. Keep
+        // this page classified as Reels; never fall through to feed padding.
+        // Do not translate Litho hosts, their caption/rail, or scrubber parents.
         View branch=list;
         while(branch.getParent() instanceof ViewGroup && branch.getParent()!=source)branch=(View)branch.getParent();
         View seek=findSeek(branch,12);
-        View scrubPanel=null;
-        if(seek!=null) {
-            View candidate=seek;
-            while(candidate.getParent() instanceof ViewGroup && candidate.getParent()!=branch) {
-                View parent=(View)candidate.getParent();
-                if(parent.getHeight()>source.getHeight()*.6f || decoder(parent,5)!=null)break;
-                candidate=parent;
-            }
-            scrubPanel=candidate;
-            LiftState state=controls.get(candidate);
-            if(state==null){state=new LiftState(candidate);controls.put(candidate,state);}
+        if(seek!=null && seek.isShown()) {
+            LiftState state=controls.get(seek);
+            if(state==null){state=new LiftState(seek);controls.put(seek,state);}
             state.alignTrack((SeekBar)seek,seam);
         }
-        // Paused timelines and letterboxed media have a different native overlay
-        // tree (including a large preview beside the caption). Never rearrange it.
-        boolean expanded=scrubPanel!=null && timelineText(scrubPanel,7);
-        boolean filledPortrait=video!=null && video.ay>video.sy;
-        if(page!=null && filledPortrait && !expanded)liftLower(page,page,safe,8);
+        shades.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         controls.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         clips.entrySet().removeIf(e->{if(e.getValue().seen)return false;e.getValue().restore();return true;});
         if(window==null) {
@@ -138,45 +144,58 @@ final class NativeReelsViewport {
             if(window!=null){statusColor=window.getStatusBarColor();statusContrast=window.isStatusBarContrastEnforced();window.setStatusBarColor(Color.TRANSPARENT);window.setStatusBarContrastEnforced(false);}
         }
     }
-    private void liftLower(View v,View page,int safe,int depth) {
-        if(depth<=0 || !(v instanceof ViewGroup))return;
-        ViewGroup g=(ViewGroup)v;
-        for(int i=0;i<g.getChildCount();i++) {
-            View child=g.getChildAt(i);if(child.getVisibility()!=View.VISIBLE)continue;
-            int[] p=new int[2],q=new int[2];child.getLocationOnScreen(p);page.getLocationOnScreen(q);
-            if(child instanceof ViewGroup && child.getWidth()>=page.getWidth()*.9f
-                    && p[1]>=q[1]+page.getHeight()/3 && decoder(child,5)==null && rail(child,5)) {
-                // Move one native owner, including all its mounted drawables and
-                // clip relationships. Never translate caption/rail descendants.
-                LiftState state=controls.get(child);
-                if(state==null){state=new LiftState(child);controls.put(child,state);}
-                state.alignLayoutBottom(safe);
-            } else liftLower(child,page,safe,depth-1);
+    /** Change only identifiable full-frame shade DRAWABLE bounds. A host with
+     * no child Views can still mount text/icons; never move that host itself. */
+    private void alignShadeDrawables(View v,View page,int seam,int depth) {
+        if(depth<=0 || v.getVisibility()!=View.VISIBLE)return;
+        if(inherits(v,"com.facebook.litho.ComponentHost") && v.getWidth()>=page.getWidth()*.95f && v.getHeight()>=page.getHeight()*.9f) {
+            Class<?> type=v.getClass();
+            if(!drawableReaders.containsKey(type)) {
+                java.lang.reflect.Method reader=null;
+                try {reader=type.getMethod("A0X");}catch(ReflectiveOperationException ignored){}
+                drawableReaders.put(type,reader);
+            }
+            java.lang.reflect.Method reader=drawableReaders.get(type);
+            try {
+                Object mounted=reader==null?null:reader.invoke(v);
+                if(mounted instanceof Iterable<?>)for(Object item:(Iterable<?>)mounted) {
+                    if(!(item instanceof android.graphics.drawable.Drawable))continue;
+                    android.graphics.drawable.Drawable d=(android.graphics.drawable.Drawable)item;
+                    boolean shade=false;
+                    if(d instanceof android.graphics.drawable.GradientDrawable) {
+                        android.graphics.drawable.GradientDrawable g=(android.graphics.drawable.GradientDrawable)d;
+                        int[] colors=g.getColors();shade=g.getGradientType()==android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT && colors!=null && colors.length>1;
+                        if(shade)for(int c:colors)if((c&0x00ffffff)!=0){shade=false;break;}
+                    } else if(d instanceof android.graphics.drawable.ColorDrawable) {
+                        int c=((android.graphics.drawable.ColorDrawable)d).getColor();
+                        shade=(c&0x00ffffff)==0 && Color.alpha(c)>0 && Color.alpha(c)<255;
+                    }
+                    Rect bounds=d.getBounds();
+                    if(!shade || bounds.width()<page.getWidth()*.9f || bounds.height()<video.view.getHeight()*.9f)continue;
+                    ShadeState state=shades.get(d);
+                    if(state==null){state=new ShadeState(d);shades.put(d,state);}
+                    int[] at=new int[2];v.getLocationOnScreen(at);
+                    state.apply(new Rect(bounds.left,-at[1],bounds.right,seam-at[1]));
+                    if(!shadeReported){shadeReported=true;android.util.Log.d("buwin: ReelsViewport","Aligned native black shade drawable to filled video: "+d.getClass().getName());}
+                }
+            }catch(ReflectiveOperationException | RuntimeException ignored) {
+                // Unknown native mount APIs/content remain entirely native.
+            }
         }
-    }
-    private static boolean timelineText(View v,int depth) {
-        if(v.getVisibility()!=View.VISIBLE)return false;
-        if(v instanceof android.widget.TextView) {
-            CharSequence text=((android.widget.TextView)v).getText();
-            if(text!=null && TIME.matcher(text).find())return true;
-        }
-        if(depth>0 && v instanceof ViewGroup) {
+        if(v instanceof ViewGroup) {
             ViewGroup group=(ViewGroup)v;
-            for(int i=0;i<group.getChildCount();i++)if(timelineText(group.getChildAt(i),depth-1))return true;
+            for(int i=0;i<group.getChildCount();i++)alignShadeDrawables(group.getChildAt(i),page,seam,depth-1);
         }
-        return false;
     }
-    private static final java.util.regex.Pattern TIME=java.util.regex.Pattern.compile("(?:\\d{1,3}:)?\\d{1,3}:\\d{2}");
     private static View findSeek(View v,int depth) {
         if(v.getVisibility()!=View.VISIBLE)return null;
         if(v instanceof SeekBar)return v;
         if(depth>0 && v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View found=findSeek(((ViewGroup)v).getChildAt(i),depth-1);if(found!=null)return found;}
         return null;
     }
-    private void lift(View v,int safe){LiftState s=controls.get(v);if(s==null){s=new LiftState(v);controls.put(v,s);}s.apply(safe);}
     private ClipState clip(ViewGroup v){ClipState s=clips.get(v);if(s==null){s=new ClipState(v);clips.put(v,s);}s.seen=true;v.setClipChildren(false);v.setClipToPadding(false);return s;}
     private void clipPath(View v,View root){while(v!=null){if(v instanceof ViewGroup)clip((ViewGroup)v);if(v==root)break;v=v.getParent() instanceof View?(View)v.getParent():null;}}
-    void restore(){for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
+    void restore(){knownRoot=noRoot;knownList=noRoot;for(ShadeState s:shades.values())s.restore();shades.clear();drawableReaders.clear();shadeReported=false;for(Map.Entry<View,Float> e:statusScrims.entrySet())if(e.getKey().getAlpha()==0f)e.getKey().setAlpha(e.getValue());statusScrims.clear();nextStatusScan=0L;if(video!=null){video.restore();video=null;}for(LiftState s:controls.values())s.restore();controls.clear();for(ClipState s:clips.values())s.restore();clips.clear();if(window!=null){window.setStatusBarColor(statusColor);window.setStatusBarContrastEnforced(statusContrast);window=null;}active=false;}
     // Facebook draws a separate status-band View after its content. Making the
     // Window transparent cannot expose a decoder underneath that opaque sibling.
     // Never fade a header/container or SystemUI; only app-owned status-sized leaves.
@@ -243,13 +262,6 @@ final class NativeReelsViewport {
     private static final class LiftState {
         final View view;float nativeY,applied;boolean seen;
         LiftState(View v){view=v;nativeY=applied=v.getTranslationY();}
-        void apply(int safe){seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();int[] p=new int[2];view.getLocationOnScreen(p);float bottom=p[1]+view.getHeight()-view.getTranslationY()+nativeY;applied=nativeY-Math.max(0,bottom-safe);view.setTranslationY(applied);}
-        void alignLayoutBottom(int bottom) {
-            seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
-            int[] pos=new int[2];view.getLocationOnScreen(pos);
-            float original=pos[1]+view.getHeight()-view.getTranslationY()+nativeY;
-            applied=nativeY+bottom-original;view.setTranslationY(applied);
-        }
         void alignTrack(SeekBar track,int center) {
             seen=true;if(view.getTranslationY()!=applied)nativeY=view.getTranslationY();
             int[] p=new int[2];track.getLocationOnScreen(p);
@@ -261,6 +273,16 @@ final class NativeReelsViewport {
             applied=nativeY+center-originalCenter;view.setTranslationY(applied);
         }
         void restore(){if(view.getTranslationY()==applied)view.setTranslationY(nativeY);}
+    }
+    private static final class ShadeState {
+        final android.graphics.drawable.Drawable drawable;
+        Rect nativeBounds,applied;boolean seen;
+        ShadeState(android.graphics.drawable.Drawable d){drawable=d;nativeBounds=new Rect(d.getBounds());}
+        void apply(Rect bounds) {
+            seen=true;if(applied!=null && !applied.equals(drawable.getBounds()))nativeBounds.set(drawable.getBounds());
+            applied=new Rect(bounds);if(!bounds.equals(drawable.getBounds()))drawable.setBounds(bounds);
+        }
+        void restore(){if(applied!=null && applied.equals(drawable.getBounds()))drawable.setBounds(nativeBounds);}
     }
     private static final class ClipState {
         final ViewGroup view;final boolean children,padding;final Rect original;Rect applied;boolean seen;

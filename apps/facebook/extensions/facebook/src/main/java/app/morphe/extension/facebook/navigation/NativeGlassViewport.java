@@ -66,7 +66,7 @@ public final class NativeGlassViewport {
         }
         int bottom = source.getPaddingBottom();
         if (bottom != 0) nativeBottom = bottom;
-        ViewGroup reelsList = NativeReelsViewport.findList(source);
+        ViewGroup reelsList = reels.resolveList(source);
         if (reelsList != null) {
             if (!reels.active) {
                 for (OverlayState state : overlays) state.restore(); overlays.clear();
