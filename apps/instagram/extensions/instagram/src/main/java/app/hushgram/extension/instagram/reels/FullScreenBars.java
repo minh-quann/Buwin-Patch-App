@@ -342,8 +342,14 @@ public final class FullScreenBars {
      * in dark mode. While HushGram has the bars hidden the answer is 0 and the screen is Instagram's
      * to the edges. Otherwise, or if anything throws, the height goes through as it came.
      */
+    static java.util.function.BooleanSupplier glassStatus = GlassTabBar::fillsReelsStatus;
+
     public static int barHeight(int height) {
         int kept = hiddenBarHeight(height, true);
+        // The bar-heights bridge is already a dependency of Glass tab bar.
+        // Give Reels the inset without hiding Android's clock/status icons.
+        try { if (glassStatus.getAsBoolean()) kept = 0; }
+        catch (Throwable failure) { HookStatus.threw(FamilyNames.GLASS_TAB_BAR, "Reels status fill", failure); }
         if (height > 0) statusOffered = height;
         statusTaken = taken(height, kept, statusTaken);
         statusAnswer = kept;
@@ -649,6 +655,7 @@ public final class FullScreenBars {
 
     /** Tests start with nothing offered, taken, kept or held, and tell their own [tells]. */
     static void resetHeightsForTests(@Nullable Teller tells) {
+        glassStatus = GlassTabBar::fillsReelsStatus;
         statusOffered = 0;
         navOffered = 0;
         statusTaken = false;

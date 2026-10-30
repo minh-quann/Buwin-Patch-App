@@ -881,6 +881,18 @@ public final class GlassTabBar {
         }
     }
 
+    /** The Reels tab fills under visible status icons while glass floats. */
+    public static boolean fillsReelsStatus() {
+        if (!Utils.settingsReady() || HushgramPause.isPaused() || !Settings.GLASS_TAB_BAR.get()) return false;
+        Activity activity = front.get();
+        if (activity == null) return false;
+        for (WeakReference<Glass> reference : applied.values()) {
+            Glass glass = reference == null ? null : reference.get();
+            if (glass != null && glass.wantsReelsStatus(activity)) return true;
+        }
+        return false;
+    }
+
     /** Whether the front activity shows a floating glass bar: restyled, floating, and shown. */
     static boolean floatingBarInFront() {
         return floatingGlassInFront() != null;
@@ -1145,7 +1157,11 @@ public final class GlassTabBar {
         try {
             for (WeakReference<Glass> held : new java.util.ArrayList<>(applied.values())) {
                 Glass glass = held.get();
-                if (glass != null) glass.restoreScrolling();
+                if (glass != null) {
+                    glass.reelsHeader.restore();
+                    glass.statusFilled = null;
+                    glass.restoreScrolling();
+                }
             }
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.GLASS_TAB_BAR, "restore", failure);
@@ -1317,6 +1333,8 @@ public final class GlassTabBar {
         private long reelsLookedAt = Long.MIN_VALUE / 2;
         /** The margin the last look gave the Reels viewers, or -1 before the first. */
         private int reelsWanted = -1;
+        private final ReelsGlassHeader reelsHeader = new ReelsGlassHeader();
+        private Boolean statusFilled;
         /** Every Reels viewer the last look met. */
         private final java.util.Set<View> viewers = java.util.Collections.newSetFromMap(new WeakHashMap<>());
         /** The views raised over a reel to clear the pill (#221), each with the translation it was given. */
@@ -1714,6 +1732,13 @@ public final class GlassTabBar {
          * Whether this is a floating pill set to show in [activity], whether or not its window shows yet:
          * a stopped activity's window is still hidden while it resumes.
          */
+        boolean wantsReelsStatus(Activity activity) {
+            if (Build.VERSION.SDK_INT < 31 || !Settings.GLASS_TAB_BAR.get() || HushgramPause.isPaused()
+                    || !floating || !bar.isAttachedToWindow() || !ownedBy(bar, activity) || overAStory()) return false;
+            View selected = selectedTab();
+            return selected != null && selected.getId() == id(bar.getContext(), REELS_TAB);
+        }
+
         boolean floatsIn(Activity activity) {
             return floating && bar.getVisibility() == View.VISIBLE && ownedBy(bar, activity);
         }
@@ -2141,6 +2166,15 @@ public final class GlassTabBar {
                 }
                 // A Reels viewer laid out at a size it's about to lose isn't shown at it either.
                 if (reelsMoved) layOutAgain = true;
+                Activity statusActivity = front.get();
+                boolean fillStatus = statusActivity != null && !HushgramPause.isPaused()
+                        && wantsReelsStatus(statusActivity);
+                reelsHeader.update(bar.getRootView(), statusActivity, fillStatus, id(bar.getContext(), "clips_viewer_action_bar"));
+                if (statusFilled == null || statusFilled != fillStatus) {
+                    statusFilled = fillStatus;
+                    View statusRoot = bar.getRootView();
+                    statusRoot.post(statusRoot::requestApplyInsets);
+                }
                 askForInsetsWhenShownChanges();
                 // Moved sheets hold the frame back for their new layout too, so a sheet never shows on the
                 // navigation bar first. They move once when the holder first turns up and when the room changes.
@@ -2223,6 +2257,7 @@ public final class GlassTabBar {
 
         @Override public void onViewDetachedFromWindow(@NonNull View view) {
             NativeGlassRenderer.release(bar);
+            reelsHeader.restore();
             if (scrollHide != null) scrollHide.restoreNow();
             showAfterAStory();
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
@@ -2234,6 +2269,7 @@ public final class GlassTabBar {
         /** For good: the bar's activity is destroyed. Its listeners come off and the backdrop is let go. */
         void dispose() {
             NativeGlassRenderer.release(bar);
+            reelsHeader.restore();
             bar.removeOnAttachStateChangeListener(this);
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
             ValueAnimator running = compacting;

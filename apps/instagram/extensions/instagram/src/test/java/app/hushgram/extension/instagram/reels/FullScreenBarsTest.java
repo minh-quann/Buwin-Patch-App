@@ -58,6 +58,15 @@ public class FullScreenBarsTest {
     private ViewGroup bar;
     private View reelsTab, homeTab, otherTab;
 
+    @Test public void floatingGlassConsumesStatusInsetWithoutHidingStatusIcons() {
+        int flags=activity.getWindow().getDecorView().getSystemUiVisibility();
+        FullScreenBars.glassStatus=()->true;
+        assertEquals(0,FullScreenBars.barHeight(24));
+        assertEquals(flags,activity.getWindow().getDecorView().getSystemUiVisibility());
+        FullScreenBars.glassStatus=()->false;
+        assertEquals(24,FullScreenBars.barHeight(24));
+    }
+
     @Before public void prepare() {
         FullScreenBars.resetHeightsForTests(null);
         Settings.FULL_SCREEN_REELS.resetToDefault();
@@ -319,6 +328,7 @@ public class FullScreenBarsTest {
      * is on, an activity's listeners are kept and told each new pair once Instagram's pass is over.
      */
     @Test public void keptListenersHearTheHeightsTheHideBrings() {
+        Settings.GLASS_TAB_BAR.save(false); // This case isolates the full-screen switches.
         List<String> told = new ArrayList<>();
         FullScreenBars.resetHeightsForTests((listener, status, nav) -> told.add(listener + " " + status + " " + nav));
         FullScreenBars.registeredForTests(true);
