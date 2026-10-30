@@ -237,7 +237,7 @@ public class NativeGlassViewportTest {
         }
     }
 
-    @Test public void onlyKnownNativeBlackShadeDrawableBoundsExtendIntoStatusNeverTheirHostOrIcon() {
+    @Test public void recognizedFullFrameBlackDrawablesAreSuppressedWithoutMovingHostsOrIcons() {
         try(var f=new ReelsFixture()) {
             f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,820));
             var host=new com.facebook.litho.ComponentHost(f.activity.get());
@@ -247,15 +247,108 @@ public class NativeGlassViewportTest {
             var colored=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{android.graphics.Color.RED,android.graphics.Color.BLUE});
             for(var d:new android.graphics.drawable.Drawable[]{shade,black,icon,colored}){d.setBounds(0,0,600,820);host.mountedDrawables.add(d);}
             f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            int shadeAlpha=shade.getAlpha(),blackAlpha=black.getAlpha();
             for(int i=0;i<5;i++)f.state.update(f.bar);
-            int[] hostAt=new int[2],barAt=new int[2];host.getLocationOnScreen(hostAt);f.bar.getLocationOnScreen(barAt);
-            var target=new android.graphics.Rect(0,-hostAt[1],600,barAt[1]-4-hostAt[1]);
-            assertEquals(target,shade.getBounds());assertEquals(target,black.getBounds());
-            assertEquals(new android.graphics.Rect(0,0,600,820),icon.getBounds());assertEquals(icon.getBounds(),colored.getBounds());
+            assertEquals(0,shade.getAlpha());assertEquals(0,black.getAlpha());
+            assertEquals(255,icon.getAlpha());assertEquals(255,colored.getAlpha());
+            assertEquals(new android.graphics.Rect(0,0,600,820),shade.getBounds());assertEquals(shade.getBounds(),black.getBounds());
             assertEquals(1f,host.getScaleY(),0f);assertEquals(0f,host.getTranslationY(),0f);
-            f.player.setLayoutParams(new FrameLayout.LayoutParams(-1,600));f.layout();f.state.update(f.bar);
-            assertEquals("letterboxed media restores native shades",new android.graphics.Rect(0,0,600,820),shade.getBounds());
-            f.state.restore();assertEquals(new android.graphics.Rect(0,0,600,820),black.getBounds());
+            f.state.restore();assertEquals(shadeAlpha,shade.getAlpha());assertEquals(blackAlpha,black.getAlpha());
+        }
+    }
+
+    @Test public void homeFeedContainingAnInlineReelNeverGetsReelsClipping() {
+        try(var f=new ReelsFixture()) {
+            f.list.setId(android.R.id.list);
+            assertNull(NativeReelsViewport.findList(f.pager));
+            f.state.update(f.bar);f.layout();f.state.update(f.bar);
+            assertNull(f.list.getClipBounds());assertNull(f.pager.getClipBounds());
+            assertEquals(0,f.pager.getPaddingBottom());assertEquals(80,f.list.getPaddingBottom());
+            assertEquals(1f,f.player.getScaleY(),0f);
+        }
+    }
+    @Test public void cachedReelsListReusedAsHomeFeedReleasesBlackFooterClip() {
+        try(var f=new ReelsFixture()) {
+            f.state.update(f.bar);assertNotNull(f.list.getClipBounds());
+            f.list.setId(android.R.id.list);f.state.update(f.bar);
+            assertNull(f.list.getClipBounds());assertNull(f.pager.getClipBounds());
+            assertEquals(80,f.list.getPaddingBottom());assertEquals(1f,f.player.getScaleY(),0f);
+        }
+    }
+    @Test public void pausedTimeRowStaysEightDpAboveTrackAndRestoresWithoutMovingCaption() {
+        try(var f=new ReelsFixture()) {
+            var row=new FrameLayout(f.activity.get());
+            for(int i=0;i<3;i++) {
+                var text=new android.widget.TextView(f.activity.get());text.setText(i==0?"0:16":i==1?"/":"1:14");
+                var lp=new FrameLayout.LayoutParams(50,30);lp.leftMargin=10+i*50;row.addView(text,lp);
+            }
+            var lp=new FrameLayout.LayoutParams(180,60);lp.topMargin=750;f.tab.addView(row,lp);
+            f.pause.setVisibility(View.VISIBLE);f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            int[] textAt=new int[2];row.getChildAt(0).getLocationOnScreen(textAt);
+            assertEquals(8*f.bar.getResources().getDisplayMetrics().density,trackCenter(f.seek)-textAt[1]-30,1.1f);
+            assertEquals(0f,f.overlay.getTranslationY(),0f);
+            f.pause.setVisibility(View.GONE);f.state.update(f.bar);assertEquals(0f,row.getTranslationY(),0f);
+        }
+    }
+    @Test public void wrappedHeaderShadeIsRemovedRatherThanExtendedOverTheVideo() {
+        try(var f=new ReelsFixture()) {
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x55000000,0x00000000});
+            shade.setBounds(0,0,600,160);var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,160);
+            var icon=new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);icon.setBounds(0,0,80,80);
+            host.mountedDrawables.add(wrapped);host.mountedDrawables.add(icon);
+            f.tab.addView(host,new FrameLayout.LayoutParams(-1,160));f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            assertEquals(0,shade.getAlpha());assertEquals(255,icon.getAlpha());
+            assertEquals(new android.graphics.Rect(0,0,600,160),wrapped.getBounds());assertEquals(wrapped.getBounds(),shade.getBounds());
+            assertEquals(0f,host.getTranslationY(),0f);assertEquals(1f,host.getScaleY(),0f);
+            var pixels=android.graphics.Bitmap.createBitmap(600,220,android.graphics.Bitmap.Config.ARGB_8888);
+            var canvas=new android.graphics.Canvas(pixels);canvas.drawColor(android.graphics.Color.WHITE);canvas.translate(0,24);wrapped.draw(canvas);
+            assertEquals("status and video receive the same undimmed pixels",pixels.getPixel(300,10),pixels.getPixel(300,50));pixels.recycle();
+            f.state.restore();assertEquals(255,shade.getAlpha());
+        }
+    }
+    @Test public void wrappedSolidGradientDimmerCanBeRemovedWithoutTouchingItsNonIdentityMatrix() {
+        try(var f=new ReelsFixture()) {
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var shade=new android.graphics.drawable.GradientDrawable();shade.setColor(0x33000000);shade.setBounds(0,0,600,944);
+            var wrapped=new X.MatrixShade(shade);wrapped.setBounds(0,0,600,944);wrapped.A01=new android.graphics.Matrix();wrapped.A01.setScale(2,2);
+            var nativeMatrix=new android.graphics.Matrix(wrapped.A01);
+            host.mountedDrawables.add(wrapped);f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            assertEquals(0,shade.getAlpha());assertEquals(nativeMatrix,wrapped.A01);
+            assertEquals(new android.graphics.Rect(0,0,600,944),wrapped.getBounds());
+            f.state.restore();assertEquals(255,shade.getAlpha());
+        }
+    }
+    @Test public void nativeViewBackgroundAndForegroundDimNeitherVideoNorStatusAndRestoreNativeAlpha() {
+        try(var f=new ReelsFixture()) {
+            var host=new FrameLayout(f.activity.get());
+            var bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0x55000000);
+            var fg=new android.graphics.drawable.ColorDrawable(0x33000000);
+            host.setBackground(bg);host.setForeground(fg);f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();
+            int bgAlpha=bg.getAlpha(),fgAlpha=fg.getAlpha();
+            var pixels=android.graphics.Bitmap.createBitmap(600,1024,android.graphics.Bitmap.Config.ARGB_8888);var canvas=new android.graphics.Canvas(pixels);
+            canvas.drawColor(android.graphics.Color.WHITE);canvas.save();canvas.translate(0,24);host.draw(canvas);canvas.restore();
+            assertNotEquals("fixture reproduces the original status/video brightness boundary",pixels.getPixel(300,10),pixels.getPixel(300,50));
+            for(int i=0;i<8;i++)f.state.update(f.bar);
+            canvas.drawColor(android.graphics.Color.WHITE);canvas.save();canvas.translate(0,24);host.draw(canvas);canvas.restore();
+            assertEquals(pixels.getPixel(300,10),pixels.getPixel(300,50));assertEquals(1f,host.getAlpha(),0f);pixels.recycle();
+            fg.setAlpha(70);int animatedAlpha=fg.getAlpha();f.state.update(f.bar);assertEquals(0,fg.getAlpha());
+            f.state.restore();assertEquals(bgAlpha,bg.getAlpha());assertEquals(animatedAlpha,fg.getAlpha());assertTrue(fgAlpha>0);
+            fg.setAlpha(255);assertEquals("native base color must not be rewritten",fgAlpha,fg.getAlpha());
+        }
+    }
+    @Test public void buttonCirclesOpaqueBlackBasesAndColoredShadesRemainNative() {
+        try(var f=new ReelsFixture()) {
+            var host=new com.facebook.litho.ComponentHost(f.activity.get());
+            var circle=new android.graphics.drawable.GradientDrawable();circle.setColor(0x66000000);circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            var opaque=new android.graphics.drawable.GradientDrawable();opaque.setColor(android.graphics.Color.BLACK);
+            var colored=new android.graphics.drawable.GradientDrawable();colored.setColor(0x55333333);
+            for(var d:new android.graphics.drawable.Drawable[]{circle,opaque,colored}){d.setBounds(0,0,600,944);host.mountedDrawables.add(d);}
+            f.page.addView(host,new FrameLayout.LayoutParams(-1,-1));f.layout();f.state.update(f.bar);
+            assertEquals(255,circle.getAlpha());assertEquals(255,opaque.getAlpha());assertEquals(255,colored.getAlpha());
         }
     }
 
