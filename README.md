@@ -35,3 +35,18 @@ java -cp "build/check:$HOME/.local/share/morphe-desktop/morphe-desktop.jar" Chec
 Xem `docs/architecture.md` để biết cách cô lập patch và cách Messenger xử lý kính. `upstreams.lock.json` ghi chính xác các commit nhập. Mỗi app giữ LICENSE và NOTICE riêng; thông tin nguồn cũng có trong MPP.
 
 Các kiểm tra JVM và patch APK không thay cho việc kiểm tra màn hình trên điện thoại. Không tự gỡ/cài lại Messenger đang dùng để tránh thay đổi dữ liệu đăng nhập.
+
+## Buwin Keyboard trong MPP chung
+
+```sh
+python3 scripts/bundle-keyboard.py
+```
+
+Lệnh dùng MPP năm app gốc tại `build/Buwin-Patch-App-base-0.1.1-local.mpp`
+hoặc file truyền qua `--base`, rồi cập nhật file
+`dist/Buwin-Patch-App-0.1.1-local.mpp` mà Morphe đang trỏ tới.
+Trên trang chính Buwin Keyboard, thẻ **Liquid Glass** tích hợp trực tiếp cài đặt kính.
+Khi bật, mục này mở rộng hiển thị xem thử trực quan thời gian thực (hiệu ứng khúc xạ, tán sắc và làm mờ Kyant0)
+cùng các thanh kéo tùy chỉnh và điều khiển nền trực tiếp.
+Nền trực tiếp cần Android 14 trở lên và người dùng chọn **Một ứng dụng**
+trong hộp thoại chia sẻ của hệ thống.
