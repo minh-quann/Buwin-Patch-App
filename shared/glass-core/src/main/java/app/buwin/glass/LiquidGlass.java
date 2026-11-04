@@ -91,12 +91,13 @@ public final class LiquidGlass extends View {
     public boolean available() { return lens != null; }
 
     public void backdrop(Bitmap frame, int width, int height, int displayWidth, int displayHeight, boolean preview) {
-        if (lens == null) return;
         if (frame != bitmap) {
             sampler = frame == null ? null : new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            if (sampler != null) sampler.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+            if (sampler != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                sampler.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
+            }
             backdropPaint.setShader(sampler);
-            if (frame == null) backdropNode.discardDisplayList();
+            if (frame == null && backdropNode != null) backdropNode.discardDisplayList();
         }
         bitmap = frame;
         this.width = width;
@@ -108,13 +109,23 @@ public final class LiquidGlass extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (sampler == null || !canvas.isHardwareAccelerated()) return;
+        if (sampler == null) return;
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
-        if (!preview) (backdropAnchor == null ? this : backdropAnchor).getLocationOnScreen(location);
-        transform.setScale((float) (preview ? w : displayWidth) / width,
-            (float) (preview ? h : displayHeight) / height);
-        if (!preview) transform.postTranslate(-location[0], -location[1]);
+
+        if (backdropAnchor != null) {
+            backdropAnchor.getLocationOnScreen(location);
+            int[] thisLoc = new int[2];
+            getLocationOnScreen(thisLoc);
+            transform.setScale((float) (preview ? backdropAnchor.getWidth() : displayWidth) / width,
+                (float) (preview ? backdropAnchor.getHeight() : displayHeight) / height);
+            transform.postTranslate(location[0] - thisLoc[0], location[1] - thisLoc[1]);
+        } else {
+            if (!preview) getLocationOnScreen(location);
+            transform.setScale((float) (preview ? w : displayWidth) / width,
+                (float) (preview ? h : displayHeight) / height);
+            if (!preview) transform.postTranslate(-location[0], -location[1]);
+        }
         sampler.setLocalMatrix(transform);
 
         float density = getResources().getDisplayMetrics().density;
@@ -123,17 +134,33 @@ public final class LiquidGlass extends View {
         float height = value(Control.HEIGHT) * density;
         float amount = value(Control.AMOUNT) * density;
         float dispersion = value(Control.DISPERSION) / 100f;
-        updateEffect(w, h, corner, blur, height, amount, dispersion);
-        android.graphics.RecordingCanvas recording = backdropNode.beginRecording(w, h);
-        recording.drawRect(0, 0, w, h, backdropPaint);
-        backdropNode.endRecording();
 
-        canvas.save();
-        canvas.clipPath(outline);
-        canvas.drawRenderNode(backdropNode);
-        canvas.drawColor((getResources().getConfiguration().uiMode & 48) == 32 ? 0x26000000 : 0x26ffffff);
-        canvas.drawPath(outline, edgePaint);
-        canvas.restore();
+        outline.rewind();
+        outline.addRoundRect(0, 0, w, h, corner, corner, Path.Direction.CW);
+        boolean dark = (getResources().getConfiguration().uiMode & 48) == 32;
+
+        if (lens != null && backdropNode != null && canvas.isHardwareAccelerated()) {
+            updateEffect(w, h, corner, blur, height, amount, dispersion);
+            android.graphics.RecordingCanvas recording = backdropNode.beginRecording(w, h);
+            recording.drawRect(0, 0, w, h, backdropPaint);
+            backdropNode.endRecording();
+
+            canvas.save();
+            canvas.clipPath(outline);
+            canvas.drawRenderNode(backdropNode);
+            canvas.drawColor(dark ? 0x26000000 : 0x26ffffff);
+            canvas.drawPath(outline, edgePaint);
+            canvas.restore();
+        } else {
+            canvas.save();
+            canvas.clipPath(outline);
+            canvas.drawRect(0, 0, w, h, backdropPaint);
+            canvas.drawColor(dark ? 0x33000000 : 0x33ffffff);
+            edgePaint.setColor(dark ? 0x44ffffff : 0x22000000);
+            edgePaint.setStrokeWidth(2 * density);
+            canvas.drawPath(outline, edgePaint);
+            canvas.restore();
+        }
     }
 
     private void updateEffect(int w, int h, float corner, float blur, float height, float amount, float dispersion) {
