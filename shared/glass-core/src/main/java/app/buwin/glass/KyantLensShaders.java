@@ -17,9 +17,9 @@
 package app.buwin.glass;
 
 /** AGSL from Kyant0 AndroidLiquidGlass backdrop-android 2.0.1, preserved verbatim. */
-final class KyantLensShaders {
+public final class KyantLensShaders {
     private KyantLensShaders() {}
-    static final String LENS =
+    public static final String LENS =
         "\n"
         + "uniform shader content;\n"
         + "\n"
@@ -81,7 +81,7 @@ final class KyantLensShaders {
         + "    return content.eval(refractedCoord);\n"
         + "}";
 
-    static final String DISPERSION =
+    public static final String DISPERSION =
         "\n"
         + "uniform shader content;\n"
         + "\n"
@@ -181,7 +181,7 @@ final class KyantLensShaders {
         + "    return color;\n"
         + "}";
 
-    static final String HIGHLIGHT =
+    public static final String HIGHLIGHT =
         "\n"
         + "uniform float2 size;\n"
         + "uniform float4 cornerRadii;\n"
