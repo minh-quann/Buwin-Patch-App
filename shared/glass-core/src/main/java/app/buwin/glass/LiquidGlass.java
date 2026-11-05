@@ -34,6 +34,7 @@ public final class LiquidGlass extends View {
 
     private final SharedPreferences settings;
     private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint refractionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix transform = new Matrix();
     private final Path outline = new Path();
@@ -42,10 +43,14 @@ public final class LiquidGlass extends View {
     private Bitmap bitmap;
     private BitmapShader sampler;
     private int width, height, displayWidth, displayHeight;
+    private int regionLeft,regionTop;
     private boolean preview;
     private View backdropAnchor;
     private int nativeCorner = -1, nativeBlur = -1;
+    private Integer tint;
+    private int edgeAlpha = 170;
     private final int[] location = new int[2];
+    private final int[] anchorLocation = new int[2];
     private final float[] effect = new float[7];
 
     public LiquidGlass(Context context) {
@@ -88,16 +93,34 @@ public final class LiquidGlass extends View {
         invalidate();
     }
 
+    public void setTint(int color) {
+        tint = color;
+        invalidate();
+    }
+
+    public void setEdgeAlpha(int alpha) {
+        edgeAlpha = Math.max(0, Math.min(255, alpha));
+        invalidate();
+    }
+
     public boolean available() { return lens != null; }
 
     public void backdrop(Bitmap frame, int width, int height, int displayWidth, int displayHeight, boolean preview) {
+        regionLeft=regionTop=0;
         if (frame != bitmap) {
             sampler = frame == null ? null : new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             if (sampler != null && android.os.Build.VERSION.SDK_INT >= 33) {
                 sampler.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
             backdropPaint.setShader(sampler);
-            if (frame == null && backdropNode != null) backdropNode.discardDisplayList();
+            if (frame == null && backdropNode != null) {
+                backdropNode.discardDisplayList();
+                refractionPaint.setShader(null);
+                Shader empty = new android.graphics.LinearGradient(0, 0, 1, 0, 0, 0, Shader.TileMode.CLAMP);
+                lens.setInputShader("content", empty);
+                dispersedLens.setInputShader("content", empty);
+                effect[0] = 0;
+            }
         }
         bitmap = frame;
         this.width = width;
@@ -108,23 +131,31 @@ public final class LiquidGlass extends View {
         invalidate();
     }
 
+    public void backdropRegion(Bitmap frame,int left,int top,int regionWidth,int regionHeight) {
+        backdrop(frame,frame.getWidth(),frame.getHeight(),regionWidth,regionHeight,false);
+        regionLeft=left;regionTop=top;
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         if (sampler == null) return;
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
 
-        if (backdropAnchor != null) {
-            backdropAnchor.getLocationOnScreen(location);
-            int[] thisLoc = new int[2];
-            getLocationOnScreen(thisLoc);
-            transform.setScale((float) (preview ? backdropAnchor.getWidth() : displayWidth) / width,
-                (float) (preview ? backdropAnchor.getHeight() : displayHeight) / height);
-            transform.postTranslate(location[0] - thisLoc[0], location[1] - thisLoc[1]);
+        if (preview && backdropAnchor != null) {
+            backdropAnchor.getLocationOnScreen(anchorLocation);
+            getLocationOnScreen(location);
+            float scale = Math.max((float) backdropAnchor.getWidth() / width,
+                (float) backdropAnchor.getHeight() / height);
+            transform.setScale(scale, scale);
+            transform.postTranslate(anchorLocation[0] - location[0] + (backdropAnchor.getWidth() - width * scale) / 2,
+                anchorLocation[1] - location[1] + (backdropAnchor.getHeight() - height * scale) / 2);
         } else {
-            if (!preview) getLocationOnScreen(location);
             transform.setScale((float) (preview ? w : displayWidth) / width,
                 (float) (preview ? h : displayHeight) / height);
-            if (!preview) transform.postTranslate(-location[0], -location[1]);
+            if (!preview) {
+                (backdropAnchor == null ? this : backdropAnchor).getLocationOnScreen(location);
+                transform.postTranslate(regionLeft-location[0], regionTop-location[1]);
+            }
         }
         sampler.setLocalMatrix(transform);
 
@@ -141,24 +172,37 @@ public final class LiquidGlass extends View {
 
         if (lens != null && backdropNode != null && canvas.isHardwareAccelerated()) {
             updateEffect(w, h, corner, blur, height, amount, dispersion);
-            android.graphics.RecordingCanvas recording = backdropNode.beginRecording(w, h);
-            recording.drawRect(0, 0, w, h, backdropPaint);
-            backdropNode.endRecording();
-
             canvas.save();
             canvas.clipPath(outline);
-            canvas.drawRenderNode(backdropNode);
-            canvas.drawColor(dark ? 0x26000000 : 0x26ffffff);
-            canvas.drawPath(outline, edgePaint);
+            if (blur == 0 && height > 0 && amount > 0) {
+                // At zero blur sample the full captured display directly, including pixels
+                // outside the bounds of this background's RenderNode.
+                RuntimeShader shader = dispersion > 0 ? dispersedLens : lens;
+                shader.setInputShader("content", sampler);
+                refractionPaint.setShader(shader);
+                canvas.drawRect(0, 0, w, h, refractionPaint);
+            } else if (blur > 0) {
+                android.graphics.RecordingCanvas recording = backdropNode.beginRecording(w, h);
+                recording.drawRect(0, 0, w, h, backdropPaint);
+                backdropNode.endRecording();
+                canvas.drawRenderNode(backdropNode);
+            } else {
+                canvas.drawRect(0, 0, w, h, backdropPaint);
+            }
+            canvas.drawColor(tint != null ? tint : dark ? 0x26000000 : 0x26ffffff);
+            if (edgeAlpha > 0) {
+                highlight.setColorUniform("color", (edgeAlpha << 24) | 0x00ffffff);
+                canvas.drawPath(outline, edgePaint);
+            }
             canvas.restore();
         } else {
             canvas.save();
             canvas.clipPath(outline);
             canvas.drawRect(0, 0, w, h, backdropPaint);
-            canvas.drawColor(dark ? 0x33000000 : 0x33ffffff);
+            canvas.drawColor(tint != null ? tint : dark ? 0x33000000 : 0x33ffffff);
             edgePaint.setColor(dark ? 0x44ffffff : 0x22000000);
             edgePaint.setStrokeWidth(2 * density);
-            canvas.drawPath(outline, edgePaint);
+            if (edgeAlpha > 0) canvas.drawPath(outline, edgePaint);
             canvas.restore();
         }
     }
@@ -179,25 +223,37 @@ public final class LiquidGlass extends View {
         RenderEffect chain = blur > 0 ? RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP) : null;
         if (height > 0 && amount > 0) {
             RuntimeShader shader = dispersion > 0 ? dispersedLens : lens;
-            shader.setFloatUniform("size", w, h);
-            shader.setFloatUniform("offset", 0f, 0f);
-            shader.setFloatUniform("cornerRadii", corner, corner, corner, corner);
-            shader.setFloatUniform("refractionHeight", height);
-            shader.setFloatUniform("refractionAmount", -amount);
-            shader.setFloatUniform("depthEffect", 0f);
-            if (dispersion > 0) shader.setFloatUniform("chromaticAberration", dispersion);
-            RenderEffect refraction = RenderEffect.createRuntimeShaderEffect(shader, "content");
-            chain = chain == null ? refraction : RenderEffect.createChainEffect(refraction, chain);
+            configureRefraction(shader, w, h, corner, height, amount, dispersion);
+            if (chain != null) {
+                RenderEffect refraction = RenderEffect.createRuntimeShaderEffect(shader, "content");
+                chain = RenderEffect.createChainEffect(refraction, chain);
+            }
         }
         backdropNode.setRenderEffect(chain);
 
         highlight.setFloatUniform("size", w, h);
         highlight.setFloatUniform("cornerRadii", corner, corner, corner, corner);
-        highlight.setColorUniform("color", 0xaaffffff);
         highlight.setFloatUniform("angle", (float) (Math.PI / 4));
         highlight.setFloatUniform("falloff", 3f);
         edgePaint.setStrokeWidth(2 * getResources().getDisplayMetrics().density);
         edgePaint.setShader(highlight);
+    }
+
+    public static RenderEffect refractionEffect(RuntimeShader shader, float width, float height, float corner,
+                                                float band, float amount, float dispersion) {
+        configureRefraction(shader, width, height, corner, band, amount, dispersion);
+        return RenderEffect.createRuntimeShaderEffect(shader, "content");
+    }
+
+    private static void configureRefraction(RuntimeShader shader, float width, float height, float corner,
+                                            float band, float amount, float dispersion) {
+        shader.setFloatUniform("size", width, height);
+        shader.setFloatUniform("offset", 0f, 0f);
+        shader.setFloatUniform("cornerRadii", corner, corner, corner, corner);
+        shader.setFloatUniform("refractionHeight", band);
+        shader.setFloatUniform("refractionAmount", -amount);
+        shader.setFloatUniform("depthEffect", 0f);
+        if (dispersion > 0) shader.setFloatUniform("chromaticAberration", dispersion);
     }
 
     private int value(Control control) {

@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -13,6 +14,8 @@ from identity import manifest_bytes
 ROOT = Path(__file__).resolve().parents[1]
 KEYBOARD = ROOT / 'apps/keyboard/viettype-patches'
 TOOLS = KEYBOARD.parent / 'tools'
+sys.path.insert(0, str(KEYBOARD / 'scripts'))
+from add_glass_tile import add_glass_tile
 
 
 def run(*args):
@@ -56,7 +59,7 @@ def main():
 
         manifest = base.read('META-INF/MANIFEST.MF').decode()
         headers = dict(line.split(': ', 1) for line in manifest.replace('\r\n ', '').splitlines() if line)
-        headers['Version'] = '0.1.4-local'
+        headers['Version'] = '0.1.12-local'
         headers['Description'] = headers['Description'] + ' and Buwin Keyboard'
         paths = {p.relative_to(patch).as_posix(): p for p in patch.rglob('*.class')}
         for path in (KEYBOARD / 'resources').rglob('*'):
@@ -65,6 +68,9 @@ def main():
                 if name in paths:
                     raise RuntimeError('Keyboard resource collision: ' + name)
                 paths[name] = path
+        setup_bundle = work / 'setup.hbc'
+        setup_bundle.write_bytes(add_glass_tile(paths['hermes/setup.hbc'].read_bytes()))
+        paths['hermes/setup.hbc'] = setup_bundle
         paths['extensions/viettype.dex'] = ext_dex / 'classes.dex'
         paths['buwin/licenses/keyboard/LICENSE'] = KEYBOARD / 'LICENSE'
         paths['buwin/licenses/keyboard/LICENSE-Kyant0'] = ROOT / 'shared/glass-core/LICENSE-Kyant0'

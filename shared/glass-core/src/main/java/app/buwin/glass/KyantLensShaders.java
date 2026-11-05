@@ -16,7 +16,7 @@
 
 package app.buwin.glass;
 
-/** AGSL from Kyant0 AndroidLiquidGlass backdrop-android 2.0.1, preserved verbatim. */
+/** AGSL adapted from Kyant0 AndroidLiquidGlass backdrop-android 2.0.1. */
 public final class KyantLensShaders {
     private KyantLensShaders() {}
     public static final String LENS =
@@ -68,8 +68,11 @@ public final class KyantLensShaders {
         + "    float radius = radiusAt(coord, cornerRadii);\n"
         + "    \n"
         + "    float sd = sdRoundedRect(centeredCoord, halfSize, radius);\n"
+        + "    float2 unit = centeredCoord / halfSize;\n"
+        + "    float profile = dot(unit, unit) * 0.5;\n"
+        + "    float2 interior = coord + refractionAmount * 0.30 * unit * profile;\n"
         + "    if (-sd >= refractionHeight) {\n"
-        + "        return content.eval(coord);\n"
+        + "        return content.eval(interior);\n"
         + "    }\n"
         + "    sd = min(sd, 0.0);\n"
         + "    \n"
@@ -77,7 +80,7 @@ public final class KyantLensShaders {
         + "    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));\n"
         + "    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));\n"
         + "    \n"
-        + "    float2 refractedCoord = coord + d * grad;\n"
+        + "    float2 refractedCoord = interior + d * grad;\n"
         + "    return content.eval(refractedCoord);\n"
         + "}";
 
@@ -131,8 +134,11 @@ public final class KyantLensShaders {
         + "    float radius = radiusAt(coord, cornerRadii);\n"
         + "    \n"
         + "    float sd = sdRoundedRect(centeredCoord, halfSize, radius);\n"
+        + "    float2 unit = centeredCoord / halfSize;\n"
+        + "    float profile = dot(unit, unit) * 0.5;\n"
+        + "    float2 interior = coord + refractionAmount * 0.30 * unit * profile;\n"
         + "    if (-sd >= refractionHeight) {\n"
-        + "        return content.eval(coord);\n"
+        + "        return content.eval(interior);\n"
         + "    }\n"
         + "    sd = min(sd, 0.0);\n"
         + "    \n"
@@ -140,7 +146,7 @@ public final class KyantLensShaders {
         + "    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));\n"
         + "    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));\n"
         + "    \n"
-        + "    float2 refractedCoord = coord + d * grad;\n"
+        + "    float2 refractedCoord = interior + d * grad;\n"
         + "    float dispersionIntensity = chromaticAberration * ((centeredCoord.x * centeredCoord.y) / (halfSize.x * halfSize.y));\n"
         + "    float2 dispersedCoord = d * grad * dispersionIntensity;\n"
         + "    \n"

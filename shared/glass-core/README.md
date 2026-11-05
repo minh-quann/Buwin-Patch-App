@@ -36,5 +36,5 @@ palette: https://github.com/Kyant0/AndroidLiquidGlass/blob/65ab177e90e5c1d8c62e7
 `LiquidGlass` uses the original Kyant0 Backdrop 2.0.1 AGSL and Android RenderEffect blur to render a bitmap with refraction
 and RGB dispersion on Android 13+. `LiquidGlassControls` exposes the matching
 sliders and their defaults. The renderer does not acquire its own backdrop.
-Buwin Keyboard supplies one from an explicitly authorized Android 14+ app
-sharing session and keeps the existing surface when frames are unavailable.
+Buwin Keyboard's settings preview applies the shader to the preview's own image
+layer. Its input window uses WeType's compositor blur for content behind the IME.
