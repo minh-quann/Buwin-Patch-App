@@ -48,12 +48,18 @@ UPSTREAM_MAP = {
         'bundle_file': 'apps/telegram/patches-bundle.json',
         'fallback_version': '0.0.21',
     },
+    'tiktok': {
+        'name': 'TikTok',
+        'repo': 'HushFeed',
+        'icon': '🎵',
+        'bundle_file': 'apps/tiktok/patches-bundle.json',
+        'fallback_version': '0.75.0',
+    },
 }
 
 OTHER_SYSADMINDOC_REPOS = {
     'threads': {'name': 'Threads', 'repo': 'HushThreads', 'icon': '🧵'},
     'pinterest': {'name': 'Pinterest', 'repo': 'HushPinterest', 'icon': '📌'},
-    'feed': {'name': 'Feed', 'repo': 'HushFeed', 'icon': '📰'},
     'tumblr': {'name': 'Tumblr', 'repo': 'HushTumblr', 'icon': '🪵'},
 }
 
