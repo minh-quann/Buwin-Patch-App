@@ -72,9 +72,26 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 internal object NativeLiquidTabs {
-    private fun nativeTabs(bar: ViewGroup): List<View> =
-        (0 until bar.childCount).map { bar.getChildAt(it) }
-            .filter { it !is MirrorView && it.visibility == View.VISIBLE }
+    private fun isTabCandidate(view: View): Boolean {
+        if (view is MirrorView || view.visibility != View.VISIBLE) return false
+        if (!view.isClickable) return false
+        if (view is android.widget.ImageView) return true
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                if (view.getChildAt(i) is android.widget.ImageView) return true
+            }
+        }
+        return false
+    }
+
+    private fun nativeTabs(bar: ViewGroup): List<View> {
+        val candidates = (0 until bar.childCount).map { bar.getChildAt(it) }
+            .filter { isTabCandidate(it) }
+        return if (candidates.isNotEmpty()) candidates else {
+            (0 until bar.childCount).map { bar.getChildAt(it) }
+                .filter { it !is MirrorView && it.visibility == View.VISIBLE && it.isClickable }
+        }
+    }
 
     private val hosts = WeakHashMap<View, Host>()
     private val queued = WeakHashMap<View, Any>()
@@ -175,7 +192,7 @@ internal object NativeLiquidTabs {
         private val original = tabs.map { it.alpha to it.importantForAccessibility }
         private val viewportState = NativeGlassViewport()
         private val originalBarAlpha = bar.alpha
-        private val overlayParent = WeakReference(bar.parent as? ViewGroup)
+        private var overlayParent = WeakReference(bar.parent as? ViewGroup)
         private val originalHeight = bar.layoutParams?.height
         private val reservedHeight = (80 * bar.resources.displayMetrics.density).toInt()
         private val touchVisible = Rect()
@@ -412,6 +429,12 @@ internal object NativeLiquidTabs {
 
         fun layout() {
             val bar = barRef.get() ?: return
+            val currentParent = bar.parent as? ViewGroup
+            if (currentParent != null && currentParent !== overlayParent.get()) {
+                overlayParent.get()?.overlay?.remove(compose)
+                overlayParent = WeakReference(currentParent)
+                currentParent.overlay?.add(compose)
+            }
             // Messenger reapplies its native 56dp row height when changing tabs.
             // Restore the whole 80dp host before Compose receives constraints:
             // the capsule needs 56dp plus its 8dp/16dp floating margins.
@@ -451,6 +474,7 @@ internal object NativeLiquidTabs {
             regularAppearance.followAppTheme(DarkMode.on(barRef.get()?.context))
             if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
+            barRef.get()?.let { if (it.alpha != 0f) it.alpha = 0f }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {
                 shifts = tabs.map { Offset(it.translationX, it.translationY) }
             }
@@ -524,6 +548,7 @@ internal object NativeLiquidTabs {
         override fun onPreDraw(): Boolean {
             val bar = barRef.get() ?: return true
             if (!NativeGlassBar.isGlass()) { release(bar); return true }
+            if (bar.alpha != 0f) bar.alpha = 0f
             if (!matches(nativeTabs(bar))) { prepare(bar, 0, false); return true }
             layout()
             sync()

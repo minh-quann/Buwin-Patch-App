@@ -87,8 +87,9 @@ public final class Settings {
         if (!HostScreens.started) HostScreens.initializeLate();
         if (HostScreens.failed) return false;
         SharedPreferences prefs = preferences;
+        boolean defaultOn = "liquid_glass".equals(key);
         return installed.contains(key) && prefs != null && !prefs.getBoolean("paused", false)
-                && !CrashGuard.isSafeMode() && prefs.getBoolean(key, false);
+                && !CrashGuard.isSafeMode() && prefs.getBoolean(key, defaultOn);
     }
 
     public static long lastActive(String key) {

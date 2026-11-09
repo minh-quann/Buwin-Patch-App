@@ -41,24 +41,54 @@ public final class MessengerGlass implements Application.ActivityLifecycleCallba
     @Override public void onActivityStopped(Activity a) { }
     @Override public void onActivitySaveInstanceState(Activity a,Bundle b) { }
 
+    static boolean isTab(View view) {
+        if (view instanceof ImageView) return true;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (group.getChildAt(i) instanceof ImageView) return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean isSelectedTab(View view) {
+        if (view.isSelected()) return true;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (group.getChildAt(i).isSelected()) return true;
+            }
+        }
+        return false;
+    }
+
     static boolean isTabRow(ViewGroup row, int screenHeight) {
-        if (!row.getClass().getName().equals("com.facebook.litho.LithoView") || !row.isShown()
-                || !(row.getParent() instanceof LinearLayout parent) || parent.getOrientation()!=LinearLayout.VERTICAL
-                || parent.indexOfChild(row)!=parent.getChildCount()-1 || parent.getChildCount()<2) return false;
+        if (!row.getClass().getName().contains("LithoView") || !row.isShown()) return false;
+        android.view.ViewParent p = row.getParent();
+        if (p instanceof LinearLayout parent) {
+            if (parent.getOrientation() != LinearLayout.VERTICAL || parent.indexOfChild(row) < parent.getChildCount() - 2) return false;
+        } else if (!(p instanceof ViewGroup)) {
+            return false;
+        }
         int count=row.getChildCount();
         if(count<2 || count>7 || row.getWidth()<=0) return false;
         float density=row.getResources().getDisplayMetrics().density;
-        if(row.getHeight()<40*density || row.getHeight()>120*density)return false;
+        if(row.getHeight()<36*density || row.getHeight()>120*density)return false;
         int[] at=new int[2];row.getLocationOnScreen(at);
-        if(at[1]<screenHeight*0.65f)return false;
-        int right=0;boolean selected=false;
+        if(at[1]<screenHeight*0.60f)return false;
+        int right=0;boolean selected=false;int tabCount=0;
         for(int i=0;i<count;i++) {
             View tab=row.getChildAt(i);
-            if(!(tab instanceof ImageView) || !tab.isClickable() || tab.getVisibility()!=View.VISIBLE
-                    || Math.abs(tab.getLeft()-right)>density*2 || tab.getWidth()<row.getWidth()/(count+2))return false;
-            right=tab.getRight();selected|=tab.isSelected();
+            if(tab.getVisibility()!=View.VISIBLE)continue;
+            if(!isTab(tab)) {
+                // Non-tab decoration (e.g. background indicator pill)
+                continue;
+            }
+            if(!tab.isClickable() || tab.getWidth()<row.getWidth()/(count+2))return false;
+            right=Math.max(right, tab.getRight());
+            selected|=isSelectedTab(tab);
+            tabCount++;
         }
-        return selected && Math.abs(right-row.getWidth())<=density*2;
+        return selected && tabCount>=2 && Math.abs(right-row.getWidth())<=density*4;
     }
     private static final class Watcher implements ViewTreeObserver.OnPreDrawListener {
         final WeakReference<View> root;

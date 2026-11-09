@@ -513,7 +513,7 @@ public final class SettingsActivity extends Activity {
         binding = true;
         try {
             for (Switch control : switches) {
-                control.setChecked(Settings.preferences.getBoolean((String) control.getTag(), false));
+                control.setChecked(Settings.preferences.getBoolean((String) control.getTag(), "liquid_glass".equals(control.getTag())));
                 refreshStatus(control);
             }
             for (RadioButton mode : bubbleModes) mode.setChecked(mode.getTag().equals("bubble_" + Settings.selectedBubbleMode()));
@@ -1387,7 +1387,7 @@ public final class SettingsActivity extends Activity {
             ui.add(labels, activeLabel, 4);
         }
         row.addView(labels, new LinearLayout.LayoutParams(overlay ? -1 : 0, -2, overlay ? 0 : 1));
-        Switch control = ui.toggle(key, text.display(title), text.display((EXPERIMENTAL.contains(key) ? text.format("experimental") + ". " : "") + description), Settings.preferences.getBoolean(key, false));
+        Switch control = ui.toggle(key, text.display(title), text.display((EXPERIMENTAL.contains(key) ? text.format("experimental") + ". " : "") + description), Settings.preferences.getBoolean(key, "liquid_glass".equals(key)));
         LinearLayout.LayoutParams switchParams = new LinearLayout.LayoutParams(ui.dp(48), -2);
         // Normal-size App descriptions span the panel. Large text reserves a separate switch column.
         switchParams.setMarginStart(ui.dp(overlay ? -48 : 12));
@@ -1743,7 +1743,7 @@ public final class SettingsActivity extends Activity {
             // The report says "unknown" instead.
         }
         List<String> on = new ArrayList<>();
-        for (String[] spec : installedControls) if (Settings.preferences.getBoolean(spec[0], false)) on.add(spec[1]);
+        for (String[] spec : installedControls) if (Settings.preferences.getBoolean(spec[0], "liquid_glass".equals(spec[0]))) on.add(spec[1]);
         return new ProblemReport.Facts(BuildConfig.VERSION_NAME, messenger, code,
             ProblemReport.patchedFrom(HostScreens.originalBuild(), Settings.preview), Build.MANUFACTURER, Build.MODEL,
             Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Settings.preferences.getBoolean("paused", false), CrashGuard.isSafeMode(), on,
@@ -1811,7 +1811,7 @@ public final class SettingsActivity extends Activity {
             for (String[] spec : CONTROLS) {
                 String key = spec[0];
                 boolean installed = Settings.installed.contains(key);
-                boolean selected = Settings.preferences.getBoolean(key, false);
+                boolean selected = Settings.preferences.getBoolean(key, "liquid_glass".equals(key));
                 long lastActive = Settings.lastActive(key);
                 Boolean held = Settings.heldUntilRestart(key);
                 summary.append(key).append(": installed=").append(installed)
@@ -3439,7 +3439,7 @@ public final class SettingsActivity extends Activity {
     private void updateSetup() {
         if (enabledCount == null) return;
         int enabled = 0, saved = 0;
-        for (String[] spec : installedControls) if (Settings.preferences.getBoolean(spec[0], false)) {
+        for (String[] spec : installedControls) if (Settings.preferences.getBoolean(spec[0], "liquid_glass".equals(spec[0]))) {
             saved++;
             if (Settings.available(spec[0])) enabled++;
         }

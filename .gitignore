@@ -8,6 +8,7 @@ build/
 *.apkm
 *.keystore
 dist/
+.codegraph/
 
 # Local keyboard inputs and decompiled reference files
 /apps/keyboard/analysis/
