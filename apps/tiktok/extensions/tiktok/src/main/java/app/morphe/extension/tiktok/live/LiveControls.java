@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.live;
 
@@ -46,6 +48,17 @@ public final class LiveControls {
     }
 
     /**
+     * What a LIVE room's Share sheet is told about the two rooms that leave the Video quality entry
+     * out: LIVE Studio rooms (most gaming rooms) and rooms that support low latency (football). The
+     * sheet's provider asks with its own answer, non-zero for "leave it out"; while Offer LIVE
+     * quality is on the answer is zero so the entry shows, and otherwise TikTok's answer stands (#37).
+     * An int, not a boolean, since the host types that register as an int on some paths.
+     */
+    public static int qualityEntryBlocked(int blocked) {
+        return offerQualityEverywhere() ? 0 : blocked;
+    }
+
+    /**
      * True while every portrait LIVE room's menu should offer clear screen, which hides the room's
      * chat, gifts and buttons and leaves the stream on its own (#57). TikTok offers the entry only
      * when its server turns it on. Paused, the switch answers off and TikTok's setting decides.
@@ -59,10 +72,12 @@ public final class LiveControls {
      * context. TikTok answers no in every LIVE room even in dark mode, so the share menu, the fan
      * club and the first gift dialog opened white over a dark room (#159). True while the switch is
      * on and that context is in dark mode, which gives the panel the dark theme; false leaves
-     * TikTok's answer, so light mode stays light. Paused, the switch answers off.
+     * TikTok's answer, so light mode stays light. Paused, the switch answers off. It answers
+     * false too while a stock panel asks for TikTok's own answer ({@link LivePanelTheme#stockOverlay}).
      */
     public static boolean darkLivePanels(Context context) {
-        if (context == null || !SettingsStatus.liveControlsEnabled || !Settings.DARK_LIVE_PANELS.get()) {
+        if (context == null || !SettingsStatus.liveControlsEnabled || !Settings.DARK_LIVE_PANELS.get()
+                || LivePanelTheme.askingStock()) {
             return false;
         }
         int night = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -99,12 +114,15 @@ public final class LiveControls {
         // On the S22 a room after a restart opened at TikTok's choice with no restore line, so
         // each read says what TikTok handed it and which start asked (#57).
         Logger.printDebug(() -> "LIVE quality: a start read " + tiktokPick + " in " + startCaller());
+        // Audio only lasts for the room it was picked in (#265): the next room starts at the last
+        // picture quality picked this run, as if Audio only had never been picked.
+        String picked = LiveAudioOnly.KEY.equals(tiktokPick) ? lastQualityPick : tiktokPick;
         // The older picker, which LIVE Studio rooms open, never writes TikTok's pick, so on the S22
         // a 360p pick there left the next room at AUTO (#57). The last pick from either picker
         // this run carries instead, and TikTok's own is only the newer picker's.
         String runPick = pickThisRun;
         if (runPick != null && offerQualityEverywhere()) return runPick;
-        if (tiktokPick != null || !rememberQuality()) return tiktokPick;
+        if (picked != null || !rememberQuality()) return picked;
         String saved = Settings.REMEMBERED_LIVE_QUALITY.get();
         if (saved == null || saved.isEmpty()) return null;
         if (!restoredLogged) {
@@ -177,8 +195,14 @@ public final class LiveControls {
         return "?";
     }
 
-    /** Called with each quality TikTok's picker carries to the next room; saved while the switch is on. */
+    /**
+     * Called with each quality TikTok's picker carries to the next room; saved while the switch is
+     * on. Audio only is never kept (#265): it's for the room it was picked in, and a recording at
+     * the quality being watched still needs a picture.
+     */
     public static void noteLiveQualityPick(String pick) {
+        LiveAudioOnly.notePick(pick);
+        if (LiveAudioOnly.KEY.equals(pick)) return;
         if (pick != null && !pick.isEmpty()) {
             lastQualityPick = pick;
             if (offerQualityEverywhere()) pickThisRun = pick;
@@ -192,7 +216,7 @@ public final class LiveControls {
     /**
      * Called as the For You LIVE preview's Service+ row ("Service+ | Ask me anything!") is bound to
      * a LIVE, with the row and that LIVE's Service+ preview. True when the row still shows and the
-     * LIVE has no Service+ item, and the patch then runs the row's own hide before its show.
+     * LIVE has no first Service+ item, and the patch then runs the row's own hide before its show.
      * TikTok's show returns without hiding when there's nothing to show, and only the hide a
      * preview runs as it leaves the screen took the row away, so a preview bound to the next LIVE
      * without leaving first kept the last LIVE's row under the next LIVE's name (#94). Paused, it
@@ -201,14 +225,70 @@ public final class LiveControls {
     public static boolean hideStaleServicePlus(Object row, Object preview) {
         if (row == null || Setting.isPaused()) return false;
         try {
-            if (!Boolean.TRUE.equals(Reflect.invoke(row, "isShowing"))) return false;
+            boolean showing = Boolean.TRUE.equals(Reflect.invoke(row, "isShowing"));
             Object items = preview == null ? null : Reflect.readField(preview, "previewItem");
-            if (items instanceof List && !((List<?>) items).isEmpty()) return false;
+            List<?> entries = items instanceof List ? (List<?>) items : null;
+            int count = entries == null ? 0 : entries.size();
+            // The native renderer reads only item zero and returns without clearing a null item.
+            boolean hasFirst = count > 0 && entries.get(0) != null;
+            // Every bind, so a report shows whether a row under a LIVE was that LIVE's own (#94).
+            Logger.printDebug(() -> "LIVE preview: Service+ row bound, showing " + showing
+                    + ", this LIVE has " + count + " Service+ item" + (count == 1 ? "" : "s")
+                    + ", first item available " + hasFirst);
+            if (!showing || hasFirst) return false;
             Logger.printDebug(() -> "LIVE preview: hid a Service+ row left from the last LIVE");
             return true;
         } catch (Throwable failure) {
             Logger.printException(() -> "Could not check the LIVE preview's Service+ row", failure);
             return false;
+        }
+    }
+
+    /**
+     * Called at the top of the Service+ row's show with the row, the preview the last bind
+     * stored, the current room holder and the name of its room field. Answers the preview the
+     * show should use: the current room's. TikTok enters the show without a bind too, when a
+     * preview becomes visible, when an overlay clears and from the recycle path, each with the
+     * stored preview, which the recycle never clears; a row showing the last LIVE's Service+
+     * line under this LIVE was that path (#94). Paused, the stored preview comes back unchanged.
+     */
+    public static Object servicePlusPreview(Object row, Object stored, Object holder, String roomField) {
+        if (row == null || Setting.isPaused()) return stored;
+        try {
+            Object room = Reflect.readField(holder, roomField);
+            Object current = Reflect.readField(room, "smbLivePreview");
+            if (current != stored) {
+                Logger.printDebug(() -> "LIVE preview: Service+ row showing with " + (stored == null ? "no" : "the last LIVE's")
+                        + " stored preview, this LIVE has " + (current == null ? "none" : "its own"));
+            }
+            return current;
+        } catch (Throwable failure) {
+            Logger.printException(() -> "Could not read the LIVE preview's Service+ item", failure);
+            return stored;
+        }
+    }
+
+    /**
+     * Called next with the row and the preview the show is about to use. False hides the row
+     * instead: when Hide the Service+ row under LIVE previews is on, or when the preview has no
+     * first item, which TikTok's show leaves as it was (#94). Paused, the row is TikTok's again.
+     */
+    public static boolean showServicePlusRow(Object row, Object preview) {
+        if (row == null || Setting.isPaused()) return true;
+        try {
+            if (SettingsStatus.liveControlsEnabled && Settings.HIDE_LIVE_SERVICE_PLUS.get()) {
+                Logger.printDebug(() -> "LIVE preview: Service+ row hidden by its switch");
+                return false;
+            }
+            Object items = preview == null ? null : Reflect.readField(preview, "previewItem");
+            List<?> entries = items instanceof List ? (List<?>) items : null;
+            boolean hasFirst = entries != null && !entries.isEmpty() && entries.get(0) != null;
+            Logger.printDebug(() -> "LIVE preview: Service+ row "
+                    + (hasFirst ? "shows this LIVE's item" : "hidden, this LIVE has no Service+ item"));
+            return hasFirst;
+        } catch (Throwable failure) {
+            Logger.printException(() -> "Could not check the LIVE preview's Service+ row", failure);
+            return true;
         }
     }
 

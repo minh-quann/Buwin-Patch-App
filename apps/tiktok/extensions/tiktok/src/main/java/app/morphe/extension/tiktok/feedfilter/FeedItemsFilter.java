@@ -9,6 +9,7 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.tiktok.SignedInUser;
+import app.morphe.extension.tiktok.seen.SeenVideoHistory;
 import app.morphe.extension.tiktok.settings.Settings;
 import com.ss.android.ugc.aweme.feed.model.Aweme;
 import com.ss.android.ugc.aweme.feed.model.AwemeBizExtKt;
@@ -1307,9 +1308,9 @@ public final class FeedItemsFilter {
         );
         // A list the main feed's own routes never handed over is one the reader opened, and the
         // videos in it are the ones they chose to watch (#135).
-        if (owner instanceof FeedItemList && !isMainFeedList((FeedItemList) owner)) {
-            activeContentFilters.remove(SEEN_FILTER);
-        }
+        boolean seenHeldBack = owner instanceof FeedItemList && !isMainFeedList((FeedItemList) owner)
+            && activeContentFilters.remove(SEEN_FILTER);
+        if (seenHeldBack) SeenVideoHistory.warmUp();
         List<IFilter> activeRangeFilters = getActiveFilters(RANGE_FILTERS);
         if (activeContentFilters.isEmpty() && activeRangeFilters.isEmpty()) {
             FeedCapture.noRules(source);
@@ -1529,7 +1530,7 @@ public final class FeedItemsFilter {
         FeedFilterFeedback.onBatchResult(source, initialSize, resultList.size(), reasonCounts,
                 System.currentTimeMillis());
         rememberProcessedList(listId, ListFingerprint.from(resultList, extractor), filterMask);
-        rememberKept(owner, driftMask, resultList, extractor);
+        rememberKept(owner, driftMask, resultList, extractor, !seenHeldBack);
 
         if (verbose && removed > 0 && shouldLogBatch()) {
             int removedFinal = removed;
@@ -1776,7 +1777,7 @@ public final class FeedItemsFilter {
         }
 
         boolean isEmpty() {
-            return ever.isEmpty();
+            return ever.isEmpty() && steady.isEmpty();
         }
     }
 
@@ -1790,7 +1791,9 @@ public final class FeedItemsFilter {
         }
     }
 
-    private static void rememberKept(Object owner, String driftMask, List kept, AwemeExtractor extractor) {
+    /** {@code seenJudged} is false when Hide seen was on but held back from this read. */
+    private static void rememberKept(Object owner, String driftMask, List kept, AwemeExtractor extractor,
+                                     boolean seenJudged) {
         if (owner == null) return;
         Set<String> now = new HashSet<>();
         for (Object container : new ArrayList(kept)) {
@@ -1801,9 +1804,10 @@ public final class FeedItemsFilter {
         int identity = System.identityHashCode(owner);
         synchronized (KEPT_BEFORE) {
             KeptBefore entry = KEPT_BEFORE.get(identity);
-            boolean same = entry != null && entry.owner.get() == owner && entry.ever.size() < KEPT_BEFORE_MAX_AIDS;
+            boolean same = entry != null && entry.owner.get() == owner
+                && Math.max(entry.ever.size(), entry.steady.size()) < KEPT_BEFORE_MAX_AIDS;
             Set<String> steady = new HashSet<>(now);
-            Set<String> ever = new HashSet<>(now);
+            Set<String> ever = seenJudged ? new HashSet<>(now) : new HashSet<>();
             if (same) {
                 ever.addAll(entry.ever);
                 if (entry.driftMask.equals(driftMask)) steady.addAll(entry.steady);

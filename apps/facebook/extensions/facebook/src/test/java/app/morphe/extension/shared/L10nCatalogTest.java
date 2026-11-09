@@ -75,6 +75,7 @@ public class L10nCatalogTest {
     private static final Pattern L10N_CALL = Pattern.compile("\\bL10n\\s*\\.\\s*(?:t|f|quantity)\\s*\\(");
 
     private static final Pattern PLACEHOLDER = Pattern.compile("%(?:\\d+\\$)?[a-zA-Z]");
+    private static final Pattern PLURAL_FORM = Pattern.compile("\\|(?:zero|one|two|few|many)$");
 
     @Test
     public void theGeneratedClassIsTheTables() throws IOException {
@@ -118,6 +119,8 @@ public class L10nCatalogTest {
             assertEquals(language + " has no row for what the code shows: " + missing, Collections.emptySet(), missing);
             Set<String> stale = new TreeSet<>(carried);
             stale.removeAll(used);
+            // Russian's few and many hang off the other form's key, and L10n.quantity reads them there.
+            stale.removeIf(row -> used.contains(PLURAL_FORM.matcher(row).replaceFirst("")));
             assertEquals(language + " carries rows nothing shows any more: " + stale, Collections.emptySet(), stale);
         }
     }
@@ -137,6 +140,18 @@ public class L10nCatalogTest {
         assertTrue(placeholderProblem("%1$s of %2$s", "%1$s von %1$s") != null);
         assertTrue(placeholderProblem("Saved", "%1$s") != null);
         assertEquals(null, placeholderProblem("%1$s of %2$s", "%2$s: %1$s"));
+    }
+
+    @Test
+    public void traditionalChineseHasTheCompleteCatalogAndItsOwnFeedAndSaveText() throws IOException {
+        Map<String, String> simplified = readTable("zh-rcn");
+        Map<String, String> traditional = readTable("zh-rtw");
+        assertEquals(simplified.keySet(), traditional.keySet());
+        for (String key : new String[]{"Hide sponsored posts", "Save video"}) {
+            assertTrue("Traditional Chinese has no " + key, traditional.containsKey(key));
+            assertFalse(key + " still reads English", key.equals(traditional.get(key)));
+            assertFalse(key + " reused the Simplified text", simplified.get(key).equals(traditional.get(key)));
+        }
     }
 
     /**
@@ -410,7 +425,8 @@ public class L10nCatalogTest {
             assertTrue("no sources at " + folder, folder.isDirectory());
             try (Stream<Path> walk = Files.walk(folder.toPath())) {
                 walk.filter(path -> path.toString().endsWith(".java"))
-                        .filter(path -> !path.getFileName().toString().equals("L10nTranslations.java"))
+                        .filter(path -> !path.getFileName().toString().equals("L10nTranslations.java")
+                                && !path.getFileName().toString().startsWith("L10nTable"))
                         .sorted()
                         .forEach(files::add);
             }

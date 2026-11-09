@@ -46,5 +46,22 @@ final class EntryCategory {
                 wayInSummary(Settings.HIDE_MENU_ROW)));
         entry.addPreference(toggle(context, Settings.CATEGORY_PAGES, L10n.t("Expandable categories"),
                 L10n.t("Tap a category to show or hide its settings on this page.")));
+        SwitchPreference descriptions = toggle(context, Settings.DESCRIPTIONS_BEHIND_INFO,
+                L10n.t("Descriptions behind an info button"),
+                L10n.t("Shows each switch by its name alone. Tap the i next to a name to read what it does."));
+        descriptions.setOnPreferenceChangeListener((preference, value) -> {
+            // Posted, so the rows bind with the value this change saves.
+            Utils.runOnMainThread(page::rebindRows);
+            return true;
+        });
+        entry.addPreference(descriptions);
+        SwitchPreference black = toggle(context, Settings.SETTINGS_BLACK_LOOK, L10n.t("Black settings page"),
+                L10n.t("Black rows and dialogs, HushGram's name at the top, and each category on one line."));
+        black.setOnPreferenceChangeListener((preference, value) -> {
+            // Posted, so the page redraws with the value this change saves.
+            Utils.runOnMainThread(page::applyLook);
+            return true;
+        });
+        entry.addPreference(black);
     }
 }

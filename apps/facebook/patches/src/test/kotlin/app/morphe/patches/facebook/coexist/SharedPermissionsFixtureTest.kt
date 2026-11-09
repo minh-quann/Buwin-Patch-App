@@ -348,13 +348,13 @@ class SharedPermissionsFixtureTest {
         for (version in versions) {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
                 val authorities = documentOf(manifestOf(bundle)).ownAuthorities(FACEBOOK)
-                val suffixes = authorities.filter { it.startsWith("$FACEBOOK.") }.map { it.removePrefix(FACEBOOK) }
                 val routed = sortedSetOf<String>()
                 val left = sortedSetOf<String>()
                 val callers = mutableListOf<ClassDef>()
                 var results = 0
                 FixtureDex.forEach(bundle) { dex ->
-                    if (dex.stringSection.none { text -> suffixes.any { text.endsWith(it) } }) return@forEach
+                    // By the literals the routing takes, so a dex with only a content:// address and a path is read too.
+                    if (dex.stringSection.none { it.buildsOwnAuthority(FACEBOOK, authorities) }) return@forEach
                     for (classDef in dex.classes) {
                         var builds = false
                         for (method in classDef.methods) {
@@ -584,6 +584,38 @@ class SharedPermissionsFixtureTest {
     }
 
     /**
+     * Each declared build's in-app browser binds its renderers in the running app: the one
+     * getPackageName() answering Facebook's package for this app goes through the extension, and it
+     * belongs to the connection that names the browser's SandboxedProcessService.
+     */
+    @Test
+    fun eachDeclaredBuildsBrowserRenderersBindInTheRunningApp() {
+        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val holders = FixtureDex.classesHolding(bundle, FACEBOOK)
+                val context = PatchContexts.of(holders)
+                assertEquals("${bundle.name}: getPackageName answers routed", OWN_PACKAGE_NAME_ANSWERS.getValue(version),
+                    context.routeOwnPackageNameAnswers(FACEBOOK))
+
+                val routed = holders.map { context.mutableClassDefBy(it.type) }.filter { owner ->
+                    owner.methods.any { method ->
+                        method.name == "getPackageName" &&
+                            method.instructions().any { (it as? ReferenceInstruction)?.reference?.toString() == PACKAGE_CALL }
+                    }
+                }
+                assertEquals("${bundle.name}: classes answering through the extension", 1, routed.size)
+                val strings = routed.single().methods.flatMap { it.instructions() }.mapNotNull { it.loadedString() }
+                assertTrue("${bundle.name}: the routed answer is the browser's renderer connection: $strings",
+                    SANDBOXED_PROCESS_SERVICE in strings)
+                checked += version
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+    }
+
+    /**
      * The call [instruction] makes if it's one that can mean this app when handed Facebook's
      * package ([OWNER_ARGUMENTS]) and [register] goes in that argument, else null.
      */
@@ -705,10 +737,10 @@ class SharedPermissionsFixtureTest {
         /**
          * Loads of Facebook's package that only build RemoteViews, per build. 582 had 14 notification
          * template sites (2026-10-14). 583 builds all but one from the running package itself, and
-         * the check after the patch still finds none left spelled out (2026-10-16). 584 spells all
-         * 14 out again (2026-10-22).
+         * the check after the patch still finds none left spelled out (2026-10-16). 584 spelled all
+         * 14 out again (2026-10-22). 585 is back to 583's one (2026-10-29).
          */
-        val REMOTE_VIEWS_LOADS = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 14)
+        val REMOTE_VIEWS_LOADS = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 1)
 
         /**
          * Loads of Facebook's package that only name this app to Android or look up its resources,
@@ -725,6 +757,16 @@ class SharedPermissionsFixtureTest {
 
         /** Of those, the ones in Firebase's notification code. */
         val FIREBASE_LOADS = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 9)
+
+        /**
+         * getPackageName() overrides answering Facebook's package for the running app, per build: the
+         * in-app browser's renderer connection (arm64 585 LX/0BpS, 2026-11-02). Meta's app table, the
+         * other override loading it, answers from a switch and keeps it.
+         */
+        val OWN_PACKAGE_NAME_ANSWERS = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 1)
+
+        /** The in-app browser's renderer service, named next to the package it runs in. */
+        const val SANDBOXED_PROCESS_SERVICE = "com.facebook.browser.helium.content.SandboxedProcessService"
 
         /**
          * Calls that can mean this app when handed Facebook's package, with the argument it goes in
@@ -755,19 +797,19 @@ class SharedPermissionsFixtureTest {
          * the installed Facebook unless that's the running app. Each also reads the load for
          * something else, an install check at least, so it can't go over whole.
          */
-        val STOCK_OWNER_SITES = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 5)
+        val STOCK_OWNER_SITES = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 4)
 
         /**
          * Those sites by name, per build and ABI, each found once: the link pick, Horizon's launch,
-         * the Meta app picker and the forum share link, whose classes (and the forum link's index)
-         * differ between the ABIs, then Messenger's warm-start hint.
+         * the Meta app picker and the forum share link, then Messenger's warm-start hint. Earlier
+         * builds named these classes differently per ABI, as 585's do; 584's two happened to agree.
+         * 585 drops the warm-start hint, which no longer reads a load of Facebook's package.
          */
         val STOCK_OWNERS = mapOf(
             AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
-                "arm64-v8a" to listOf("LX/dWG;->A00@569:", "LX/RQF;->A00@40:", "LX/Gf1;->A00@22:", "LX/RTe;->openForumShareLink\$${FORUM_LINK}@60:"),
-            ).mapValues { (_, sites) ->
-                sites + "Lcom/facebook/messaging/threadsettings2/activity/ThreadSettingsActivity;->onActivityCreate@51:"
-            },
+                "arm64-v8a" to listOf("LX/0gpz;->A00@584:", "LX/0Tav;->A00@42:", "LX/0aLJ;->A00@26:", "LX/0ZoC;->openForumShareLink\$${FORUM_LINK}@60:"),
+                "armeabi-v7a" to listOf("LX/0gpb;->A00@584:", "LX/0TaH;->A00@42:", "LX/0aKz;->A00@26:", "LX/0Znr;->openForumShareLink\$${FORUM_LINK}@60:"),
+            ),
         )
 
         const val FORUM_LINK = "fbandroid_java_com_facebook_messaging_linkhandling_linkhandling"
@@ -776,8 +818,9 @@ class SharedPermissionsFixtureTest {
          * How many setPackage calls still take Facebook's package from a literal, per build, because
          * there it means Meta's Facebook app: Messenger's warm-start hint (ThreadSettingsActivity),
          * sent to Facebook's WarmStartBroadcastReceiver once it has checked Facebook is installed.
-         * 582 also had Messenger's deep link launcher, which 583 no longer spells out.
+         * 582 also had Messenger's deep link launcher, which 583 no longer spells out. 585 no longer
+         * spells out the warm-start hint either, so none is left.
          */
-        val SETS_REAL_FACEBOOK = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 1)
+        val SETS_REAL_FACEBOOK = mapOf(AppCompatibilities.FACEBOOK_TARGET_VERSION to 0)
     }
 }

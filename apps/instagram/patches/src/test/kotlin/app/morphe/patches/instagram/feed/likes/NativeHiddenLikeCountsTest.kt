@@ -130,7 +130,7 @@ class NativeHiddenLikeCountsTest {
     }
 
     private companion object {
-        val BUILDS = listOf(385914283, 385914282, 385914284, 385914285)
+        val BUILDS = listOf(386014758, 386014704, 386014705, 386014712, 386014714, 386014718, 386014747, 386014757, 386014759, 386014760)
         const val SESSION = "Lcom/instagram/common/session/UserSession;"
         fun isDecide(types: List<String>) =
             types.size in 3..4 && types.first() == SESSION && types[types.size - 2] == "Ljava/lang/String;" && types.last() == "Z"

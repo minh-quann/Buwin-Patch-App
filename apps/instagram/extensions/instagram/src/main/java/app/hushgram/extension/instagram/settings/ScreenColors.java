@@ -27,7 +27,6 @@ import android.preference.PreferenceCategory;
 import android.preference.PreferenceGroup;
 import android.preference.PreferenceScreen;
 import android.preference.TwoStatePreference;
-import android.util.SparseBooleanArray;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +40,7 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import app.hushgram.extension.shared.Utils;
 import app.hushgram.extension.shared.settings.preference.ImmediateAction;
 
 /** Shared black and charcoal surfaces, in Instagram's own blues, for HushGram's settings and runtime controls. */
@@ -54,6 +54,11 @@ public final class ScreenColors {
     public final int title;
     /** Row summaries and a dialog's message. */
     public final int summary;
+    /**
+     * A dialog field's placeholder. Quieter than {@link #summary}, so an example in an empty field
+     * doesn't read as a value already saved, and still 4.5:1 on every surface.
+     */
+    public final int hint;
     /** Section titles. */
     public final int heading;
     /** A switch that's on, and the buttons of a dialog. */
@@ -73,21 +78,38 @@ public final class ScreenColors {
     /** The colours the screen on show was built with, or null for the black page. */
     @Nullable
     static volatile ScreenColors shown;
-    public static final ScreenColors DEFAULT = new ScreenColors();
+    public static final ScreenColors DEFAULT = new ScreenColors(SettingsStatus.pureBlack());
+    /** Black cards and dialogs, for the black look (#455). */
+    static final ScreenColors BLACK = new ScreenColors(true);
 
-    private ScreenColors() {
+    /**
+     * The colours to paint with now: the screen's own, or the black ones while Black settings page
+     * is on, or {@link #DEFAULT}. Read each time, so a flip of the switch shows on the next bind.
+     */
+    public static ScreenColors current() {
+        ScreenColors colors = shown;
+        if (colors != null) return colors;
+        return Utils.settingsReady() && Settings.SETTINGS_BLACK_LOOK.savedValue() ? BLACK : DEFAULT;
+    }
+
+    /**
+     * [pureBlack]: the build has Pure black dark mode, so the cards and dialogs go black like
+     * Instagram's own sheets do, and their outlines keep them apart (#374).
+     */
+    ScreenColors(boolean pureBlack) {
         light = false;
         background = Color.BLACK;
-        dialog = 0xFF18161D;
+        dialog = pureBlack ? Color.BLACK : 0xFF18161D;
         title = 0xFFF8F5F8;
         summary = 0xFFAAA5AF;
+        hint = 0xFF8C8792;
         // Instagram's own blues (AccentColor.role): its link on a dark screen, 7:1 on the charcoal,
         // and its Prism indigo button fill, which white text reads on at 5:1.
         heading = 0xFF85A1FF;
         accent = 0xFF4A5DF9;
         // At least 3:1 against either charcoal surface, with a white thumb above 5:1.
         switchOff = 0xFF696370;
-        card = 0xFF151419;
+        card = pureBlack ? Color.BLACK : 0xFF151419;
         outline = 0xFF2D2832;
         iconSurface = 0xFF211D27;
         onAccent = Color.WHITE;
@@ -106,6 +128,16 @@ public final class ScreenColors {
      */
     static ColorStateList dimmedWhenDisabled(int color) {
         int dimmed = (color & 0x00FFFFFF) | 0x61000000;
+        return new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{dimmed, color});
+    }
+
+    /**
+     * [color] for a disabled row's summary, at 75%. The summary is where a greyed-out row says
+     * what to turn on first, and at 38% it read at about 2:1 on the card. The title and switch
+     * keep the 38% that shows the row is off.
+     */
+    static ColorStateList readableWhenDisabled(int color) {
+        int dimmed = (color & 0x00FFFFFF) | 0xC0000000;
         return new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{dimmed, color});
     }
 
@@ -172,7 +204,7 @@ public final class ScreenColors {
         }
         TextView summary = row.findViewById(android.R.id.summary);
         if (summary != null) {
-            summary.setTextColor(dimmedWhenDisabled(this.summary));
+            summary.setTextColor(readableWhenDisabled(this.summary));
             summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, overview ? 12 : 13);
             summary.setLineSpacing(0, 1);
         }
@@ -285,7 +317,9 @@ public final class ScreenColors {
                 first ? radius : 0, first ? radius : 0,
                 last ? radius : 0, last ? radius : 0,
                 last ? radius : 0, last ? radius : 0});
-        int side = overview ? 0 : dp(row, 18);
+        // Full-bleed rows push their side strokes off the screen as they do the top one, so the
+        // main page has no hairline down either edge.
+        int side = overview ? -dp(row, 1) : dp(row, 18);
         Drawable inset = new InsetDrawable(surface, side, overview ? -dp(row, 1) : first ? dp(row, 4) : -dp(row, 1),
                 side, !overview && last ? dp(row, 4) : 0);
         row.setBackground(preference.isSelectable()
@@ -295,7 +329,8 @@ public final class ScreenColors {
         int vertical = overview ? 6 : 10;
         row.setPaddingRelative(dp(row, horizontal), dp(row, vertical + (!overview && first ? 4 : 0)),
                 dp(row, horizontal), dp(row, vertical + (!overview && last ? 4 : 0)));
-        row.setMinimumHeight(dp(row, "hushgram_view_toggle".equals(preference.getKey()) ? 48
+        row.setMinimumHeight(dp(row, "hushgram_view_toggle".equals(preference.getKey())
+                || "hushgram_grid_toggle".equals(preference.getKey()) ? 48
                 : "hushgram_status".equals(preference.getKey()) ? 56 : overview ? 52 : 64));
     }
 
@@ -562,14 +597,7 @@ public final class ScreenColors {
         if (window != null) paintMessages(window.getDecorView());
         android.widget.ListView choices = dialog.getListView();
         if (choices != null && choices.getAdapter() != null && !(choices.getAdapter() instanceof DialogChoices)) {
-            SparseBooleanArray checked = choices.getCheckedItemPositions();
-            checked = checked == null ? null : checked.clone();
-            choices.setAdapter(new DialogChoices(choices.getAdapter(), this));
-            if (checked != null) {
-                for (int index = 0; index < checked.size(); index++) {
-                    if (checked.valueAt(index)) choices.setItemChecked(checked.keyAt(index), true);
-                }
-            }
+            DialogChoices.swap(choices, new DialogChoices(choices.getAdapter(), this));
             choices.setDivider(null);
         }
         for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
@@ -582,6 +610,28 @@ public final class ScreenColors {
         }
         View field = dialog.findViewById(android.R.id.edit);
         if (field instanceof EditText) paintField((EditText) field);
+        if (window != null) startTextAtTheStart(window.getDecorView());
+    }
+
+    /**
+     * Text set to start at its start edge starts at the layout's: on the right in a right-to-left
+     * layout, under the title, where HushGram's English otherwise sits flush left. Centred text and
+     * buttons keep their gravity, a field keeps the direction of what's typed, and a list's rows
+     * are its adapter's.
+     */
+    public static void startTextAtTheStart(View view) {
+        if (view instanceof android.widget.AdapterView) return;
+        if (view instanceof TextView && !(view instanceof EditText)) {
+            TextView text = (TextView) view;
+            if ((text.getGravity() & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.START
+                    && text.getTextAlignment() == View.TEXT_ALIGNMENT_GRAVITY) {
+                text.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) startTextAtTheStart(group.getChildAt(index));
+        }
     }
 
     /**
@@ -589,7 +639,7 @@ public final class ScreenColors {
      * the framework's teal, so they take the accent the buttons have.
      */
     void paintField(EditText field) {
-        field.setHintTextColor(dimmedWhenDisabled(summary));
+        field.setHintTextColor(dimmedWhenDisabled(hint));
         GradientDrawable outline = new GradientDrawable();
         outline.setColor(dialog);
         outline.setCornerRadius(dp(field, 12));
@@ -644,16 +694,14 @@ public final class ScreenColors {
 
     /** Paints a row with the colours on show, if there are any. */
     static void row(View row, Preference preference) {
-        ScreenColors colors = shown;
-        ScreenColors used = colors == null ? DEFAULT : colors;
+        ScreenColors used = current();
         used.paintRow(row, preference);
         NewRowDots.paint(row, preference, used.accent);
     }
 
     /** Paints a section title with the colours on show, if there are any. */
     static void heading(View row) {
-        ScreenColors colors = shown;
-        (colors == null ? DEFAULT : colors).paintHeading(row);
+        current().paintHeading(row);
     }
 
     /** Paints both recovery actions even if the ordinary settings page failed to initialize. */
@@ -664,20 +712,17 @@ public final class ScreenColors {
 
     /** Paints a dialog with the colours on show, if there are any. */
     public static void dialog(@Nullable AlertDialog dialog) {
-        ScreenColors colors = shown;
-        (colors == null ? DEFAULT : colors).paint(dialog);
+        current().paint(dialog);
     }
 
     /** Styles a runtime dialog's own input without changing its validation or input type. */
     public static void styleField(EditText field) {
-        ScreenColors colors = shown;
-        (colors == null ? DEFAULT : colors).paintField(field);
+        current().paintField(field);
     }
 
     /** Styles an existing action without replacing its content, listeners or accessibility delegate. */
     public static void styleAction(TextView action, boolean primary) {
-        ScreenColors colors = shown;
-        (colors == null ? DEFAULT : colors).paintAction(action, primary);
+        current().paintAction(action, primary);
     }
 
     private void paintAction(TextView action, boolean primary) {
@@ -710,7 +755,7 @@ public final class ScreenColors {
 
     /** Compact actions retain the shared interaction states without becoming filled buttons. */
     public static void styleIconAction(View action) {
-        ScreenColors colors = shown == null ? DEFAULT : shown;
+        ScreenColors colors = current();
         GradientDrawable surface = new GradientDrawable();
         surface.setColor(Color.TRANSPARENT);
         surface.setCornerRadius(dp(action, 8));

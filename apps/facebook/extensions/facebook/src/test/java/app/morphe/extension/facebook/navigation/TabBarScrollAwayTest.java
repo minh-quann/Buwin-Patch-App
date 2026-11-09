@@ -16,8 +16,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+
+import com.facebook.feed.tab.FeedTab;
+import com.facebook.katana.activity.FbMainTabActivity;
+import com.facebook.notifications.tab.NotificationsTab;
+import com.facebook.video.videohome.tab.WatchTab;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.PatchFamily;
@@ -42,6 +48,8 @@ import app.morphe.extension.shared.settings.PauseForTests;
 public class TabBarScrollAwayTest {
     @Rule public final SettingsContextRule settingsContext = new SettingsContextRule();
 
+    private FbMainTabActivity screen;
+
     @Before
     public void start() {
         HookStatus.clear();
@@ -54,10 +62,51 @@ public class TabBarScrollAwayTest {
         Settings.KEEP_TAB_BAR.resetToDefault();
         Settings.KEEP_TOP_BAR.resetToDefault();
         Settings.BOTTOM_TAB_BAR.resetToDefault();
-        Settings.LIQUID_GLASS_KEEP_VISIBLE.resetToDefault();
-        Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.resetToDefault();
+        Settings.TOP_TAB_BAR.resetToDefault();
+        Settings.TRANSLUCENT_BARS.resetToDefault();
         TabBarScrollAway.topBarsTakenBack();
+        TabBarScrollAway.mainScreenCreated(null);
+        TabBarScrollAway.forgetBuilt();
         HookStatus.clear();
+    }
+
+    @Test
+    public void aKeptBarsSeeThroughChangeWaitsForARestartUntilItIsPutBack() {
+        Settings.KEEP_TAB_BAR.save(true);
+        assertFalse("a restart was owed before the bar was built", TabBarScrollAway.seeThroughRestartOwed());
+        // The main screen starts: the bar is built kept, without see-through.
+        assertTrue(TabBarScrollAway.staysPut());
+        assertFalse("a restart was owed for the layout the bar was built with", TabBarScrollAway.seeThroughRestartOwed());
+
+        Settings.TRANSLUCENT_BARS.save(true);
+        assertTrue("the kept bar's see-through change didn't wait for a restart", TabBarScrollAway.seeThroughRestartOwed());
+        // The floating button asks again later: the bar keeps the layout it was built with.
+        assertFalse(TabBarScrollAway.staysPut());
+        assertTrue(TabBarScrollAway.slidesAway());
+        assertTrue("a later ask forgot the built layout", TabBarScrollAway.seeThroughRestartOwed());
+
+        Settings.TRANSLUCENT_BARS.save(false);
+        assertFalse("a change put back still waited", TabBarScrollAway.seeThroughRestartOwed());
+    }
+
+    @Test
+    public void seeThroughShowsRightAwayOnABarThatIsntKept() {
+        // Built with the bar left to Facebook.
+        assertFalse(TabBarScrollAway.staysPut());
+        assertFalse(TabBarScrollAway.slidesAway());
+        Settings.TRANSLUCENT_BARS.save(true);
+        assertFalse("see-through waited on a bar that isn't kept", TabBarScrollAway.seeThroughRestartOwed());
+        // Keeping the bar now waits under its own switch, not under See-through bars.
+        Settings.KEEP_TAB_BAR.save(true);
+        assertFalse("see-through waited under its own key for a bar kept after the start", TabBarScrollAway.seeThroughRestartOwed());
+
+        // A bar built kept and see-through, then set to slide away: that switch says its own restart.
+        TabBarScrollAway.forgetBuilt();
+        assertFalse(TabBarScrollAway.staysPut());
+        assertTrue(TabBarScrollAway.slidesAway());
+        Settings.TAB_BAR_SCROLL_AWAY.save(true);
+        Settings.TRANSLUCENT_BARS.save(false);
+        assertFalse("see-through waited for a bar set to slide away", TabBarScrollAway.seeThroughRestartOwed());
     }
 
     private static String statusLine() {
@@ -65,33 +114,6 @@ public class TabBarScrollAwayTest {
             if (line.startsWith(FamilyNames.BOTTOM_TAB_BAR + ":")) return line;
         }
         return null;
-    }
-
-    @Test @Config(sdk = 35)
-    public void glassKeepVisibleOverridesNativeScrollAwayWithoutChangingTopBar() {
-        Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.save(false);
-        Settings.LIQUID_GLASS_KEEP_VISIBLE.save(true);
-        Settings.TAB_BAR_SCROLL_AWAY.save(true);
-        assertTrue(TabBarScrollAway.staysPut());
-        assertFalse(TabBarScrollAway.slidesAway());
-        assertEquals(0, TabBarScrollAway.topBarOffset("bottom_tabs_container", 100));
-        assertEquals(0f, TabBarScrollAway.topBarFade("bottom_tabs_container", 1f), 0f);
-        assertEquals(-80, TabBarScrollAway.topBarOffset(TabBarScrollAway.APP_HEADER, -80));
-        TabBarScrollAway.topBarsLetGo();
-        assertEquals(100, TabBarScrollAway.topBarOffset("bottom_tabs_container", 100));
-    }
-
-    @Test @Config(sdk = 35)
-    public void compactGlassKeepsNativeScrollSignalsButSuppressesHidingAndFading() {
-        Settings.LIQUID_GLASS_KEEP_VISIBLE.save(true);
-        Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.save(true);
-        Settings.KEEP_TAB_BAR.save(true);
-        assertTrue(TabBarScrollAway.slidesAway());
-        assertFalse(TabBarScrollAway.staysPut());
-        assertEquals(0, TabBarScrollAway.topBarOffset("bottom_tabs_container", 80));
-        assertEquals(0f, TabBarScrollAway.topBarFade("bottom_tabs_container", 0.8f), 0f);
-        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
-        assertEquals(80, TabBarScrollAway.topBarOffset("bottom_tabs_container", 80));
     }
 
     @Test
@@ -166,6 +188,71 @@ public class TabBarScrollAwayTest {
     }
 
     @Test
+    public void aKeptSeeThroughBarTakesFacebooksScrollAwayLayoutAndIsHeldInIt() {
+        // A kept bar alone answers Facebook's check no, so its pages are padded up to it, and
+        // the bar's entry is left to Facebook as before.
+        Settings.KEEP_TAB_BAR.save(true);
+        assertTrue(TabBarScrollAway.staysPut());
+        assertFalse(TabBarScrollAway.slidesAway());
+        assertEquals("the bar's entry was held without see-through", 96,
+                TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+        assertEquals("the bar's entry was kept from fading without see-through", 0.5f,
+                TabBarScrollAway.topBarFade(TabBarScrollAway.BOTTOM_TABS, 0.5f), 0f);
+
+        // With See-through bars on it answers yes instead, so Facebook builds the layout with the
+        // pages under the bar (#250), then holds the bar's own entry where it rests, fully drawn.
+        Settings.TRANSLUCENT_BARS.save(true);
+        assertFalse("the see-through bar was kept by a no", TabBarScrollAway.staysPut());
+        assertTrue("the see-through bar didn't take the scroll-away layout", TabBarScrollAway.slidesAway());
+        assertEquals("the see-through bar's entry slid away", 0, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+        assertEquals("the see-through bar's entry faded", 0f, TabBarScrollAway.topBarFade(TabBarScrollAway.BOTTOM_TABS, 0.5f), 0f);
+        assertEquals("the top bar was held by the bar's switches", -120,
+                TabBarScrollAway.topBarOffset(TabBarScrollAway.APP_HEADER, -120));
+        assertEquals("another entry was held", -50, TabBarScrollAway.topBarOffset("some_other_entry", -50));
+
+        // Hide the tab bar while scrolling still wins over both.
+        Settings.TAB_BAR_SCROLL_AWAY.save(true);
+        assertTrue(TabBarScrollAway.slidesAway());
+        assertEquals("the sliding bar's entry was held", 96, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+
+        String line = statusLine();
+        assertTrue(line, line != null && line.contains(TabBarScrollAway.STAYS_PUT + " 1"));
+        assertTrue(line, line.contains(TabBarScrollAway.PAGES_RUN_UNDER + " 1"));
+        assertTrue(line, line.contains(TabBarScrollAway.BAR_HELD + " 1"));
+        assertTrue(line, line.contains(TabBarScrollAway.SLIDES_AWAY + " 1"));
+        assertFalse("a top bar move was counted as held: " + line, line.contains(TabBarScrollAway.TOP_BAR_HELD));
+    }
+
+    @Test
+    public void aKeptSeeThroughBarGoesWithFacebooksOwnHideOffTheFeed() {
+        Settings.KEEP_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        assertEquals("on the feed, the bar's entry slid away", 0, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+
+        TabBarScrollAway.topBarsLetGo();
+        assertEquals("the bar was held over a reel", 96, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+        assertEquals("the bar was kept from fading over a reel", 1f,
+                TabBarScrollAway.topBarFade(TabBarScrollAway.BOTTOM_TABS, 1f), 0f);
+
+        TabBarScrollAway.topBarsTakenBack();
+        assertEquals("back on the feed, the bar's entry slid away", 0, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
+        String line = statusLine();
+        assertTrue(line, line != null && line.contains(TabBarScrollAway.BAR_HELD + " 2"));
+        assertTrue(line, line.contains(TabBarScrollAway.BAR_LET_GO + " 1"));
+    }
+
+    @Test
+    public void aKeptSeeThroughBarsPagesGetNoPaddingListener() {
+        android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+        Settings.KEEP_TAB_BAR.save(true);
+        Settings.TRANSLUCENT_BARS.save(true);
+        android.view.View pager = new android.widget.FrameLayout(context);
+        TabBarScrollAway.padsPager(pager, 0, 0, 0, 147);
+        assertEquals("Facebook's padding wasn't set first", 147, pager.getPaddingBottom());
+        assertNull("a see-through bar's pager got the kept bar's listener", TabBarScrollAway.CLEARED_PAGERS.get(pager));
+    }
+
+    @Test
     public void aKeptTopBarHoldsStillAndTheOtherEntriesMove() {
         assertFalse("the top bar's switch doesn't start off", Settings.KEEP_TOP_BAR.get());
         assertEquals("off, the top bar was held", -120, TabBarScrollAway.topBarOffset(TabBarScrollAway.APP_HEADER, -120));
@@ -176,7 +263,7 @@ public class TabBarScrollAwayTest {
                 TabBarScrollAway.topBarOffset(TabBarScrollAway.TITLE_AND_TABS, -80));
         // A move of nothing passes straight through, so it isn't counted: the count below stays 2.
         assertEquals("a top bar back home moved", 0, TabBarScrollAway.topBarOffset(TabBarScrollAway.APP_HEADER, 0));
-        assertEquals("the bottom bar's entry was held", 96, TabBarScrollAway.topBarOffset("bottom_tabs_container", 96));
+        assertEquals("the bottom bar's entry was held", 96, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
         assertEquals("an entry with no name was held", -50, TabBarScrollAway.topBarOffset(null, -50));
         String line = statusLine();
         assertTrue(line, line != null && line.contains("Counted: " + TabBarScrollAway.TOP_BAR_HELD + " 2"));
@@ -194,7 +281,7 @@ public class TabBarScrollAwayTest {
         // Nothing hidden passes straight through, so it isn't counted: the count below stays 2.
         assertEquals("a top bar in full view faded", 0f, TabBarScrollAway.topBarFade(TabBarScrollAway.APP_HEADER, 0f), 0f);
         assertEquals("the bottom bar's entry was kept from fading", 0.5f,
-                TabBarScrollAway.topBarFade("bottom_tabs_container", 0.5f), 0f);
+                TabBarScrollAway.topBarFade(TabBarScrollAway.BOTTOM_TABS, 0.5f), 0f);
         assertEquals("an entry with no name was kept from fading", 0.5f, TabBarScrollAway.topBarFade(null, 0.5f), 0f);
         String line = statusLine();
         assertTrue(line, line != null && line.contains("Counted: " + TabBarScrollAway.TOP_BAR_UNFADED + " 2"));
@@ -212,7 +299,7 @@ public class TabBarScrollAwayTest {
                 TabBarScrollAway.topBarOffset(TabBarScrollAway.TITLE_AND_TABS, -80));
         assertEquals("the top bar was kept from fading over a reel", 1f,
                 TabBarScrollAway.topBarFade(TabBarScrollAway.APP_HEADER, 1f), 0f);
-        assertEquals("the bottom bar's entry was held", 96, TabBarScrollAway.topBarOffset("bottom_tabs_container", 96));
+        assertEquals("the bottom bar's entry was held", 96, TabBarScrollAway.topBarOffset(TabBarScrollAway.BOTTOM_TABS, 96));
 
         // Back on the feed: Facebook turns scroll-away on again and shows the bars, then the feed's scrolls hold it.
         TabBarScrollAway.topBarsTakenBack();
@@ -318,5 +405,64 @@ public class TabBarScrollAwayTest {
         TabBarScrollAway.padsPager(paused, 0, 0, 0, 147);
         assertNull("a paused Hushfacebook gave a pager a listener", TabBarScrollAway.CLEARED_PAGERS.get(paused));
         assertEquals(147, paused.getPaddingBottom());
+    }
+
+    @Test
+    public void theReelRunsUnderATopBarOnlyOnTheReelsTab() {
+        Settings.TOP_TAB_BAR.save(true);
+        onTab(new WatchTab());
+        assertEquals("the feed keeps its padding", 150, TabBarScrollAway.pagesTop(150));
+        TabBarScrollAway.topBarsLetGo();
+        assertEquals("on the Reels tab the top bar's padding is dropped", 0, TabBarScrollAway.pagesTop(150));
+        assertEquals("a zero stays zero", 0, TabBarScrollAway.pagesTop(0));
+        String line = statusLine();
+        assertTrue(line, line != null && line.contains(TabBarScrollAway.REEL_UNDER_BAR + " 1"));
+        TabBarScrollAway.topBarsTakenBack();
+        assertEquals("back on the feed", 150, TabBarScrollAway.pagesTop(150));
+    }
+
+    @Test
+    public void theOtherTabsKeepTheirPaddingUnderATopBar() {
+        Settings.TOP_TAB_BAR.save(true);
+        TabBarScrollAway.topBarsLetGo();
+        onTab(new NotificationsTab());
+        assertEquals("Notifications", 150, TabBarScrollAway.pagesTop(150));
+        onTab(new FeedTab());
+        assertEquals("Home", 150, TabBarScrollAway.pagesTop(150));
+        onTab(new WatchTab());
+        assertEquals("then Reels", 0, TabBarScrollAway.pagesTop(150));
+        onTab(new NotificationsTab());
+        assertEquals("and back to Notifications", 150, TabBarScrollAway.pagesTop(150));
+    }
+
+    @Test
+    public void thePaddingStaysWhenTheTabCantBeRead() {
+        Settings.TOP_TAB_BAR.save(true);
+        TabBarScrollAway.topBarsLetGo();
+        assertEquals("no main screen", 150, TabBarScrollAway.pagesTop(150));
+        onTab(null);
+        assertEquals("a main screen with no tab yet", 150, TabBarScrollAway.pagesTop(150));
+        onTab("not a tab");
+        assertEquals("something that isn't a tab", 150, TabBarScrollAway.pagesTop(150));
+    }
+
+    /** A new main screen showing [tab], kept so the weak hold on it lasts the test. */
+    private void onTab(Object tab) {
+        screen = Robolectric.buildActivity(FbMainTabActivity.class).get();
+        screen.currentTab = tab;
+        TabBarScrollAway.mainScreenCreated(screen);
+    }
+
+    @Test
+    public void thePaddingStaysWithoutATopBarOrWhilePaused() {
+        onTab(new WatchTab());
+        TabBarScrollAway.topBarsLetGo();
+        assertEquals("top bar off", 150, TabBarScrollAway.pagesTop(150));
+        Settings.TOP_TAB_BAR.save(true);
+        Settings.BOTTOM_TAB_BAR.save(true);
+        assertEquals("the bottom switch wins", 150, TabBarScrollAway.pagesTop(150));
+        Settings.BOTTOM_TAB_BAR.save(false);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertEquals("paused", 150, TabBarScrollAway.pagesTop(150));
     }
 }

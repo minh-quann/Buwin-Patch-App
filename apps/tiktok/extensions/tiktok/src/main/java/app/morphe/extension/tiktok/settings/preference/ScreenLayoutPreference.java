@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.settings.preference;
 
@@ -36,19 +38,19 @@ public final class ScreenLayoutPreference extends Preference
                 String message;
                 if (result == ScreenLayout.Result.RECORDED) {
                     message = L10n.t(Utils.getContext(),
-                            "Screen layout recorded. Export the diagnostic report to send it.");
+                            "Layout recorded. Export the report to send it.");
                 } else if (result == ScreenLayout.Result.STILL_HERE) {
                     message = L10n.t(Utils.getContext(),
-                            "Nothing was recorded because Buwin settings were still open. Start again, then leave settings.");
+                            "Nothing recorded. Start, then leave settings.");
                 } else {
                     message = L10n.t(Utils.getContext(),
-                            "Couldn't record the screen's layout. Start again from Diagnostics.");
+                            "Layout not recorded. Try again from Diagnostics.");
                 }
                 Utils.showToastLong(message);
                 applyState();
             });
             Utils.showToastLong(L10n.f(Utils.getContext(),
-                    "Go to the screen now. Buwin records its layout in %1$d seconds.", seconds()));
+                    "Go to the screen. Recording in %1$d seconds.", seconds()));
             applyState();
             return true;
         });
@@ -67,7 +69,7 @@ public final class ScreenLayoutPreference extends Preference
                     "A screen's layout is recorded. Export the diagnostic report to send it, or tap to record another."));
         } else {
             setSummary(L10n.f(getContext(),
-                    "Tap, then go to the screen with what you want hidden. After %1$d seconds Buwin records how that screen is built, without any of its text, for the diagnostic report.",
+                    "Tap, then go to the screen with what you want hidden. After %1$d seconds Hushfeed records how that screen is built, without any of its text, for the diagnostic report.",
                     seconds()));
         }
     }

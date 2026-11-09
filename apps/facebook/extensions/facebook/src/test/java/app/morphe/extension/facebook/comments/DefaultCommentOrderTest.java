@@ -10,6 +10,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -18,9 +21,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import com.facebook.graphservice.tree.TreeJNI;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -112,10 +117,14 @@ public class DefaultCommentOrderTest {
         assertEquals(RELEVANT, CommentOrder.MOST_RELEVANT.token);
         assertEquals(NEWEST, CommentOrder.NEWEST.token);
         assertEquals(ALL, CommentOrder.ALL_COMMENTS.token);
+        assertEquals("Oldest asks for All comments' other row", ALL_ROW, CommentOrder.OLDEST.token);
         for (CommentOrder order : CommentOrder.values()) {
             assertSame(order, CommentOrder.fromFile(order.fileValue));
-            if (order.token != null) assertSame(order, CommentOrder.ofToken(order.token));
+            if (order.token != null && order != CommentOrder.OLDEST) {
+                assertSame(order, CommentOrder.ofToken(order.token));
+            }
         }
+        assertTrue(CommentOrder.OLDEST.isNamedBy(ALL_ROW));
         assertNull(CommentOrder.fromFile("NEWEST"));
         assertNull(CommentOrder.fromFile(2));
         assertNull(CommentOrder.ofToken("STARS_INTENT_V1"));
@@ -147,6 +156,17 @@ public class DefaultCommentOrderTest {
         assertFalse(DefaultCommentOrder.deferred(CommentOrder.NEWEST));
         assertFalse(DefaultCommentOrder.deferred(CommentOrder.MOST_RELEVANT));
         assertTrue(DefaultCommentOrder.deferred(CommentOrder.ALL_COMMENTS));
+    }
+
+    /** Oldest (#295) goes out up front on every post, even one whose menu offers no such row. */
+    @Test
+    public void oldestIsAskedForUpFront() {
+        Settings.COMMENT_ORDER.save(CommentOrder.OLDEST);
+        assertSame(CommentOrder.OLDEST, CommentOrder.fromFile("oldest"));
+        assertFalse(DefaultCommentOrder.deferred(CommentOrder.OLDEST));
+        assertEquals(ALL_ROW, DefaultCommentOrder.requestedOrder(null, POST, null));
+        assertEquals(ALL_ROW, DefaultCommentOrder.requestedOrder("", OTHER_POST, ""));
+        assertEquals("oldest (" + ALL_ROW + ")", DefaultCommentOrder.describe(CommentOrder.OLDEST));
     }
 
     /** A menu offering [offered], with Facebook's answer [selected], built for [post]. */
@@ -200,6 +220,25 @@ public class DefaultCommentOrderTest {
         String report = LogBufferManager.buildExportText();
         assertEquals(report, 1, occurrences(report, "Default comment order: kept all_comments (" + ALL
                 + "), which its menu offered, for that post until Facebook restarts."));
+    }
+
+    /**
+     * #384: the menu is built while Facebook is still taking in the sheet's first answer, and a pick
+     * right then left the next page loading forever. The pick waits on the main thread first.
+     */
+    @Test
+    public void thePickWaitsForTheSheetsFirstAnswerToLand() {
+        Settings.COMMENT_ORDER.save(CommentOrder.ALL_COMMENTS);
+        assertNull(DefaultCommentOrder.requestedOrder(null, POST, null));
+        ShadowLooper main = shadowOf(Looper.getMainLooper());
+
+        List<Object> tapped = openMenu(POST, RELEVANT, RELEVANT, NEWEST, ALL);
+        main.idle();
+        assertTrue("nothing picked at once", tapped.isEmpty());
+        main.idleFor(Duration.ofMillis(DefaultCommentOrder.PICK_DELAY_MS - 1));
+        assertTrue("nor before the delay is up", tapped.isEmpty());
+        main.idleFor(Duration.ofMillis(1));
+        assertEquals(Collections.singletonList(ALL), tapped);
     }
 
     /** Only the first menu after the request is picked in, within the window, and only for that post. */

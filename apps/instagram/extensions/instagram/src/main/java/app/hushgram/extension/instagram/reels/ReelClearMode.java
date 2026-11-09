@@ -11,14 +11,20 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 
 import app.hushgram.extension.instagram.settings.FamilyNames;
 import app.hushgram.extension.instagram.settings.Settings;
 import app.hushgram.extension.shared.Logger;
 import app.hushgram.extension.shared.Utils;
 import app.hushgram.extension.shared.diagnostics.HookStatus;
+import app.hushgram.extension.shared.settings.HushgramPause;
 
 /**
  * Keep clear mode on (#138): once you turn Instagram's clear mode on for a reel, the next reels you
@@ -41,15 +47,21 @@ import app.hushgram.extension.shared.diagnostics.HookStatus;
  * <p>Instagram's clear mode fades a reel's buttons, author row and top bar out but leaves the seek
  * bar of a long reel on screen (#277). The patch asks {@link #scrubber} where the seek bar row
  * decides whether to draw it, with the reel's own clear mode flag, and while the switch is on a reel
- * in clear mode draws no seek bar. That is the only thing this class hides.
+ * in clear mode draws no seek bar, unless Always show seek bar in clear mode keeps it (#480). That
+ * is the only thing this class hides.
  *
- * <p>Every reel page shares one alpha for its buttons, author row and top bar. Clear mode's fade
- * animates it to hidden, and Instagram resets it to shown when it binds a page at rest, behind the
- * fade's back, which brought every button back on a reel still in clear mode several swipes in
- * (#233). The patch asks {@link #chrome} each time a page writes that alpha, and while a reel you
- * put in clear mode is in it, asking for fully shown keeps the alpha as it is. The fade out never
- * asks for fully shown, and leaving clear mode yourself forgets it before Instagram's fade back in
- * starts, so both go through.
+ * <p>Every reel page shares one alpha for its buttons and author row. Clear mode's fade animates it
+ * to hidden, and Instagram resets it to shown when it binds a page at rest, behind the fade's back,
+ * which brought every button back on a reel still in clear mode several swipes in (#233). The patch
+ * asks {@link #chrome} each time a page writes that alpha, and while a reel you put in clear mode is
+ * in it, asking for fully shown keeps the alpha as it is. The fade out never asks for fully shown,
+ * and leaving clear mode yourself forgets it before Instagram's fade back in starts, so both go
+ * through.
+ *
+ * <p>The top bar belongs to the viewer, not the page, and the same fade writes it only on the steps
+ * of its spring. A turn-on in the same moment as the turn-off leaves that spring where it was, so
+ * nothing hides the bar a page change just showed. A reel that left clear mode therefore lets the
+ * fade run for {@link #FADE_MOVES_MS} before the first try for the next reel.
  *
  * <p>Instagram's turn-on acts on whatever reel the pager is on, so {@link #current} looks at that
  * reel first and holds the turn-on back when it would be the wrong one: the reel that just left
@@ -67,12 +79,28 @@ import app.hushgram.extension.shared.diagnostics.HookStatus;
  * as long as the pager is still on screen: leaving Reels takes the exit button away the same way,
  * and turning clear mode on for a viewer nobody sees would act on whatever shows instead (#233).
  *
+ * <p>Start every reel in clear mode (#138) doesn't wait for your tap. The patch hands this class
+ * the handler as soon as the Reels viewer gives it its turn-on action ({@link #ready}), and the
+ * first reel with an exit button, by a page report or the button being built, gets clear mode
+ * through that handler with the reason Instagram's own menu row gives ({@link #MENU}). From there
+ * it's carried like your own. Leaving it yourself stops the starting too, until another Reels
+ * viewer is set up, and a reel that couldn't be carried to gets it started instead.
+ *
+ * <p>The Full screen icon beside a reel (#480) asks for clear mode on its own reel ({@link #fullScreen}).
+ * {@link #ready} keeps the last few viewers' handlers, weakly, and each is asked with the menu row's
+ * reason, newest first, while {@link #current} holds back any reel but the one tapped, so a viewer
+ * showing another reel does nothing. Instagram's menu row needs Keep clear mode on for none of this.
+ *
+ * <p>Instagram buzzes each time it draws a reel's exit button, so with Keep clear mode on every
+ * swipe buzzes (#480). The patch asks {@link #quiet} right before that buzz, and Don't vibrate in
+ * clear mode skips it. No other vibration goes through here.
+ *
  * <p>Leaving clear mode yourself, by its exit button or the menu, forgets it, and the next reels
  * show their buttons. What is kept is small and holds no view: whether clear mode is wanted, the
  * reason your turn-on gave (an enum constant), a few reel ids, and for the length of the wait the
- * handler, weakly. It lives in memory only. Nothing is carried while the switch is off, HushGram is
- * paused, the settings aren't ready, or anything here fails, and Instagram's own turn-on and
- * turn-off always run as they would.
+ * handler, weakly, as the handler is held for starting. It lives in memory only. Nothing is carried
+ * or started while the switch is off, HushGram is paused, the settings aren't ready, or anything
+ * here fails, and Instagram's own turn-on and turn-off always run as they would.
  *
  * <p>The hooks run on Instagram's main thread, where it handles taps and page changes. The one that
  * doesn't, {@link #built}, keeps to a lock of its own.
@@ -87,11 +115,20 @@ public final class ReelClearMode {
     /** Counted under the patch's name for each reel put back in clear mode after its swipe snapped back. */
     static final String KEPT = "reels kept in clear mode after a swipe snapped back";
 
+    /** Counted under the patch's name for each reel clear mode was started on with no tap (#138). */
+    static final String STARTED = "reels put in clear mode with no tap";
+
+    /** The reason Instagram's own menu row turns clear mode on with, which a started clear mode gives. */
+    static final String MENU = "OVERFLOW_MENU";
+
     /** What the pager's scroll state calls the pager at rest. */
     static final String AT_REST = "IDLE";
 
     /** How long after a reel left clear mode the pager's next page still gets it. */
     static final long RETRY_WINDOW_MS = 3_000;
+
+    /** How long a reel that left clear mode lets Instagram's fade run before the next reel's turn-on. */
+    static final long FADE_MOVES_MS = 50;
 
     /** How many reels are remembered as having an exit button of their own. */
     static final int REMEMBERED = 64;
@@ -105,6 +142,14 @@ public final class ReelClearMode {
     private static final int REACHED = 3;
     /** A reel Instagram hasn't built an exit button for yet: its button may still come (#233). */
     private static final int NOT_BUILT = 4;
+    /** Another reel than the one the Full screen icon was tapped on (#480). */
+    private static final int OTHER_REEL = 5;
+
+    /** Counted under the patch's name for each reel the Full screen icon put in clear mode (#480). */
+    static final String FULL_SCREEN = "reels put in clear mode by the Full screen icon";
+
+    /** How many Reels viewers' handlers are kept for the Full screen icon, newest first (#480). */
+    static final int VIEWERS = 4;
 
     /** What this class does to Instagram and reads from it. {@link #PATCHED} is the patch's; tests stand in. */
     interface Viewer {
@@ -118,11 +163,18 @@ public final class ReelClearMode {
         /** Runs the work on the main thread once what's running there now is done. */
         void post(Runnable work);
 
+        /** Runs the work on the main thread after {@link #FADE_MOVES_MS}. */
+        void afterFadeMoved(Runnable work);
+
         /** Milliseconds that only go forward. */
         long now();
 
         /** Whether the Reels pager is on screen: shown, with at least half of it in view each way. */
         boolean showing(Object pager);
+
+        /** The handler's own reason for a turn-on from Instagram's menu row, or null when it has none. */
+        @Nullable
+        Object reason(Object handler);
     }
 
     static final Viewer PATCHED = new Viewer() {
@@ -142,6 +194,11 @@ public final class ReelClearMode {
         }
 
         @Override
+        public void afterFadeMoved(Runnable work) {
+            Utils.runOnMainThreadDelayed(work, FADE_MOVES_MS);
+        }
+
+        @Override
         public long now() {
             return SystemClock.uptimeMillis();
         }
@@ -153,6 +210,29 @@ public final class ReelClearMode {
             Rect seen = new Rect();
             return view.isShown() && view.getGlobalVisibleRect(seen)
                     && 2 * seen.width() >= view.getWidth() && 2 * seen.height() >= view.getHeight();
+        }
+
+        /**
+         * The reason enum is the one parameter of the handler's turn-on. Its constants are read from
+         * its own static fields, since Redex may leave an enum without values().
+         */
+        @Override
+        public Object reason(Object handler) {
+            for (Method method : handler.getClass().getDeclaredMethods()) {
+                Class<?>[] parameters = method.getParameterTypes();
+                if (parameters.length != 1 || !Enum.class.isAssignableFrom(parameters[0])) continue;
+                for (Field field : parameters[0].getDeclaredFields()) {
+                    if (!Modifier.isStatic(field.getModifiers()) || field.getType() != parameters[0]) continue;
+                    try {
+                        field.setAccessible(true);
+                        Object constant = field.get(null);
+                        if (constant instanceof Enum && MENU.equals(((Enum<?>) constant).name())) return constant;
+                    } catch (ReflectiveOperationException | RuntimeException unreadable) {
+                        // Another constant may still be readable.
+                    }
+                }
+            }
+            return null;
         }
     };
 
@@ -179,6 +259,10 @@ public final class ReelClearMode {
     /** The reel that just left clear mode, which a carried turn-on must not land on again. */
     @Nullable
     private static volatile String from;
+
+    /** The handler of the first try that waits for Instagram's fade to move, or null when none does. */
+    @Nullable
+    private static volatile WeakReference<Object> leaving;
 
     private static volatile int outcome = NOTHING;
 
@@ -217,6 +301,26 @@ public final class ReelClearMode {
 
     @Nullable
     private static volatile String lastBuilt;
+
+    /** The handler, weakly, while Start every reel in clear mode waits to start it (#138). */
+    @Nullable
+    private static volatile WeakReference<Object> starting;
+
+    private static volatile boolean startPosted;
+
+    /** The handler the last Reels viewer was set up with, weakly, to tell a new viewer from it. */
+    @Nullable
+    private static volatile WeakReference<Object> viewer;
+
+    /** You left clear mode yourself in that viewer, so it isn't started there again. */
+    private static volatile boolean declined;
+
+    /** The handlers the last Reels viewers were set up with, weakly, newest first, for the Full screen icon (#480). */
+    private static final ArrayDeque<WeakReference<Object>> HANDLERS = new ArrayDeque<>();
+
+    /** The reel the Full screen icon was tapped on, by id, while it asks the handlers for it (#480). */
+    @Nullable
+    private static volatile String aiming;
 
     private ReelClearMode() {
     }
@@ -271,6 +375,9 @@ public final class ReelClearMode {
             if (carrying) return;
             if (!swipedAway(reason)) {
                 if (wanted) Logger.printDebug(() -> "Clear mode: turned off, the next reels show their buttons");
+                // You left it yourself, so this viewer doesn't start it again (#138).
+                starting = null;
+                declined = true;
                 drop();
                 return;
             }
@@ -288,7 +395,27 @@ public final class ReelClearMode {
             }
             shown = null;
             clearRetry();
-            carry(handler, id, 0, false, false);
+            WeakReference<Object> held = new WeakReference<>(handler);
+            leaving = held;
+            access.afterFadeMoved(() -> firstTry(held, id));
+        } catch (Throwable failure) {
+            drop();
+            HookStatus.threw(FAMILY, "clear mode off", failure);
+        }
+    }
+
+    /** The first try for the reel the pager is on, unless clear mode was left or turned on again since. */
+    private static void firstTry(WeakReference<Object> held, String left) {
+        try {
+            if (leaving != held) return;
+            leaving = null;
+            if (!wanted) return;
+            Object handler = held.get();
+            if (!on() || handler == null) {
+                drop();
+                return;
+            }
+            carry(handler, left, 0, false, false);
         } catch (Throwable failure) {
             drop();
             HookStatus.threw(FAMILY, "clear mode off", failure);
@@ -318,6 +445,17 @@ public final class ReelClearMode {
                 outcome = NO_BUTTON;
                 return null;
             }
+            String aim = aiming;
+            if (aim != null) {
+                // The Full screen icon's turn-on lands only on the reel it was tapped on (#480).
+                if (!aim.equals(id)) {
+                    outcome = OTHER_REEL;
+                    return null;
+                }
+                outcome = REACHED;
+                reached = id;
+                return item;
+            }
             boolean same = id.equals(from);
             if (!same) landed = true;
             if (same && !returning) {
@@ -341,13 +479,17 @@ public final class ReelClearMode {
 
     /**
      * The hook, first thing when the Reels pager reports the page it landed on. A reel that left
-     * clear mode before its swipe landed is tried again, once Instagram is done with the page.
+     * clear mode before its swipe landed is tried again, once Instagram is done with the page. With
+     * nothing waiting, Start every reel in clear mode gets its try.
      */
     public static void paged() {
         try {
             HookStatus.invoked(FAMILY);
             long until = retryUntil;
-            if (until == 0) return;
+            if (until == 0) {
+                wakeIfStarting();
+                return;
+            }
             if (!on() || access.now() > until) {
                 Logger.printDebug(() -> "Clear mode: the wait for the next reel ran out, the next reels show their buttons");
                 drop();
@@ -394,7 +536,8 @@ public final class ReelClearMode {
 
     /**
      * The hook, first thing where Instagram builds a reel's exit button, with the reel. Only a reel
-     * seen here can leave clear mode again, so only such a reel is put in it.
+     * seen here can leave clear mode again, so only such a reel is put in it. A new one wakes a reel
+     * waiting for its button, or Start every reel in clear mode.
      */
     public static void built(@Nullable Object item) {
         try {
@@ -413,25 +556,70 @@ public final class ReelClearMode {
                 lastBuilt = id;
             }
             wakeIfWaiting();
+            wakeIfStarting();
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "clear mode exit button", failure);
         }
     }
 
     /**
+     * The hook, in the Reels viewer's setup right after it handed the handler its turn-on action.
+     * With Start every reel in clear mode on, the handler is kept, weakly, for the first reel with
+     * an exit button. Otherwise nothing is kept (#138).
+     */
+    public static void ready(@Nullable Object handler) {
+        try {
+            HookStatus.invoked(FAMILY);
+            if (handler != null) remember(handler);
+            if (handler == null || !startsOn()) {
+                starting = null;
+                return;
+            }
+            WeakReference<Object> last = viewer;
+            if (last == null || last.get() != handler) {
+                // Another viewer: the clear mode the one before it was in went with it, and leaving
+                // it there doesn't hold this one back.
+                viewer = new WeakReference<>(handler);
+                declined = false;
+                drop();
+            }
+            starting = declined ? null : new WeakReference<>(handler);
+        } catch (Throwable failure) {
+            starting = null;
+            HookStatus.threw(FAMILY, "clear mode start", failure);
+        }
+    }
+
+    /**
      * The hook, where the seek bar row tests whether to draw the seek bar, with Instagram's answer
      * and the reel's clear mode flag, each non-zero for yes. A reel in clear mode draws none while
-     * the switch is on. Anything else, or a failure here, keeps Instagram's answer.
+     * the switch is on, unless Always show seek bar in clear mode asks to keep it (#480). Anything
+     * else, or a failure here, keeps Instagram's answer.
      */
     public static boolean scrubber(int shown, int fullscreen) {
         if (shown == 0) return false;
         if (fullscreen == 0) return true;
         try {
             HookStatus.invoked(FAMILY);
-            return !on();
+            return !on() || Settings.CLEAR_MODE_SEEK_BAR.get();
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "clear mode seek bar", failure);
             return true;
+        }
+    }
+
+    /**
+     * The hook, right before Instagram buzzes while it draws a reel's exit button, which happens for
+     * every reel that opens in clear mode, so with Keep clear mode on for every swipe (#480). Yes
+     * skips the buzz. Anything else, or a failure here, lets it play.
+     */
+    public static boolean quiet() {
+        try {
+            HookStatus.invoked(FAMILY);
+            return Utils.settingsReady() && Settings.QUIET_REEL_CLEAR_MODE.get();
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "clear mode vibration", failure);
+            return false;
         }
     }
 
@@ -454,6 +642,73 @@ public final class ReelClearMode {
         }
     }
 
+    // ------------------------------------------------------------------ the Full screen icon (#480)
+
+    /**
+     * The Full screen icon's tap on [item]'s column: asks each Reels viewer's handler, newest first,
+     * to turn clear mode on with the reason Instagram's menu row gives, and {@link #current} lets the
+     * turn-on land only on [item], so a viewer showing another reel does nothing. With Keep clear mode
+     * on, a reel put in it is carried like your own. True when Instagram turned it on. Never throws.
+     */
+    public static boolean fullScreen(@Nullable Object item) {
+        try {
+            if (item == null || carrying || !Utils.settingsReady() || HushgramPause.isPaused()) return false;
+            String id = access.id(item);
+            if (id == null) return false;
+            Object[] handlers;
+            synchronized (HANDLERS) {
+                handlers = HANDLERS.stream().map(WeakReference::get).filter(Objects::nonNull).toArray();
+            }
+            for (Object handler : handlers) {
+                Object reason = access.reason(handler);
+                if (reason == null) continue;
+                outcome = NOTHING;
+                reached = null;
+                aiming = id;
+                carrying = true;
+                try {
+                    access.enter(handler, reason);
+                } finally {
+                    carrying = false;
+                    aiming = null;
+                }
+                int found = outcome;
+                String got = reached;
+                outcome = NOTHING;
+                reached = null;
+                if (found != REACHED || got == null) continue;
+                HookStatus.counted(FAMILY, FULL_SCREEN);
+                if (on()) {
+                    HookStatus.bound(FAMILY, "clear mode");
+                    wanted = true;
+                    source = reason;
+                    shown = got;
+                    clearRetry();
+                }
+                Logger.printDebug(() -> "Clear mode: turned on by the Full screen icon");
+                return true;
+            }
+            Logger.printDebug(() -> "Clear mode: the Full screen icon reached no viewer showing its reel ("
+                    + handlers.length + " viewers)");
+            return false;
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "full screen icon", failure);
+            return false;
+        }
+    }
+
+    /** Keeps [handler] first among the viewers' handlers, weakly, dropping the oldest and any gone. */
+    private static void remember(Object handler) {
+        synchronized (HANDLERS) {
+            HANDLERS.removeIf(held -> {
+                Object kept = held.get();
+                return kept == null || kept == handler;
+            });
+            HANDLERS.addFirst(new WeakReference<>(handler));
+            while (HANDLERS.size() > VIEWERS) HANDLERS.removeLast();
+        }
+    }
+
     // ------------------------------------------------------------------ the rule
 
     /**
@@ -465,6 +720,70 @@ public final class ReelClearMode {
         if (until == 0 || retryPosted || access.now() > until) return;
         retryPosted = true;
         access.post(ReelClearMode::retry);
+    }
+
+    /**
+     * Start every reel in clear mode holds a handler and nothing is in clear mode or waiting: the
+     * next try runs once Instagram is done with the page or button (#138).
+     */
+    private static void wakeIfStarting() {
+        if (starting == null || wanted || retryUntil != 0 || startPosted) return;
+        startPosted = true;
+        access.post(ReelClearMode::start);
+    }
+
+    /**
+     * Start every reel in clear mode's try: the handler kept since the viewer's setup turns clear
+     * mode on for the reel the pager is on, with the reason Instagram's menu row gives, just as a
+     * tap on that row would. A reel {@link #current} holds back leaves it for the next page or
+     * button. Once a reel is in it, clear mode is carried as if you had turned it on (#138).
+     */
+    private static void start() {
+        try {
+            startPosted = false;
+            WeakReference<Object> held = starting;
+            if (held == null || wanted || retryUntil != 0 || carrying) return;
+            Object handler = held.get();
+            if (handler == null || !startsOn()) {
+                starting = null;
+                return;
+            }
+            Object reason = access.reason(handler);
+            if (reason == null) {
+                starting = null;
+                Logger.printDebug(() -> "Clear mode: the handler gives no " + MENU + " reason, nothing started");
+                return;
+            }
+            from = null;
+            outcome = NOTHING;
+            reached = null;
+            carrying = true;
+            try {
+                access.enter(handler, reason);
+            } finally {
+                carrying = false;
+            }
+            int found = outcome;
+            String id = reached;
+            outcome = NOTHING;
+            reached = null;
+            if (found != REACHED || id == null) {
+                Logger.printDebug(() -> "Clear mode: not started yet, trying again on the next page or button ("
+                        + (found == NOTHING ? "Instagram didn't look for a reel" : "found " + found) + ")");
+                return;
+            }
+            HookStatus.bound(FAMILY, "clear mode");
+            wanted = true;
+            source = reason;
+            shown = id;
+            clearRetry();
+            HookStatus.counted(FAMILY, STARTED);
+            Logger.printDebug(() -> "Clear mode: started with no tap, the next reels start in it too");
+        } catch (Throwable failure) {
+            starting = null;
+            drop();
+            HookStatus.threw(FAMILY, "clear mode start", failure);
+        }
     }
 
     /**
@@ -572,6 +891,10 @@ public final class ReelClearMode {
         return Utils.settingsReady() && Settings.KEEP_REEL_CLEAR_MODE.get();
     }
 
+    private static boolean startsOn() {
+        return on() && Settings.START_REEL_CLEAR_MODE.get();
+    }
+
     private static boolean swipedAway(@Nullable Object reason) {
         return reason instanceof Enum && SWIPED_AWAY.equals(((Enum<?>) reason).name());
     }
@@ -601,6 +924,7 @@ public final class ReelClearMode {
         shown = null;
         enabling = null;
         from = null;
+        leaving = null;
         clearRetry();
     }
 
@@ -614,9 +938,18 @@ public final class ReelClearMode {
         return retryUntil != 0;
     }
 
+    /** Whether Start every reel in clear mode holds a handler. For tests. */
+    static boolean starting() {
+        return starting != null;
+    }
+
     /** Forgets everything, the reels with an exit button too. For tests. */
     static void forget() {
         drop();
+        starting = null;
+        startPosted = false;
+        viewer = null;
+        declined = false;
         carrying = false;
         returning = false;
         outcome = NOTHING;
@@ -626,6 +959,10 @@ public final class ReelClearMode {
             BUILT.clear();
             lastBuilt = null;
         }
+        synchronized (HANDLERS) {
+            HANDLERS.clear();
+        }
+        aiming = null;
         access = PATCHED;
     }
 }

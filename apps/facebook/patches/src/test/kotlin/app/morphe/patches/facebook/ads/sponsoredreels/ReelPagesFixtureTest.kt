@@ -8,12 +8,17 @@ import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.feed.FixtureDex
+import app.morphe.patches.facebook.reels.FOLLOWED_REEL_SECTION_FILTER
 import app.morphe.patches.facebook.reels.THREADS_CARD_SECTION_FILTER
+import app.morphe.patches.facebook.reels.filterSectionsWithControllerFirst
 import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -37,10 +42,21 @@ class ReelPagesFixtureTest {
         VideoHomeInsertAdsFingerprint.clearMatch()
     }
 
-    /** Registers and the page's register of the page insert, the announcement and the controller's page method. */
+    /**
+     * Registers and the page's register of the page insert, the announcement and the controller's
+     * page method, by build and ABI. 585's arm64 controller page method has 11 registers (584's 13),
+     * which still keeps its page in range of the filter call.
+     */
     private val expected = mapOf(
-        AppCompatibilities.FACEBOOK_TARGET_VERSION to listOf(6 to 5, 7 to 6, 13 to 12),
+        AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
+            "arm64-v8a" to listOf(6 to 5, 7 to 6, 11 to 10),
+            "armeabi-v7a" to listOf(6 to 5, 7 to 6, 11 to 10),
+        ),
     )
+
+    private fun pin(bundle: java.io.File, version: String) =
+        expected.getValue(version)[bundle.name.substringAfter("-$version-").substringBefore(".apkm")]
+            ?: throw AssertionError("${bundle.name} has no pin")
 
     private fun MutableMethod.assertFilteredAtTop(where: String, page: Int, at: Int) {
         val body = implementation!!.instructions.toList()
@@ -72,7 +88,7 @@ class ReelPagesFixtureTest {
                 val methods = listOf(pages.insertPage, pages.announcePage, pages.addPage)
                 assertEquals(
                     "${bundle.name}: registers and page register",
-                    expected.getValue(version),
+                    pin(bundle, version),
                     methods.map { it.implementation!!.registerCount to it.implementation!!.registerCount - 1 },
                 )
 
@@ -87,7 +103,7 @@ class ReelPagesFixtureTest {
                 pages.addPage.filterSectionsFirst("fixture.MidCard", THREADS_CARD_SECTION_FILTER, "Clean up Reels")
 
                 methods.forEachIndexed { index, method ->
-                    val page = expected.getValue(version)[index].second
+                    val page = pin(bundle, version)[index].second
                     val where = "${bundle.name}: ${method.definingClass}->${method.name}"
                     val first = if (method == pages.addPage) 5 else 0
                     if (method == pages.addPage) method.assertFilteredAtTop("$where, the Threads card filter", page, at = 0)
@@ -100,9 +116,66 @@ class ReelPagesFixtureTest {
         assertEquals("a declared build has no fixture", versions, checked)
     }
 
-    /** Registers and the item's register of the one-item insert, then the static append's, null where a build has none. */
+    /**
+     * Only reels from accounts I follow's section filter on the controller's page method, with the
+     * controller in front so the extension can keep each viewer's first reel: `this` copied into v0,
+     * the page into v1, the class name in v2, and the answer copied back into the page's register.
+     */
+    @Test
+    fun `the followed reels section filter passes the controller in each declared build`() {
+        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val checked = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                forgetMatches()
+                val anchors = FixtureDex.classesHolding(bundle, "VideoHomeDataControllerSfdAdsUtil") +
+                    FixtureDex.classesHolding(bundle, "VideoHomeDataControllerImpl.maybeInsertAds")
+                val taken = anchors.flatMap { it.methods }.filter { it.name == "<init>" }
+                    .flatMap { method -> method.parameterTypes.map { it.toString() } }
+                    .filter { it.startsWith("L") }.toSet()
+                val context = PatchContexts.of(anchors + FixtureDex.classes(bundle, taken).values)
+                val addPage = with(context) { reelPages(SPONSORED_REELS_PATCH) }.addPage
+                val page = pin(bundle, version)[2].second
+                val where = "${bundle.name}: ${addPage.definingClass}->${addPage.name}"
+
+                addPage.filterSectionsWithControllerFirst("fixture.Model", FOLLOWED_REEL_SECTION_FILTER)
+
+                val body = addPage.implementation!!.instructions.toList()
+                assertEquals(
+                    "$where: the controller, the page and the answer",
+                    listOf(
+                        listOf(Opcode.MOVE_OBJECT_FROM16, 0, page - 1),
+                        listOf(Opcode.MOVE_OBJECT_FROM16, 1, page),
+                        listOf(Opcode.MOVE_OBJECT_16, page, 1),
+                    ),
+                    listOf(0, 1, 5).map { at ->
+                        val move = body[at] as TwoRegisterInstruction
+                        listOf(body[at].opcode, move.registerA, move.registerB)
+                    },
+                )
+                val call = body[3] as FiveRegisterInstruction
+                assertEquals("$where: the filter call", listOf(3, 0, 1, 2),
+                    listOf(call.registerCount, call.registerC, call.registerD, call.registerE))
+                assertEquals("$where: the filter", FOLLOWED_REEL_SECTION_FILTER,
+                    ((body[3] as ReferenceInstruction).reference as MethodReference).toString())
+                assertEquals("$where: the answer", listOf(Opcode.MOVE_RESULT_OBJECT, 1),
+                    listOf(body[4].opcode, (body[4] as OneRegisterInstruction).registerA))
+                checked += version
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+    }
+
+    /**
+     * Registers and the item's register of the one-item insert, then the static append's, null where
+     * a build has none, by build and ABI. 585's arm64 build has no static append: only the
+     * one-item insert (and the page insert) feed the Reels list.
+     */
     private val inserts = mapOf(
-        AppCompatibilities.FACEBOOK_TARGET_VERSION to listOf(6 to 4, 4 to 3),
+        AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
+            "arm64-v8a" to listOf(6 to 4, null),
+            "armeabi-v7a" to listOf(6 to 4, null),
+        ),
     )
 
     /** The one-item drop at [at]: the item copied into a one-item list in v0, the filter's answer asked if empty. */
@@ -123,8 +196,10 @@ class ReelPagesFixtureTest {
     @Test
     fun `the one-item insert and the static append each build adds the Reels tab's reels by carry both filters`() {
         val checked = mutableSetOf<String>()
-        for ((version, shapes) in inserts) {
+        for ((version, byAbi) in inserts) {
             for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val shapes = byAbi[bundle.name.substringAfter("-$version-").substringBefore(".apkm")]
+                    ?: throw AssertionError("${bundle.name} has no pin")
                 forgetMatches()
                 val anchors = FixtureDex.classesHolding(bundle, "VideoHomeDataControllerSfdAdsUtil") +
                     FixtureDex.classesHolding(bundle, "VideoHomeDataControllerImpl.maybeInsertAds")

@@ -1,6 +1,8 @@
 /*
- * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
- * https://github.com/icysymmetra/tiktok-patches-for-morphe
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.settings.preference;
 
@@ -100,7 +102,7 @@ public class TabSelectionPreference extends Preference {
         Set<String> selected = parseEnabledKeys(value);
         List<OptionRow> observedOptions = getObservedOptions();
         if (nothingSeenYet()) {
-            setSummary(bottomTabs ? "Open the feed once so Buwin can see which bottom tabs TikTok loaded." : "Open the feed once so Buwin can see which tabs TikTok loaded.");
+            setSummary(bottomTabs ? "Open the feed once so Hushfeed can see which bottom tabs TikTok loaded." : "Open the feed once so Hushfeed can see which tabs TikTok loaded.");
             return;
         }
 
@@ -179,8 +181,8 @@ public class TabSelectionPreference extends Preference {
         if (empty) {
             TextView emptyState = new TextView(context);
             emptyState.setText(L10n.t(context, bottomTabs
-                    ? "Open the feed once so Buwin can see which bottom tabs TikTok loaded."
-                    : "Open the feed once so Buwin can see which tabs TikTok loaded."));
+                    ? "Open the feed once so Hushfeed can see which bottom tabs TikTok loaded."
+                    : "Open the feed once so Hushfeed can see which tabs TikTok loaded."));
             emptyState.setTextColor(SettingsUi.textSecondary());
             emptyState.setTextSize(SettingsUi.TEXT_BODY_SMALL);
             emptyState.setGravity(Gravity.CENTER);

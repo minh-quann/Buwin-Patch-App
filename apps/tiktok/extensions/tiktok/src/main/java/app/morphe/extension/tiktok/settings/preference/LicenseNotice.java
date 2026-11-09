@@ -22,11 +22,11 @@ public final class LicenseNotice {
 
     /** Where the full licence text lives, for the button beside the notice. */
     public static final String LICENSE_URL =
-            "https://github.com/minh-quann/buwin-tiktok-patches";
+            "https://github.com/SysAdminDoc/hushfeed/blob/main/LICENSE";
 
     /** The NOTICE file, verbatim. */
     public static final String TEXT =
-            "Buwin NOTICE\n" +
+            "Hushfeed NOTICE\n" +
             "===============\n" +
             "\n" +
             "This file contains Section 7 notices of the GNU General Public License v3 as\n" +
@@ -35,20 +35,24 @@ public final class LicenseNotice {
             "the full licence text, see the LICENSE file or:\n" +
             "https://www.gnu.org/licenses/gpl-3.0.html\n" +
             "\n" +
-            "Buwin is built on icysymmetra/tiktok-patches-for-morphe, which is built on\n" +
-            "Morphe, which hard forked ReVanced. The notices below are reproduced from those\n" +
+            "Hushfeed is built on icysymmetra/tiktok-patches-for-morphe, which is built on\n" +
+            "Morphe, which hard forked ReVanced. A few build files, among them the list of\n" +
+            "supported TikTok builds and the patch list generator, reached\n" +
+            "tiktok-patches-for-morphe from De-Vanced, which is licensed under the GNU\n" +
+            "General Public License v3.0 too. The notices below are reproduced from those\n" +
             "projects. Morphe requires its text to be carried in derivative works and shown\n" +
             "to the person using the software, so it is also reachable in the app itself,\n" +
             "under Settings, About, Licenses.\n" +
             "\n" +
-            "  Buwin                https://github.com/minh-quann/buwin-tiktok-patches\n" +
+            "  Hushfeed                https://github.com/SysAdminDoc/hushfeed\n" +
             "  tiktok-patches-for-morphe  https://github.com/icysymmetra/tiktok-patches-for-morphe\n" +
+            "  De-Vanced               https://github.com/RookieEnough/De-Vanced\n" +
             "  morphe-patches          https://github.com/MorpheApp/morphe-patches\n" +
             "  morphe-patches-library  https://github.com/MorpheApp/morphe-patches-library\n" +
             "  ReVanced                https://gitlab.com/ReVanced/revanced-patches\n" +
             "\n" +
             "\n" +
-            "Buwin: Project Name Restriction\n" +
+            "Hushfeed: Project Name Restriction\n" +
             "----------------------------------\n" +
             "\n" +
             "This license does not grant permission to use the name \"Morphe\", or any name, logo, or branding that is confusingly similar, as the name or primary identifying mark of any modified version, fork, or derivative work.\n" +
@@ -163,13 +167,25 @@ public final class LicenseNotice {
             "\n" +
             "SPDX-License-Identifier: Unicode-3.0\n" +
             "\n" +
+            "jump3r (LAME)\n" +
             "\n" +
-            "Kyant0 Backdrop / AndroidLiquidGlass\n" +
-            "----------------------------------\n" +
-            "Copyright 2025 Kyant. Licensed under the Apache License, Version 2.0.\n" +
-            "https://github.com/Kyant0/AndroidLiquidGlass\n" +
-            "Source commit: 65ab177e90e5c1d8c62e70cf7755841982da65f6\n" +
-            "Buwin integrates the original AGSL shader core through an Android View/Kotlin adapter.\n" +
+            "Copyright The LAME project, Ken Handel, Vadym Vikulin and Hanns Holger Rutz\n" +
+            "Source: https://git.iem.at/sciss/jump3r (also https://central.sonatype.com/artifact/de.sciss/jump3r/1.0.5)\n" +
+            "GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 or later\n" +
+            "https://www.gnu.org/licenses/lgpl-2.1.txt\n" +
+            "\n" +
+            "The MP3 choice under Sound format uses jump3r 1.0.5, a Java port of the LAME MP3\n" +
+            "encoder, unmodified and carried as its own library inside the extension. You can\n" +
+            "replace it with your own build of that library. Hushfeed's own code stays under the\n" +
+            "GPLv3, which the LGPL allows.\n" +
+            "\n" +
+            "\n" +
+            "Material Design icons\n" +
+            "---------------------\n" +
+            "\n" +
+            "Copyright Google LLC.\n" +
+            "From Google's material-design-icons project.\n" +
+            "Original outlined icons, embedded as PNG images.\n" +
             "\n" +
             "\n" +
             "                                 Apache License\n" +
@@ -349,7 +365,18 @@ public final class LicenseNotice {
             "\n" +
             "   END OF TERMS AND CONDITIONS\n" +
             "\n" +
-            "   Copyright 2025 Kyant\n" +
+            "   APPENDIX: How to apply the Apache License to your work.\n" +
+            "\n" +
+            "      To apply the Apache License to your work, attach the following\n" +
+            "      boilerplate notice, with the fields enclosed by brackets \"[]\"\n" +
+            "      replaced with your own identifying information. (Don't include\n" +
+            "      the brackets!)  The text should be enclosed in the appropriate\n" +
+            "      comment syntax for the file format. We also recommend that a\n" +
+            "      file or class name and description of purpose be included on the\n" +
+            "      same \"printed page\" as the copyright notice for easier\n" +
+            "      identification within third-party archives.\n" +
+            "\n" +
+            "   Copyright [yyyy] [name of copyright owner]\n" +
             "\n" +
             "   Licensed under the Apache License, Version 2.0 (the \"License\");\n" +
             "   you may not use this file except in compliance with the License.\n" +

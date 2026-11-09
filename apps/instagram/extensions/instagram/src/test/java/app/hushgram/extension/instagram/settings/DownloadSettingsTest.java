@@ -98,6 +98,9 @@ public class DownloadSettingsTest {
         Settings.REEL_NOT_INTERESTED_BUTTON.resetToDefault();
         Settings.REEL_BLOCK_BUTTON.resetToDefault();
         Settings.HIDE_SOUND_REELS.resetToDefault();
+        Settings.TEXT_BUTTON_ON_REELS.resetToDefault();
+        Settings.SPEED_BUTTON_ON_REELS.resetToDefault();
+        Settings.FULL_SCREEN_BUTTON_ON_REELS.resetToDefault();
         Settings.HIDDEN_SOUNDS.resetToDefault();
         Settings.HOLD_TO_DOWNLOAD.resetToDefault();
         Settings.HOLD_FINGERS.resetToDefault();
@@ -233,6 +236,83 @@ public class DownloadSettingsTest {
         }
     }
 
+    /**
+     * Copy text button on reels (#303) sits right after the Hidden sounds row under Reels. It starts
+     * off, has its own switch and goes in a settings file. A build without the reel download has none.
+     */
+    @Test
+    public void theCopyTextButtonSitsAfterHiddenSoundsWithItsOwnSwitch() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.REEL_DOWNLOAD);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            HushgramPreferenceFragment page = pageIn(controller);
+            PreferenceGroup reels = section(page.getPreferenceScreen(), "Reels");
+            Preference row = reels.findPreference(Settings.TEXT_BUTTON_ON_REELS.key);
+            assertTrue("the Copy text button isn't under Reels", row instanceof SwitchPreference);
+            assertEquals("Copy text button on reels", String.valueOf(row.getTitle()));
+            assertTrue(String.valueOf(row.getSummary()).contains("Google Lens"));
+            assertFalse("it starts off", ((SwitchPreference) row).isChecked());
+            List<Preference> rows = rowsOf(page);
+            assertEquals(indexOfKey(rows, HushgramPreferenceFragment.HIDDEN_SOUNDS_ROW) + 1, indexOfKey(rows, Settings.TEXT_BUTTON_ON_REELS.key));
+            ((SwitchPreference) page.findPreference(Settings.DOWNLOAD_REELS.key)).setChecked(false);
+            ShadowLooper.idleMainLooper();
+            assertTrue("it doesn't wait for Download on reels", row.isEnabled());
+            assertTrue(ConfigurationBackup.eligible().containsKey(Settings.TEXT_BUTTON_ON_REELS.key));
+        }
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.VIDEO_DOWNLOAD);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            assertEquals(-1, indexOfKey(rowsOf(pageIn(controller)), Settings.TEXT_BUTTON_ON_REELS.key));
+            assertFalse(ConfigurationBackup.eligible().containsKey(Settings.TEXT_BUTTON_ON_REELS.key));
+        }
+    }
+
+    /**
+     * Speed button on reels and Full screen button on reels (#480) sit right after Copy text under
+     * Reels, each only with the patch its tap goes through. They start off, have their own switches
+     * and go in a settings file.
+     */
+    @Test
+    public void theSpeedAndFullScreenButtonsSitAfterCopyTextWithTheirPatches() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.REEL_DOWNLOAD, PatchFamily.KEEP_REEL_SPEED, PatchFamily.REEL_DECLUTTER);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            HushgramPreferenceFragment page = pageIn(controller);
+            PreferenceGroup reels = section(page.getPreferenceScreen(), "Reels");
+            Preference speed = reels.findPreference(Settings.SPEED_BUTTON_ON_REELS.key);
+            assertTrue("the speed button isn't under Reels", speed instanceof SwitchPreference);
+            assertEquals("Speed button on reels", String.valueOf(speed.getTitle()));
+            assertTrue(String.valueOf(speed.getSummary()).contains("0.5x to 3x"));
+            assertFalse("it starts off", ((SwitchPreference) speed).isChecked());
+            Preference full = reels.findPreference(Settings.FULL_SCREEN_BUTTON_ON_REELS.key);
+            assertTrue("the Full screen button isn't under Reels", full instanceof SwitchPreference);
+            assertEquals("Full screen button on reels", String.valueOf(full.getTitle()));
+            assertTrue("it points at the switch that opens every reel that way",
+                    String.valueOf(full.getSummary()).contains("Start every reel in clear mode"));
+            assertFalse("it starts off", ((SwitchPreference) full).isChecked());
+            List<Preference> rows = rowsOf(page);
+            assertEquals(indexOfKey(rows, Settings.TEXT_BUTTON_ON_REELS.key) + 1, indexOfKey(rows, Settings.SPEED_BUTTON_ON_REELS.key));
+            assertEquals(indexOfKey(rows, Settings.SPEED_BUTTON_ON_REELS.key) + 1, indexOfKey(rows, Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+            ((SwitchPreference) page.findPreference(Settings.DOWNLOAD_REELS.key)).setChecked(false);
+            ShadowLooper.idleMainLooper();
+            assertTrue("neither waits for Download on reels", speed.isEnabled() && full.isEnabled());
+            assertTrue(ConfigurationBackup.eligible().containsKey(Settings.SPEED_BUTTON_ON_REELS.key));
+            assertTrue(ConfigurationBackup.eligible().containsKey(Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+        }
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.REEL_DOWNLOAD);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            List<Preference> rows = rowsOf(pageIn(controller));
+            assertEquals("no speed icon without Keep the reel speed", -1, indexOfKey(rows, Settings.SPEED_BUTTON_ON_REELS.key));
+            assertEquals("no Full screen icon without clear mode's patch", -1, indexOfKey(rows, Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+            assertFalse(ConfigurationBackup.eligible().containsKey(Settings.SPEED_BUTTON_ON_REELS.key));
+            assertFalse(ConfigurationBackup.eligible().containsKey(Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+        }
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.KEEP_REEL_SPEED, PatchFamily.REEL_DECLUTTER);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            List<Preference> rows = rowsOf(pageIn(controller));
+            assertEquals("no column to put them in without the reel download", -1, indexOfKey(rows, Settings.SPEED_BUTTON_ON_REELS.key));
+            assertEquals(-1, indexOfKey(rows, Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+            assertFalse(ConfigurationBackup.eligible().containsKey(Settings.FULL_SCREEN_BUTTON_ON_REELS.key));
+        }
+    }
+
     /** Hidden sounds lists each sound by title and artist, checked; unchecking one brings its reels back and checking it hides them again. */
     @Test
     public void hiddenSoundsListsEachSoundAndUncheckingOneBringsItsReelsBack() {
@@ -341,14 +421,34 @@ public class DownloadSettingsTest {
 
             int convert = indexOfKey(rows, Settings.DOWNLOAD_CONVERT.key);
             assertEquals("the convert switch isn't right under the compatible one", compatible + 1, convert);
-            assertEquals(indexOfKey(rows, Settings.DOWNLOAD_QUALITY.key) - 1, convert);
             Preference convertRow = rows.get(convert);
             assertTrue(convertRow instanceof SwitchPreference);
             assertFalse(((SwitchPreference) convertRow).isChecked());
             assertEquals("Convert to keep the full size", String.valueOf(convertRow.getTitle()));
             assertEquals("Saves videos other apps can open, at full size. A video Instagram only has as VP9 or AV1 "
                     + "is converted to H.264 on your phone instead of saved smaller. Slower, and videos over "
-                    + "3 minutes stay smaller.", String.valueOf(convertRow.getSummary()));
+                    + "3 minutes or in HDR stay smaller.", String.valueOf(convertRow.getSummary()));
+
+            int noAv1 = indexOfKey(rows, Settings.DOWNLOAD_NO_AV1.key);
+            assertEquals("the AV1 switch isn't right under the convert one (#379)", convert + 1, noAv1);
+            Preference noAv1Row = rows.get(noAv1);
+            assertTrue(noAv1Row instanceof SwitchPreference);
+            assertFalse(((SwitchPreference) noAv1Row).isChecked());
+            assertEquals("Never save AV1 video", String.valueOf(noAv1Row.getTitle()));
+            assertEquals("For phones that play AV1 badly. A video Instagram has at full size only as AV1 is saved "
+                    + "as VP9 when it has one, or at its largest H.264 size. Convert to keep the full size "
+                    + "then converts only VP9.", String.valueOf(noAv1Row.getSummary()));
+
+            int noHdr = indexOfKey(rows, Settings.DOWNLOAD_NO_HDR.key);
+            assertEquals("the HDR switch isn't right under the AV1 one (#352)", noAv1 + 1, noHdr);
+            assertEquals(indexOfKey(rows, Settings.DOWNLOAD_QUALITY.key) - 1, noHdr);
+            Preference noHdrRow = rows.get(noHdr);
+            assertTrue(noHdrRow instanceof SwitchPreference);
+            assertFalse(((SwitchPreference) noHdrRow).isChecked());
+            assertEquals("Never save HDR video", String.valueOf(noHdrRow.getTitle()));
+            assertEquals("For apps that show HDR with a yellow or green cast, such as Messenger. A video Instagram "
+                    + "has at full size only in HDR is saved at its largest standard size instead.",
+                    String.valueOf(noHdrRow.getSummary()));
         }
 
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.HIDE_ADS);
@@ -358,6 +458,10 @@ public class DownloadSettingsTest {
                     -1, indexOfKey(rows, Settings.DOWNLOAD_COMPATIBLE.key));
             assertEquals("a convert row with no download in the build",
                     -1, indexOfKey(rows, Settings.DOWNLOAD_CONVERT.key));
+            assertEquals("an AV1 row with no download in the build",
+                    -1, indexOfKey(rows, Settings.DOWNLOAD_NO_AV1.key));
+            assertEquals("an HDR row with no download in the build",
+                    -1, indexOfKey(rows, Settings.DOWNLOAD_NO_HDR.key));
         }
     }
 
@@ -730,6 +834,9 @@ public class DownloadSettingsTest {
                     String.valueOf(chooseRow.getSummary()));
             assertTrue(chooseRow.isEnabled());
             assertTrue(galleryRow.isEnabled());
+            Preference nameRow = page.findPreference(Settings.SAVE_FOLDER.key);
+            assertEquals("the name row still says saves go to Movies and Pictures",
+                    "Not used while you've picked a folder. Saves go there.", String.valueOf(nameRow.getSummary()));
 
             assertFalse(ConfigurationBackup.eligible().containsKey(Settings.SAVE_TREE.key));
             String exported = new String(ConfigurationBackup.export(), StandardCharsets.UTF_8);
@@ -749,6 +856,7 @@ public class DownloadSettingsTest {
             assertEquals("Saves go to Movies and Pictures again.", ShadowToast.getTextOfLatestToast());
             assertFalse(galleryRow.isEnabled());
             assertTrue(String.valueOf(chooseRow.getSummary()).startsWith("Saves go to Movies and Pictures."));
+            assertEquals(HushgramPreferenceFragment.folderSummary("Instagram"), String.valueOf(nameRow.getSummary()));
         } finally {
             SaveTree.forget(RuntimeEnvironment.getApplication());
         }
@@ -764,9 +872,12 @@ public class DownloadSettingsTest {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.VIDEO_DOWNLOAD);
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
-            Preference row = pageIn(controller).findPreference(Settings.SAVE_TREE.key);
+            HushgramPreferenceFragment page = pageIn(controller);
+            Preference row = page.findPreference(Settings.SAVE_TREE.key);
             assertEquals(L10n.f("HushGram can't reach %1$s anymore, so saves go to Movies and Pictures. Pick the folder again.",
                     L10n.isolate("Download/.Insta")), String.valueOf(row.getSummary()));
+            assertEquals("the name is what saves use now", HushgramPreferenceFragment.folderSummary("Instagram"),
+                    String.valueOf(page.findPreference(Settings.SAVE_FOLDER.key).getSummary()));
         } finally {
             SaveTree.forget(context);
         }
@@ -787,6 +898,8 @@ public class DownloadSettingsTest {
                     L10n.isolate("Download/.Insta")), String.valueOf(row.getSummary()));
             assertTrue("Use Movies and Pictures can't be tapped for a deleted folder",
                     page.findPreference(HushgramPreferenceFragment.GALLERY_FOLDERS).isEnabled());
+            assertEquals("the name is what saves use now", HushgramPreferenceFragment.folderSummary("Instagram"),
+                    String.valueOf(page.findPreference(Settings.SAVE_FOLDER.key).getSummary()));
         } finally {
             SaveTree.forget(context);
         }
@@ -818,7 +931,7 @@ public class DownloadSettingsTest {
 
     /**
      * Skip what's already saved sits in the download naming rows, under Name saves by account and
-     * post time and the Add the source to saved photos row that follows it, with Clear download
+     * post time and the Add the source to saved photos and videos row that follows it, with Clear download
      * history directly under Skip. The switch starts off and goes in a settings file, the list it
      * keeps never does, and Clear forgets the list at once and says so (#150).
      */
@@ -904,7 +1017,7 @@ public class DownloadSettingsTest {
 
             // What's typed reaches the row's check the way the dialog's OK sends it.
             Preference.OnPreferenceChangeListener ok = folder.getOnPreferenceChangeListener();
-            assertFalse("a path was kept as typed", ok.onPreferenceChange(folder, "../My/Clips"));
+            assertFalse("a bad character was kept as typed", ok.onPreferenceChange(folder, "My:Clips"));
             ShadowLooper.idleMainLooper();
             assertEquals("My_Clips", folder.getText());
             assertEquals("My_Clips", Settings.SAVE_FOLDER.savedValue());
@@ -920,6 +1033,31 @@ public class DownloadSettingsTest {
             ShadowLooper.idleMainLooper();
             assertEquals("Instagram", folder.getText());
             assertEquals("Instagram", Settings.SAVE_FOLDER.savedValue());
+        }
+    }
+
+    @Test
+    public void aPathInTheFolderRowIsSentToChooseAFolder() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.REEL_DOWNLOAD);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            HushgramPreferenceFragment.FolderRow folder = (HushgramPreferenceFragment.FolderRow)
+                    pageIn(controller).findPreference(Settings.SAVE_FOLDER.key);
+            Preference.OnPreferenceChangeListener ok = folder.getOnPreferenceChangeListener();
+            assertTrue(ok.onPreferenceChange(folder, "Clips"));
+            folder.setText("Clips");
+            ShadowLooper.idleMainLooper();
+
+            // Cleaned, this card path was a folder named after it under Movies on internal storage.
+            for (String path : new String[] {"/storage/F929-FA97/Movies/Instagram", "../My/Clips", "My\\Clips"}) {
+                assertFalse(path + " was kept", ok.onPreferenceChange(folder, path));
+                ShadowLooper.idleMainLooper();
+                assertEquals(path + " changed the row", "Clips", folder.getText());
+                assertEquals(path + " changed the folder", "Clips", Settings.SAVE_FOLDER.savedValue());
+                assertEquals("Use Choose a folder for a path or an SD card.", ShadowToast.getTextOfLatestToast());
+            }
+
+            assertTrue("the dialog doesn't say where a card goes",
+                    String.valueOf(folder.getDialogMessage()).endsWith("use Choose a folder."));
         }
     }
 
@@ -941,7 +1079,7 @@ public class DownloadSettingsTest {
             assertEquals("Download file name", String.valueOf(name.getTitle()));
             assertTrue(String.valueOf(name.getDialogMessage()).contains("{shortcode}"));
             // The photo prefix is HushGram's own, so the summary doesn't call it Instagram's.
-            assertEquals("Videos are named " + L10n.isolate("IG_VID_{date}") + ". Photos are always named "
+            assertEquals("Videos are named " + L10n.isolate("IG_VID_{date}") + ". Photos are named "
                     + L10n.isolate("IG_IMG_") + " followed by the date and time.", String.valueOf(name.getSummary()));
             String message = String.valueOf(name.getDialogMessage());
             assertTrue(message, message.contains(L10n.isolate("{date}")) && message.contains(L10n.isolate("{video_id}"))
@@ -988,6 +1126,36 @@ public class DownloadSettingsTest {
             assertEquals("Videos and photos use " + L10n.isolate("{shortcode}")
                     + ". Unknown codes are left out.", name.getSummary().toString());
         }
+    }
+
+    /**
+     * With Name saves by account and post time on, the file name row says its names are only for the
+     * saves that switch can't name, and it drops that the moment the switch goes off.
+     */
+    @Test
+    public void theFileNameRowSaysNameByPostTakesTheSavesItCanName() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.REEL_DOWNLOAD, PatchFamily.VIDEO_DOWNLOAD);
+        String names = "Videos are named " + L10n.isolate("IG_VID_{date}") + ". Photos are named "
+                + L10n.isolate("IG_IMG_") + " followed by the date and time.";
+        String onlyLeftovers = " With Name saves by account and post time on, only a save that doesn't know who "
+                + "posted or when is named this way.";
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            HushgramPreferenceFragment page = pageIn(controller);
+            Preference name = page.findPreference(Settings.FILENAME_TEMPLATE.key);
+            SwitchPreference byPost = (SwitchPreference) page.findPreference(Settings.SAVE_NAME_BY_POST.key);
+            assertEquals(names, String.valueOf(name.getSummary()));
+
+            byPost.setChecked(true);
+            ShadowLooper.idleMainLooper();
+            assertTrue(Settings.SAVE_NAME_BY_POST.savedValue());
+            assertEquals(names + onlyLeftovers, String.valueOf(name.getSummary()));
+
+            byPost.setChecked(false);
+            ShadowLooper.idleMainLooper();
+            assertEquals(names, String.valueOf(name.getSummary()));
+        }
+        assertEquals("Videos and photos use " + L10n.isolate("{shortcode}") + ". Unknown codes are left out."
+                + onlyLeftovers, HushgramPreferenceFragment.fileNameSummary("{shortcode}", true));
     }
 
     /** The dialog's example is the name the save pipeline would give, and Cancel keeps the saved template. */
@@ -1076,7 +1244,7 @@ public class DownloadSettingsTest {
                 assertEquals(key + " doesn't resize above the keyboard", WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
                         mode & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST);
                 assertTrue(key + "'s field has no outlined surface", row.getEditText().getBackground() instanceof GradientDrawable);
-                assertEquals(ScreenColors.DEFAULT.dialog,
+                assertEquals(ScreenColors.current().dialog,
                         ((GradientDrawable) row.getEditText().getBackground()).getColor().getDefaultColor());
             } finally {
                 row.getDialog().dismiss();

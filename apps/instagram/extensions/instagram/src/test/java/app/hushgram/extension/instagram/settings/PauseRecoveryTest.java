@@ -51,7 +51,7 @@ public class PauseRecoveryTest {
     @Rule public final SettingsContextRule settings = new SettingsContextRule();
 
     @Before public void pausedHost() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         BaseSettings.DEBUG.save(false);
         BaseSettings.PAUSED.save(true);
         PauseForTests.pause(HushgramPause.Reason.SWITCH);
@@ -78,7 +78,8 @@ public class PauseRecoveryTest {
                 page.searchSettings("");
                 Preference status = statusCard(page);
                 page.searchSettings("zzzz no settings");
-                assertSame(status, page.getPreferenceScreen().getPreference(2));
+                // The black page's header, the search field and the view toggle sit above it.
+                assertSame(status, page.getPreferenceScreen().getPreference(3));
                 assertNull(page.findPreference(HushgramPreferenceFragment.SUPPORT_ROW_KEY));
                 page.searchSettings("coffee");
                 assertSame(status, statusCard(page));

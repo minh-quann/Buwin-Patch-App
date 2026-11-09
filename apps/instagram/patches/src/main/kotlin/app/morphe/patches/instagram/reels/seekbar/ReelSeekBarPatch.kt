@@ -5,10 +5,12 @@
 package app.morphe.patches.instagram.reels.seekbar
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patches.instagram.misc.extension.EXTENSION_PACKAGE
+import app.morphe.patches.instagram.misc.extension.classesCalling
 import app.morphe.patches.instagram.misc.extension.classesLoadingString
 import app.morphe.patches.instagram.misc.extension.enableStatus
 import app.morphe.patches.instagram.misc.extension.instagramExtensionPatch
@@ -44,6 +46,7 @@ internal const val MIN_SECONDS = "$REEL_SEEK_BAR->minSeconds(J)J"
 internal const val LAZY = "$REEL_SEEK_BAR->lazy(I)Z"
 internal const val PROGRESS = "$REEL_SEEK_BAR->progress(Landroid/widget/SeekBar;I)V"
 internal const val BIND = "$REEL_SEEK_BAR->bind(Ljava/lang/Object;I)V"
+internal const val LISTEN = "$EXTENSION_PACKAGE/reels/ReelSeekTouch;->listen(Landroid/view/View;Landroid/view/View\$OnTouchListener;)V"
 
 /**
  * The shortest ordinary reel, in seconds, that gets Instagram's attached seek bar: a parameter of
@@ -52,22 +55,31 @@ internal const val BIND = "$REEL_SEEK_BAR->bind(Ljava/lang/Object;I)V"
  * Reels progress controller keeps its limits. The first two read an ad's own minimum in the same
  * place, picked in a branch.
  */
-// 451: 0x82091900291476. 452 moved it to 0x82090f00291471, and 453 to 0x8208fe00291415 (config index -10, slot -5); same three readers.
-internal const val ORGANIC_MIN_SECONDS = 0x8208fe00291415L
+// 451: 0x82091900291476. 452 moved it to 0x82090f00291471, 453 to 0x8208fe00291415 (config index -10, slot -5),
+// and 454 to 0x8208d0002913a8; same three readers.
+internal const val ORGANIC_MIN_SECONDS = 0x8208d0002913a8L
 internal const val ORGANIC_MIN_SECONDS_READS = 3
 
 /**
  * Whether a short ordinary reel's bar is the hidden kind, shown only while you hold the reel. 450
  * reads it once, where the seek bar row's state is worked out, in the same place as the ads' flag.
  */
-// 451: 0x8109190010330c. 452 moved it to 0x81090f00103271, 453 to 0x8108fe00103259, read by the same seek bar row state.
-internal const val ORGANIC_LAZY = 0x8108fe00103259L
+// 451: 0x8109190010330c. 452 moved it to 0x81090f00103271, 453 to 0x8108fe00103259 and 454 to 0x8108d00010323f,
+// read by the same seek bar row state.
+internal const val ORGANIC_LAZY = 0x8108d00010323fL
 internal const val ORGANIC_LAZY_READS = 1
 
 /** The markers, after Instagram's release prefix, of the methods that prove the reads are the seek bar's. */
 internal const val SHOULD_SHOW_ATTACHED = "ClipsExperimentUtil_shouldShowAttachedScrubber"
 internal const val CALCULATE_SHOULD_SHOW = "ClipsItemUseCase_calculateShouldShowAttachedScrubber"
 internal const val SCRUBBER_ROW_STATE = "ClipsScrubberRowUseCase_getUiState"
+
+/**
+ * The marker of the Reels progress controller's method that makes the invisible strip a drag above
+ * the seek bar still seeks from, and sets the strip's touch listener (on 453.0.0.57.79 LX/04FC->A0L).
+ */
+internal const val TOUCH_STRIP = "ClipsProgressController_prepareExpandedTouchView"
+private const val SET_ON_TOUCH = "Landroid/view/View;->setOnTouchListener(Landroid/view/View\$OnTouchListener;)V"
 
 /** Instagram's reel seek bar, a kept class, and the listener method the label hook goes in. */
 internal const val SEEK_BAR = "Lcom/instagram/ui/mediaactions/VideoScrubberSeekBar;"
@@ -97,9 +109,13 @@ private const val SET_TAG = "Landroid/view/View;->setTag(Ljava/lang/Object;)V"
  * an ad, the one the seek bar row reads to pick the ads' setting, and only a bar in a container
  * bound to an ordinary reel gets the label.
  *
+ * Instagram's own strip for dragging a little above the bar can reach over the More button and the
+ * audio square on some phones, so a tap there scrubbed the reel (#452). Its touch listener goes to
+ * the extension's ReelSeekTouch, which hands a press on a button under the strip to that button.
+ *
  * Every read is found by its server id and counted, each is checked against Instagram's own markers
- * for the seek bar, and the bar's class and method and the binder are checked, all before anything
- * changes. A build that differs stops the patch naming what it couldn't find, and nothing is half
+ * for the seek bar, and the bar's class and method, the binder and the strip's listener call are
+ * checked, all before anything changes. A build that differs stops the patch naming what it couldn't find, and nothing is half
  * done.
  */
 @Suppress("unused")
@@ -108,7 +124,7 @@ val reelSeekBarPatch = bytecodePatch(
     description = "Keeps a seek bar under every reel, short ones too, with the time played and the reel's length " +
         "above it, like 0:10 / 0:55. Starts off. Turn it on in Buwin settings > Reels.",
 ) {
-    category("Reels")
+    category("Playback")
     dependsOn(settingsPatch, instagramExtensionPatch)
     compatibleWith(*AppCompatibilities.instagram())
 
@@ -121,12 +137,21 @@ val reelSeekBarPatch = bytecodePatch(
 
 private fun refuse(detail: String): Nothing = throw PatchException("$PATCH: $detail")
 
-/** The three reads of the minimum, the read of the hidden kind, the seek bar's listener method and the binder. */
+/** The three reads of the minimum, the read of the hidden kind, the seek bar's listener method, the binder and the strip. */
 internal class ReelSeekBarSites(
     val lengths: List<FlagLoad>,
     val lazy: FlagLoad,
     val progress: Method,
     val bind: BindSite,
+    val touch: TouchSite,
+)
+
+/** Where [method] calls [SET_ON_TOUCH] on the strip: instruction [at], with the strip in [view] and the listener in [listener]. */
+internal class TouchSite(
+    val method: Method,
+    val at: Int,
+    val view: Int,
+    val listener: Int,
 )
 
 /**
@@ -162,7 +187,7 @@ internal fun BytecodePatchContext.findReelSeekBarSites(): ReelSeekBarSites {
     }
     val lazy = lazies.single()
 
-    val marked = markedMethods(listOf(SHOULD_SHOW_ATTACHED, CALCULATE_SHOULD_SHOW, SCRUBBER_ROW_STATE))
+    val marked = markedMethods(listOf(SHOULD_SHOW_ATTACHED, CALCULATE_SHOULD_SHOW, SCRUBBER_ROW_STATE, TOUCH_STRIP))
     val attached = marked.getValue(SHOULD_SHOW_ATTACHED)
     if (lengths.none { it.signature() == attached.signature() }) {
         refuse("${attached.signature()} ($SHOULD_SHOW_ATTACHED) doesn't read the shortest reel with a seek bar")
@@ -178,7 +203,27 @@ internal fun BytecodePatchContext.findReelSeekBarSites(): ReelSeekBarSites {
     if (lengths.none { it.signature() in row.calledSignatures() }) {
         refuse("${row.signature()} ($SCRUBBER_ROW_STATE) asks no method reading the shortest reel with a seek bar")
     }
-    return ReelSeekBarSites(lengths, lazy, findProgressChanged(), findBindSite(row, lazy))
+    return ReelSeekBarSites(
+        lengths, lazy, findProgressChanged(), findBindSite(row, lazy), findTouchSite(marked.getValue(TOUCH_STRIP)),
+    )
+}
+
+/**
+ * The one call in [method], the method marked [TOUCH_STRIP], that sets a view's touch listener: on
+ * 453 the strip's, set to a lambda of the controller's that scrubs. It names the strip and the
+ * listener in two registers a static call can take, so it can be swapped for one in place.
+ */
+internal fun findTouchSite(method: Method): TouchSite {
+    val where = method.signature()
+    val code = method.implementation?.instructions?.toList() ?: refuse("$where ($TOUCH_STRIP) has no body")
+    val calls = code.indices.filter { code[it].methodSignature() == SET_ON_TOUCH }
+    val at = calls.singleOrNull() ?: refuse("expected $where ($TOUCH_STRIP) to set one touch listener, found ${calls.size}")
+    val call = code[at]
+    val registers = call.arguments()
+    if (call.opcode != Opcode.INVOKE_VIRTUAL || registers.size != 2 || registers.any { it > 15 }) {
+        refuse("$where sets the strip's touch listener in a form the patch hasn't seen (${call.opcode}, $registers)")
+    }
+    return TouchSite(method, at, registers[0], registers[1])
 }
 
 /**
@@ -189,19 +234,25 @@ internal fun BytecodePatchContext.findReelSeekBarSites(): ReelSeekBarSites {
  * component that way, in a lambda reading that component, which makes no bar of its own (on 451's
  * 385713073 that's LX/0ea6 reading LX/0ROh beside LX/0BXG reading LX/07UR). The tag is loaded
  * itself or asked of a static string pool: 451's 385713109 and 385713111 ask LX/0000->A00 for it,
- * the way 450 loaded the legacy component's. It reads the ad field once;
+ * the way 450 loaded the legacy component's. 453's 385914510 builds it, with the reel's id, in a
+ * static method of its own (LX/0JcH->A01) that the binder calls instead. It reads the ad field once;
  * the call goes right after the read, where nothing jumps, with the read's register and the tagged
  * view, a parameter's register that nothing writes over but a cast.
  */
 internal fun BytecodePatchContext.findBindSite(row: Method, lazy: FlagLoad): BindSite {
     val field = adField(row, lazy)
+    val holders = classesLoadingString(SCRUBBER_TAG)
+    val builders = holders.flatMap { it.methods }.filter { buildsTag(it) }
+    val built = builders.mapTo(HashSet()) { it.signature() }
+    fun tagLoadedAt(code: List<Instruction>, at: Int) = stringLoadedAt(code, at) == SCRUBBER_TAG || code[at].methodSignature() in built
     val tagging = mutableListOf<Method>()
-    val loading = classesLoadingString(SCRUBBER_TAG).mapTo(HashSet()) { it.type }
+    val loading = (holders + builders.flatMap { classesCalling(it.definingClass, it.name, it.parameterTypes.map(CharSequence::toString), it.returnType) })
+        .mapTo(HashSet()) { it.type }
     classDefForEach { classDef ->
         if (classDef.type !in loading || classDef.type.startsWith(EXTENSION_ROOT)) return@classDefForEach
         classDef.methods.forEach { method ->
             val code = method.implementation?.instructions?.toList() ?: return@forEach
-            if (code.any { it.methodSignature() == SET_TAG } && code.indices.any { stringLoadedAt(code, it) == SCRUBBER_TAG }) {
+            if (code.any { it.methodSignature() == SET_TAG } && code.indices.any { tagLoadedAt(code, it) }) {
                 tagging += method
             }
         }
@@ -213,7 +264,7 @@ internal fun BytecodePatchContext.findBindSite(row: Method, lazy: FlagLoad): Bin
     val taggings = tagging.flatMap { method ->
         val code = method.implementation!!.instructions.toList()
         code.indices.filter { code[it].methodSignature() == SET_TAG }.mapNotNull { call ->
-            val load = (call - 1 downTo maxOf(0, call - 6)).firstOrNull { stringLoadedAt(code, it) == SCRUBBER_TAG } ?: return@mapNotNull null
+            val load = (call - 1 downTo maxOf(0, call - 6)).firstOrNull { tagLoadedAt(code, it) } ?: return@mapNotNull null
             val makesBar = (load - 1 downTo maxOf(0, load - 10)).any { at ->
                 val reference = (code[at] as? ReferenceInstruction)?.reference
                 (code[at].opcode == Opcode.IGET_OBJECT && makesSeekBar(code[at].fieldReference()!!.type)) ||
@@ -310,6 +361,20 @@ private fun adField(row: Method, lazy: FlagLoad): String {
     return field
 }
 
+/**
+ * Whether [method] builds the binder's tag: a static method answering a String that loads
+ * [SCRUBBER_TAG] and tags nothing. A pool of shared strings takes an int and isn't one.
+ */
+private fun BytecodePatchContext.buildsTag(method: Method): Boolean {
+    if (!AccessFlags.STATIC.isSet(method.accessFlags) || method.returnType != "Ljava/lang/String;" ||
+        method.parameterTypes.map(CharSequence::toString) == listOf("I")
+    ) {
+        return false
+    }
+    val code = method.implementation?.instructions?.toList() ?: return false
+    return code.none { it.methodSignature() == SET_TAG } && code.indices.any { stringLoadedAt(code, it) == SCRUBBER_TAG }
+}
+
 /** Whether [type] is a class with a method answering [SEEK_BAR]: the primitive that makes the bar. */
 private fun BytecodePatchContext.makesSeekBar(type: String): Boolean =
     classDefByOrNull(type)?.methods?.any { it.returnType == SEEK_BAR } == true
@@ -344,7 +409,9 @@ internal fun BytecodePatchContext.findProgressChanged(): Method {
  * Answers each read of the minimum through [MIN_SECONDS] and the read of the hidden kind through
  * [LAZY], then puts the call to [PROGRESS] first in the seek bar's [PROGRESS_CHANGED], handing it
  * the bar (`this`) and the position, and the call to [BIND] right after the binder's read of
- * whether its reel is an ad, handing it the container and that answer.
+ * whether its reel is an ad, handing it the container and that answer. Last, the strip's
+ * [SET_ON_TOUCH] becomes a call to [LISTEN] with the same strip and listener, which sets the
+ * listener itself behind its gate.
  */
 internal fun BytecodePatchContext.applyReelSeekBar(sites: ReelSeekBarSites) {
     answerFlagLoads(sites.lengths.map { it to MIN_SECONDS } + (sites.lazy to LAZY))
@@ -357,6 +424,11 @@ internal fun BytecodePatchContext.applyReelSeekBar(sites: ReelSeekBarSites) {
         it.name == bind.method.name && it.returnType == bind.method.returnType &&
             it.parameterTypes.map(CharSequence::toString) == bind.method.parameterTypes.map(CharSequence::toString)
     }.addInstructions(bind.readAt + 1, "invoke-static { v${bind.view}, v${bind.flag} }, $BIND")
+    val touch = sites.touch
+    mutableClassDefBy(touch.method.definingClass).methods.single {
+        it.name == touch.method.name && it.returnType == touch.method.returnType &&
+            it.parameterTypes.map(CharSequence::toString) == touch.method.parameterTypes.map(CharSequence::toString)
+    }.replaceInstruction(touch.at, "invoke-static { v${touch.view}, v${touch.listener} }, $LISTEN")
 }
 
 /** The one method outside the extension holding each marker; fails when a marker isn't held by exactly one. */

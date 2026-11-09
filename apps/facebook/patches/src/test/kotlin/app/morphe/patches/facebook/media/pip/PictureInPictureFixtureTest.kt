@@ -9,12 +9,16 @@ import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
+import app.morphe.patches.facebook.media.resume.safeSeeks
 import app.morphe.patches.facebook.media.taptoplay.GROOT_PLAY
 import app.morphe.patches.facebook.media.taptoplay.grootPauses
 import app.morphe.patches.facebook.media.taptoplay.grootPlays
 import app.morphe.patches.facebook.media.taptoplay.innerPause
 import app.morphe.patches.facebook.misc.extension.SETTINGS_STATUS
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
+import app.morphe.patches.facebook.reels.VIDEO_COMPLETE_ANCHOR
+import app.morphe.patches.facebook.reels.playerRead
+import app.morphe.patches.facebook.reels.videoCompletes
 import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -197,7 +201,13 @@ class PictureInPictureFixtureTest {
                 val shownView = originalShower[shownAt] as FiveRegisterInstruction
                 assertTrue("$name: the show takes its view or visibility from past v15", shownView.registerC <= 15 && shownView.registerD <= 15)
 
-                val context = PatchContexts.of((listOf(util, holder, owner, runnable, topic, homeClass, paramsClass) + viewers + listOf(
+                val endHolders = FixtureDex.classesHolding(bundle, VIDEO_COMPLETE_ANCHOR).filterNot { it.type.startsWith(EXTENSION_CLASSES) }.distinctBy { it.type }
+                val end = videoCompletes(endHolders).single()
+                val listener = endHolders.single { it.type == end.definingClass }
+                val endRead = playerRead(listener, end)
+                assertNotNull("$name: ${listener.type} keeps no single player that its end-of-video step reads", endRead)
+
+                val context = PatchContexts.of((listOf(util, holder, owner, runnable, topic, homeClass, paramsClass, listener) + viewers + listOf(
                     ExtensionDex.classDef(PICTURE_IN_PICTURE), ExtensionDex.classDef(SETTINGS_STATUS))).distinctBy { it.type })
                 pictureInPicturePatch.execute(context)
 
@@ -211,11 +221,17 @@ class PictureInPictureFixtureTest {
                 assertEquals("$name: the register handed over is the activity", activity, (first as RegisterRangeInstruction).startRegister)
                 assertEquals("$name: one register handed over", 1, first.registerCount)
                 assertEquals("$name: the yes branch", Opcode.IF_EQZ, patched[2].opcode)
-                assertEquals("$name: a no runs Facebook's first instruction", 5, patched.target(2))
-                assertEquals("$name: Facebook's first instruction moved", originalCheck[0].opcode, patched[5].opcode)
                 assertEquals("$name: the yes answers true", 1, (patched[3] as NarrowLiteralInstruction).narrowLiteral)
                 assertEquals("$name: the yes returns", Opcode.RETURN, patched[4].opcode)
-                assertEquals("$name: the rest of Facebook's check", originalCheck.size + 5, patched.size)
+                // #252, #256: with the switch off, the check says no to Facebook's own window too.
+                assertEquals("$name: a no asks whether the switch refuses", 5, patched.target(2))
+                assertEquals("$name: the refusal's call", REFUSED, patched[5].call.toString())
+                assertEquals("$name: the refusal's branch", Opcode.IF_EQZ, patched[7].opcode)
+                assertEquals("$name: a refusal answers false", 0, (patched[8] as NarrowLiteralInstruction).narrowLiteral)
+                assertEquals("$name: a refusal returns", Opcode.RETURN, patched[9].opcode)
+                assertEquals("$name: neither runs Facebook's first instruction", 10, patched.target(7))
+                assertEquals("$name: Facebook's first instruction moved", originalCheck[0].opcode, patched[10].opcode)
+                assertEquals("$name: the rest of Facebook's check", originalCheck.size + 10, patched.size)
 
                 val gated = context.mutableClassDefBy(gate.definingClass).methods.single {
                     it.name == gate.name && it.shape() == gate.shape() && it.returnType == "Z"
@@ -271,7 +287,8 @@ class PictureInPictureFixtureTest {
                 assertEquals("$name: the stub returns what it took", (stub[1] as OneRegisterInstruction).registerA,
                     (stub[2] as OneRegisterInstruction).registerA)
                 // #126: the view stub reads the one public ViewGroup the player's attach writes.
-                val viewField = context.playerViewField(Player(play, pause!!))
+                val seek = safeSeeks(owner, play.parameterTypes.single().toString()).single()
+                val viewField = context.playerViewField(Player(play, pause!!, seek))
                 assertEquals("$name: the view field's owner", play.definingClass, viewField.definingClass)
                 val viewStub = context.mutableClassDefBy(PICTURE_IN_PICTURE).methods.single { it.name == PLAYER_VIEW_STUB }.code()
                 assertEquals("$name: the view stub's shape", listOf(Opcode.CHECK_CAST, Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT),
@@ -292,6 +309,20 @@ class PictureInPictureFixtureTest {
                 assertEquals("$name: the play hands over this", play.localRegisterCount(),
                     (played[trace + 1] as RegisterRangeInstruction).startRegister)
                 assertEquals("$name: the play's own code around it", originalPlay.size + 1, played.size)
+                val seeked = patchedOf(seek).code()
+                assertEquals("$name: the seek's first call", KEEP_PLACE, seeked[0].call.toString())
+                assertEquals("$name: the seek hands over its trigger, player and place", seek.localRegisterCount(),
+                    (seeked[0] as RegisterRangeInstruction).startRegister)
+                assertEquals("$name: the seek's yes branch", Opcode.IF_EQZ, seeked[2].opcode)
+                assertEquals("$name: a no runs Facebook's seek", 4, seeked.target(2))
+                assertEquals("$name: a yes drops the seek", Opcode.RETURN_VOID, seeked[3].opcode)
+                // #44: a reel's loop is the same seek, and the end-of-video step says it's coming.
+                assertEquals("$name: the end step reads the player", play.definingClass, endRead!!.field.type)
+                val ending = patchedOf(end).code()
+                assertEquals("$name: the end step's call after its read", PLAYER_ENDED, ending[endRead.at + 1].call.toString())
+                assertEquals("$name: the end step hands over its player", endRead.register,
+                    (ending[endRead.at + 1] as RegisterRangeInstruction).startRegister)
+                assertEquals("$name: the end step's own code around it", end.code().size + 1, ending.size)
 
                 val ran = patchedOf(run).code()
                 assertEquals("$name: the runnable's first call", SET_ASIDE, ran[0].call.toString())

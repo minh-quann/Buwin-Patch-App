@@ -1,7 +1,7 @@
 package app.hushmessenger.patches.misc
 
 import app.hushmessenger.patches.controls.ControlProfile
-import app.hushmessenger.patches.controls.PROFILE_346816966
+import app.hushmessenger.patches.controls.PROFILE_347215341
 import app.hushmessenger.patches.controls.activeProfile
 import app.hushmessenger.patches.controls.hookId
 import app.hushmessenger.patches.controls.settingsExtension
@@ -34,17 +34,18 @@ private val PACKAGE_LOOKUPS = setOf(
 )
 
 /**
- * Messenger's reads of its own version code in the arm64 builds, 15 in 584.1: AppComponentManager's check (which logs
+ * Messenger's reads of its own version code in the arm64 build, 17 in 586: AppComponentManager's check (which logs
  * a mismatch with the APK's own code), its service, ACRA's crash-time data, Profilo's trace end, the int helper, Mapbox's
- * two identifiers, the Hatch bug report's app_version, ML Kit's Clearcut logger and six more. A different count means the
- * build changed, and nothing is rewritten.
+ * two identifiers, the Hatch bug report's app_version, ML Kit's Clearcut logger, Play Billing's proxy activity and its
+ * request params, and six more. A different count means the build changed, and nothing is rewritten.
  */
-internal const val SELF_VERSION_READS = 15
+internal const val SELF_VERSION_READS = 17
 
-/** 584.1's armv7 build keeps ACRA's pre-Android 9 branch, so its crash-time data reads both getLongVersionCode and versionCode. */
-internal const val ARMV7_SELF_VERSION_READS = 16
+/** The armv7 build keeps ACRA's pre-Android 9 branch, so its crash-time data reads both getLongVersionCode and versionCode. */
+internal const val ARMV7_SELF_VERSION_READS = 18
 
-internal fun selfVersionReadsFor(profile: ControlProfile) = if (profile === PROFILE_346816966) ARMV7_SELF_VERSION_READS else SELF_VERSION_READS
+internal fun selfVersionReadsFor(profile: ControlProfile) =
+    if (profile === PROFILE_347215341) ARMV7_SELF_VERSION_READS else SELF_VERSION_READS
 
 private fun Instruction.reference() = (this as? ReferenceInstruction)?.reference?.toString()
 

@@ -92,7 +92,7 @@ if (-not (Test-Path -LiteralPath $Apk -PathType Leaf)) { throw "APK not found: $
 if (-not (Test-Path -LiteralPath $DesktopJar -PathType Leaf)) { throw "Desktop CLI jar not found: $DesktopJar" }
 
 try {
-    $catalog = Get-Content -LiteralPath $PatchList -Raw | ConvertFrom-Json
+    $catalog = ConvertFrom-PatchJson (Get-Content -LiteralPath $PatchList -Raw)
     $split = Split-SecondAppPatches -PatchList $catalog
     $names = @($split.SameApp)
     $secondAppNames = @($split.SecondApp)
@@ -186,7 +186,7 @@ try {
 
     $report = $null
     if (Test-Path -LiteralPath $result -PathType Leaf) {
-        try { $report = Get-Content -LiteralPath $result -Raw | ConvertFrom-Json }
+        try { $report = ConvertFrom-PatchJson (Get-Content -LiteralPath $result -Raw) }
         catch { Write-Warning "Could not parse result JSON: $($_.Exception.Message)" }
     }
     $validation = Test-PatchingReport -Report $report -ExpectedNames $names `
@@ -327,7 +327,7 @@ try {
         }
         $secondReport = $null
         if (Test-Path -LiteralPath $secondResult -PathType Leaf) {
-            try { $secondReport = Get-Content -LiteralPath $secondResult -Raw | ConvertFrom-Json }
+            try { $secondReport = ConvertFrom-PatchJson (Get-Content -LiteralPath $secondResult -Raw) }
             catch { Write-Warning "Could not parse the second app's result JSON: $($_.Exception.Message)" }
         }
         $secondValidation = Test-PatchingReport -Report $secondReport -ExpectedNames $secondAppNames `
@@ -349,6 +349,7 @@ try {
     }
     if ($KeepIn -and $exitCode -eq 0) {
         # A keep that fails costs the release a second patch run, not this one its verdict.
+        $keepExisted = Test-Path -LiteralPath $KeepIn
         try {
             Write-GateKeptRun -KeepIn $KeepIn -PatchedApk $out -Result $result `
                 -MergedApk $(if ($patchInput -eq $mergedApk) { $mergedApk } else { $null }) -Apk $Apk -Bundle $Bundle `
@@ -357,7 +358,14 @@ try {
             Write-Host "[verify] kept the patched APK and its stamp in $KeepIn"
         } catch {
             Write-Warning "[verify] could not keep the run in ${KeepIn}: $($_.Exception.Message)"
-            Remove-Item -LiteralPath $KeepIn -Recurse -Force -ErrorAction SilentlyContinue
+            # Only the keep's own files go, stamp first; anything else in the folder isn't ours.
+            foreach ($kept in 'stamp.json', 'patched.apk', 'stock-merged.apk', 'result.json') {
+                Remove-Item -LiteralPath (Join-Path $KeepIn $kept) -Force -ErrorAction SilentlyContinue
+            }
+            if (-not $keepExisted -and (Test-Path -LiteralPath $KeepIn) -and
+                -not (Get-ChildItem -LiteralPath $KeepIn -Force | Select-Object -First 1)) {
+                Remove-Item -LiteralPath $KeepIn -Force -ErrorAction SilentlyContinue
+            }
         }
     }
 } finally {

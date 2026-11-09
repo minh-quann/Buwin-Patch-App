@@ -2,9 +2,7 @@
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
- * The idea of drawing TikTok's text in a font file the reader imports comes from onlynazril's
- * TikTok patches (GPL-3.0). This is Buwin's own take: it stands behind Use system font's hook
- * rather than a second one, and keeps the weight the engine asked for.
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.font;
 
@@ -180,10 +178,15 @@ public final class ImportedFont {
 
     /** The imported font's file name, or null when there is none. */
     public static String name(Context context) {
+        File file = file(context);
+        return file == null ? null : file.getName();
+    }
+
+    /** The imported font's file, or null when there is none. */
+    static File file(Context context) {
         if (context == null) return null;
         synchronized (LOCK) {
-            File file = storedFile(context);
-            return file == null ? null : file.getName();
+            return storedFile(context);
         }
     }
 

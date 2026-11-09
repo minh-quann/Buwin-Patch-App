@@ -1,9 +1,9 @@
 /*
- * Forked from:
- * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/DownloadPathPreference.java
- * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/DownloadPathPreference.java
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
-
 package app.morphe.extension.tiktok.settings.preference;
 
 import app.morphe.extension.tiktok.settings.L10n;
@@ -72,13 +72,8 @@ public class DownloadPathPreference extends DialogPreference {
 
     public void applyPickedPath(String path) {
         if (path == null) {
-            String error = app.morphe.extension.tiktok.settings.L10n.t(
-                    "Choose a folder on internal storage. SD cards aren't supported.");
-            if (pathField != null && getDialog() != null && getDialog().isShowing()) {
-                SettingsUi.reportFieldError(pathField, error);
-            } else {
-                app.morphe.extension.shared.Utils.showToastLong(error);
-            }
+            refusePickedPath(null, app.morphe.extension.tiktok.settings.L10n.t(
+                    "Pick a folder on internal storage, not an SD card"));
             return;
         }
         try {
@@ -92,12 +87,22 @@ public class DownloadPathPreference extends DialogPreference {
                 app.morphe.extension.tiktok.settings.L10n.t("Destination updated"));
             }
         } catch (IllegalArgumentException ex) {
-            if (pathField != null && getDialog() != null && getDialog().isShowing()) {
-                SettingsUi.reportFieldError(pathField, ex.getMessage());
-            } else {
-                app.morphe.extension.shared.Utils.showToastLong(ex.getMessage());
-            }
+            refusePickedPath(path, ex.getMessage());
         }
+    }
+
+    /**
+     * Says why a picked folder can't be used, under the folder box. The picker is its own
+     * activity, so the screen behind it is usually rebuilt and this dialog gone by the time it
+     * answers. It opens again holding the folder, rather than a toast: the reason lists the
+     * allowed folders and ran past the two lines a toast shows.
+     */
+    private void refusePickedPath(String path, String problem) {
+        if (pathField == null || getDialog() == null || !getDialog().isShowing()) {
+            showDialog(null);
+        }
+        if (path != null) pathField.setText(path);
+        SettingsUi.reportFieldError(pathField, problem);
     }
 
     @Override

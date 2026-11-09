@@ -55,7 +55,7 @@ final class GateReportExport {
             Utils.showToastShort(L10n.t("The last report is still being saved"));
             return;
         }
-        boolean started = Utils.runOnOwnThread("Buwin-gate-report", () -> {
+        boolean started = Utils.runOnOwnThread("Hushfeed-gate-report", () -> {
             try {
                 Utils.showToastLong(L10n.f("Report saved to %1$s", write(app, report)));
             } catch (IOException | RuntimeException error) {
@@ -69,12 +69,12 @@ final class GateReportExport {
         // nor the failure sentence.
         if (!started) {
             SAVING.set(false);
-            Utils.showToastShort(L10n.t("Couldn't start the report export. Try again in a moment."));
+            Utils.showToastShort(L10n.t("Couldn't start the report export. Try again."));
         }
     }
 
     /** The folder under Download the report lands in, spelt the way a file manager shows it. */
-    static final String FOLDER = "Download/Buwin";
+    static final String FOLDER = "Download/Hushfeed";
 
     /**
      * A name two reports a second apart can be told apart by, the way the settings backup and the
@@ -90,7 +90,7 @@ final class GateReportExport {
     }
 
     /**
-     * Writes {@code report} as {@code name} in the Buwin folder under Download, or in the app's
+     * Writes {@code report} as {@code name} in the Hushfeed folder under Download, or in the app's
      * own Documents folder before Android 10, and says where it went. The feed capture saves
      * through here too, so both files land in the same place.
      */

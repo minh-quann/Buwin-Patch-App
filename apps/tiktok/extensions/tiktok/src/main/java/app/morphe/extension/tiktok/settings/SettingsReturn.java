@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.settings;
 
@@ -18,7 +20,7 @@ import app.morphe.extension.shared.settings.Setting;
  *
  * <p>The restart row and the banner's Restart relaunch TikTok, which landed on the feed: whoever
  * flipped three switches on Privacy had to find their way back to Privacy to carry on. Before the
- * relaunch the page goes into Buwin's preferences with the time, and the next start opens that
+ * relaunch the page goes into Hushfeed's preferences with the time, and the next start opens that
  * page again when it comes within 90 seconds. The marker is removed before the page opens, so a
  * start that dies while opening it can't open it again, and one left by a relaunch that never
  * happened is dropped once it's stale.

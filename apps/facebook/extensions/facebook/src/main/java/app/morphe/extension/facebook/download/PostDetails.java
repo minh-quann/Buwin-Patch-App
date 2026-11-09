@@ -187,9 +187,10 @@ public final class PostDetails {
 
     /**
      * When [model] was posted: its creation time, and for a video without one, its creation
-     * story's. Null when neither is set or it isn't a tree.
+     * story's. Null when neither is set or it isn't a tree. Public for the date in front of a reel's
+     * song line (ReelDeclutter.audioLineText, #357).
      */
-    static Date postedOf(Object model) {
+    public static Date postedOf(Object model) {
         if (!isLiveTree(model)) return null;
         long seconds = time(model, CREATION_TIME);
         if (seconds <= 0) seconds = time(tree(model, CREATION_STORY), CREATION_TIME);
@@ -257,7 +258,11 @@ public final class PostDetails {
         return isTree(value) ? value : null;
     }
 
-    static List<?> trees(Object model, int field) {
+    /**
+     * The trees in [model]'s list [field], or null when [model] isn't live or the read fails. Public
+     * for the search screen's rows, which read a node's template bundles this way.
+     */
+    public static List<?> trees(Object model, int field) {
         if (!isLiveTree(model)) return null;
         Object value = call(model, "getTreeList", field);
         return value instanceof List ? (List<?>) value : null;
@@ -275,6 +280,20 @@ public final class PostDetails {
      */
     public static long postedSecondsOf(Object edge, int field) {
         return time(tree(edge, field), CREATION_TIME);
+    }
+
+    /**
+     * The whole number [model] holds in its [field], or -1 when [model] isn't live, has no value
+     * there, or the read fails. Public for Newest reels first, which reads a reel's like and play
+     * counts this way.
+     */
+    public static long count(Object model, int field) {
+        if (!isLiveTree(model)) return -1;
+        // A tree answers 0 for a number it never got, so ask first when it can say.
+        Object has = call(model, "hasFieldValue", field);
+        if (Boolean.FALSE.equals(has)) return -1;
+        Object value = call(model, "getIntValue", field);
+        return value instanceof Integer && (Integer) value >= 0 ? (Integer) value : -1;
     }
 
     private static long time(Object model, int field) {

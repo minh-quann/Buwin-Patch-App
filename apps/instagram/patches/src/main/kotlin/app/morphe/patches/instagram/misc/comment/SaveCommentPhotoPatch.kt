@@ -22,6 +22,16 @@ import app.morphe.patches.shared.compat.AppCompatibilities
  * and Giphy's, each with a GIF, WebP and MP4 address; the bridges read those as they are, and the
  * extension keeps only the ones on Meta's servers. The row shares the renderer's one call with Copy
  * comment and has its own row type, so either patch works alone or with the other.
+ *
+ * Its second switch, Reply with a comment's GIF (#402), adds a GIF row to a comment carrying a GIF.
+ * The comment screen's selection hands the extension the screen and the two IDs it resolved the
+ * comment from, and the row runs the screen's own Reply on them, then its GIF send with the comment's
+ * GIF, so the reply goes up animated like one picked in Instagram's GIF search. A build where those
+ * can't be told still gets Save, without the switch.
+ *
+ * Its third switch, Show a comment GIF's name (#502), adds a row labelled with the title Instagram
+ * keeps for a comment's GIF or sticker. The row and its label are Copy username's, so it takes Copy
+ * comment being patched in as well. Without that or the title's getter, the switch isn't offered.
  */
 @Suppress("unused")
 val saveCommentPhotoPatch = bytecodePatch(
@@ -29,7 +39,9 @@ val saveCommentPhotoPatch = bytecodePatch(
     description = "Adds Save to the menu on a comment that has its own photo or GIF, saving the largest size " +
         "Instagram sent. A GIF is saved as a .gif in Pictures/Instagram, taken from Instagram's own copy, not " +
         "Giphy. If Instagram lists only an animated WebP or an MP4 for it, you get that file instead, and an MP4 " +
-        "goes in Movies/Instagram like a video. Starts off. Turn it on in Buwin settings > Comments.",
+        "goes in Movies/Instagram like a video. It can also add a GIF reply to a comment with a GIF, sending " +
+        "that same GIF back as your reply, or show a comment GIF's or sticker's name in that menu. Starts off. " +
+        "Turn it on in Buwin settings > Comments.",
     default = true,
 ) {
     category("Downloads")
@@ -37,8 +49,12 @@ val saveCommentPhotoPatch = bytecodePatch(
     compatibleWith(*AppCompatibilities.instagram())
     execute {
         requireStatusMethod("commentPhoto")
+        requireStatusMethod(GIF_REPLY_STATUS)
+        requireStatusMethod(GIF_NAME_STATUS)
         val photo = findCommentPhoto()
         applyCommentPhoto(photo)
         enableStatus("commentPhoto")
+        if (photo.gifReply != null) enableStatus(GIF_REPLY_STATUS)
+        if (photo.gifName != null) enableStatus(GIF_NAME_STATUS)
     }
 }

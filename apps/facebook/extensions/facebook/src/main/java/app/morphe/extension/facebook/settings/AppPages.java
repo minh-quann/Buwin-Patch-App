@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import app.morphe.extension.facebook.chats.MessengerHandoff;
 import app.morphe.extension.facebook.menu.MenuTiles;
 import app.morphe.extension.facebook.misc.AppLock;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
@@ -45,12 +46,21 @@ final class AppPages {
     private AppPages() {
     }
 
+    /**
+     * Whether this build carries Leave calls and chats to Messenger's hooks. A test that names the
+     * families in its build counts them in with the Messenger icon.
+     */
+    static boolean handoffInBuild() {
+        Set<PatchFamily> forced = PatchFamily.inBuildForTests;
+        return forced != null ? forced.contains(PatchFamily.MESSENGER_ICON) : MessengerHandoff.inBuild();
+    }
+
     /** Chats: the Get Messenger card, the chat list clean-up, the Messenger icon and leaving calls to Messenger. */
     static void chats(HushfacebookPreferenceFragment page, PreferenceScreen screen, Context context,
             Set<PatchFamily> build) {
         if (build.contains(PatchFamily.MESSENGER_CARD) || build.contains(PatchFamily.CHAT_LIST)
                 || build.contains(PatchFamily.MESSENGER_ICON) || build.contains(PatchFamily.ORIGINAL_CHAT_MEDIA)) {
-            PreferenceCategory chats = category(screen, L10n.t("Chats"));
+            PreferenceCategory chats = category(screen, L10n.t("Chats and Messenger"));
             if (build.contains(PatchFamily.MESSENGER_CARD)) {
                 chats.addPreference(toggle(context, Settings.HIDE_GET_MESSENGER_CARD,
                         L10n.t("Hides the card at the top of Chats that asks you to get Messenger, once Messenger is installed. "
@@ -70,6 +80,9 @@ final class AppPages {
                 chats.addPreference(toggle(context, Settings.OPEN_MESSENGER_APP,
                         L10n.t("Tapping the Messenger icon at the top of Facebook opens the Messenger app instead of Chats. Without "
                                 + "Messenger, Chats opens as before.")));
+            }
+            // A build whose handoff anchors weren't all found keeps the icon without this switch.
+            if (build.contains(PatchFamily.MESSENGER_ICON) && handoffInBuild()) {
                 // The restart refreshes Facebook's MQTT call capability; the local drops also read it live.
                 chats.addPreference(toggle(context, Settings.LEAVE_CALLS_AND_CHATS_TO_MESSENGER,
                         L10n.t("Facebook leaves calls and chat notifications to Messenger while Messenger is installed and "
@@ -129,8 +142,8 @@ final class AppPages {
         menu.addPreference(settingsShortcut);
         ways.add(Settings.SETTINGS_SHORTCUT, settingsShortcut);
         SwitchPreference logoPress = toggle(context, Settings.SETTINGS_LOGO_PRESS,
-                L10n.t("A long press on the Facebook logo at the top of the home feed opens these settings. Off, "
-                        + "the long press goes back to Facebook."));
+                L10n.t("A long press on the Facebook logo at the top of the home feed, or on the title at the top "
+                        + "of another tab, opens these settings. Off, the long press goes back to Facebook."));
         logoPress.setOnPreferenceChangeListener((preference, value) -> {
             Settings.SETTINGS_LOGO_PRESS.save((Boolean) value);
             ways.refresh();
@@ -212,7 +225,8 @@ final class AppPages {
     static void search(HushfacebookPreferenceFragment page, PreferenceScreen screen, Context context,
             Set<PatchFamily> build) {
         if (build.contains(PatchFamily.META_AI_SEARCH) || build.contains(PatchFamily.SPONSORED_SEARCH)
-                || build.contains(PatchFamily.SUGGESTED_POSTS) || build.contains(PatchFamily.SEARCH_HISTORY)) {
+                || build.contains(PatchFamily.SUGGESTED_POSTS) || build.contains(PatchFamily.SEARCH_HISTORY)
+                || build.contains(PatchFamily.SEARCH_DATE_RANGE) || build.contains(PatchFamily.SEARCH_POSTS_TAB)) {
             PreferenceCategory search = category(screen, L10n.t("Search"));
             if (build.contains(PatchFamily.META_AI_SEARCH)) {
                 search.addPreference(toggle(context, Settings.HIDE_META_AI_IN_SEARCH,
@@ -236,6 +250,16 @@ final class AppPages {
                         L10n.t("What you search for, and the pages and profiles you open from a search, aren't added to "
                                 + "your Facebook search history. Searches already there stay until you delete them.")));
             }
+            if (build.contains(PatchFamily.SEARCH_DATE_RANGE)) {
+                search.addPreference(toggle(context, Settings.SEARCH_DATE_RANGE,
+                        L10n.t("The Date posted filter in post search asks for a from and to date, in place of a list of "
+                                + "years.")));
+            }
+            if (build.contains(PatchFamily.SEARCH_POSTS_TAB)) {
+                search.addPreference(toggle(context, Settings.SEARCH_POSTS_TAB,
+                        L10n.t("Puts Posts back in the row over search results, after Reels, so you can see only posts "
+                                + "for what you searched.")));
+            }
         }
     }
 
@@ -246,12 +270,29 @@ final class AppPages {
         if (build.contains(PatchFamily.SPONSORED_MARKETPLACE)) {
             marketplace.addPreference(toggle(context, Settings.HIDE_SPONSORED_MARKETPLACE_LISTINGS,
                     L10n.t("Hides ads and boosted listings in Marketplace's feed and search results. Regular listings stay.")));
+            marketplace.addPreference(toggle(context, Settings.MARKETPLACE_ADVANCED_SEARCH,
+                    L10n.t("Lets you type rules into Marketplace search. Put a word in quotes, like \"word\", to keep "
+                            + "only titles with it, put a minus in front, like -word, to hide titles with it, and add "
+                            + "in:place to keep listings in that place.")));
+            marketplace.addPreference(toggle(context, Settings.MARKETPLACE_FILTERS_BUTTON,
+                    L10n.t("Adds an Adv. Filters button under Marketplace's Filters on search results. It opens lists of "
+                            + "words to keep, words to hide and places, and writes the rules into the search for you."))
+                    .needs(Settings.MARKETPLACE_ADVANCED_SEARCH));
+            marketplace.addPreference(toggle(context, Settings.MARKETPLACE_LISTING_DATE,
+                    L10n.t("A listing's page says how long ago it was listed and the date, under its price and next to its place. "
+                            + "Facebook only shows it for new listings.")));
         }
         if (build.contains(PatchFamily.SELLER_VIEW_PROFILE)) {
             // Read as a seller's page opens, so a change shows on the next one.
             marketplace.addPreference(toggle(context, Settings.SHOW_SELLER_VIEW_PROFILE,
                     L10n.t("Adds a View profile button to every seller's Marketplace page, opening their Facebook profile. "
                             + "Facebook only shows it to some accounts.")));
+        }
+        if (build.contains(PatchFamily.LISTING_GAP)) {
+            // Read each time a listing asks for its safe area, so a change shows on the next listing.
+            marketplace.addPreference(toggle(context, Settings.REMOVE_LISTING_GAP,
+                    L10n.t("Takes out the empty band some phones show above a listing's top row, like Pixels on "
+                            + "Android 17.")));
         }
         SwitchPreference free = toggle(context, Settings.FREE_STUFF_SHORTCUT, build.contains(PatchFamily.MENU_SETTINGS_ROW)
                 ? L10n.t("Adds Free stuff, Marketplace's free listings, to the menu you get by holding "
@@ -366,7 +407,7 @@ final class AppPages {
             Set<PatchFamily> build) {
         // In every build: Android checks Facebook's links against Meta's signing key, which no
         // re-signed build has, whatever its patches.
-        PreferenceCategory links = category(screen, L10n.t("Links"));
+        PreferenceCategory links = category(screen, L10n.t("Links and sharing"));
         if (build.contains(PatchFamily.EXTERNAL_BROWSER)) {
             links.addPreference(toggle(context, Settings.OPEN_LINKS_EXTERNALLY,
                     L10n.t("Open web links in your browser. Facebook's own pages stay in the app.")));
@@ -546,15 +587,15 @@ final class AppPages {
         });
         privacy.addPreference(lock);
         privacy.addPreference(lockAfterRow(context));
-        // The settings entry's own too: it's what a Facebook that won't open can still send.
-        privacy.addPreference(toggle(context, Settings.SAVE_CRASH_FILE,
-                L10n.t("When Facebook crashes, the error goes in a text file in Download/Hushfacebook, so you can send it with a "
-                        + "bug report even if Facebook won't open. Links and IDs are left out. The newest five are kept.")));
-        // The settings entry's own as well: it watches Facebook's screens from the application hook.
+        // The settings entry's own too: it watches Facebook's screens from the application hook.
         privacy.addPreference(toggle(context, Settings.CLOSE_WHEN_LEFT,
                 L10n.t("A few seconds after you leave Facebook, it closes all the way and leaves your recent apps, so it "
                         + "isn't running in the background. It waits for uploads and saves to finish first. Notifications "
                         + "may come late, or not until you open Facebook again.")));
+        // The settings entry's own too: it watches for the Blocking page from the application hook.
+        privacy.addPreference(toggle(context, Settings.HIDE_BLOCKED_LIST_PICTURES,
+                L10n.t("People you've blocked show without their profile pictures on the Blocking page in Facebook's "
+                        + "settings. Reopen the page if it's already open.")));
         if (build.contains(PatchFamily.ANALYTICS_UPLOADS)) {
             // XAnalytics resumes its uploader once, as Facebook starts.
             privacy.addPreference(toggle(context, Settings.HOLD_ANALYTICS_UPLOADS,

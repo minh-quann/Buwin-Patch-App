@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -20,6 +21,8 @@ import app.morphe.extension.shared.ResourceIdCache;
 import app.morphe.extension.tiktok.cleardisplay.RememberClearDisplayPatch;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -31,8 +34,8 @@ import java.util.WeakHashMap;
  * the user onto every screen.
  *
  * The bottom navigation tabs carry their selected state, so the Home tab being selected
- * is a reliable and cheap signal. On 47.4.3 the bottom navigation ids are onh Home, ong
- * Friends and oni Inbox.
+ * is a reliable and cheap signal. On 47.1.4 the bottom navigation ids are oph Home, opg
+ * Friends and opi Inbox.
  *
  * <p>Selected is not enough on its own. A creator's profile opened from the feed by the name
  * or the avatar is a page of the same horizontal pager as the feed, and the pager scrolls the
@@ -41,15 +44,16 @@ import java.util.WeakHashMap;
  * {@link View#isShown} does not check: it reads visibility flags up the tree and nothing else.
  */
 public final class FeedVisibility {
-    private static final String[] HOME_TAB_RESOURCE_NAMES = {"47.4.3:onh"};
-    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"47.4.3:oni"};
+    private static final String[] HOME_TAB_RESOURCE_NAMES = {"47.7.2:opf"};
+    private static final String[] INBOX_TAB_RESOURCE_NAMES = {"47.7.2:opg"};
+    private static final String[] PROFILE_TAB_RESOURCE_NAMES = {"47.7.2:oph"};
     /**
      * The bottom Friends tab, the id FriendsTabProtocol loads on every declared build (one before
      * Home's). A build with no such view answers null and the tab is simply not covered.
      */
-    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"47.4.3:ong"};
-    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"47.4.3:pwm"};
-    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"47.4.3:wla"};
+    private static final String[] FRIENDS_TAB_RESOURCE_NAMES = {"47.7.2:ope"};
+    private static final String[] COMMENT_SHEET_RESOURCE_NAMES = {"47.7.2:pyh"};
+    private static final String[] COMMENT_TITLE_RESOURCE_NAMES = {"47.7.2:wqo"};
     // Built once: the sheet check runs on every layout pass of the feed's window.
     private static final String COMMENT_SHEET_DIAGNOSTIC_NAME =
             "sheet (" + joinResourceNames(COMMENT_SHEET_RESOURCE_NAMES) + ")";
@@ -71,6 +75,7 @@ public final class FeedVisibility {
 
     private static WeakReference<View> homeTabReference = new WeakReference<>(null);
     private static WeakReference<View> inboxTabReference = new WeakReference<>(null);
+    private static WeakReference<View> profileTabReference = new WeakReference<>(null);
     private static WeakReference<View> friendsTabReference = new WeakReference<>(null);
     private static WeakReference<View> commentSheetReference = new WeakReference<>(null);
     private static WeakReference<View> commentTitleReference = new WeakReference<>(null);
@@ -119,25 +124,30 @@ public final class FeedVisibility {
         // the video showed its controls and its search row for about a second (#84, Login2
         // emulator 2026-10-15). A page in the detail pager has that window from the activity.
         if (view != null && !isDetailPager(activityOf(view))) RememberClearDisplayPatch.onPageOpened(page);
+        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     public static void onDetailResume(Object page) {
         detailPage(page).resumed = true;
+        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     public static void onDetailPause(Object page) {
         PageState state = DETAIL_PAGES.get(page);
         if (state != null) state.resumed = false;
         RememberClearDisplayPatch.onPageLeft(page);
+        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     public static void onDetailVisibility(Object page, boolean visible) {
         detailPage(page).visible = visible;
+        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     public static void onDetailDestroyed(Object page) {
         DETAIL_PAGES.remove(page);
         RememberClearDisplayPatch.onPageLeft(page);
+        app.morphe.extension.tiktok.playback.PausePlayback.onPlaybackPageChanged();
     }
 
     private static Activity activityOf(View view) {
@@ -157,6 +167,27 @@ public final class FeedVisibility {
         return false;
     }
 
+    /** The visible native detail fragment, feed pager, or activity before a pager exists. */
+    public static Object playbackPage(Activity activity) {
+        if (activity == null) return null;
+        Object active = null;
+        for (Map.Entry<Object, PageState> entry : DETAIL_PAGES.entrySet()) {
+            PageState state = entry.getValue();
+            View view = state.view.get();
+            if (!state.resumed || !state.visible || view == null || !view.isShown()
+                    || activityOf(view) != activity || isScrolledAway(view)) continue;
+            if (active != null) return null;
+            active = entry.getKey();
+        }
+        if (active != null) return active;
+        View content = activity.findViewById(android.R.id.content);
+        View pager = content == null ? null : feedPagerIn(content);
+        if (pager != null) return pager;
+        View home = homeTab(activity);
+        if (home != null && (!home.isShown() || !home.isSelected()) && !cleared(activity, home)) return null;
+        return activity;
+    }
+
     private FeedVisibility() {
     }
 
@@ -164,7 +195,7 @@ public final class FeedVisibility {
      * The pager a video opened from a profile, a hashtag, a sound or search plays in. It is an
      * activity of its own, holding the same feed cell with the same right column ids (read off
      * the S22 on 47.0.3, 2026-09-28, and named in both builds' manifests). The overlay hides,
-     * Buwin's own controls over the video and Mute feed videos follow it there (#47), and so do
+     * Hushfeed's own controls over the video and Mute feed videos follow it there (#47), and so do
      * Hide the status bar and the comment bar's own switch (#50). The tab strip belongs to the
      * main feed and is left as TikTok sets it here.
      */
@@ -175,11 +206,7 @@ public final class FeedVisibility {
     public static boolean isFeedWindow(Activity activity) {
         if (activity == null) return false;
         String name = activity.getClass().getName();
-        for (Class<?> type = activity.getClass(); type != null; type = type.getSuperclass()) {
-            if (MAIN_ACTIVITY.equals(type.getName())) return true;
-        }
-        // 47.4.3 also hosts its real feed under the launcher Activity (Honor ADB hierarchy).
-        return "com.ss.android.ugc.aweme.splash.SplashActivity".equals(name) || DETAIL_PAGER.equals(name);
+        return MAIN_ACTIVITY.equals(name) || DETAIL_PAGER.equals(name);
     }
 
     public static boolean isDetailPager(Object activity) {
@@ -206,7 +233,6 @@ public final class FeedVisibility {
         }
         if (homeTab.isShown() && !isScrolledAway(homeTab)) return homeTab.isSelected();
         if (cleared(activity, homeTab)) return true;
-        if (isCommentSheetVisible(activity)) return true;
         return isDetailVisible() && !isStoryVisible(activity);
     }
 
@@ -227,7 +253,7 @@ public final class FeedVisibility {
      *         selected and in place, hidden by nothing but its own bar, with no detail page or
      *         story over it.
      *
-     * <p>For Buwin's own controls over the feed, which go when TikTok's do. {@link #isOnFeed}
+     * <p>For Hushfeed's own controls over the feed, which go when TikTok's do. {@link #isOnFeed}
      * answers yes here, and has to for the hold and the kept caption, so a control that should
      * not sit over a cleared screen asks this as well.
      */
@@ -341,7 +367,7 @@ public final class FeedVisibility {
      *
      * <p>The sheet stays inflated and translated below the screen after it closes, so a shown
      * flag alone is not enough. The root has to remain inside TikTok's own clipped layout.
-     * The title only identifies the sheet: Buwin's compact-header setting deliberately makes
+     * The title only identifies the sheet: Hushfeed's compact-header setting deliberately makes
      * that view {@link View#GONE}, and requiring it to be shown put the block button over the
      * comment list and send action. Using both ids still avoids treating an unrelated layout
      * that happens to reuse one obfuscated id as the comment sheet.
@@ -354,27 +380,6 @@ public final class FeedVisibility {
                 reference -> commentTitleReference = reference, "comments sheet",
                 COMMENT_TITLE_DIAGNOSTIC_NAME);
         return sheet != null && title != null && sheet.isShown() && !isScrolledAway(sheet);
-    }
-
-    /**
-     * Whether the comment sheet is actively covering the feed video.
-     * When the sheet is dismissed and sliding off screen (top edge past 75% of screen height),
-     * this returns false so the video can seamlessly resume edge-to-edge fill without a
-     * 1-frame status bar blackout or jump.
-     */
-    public static boolean isCommentSheetCoveringFeed(Activity activity) {
-        if (!isCommentSheetVisible(activity)) return false;
-        View sheet = commentSheetReference.get();
-        if (sheet != null && sheet.getHeight() > 0) {
-            int[] loc = new int[2];
-            sheet.getLocationOnScreen(loc);
-            int sheetY = loc[1];
-            int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
-            if (screenHeight > 0 && sheetY > screenHeight * 0.75f) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -394,9 +399,19 @@ public final class FeedVisibility {
      * a button the reader has to press, where losing it is worse than seeing it somewhere odd.
      * It is the wrong one for anything that just sits there: a label the reader cannot dismiss
      * should be on the feed or absent, so this asks for the Home tab to exist, be on screen and
-     * be selected, and for nothing to be covering it.
+     * be selected, for nothing to be covering it, and for a video feed's pager to be on screen.
+     *
+     * <p>That last one because the Home tab stays selected on every top tab. On 47.5.3 Shop and
+     * the Nearby tab (named after the reader's town) are pages of the same sideways pager as For
+     * You and Following, a grid and a store with search boxes where the feeds have a {@link
+     * #FEED_PAGER}, and the filtered count sat over Shop's search box (S22, 2026-10-23).
      */
     public static boolean onRecommendationFeed(Activity activity) {
+        return homeTabUncovered(activity) && feedPagerOnScreen(activity);
+    }
+
+    /** The Home tab exists, has pixels on screen, is selected, and no comment sheet covers it. */
+    private static boolean homeTabUncovered(Activity activity) {
         View homeTab = homeTab(activity);
         if (homeTab == null || !homeTab.isShown() || isScrolledAway(homeTab)
                 || !homeTab.isSelected()) {
@@ -405,15 +420,98 @@ public final class FeedVisibility {
         return !isCommentSheetVisible(activity);
     }
 
+    /** The pager every video feed scrolls in, For You's and Following's alike. */
+    static final String FEED_PAGER = "com.ss.android.ugc.aweme.common.widget.VerticalViewPager";
+
+    /**
+     * With a feed pager already known and none of them on screen, as on Shop or Nearby, the window
+     * is searched at most this often. The labels ask on every layout pass, Shop lays out often,
+     * and a search walks what's on screen. A feed page built after the first one was found can
+     * wait this long for its label.
+     */
+    public static final long FEED_PAGER_SEARCH_GAP_MS = 500L;
+
+    /** Feed pagers found so far, one per top tab that plays videos. Main thread only. */
+    private static final List<WeakReference<View>> FEED_PAGERS = new ArrayList<>();
+    private static WeakReference<Activity> feedPagerSearchedIn = new WeakReference<>(null);
+    private static long feedPagerSearchedAt;
+
+    /**
+     * Whether a video feed's pager has pixels on screen. The pagers already found answer first,
+     * which is the whole cost on a feed. With none of them on screen the window is searched
+     * again, since a top tab's feed page can be built after the first one was found: every time
+     * until this activity has one, so a label waiting on a feed that's still being built can't
+     * miss the pass that brings it, then at most once per {@link #FEED_PAGER_SEARCH_GAP_MS}.
+     */
+    private static boolean feedPagerOnScreen(Activity activity) {
+        boolean known = false;
+        for (int i = FEED_PAGERS.size() - 1; i >= 0; i--) {
+            View pager = FEED_PAGERS.get(i).get();
+            if (pager == null || !belongsTo(pager, activity)) {
+                FEED_PAGERS.remove(i);
+                continue;
+            }
+            if (pager.isShown() && !isScrolledAway(pager)) return true;
+            known = true;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (known && feedPagerSearchedIn.get() == activity && now >= feedPagerSearchedAt
+                && now - feedPagerSearchedAt < FEED_PAGER_SEARCH_GAP_MS) {
+            return false;
+        }
+        feedPagerSearchedIn = new WeakReference<>(activity);
+        feedPagerSearchedAt = now;
+        View content = activity.findViewById(android.R.id.content);
+        View found = content == null ? null : feedPagerIn(content);
+        if (found == null) return false;
+        FEED_PAGERS.add(new WeakReference<>(found));
+        return true;
+    }
+
+    /**
+     * The first feed pager on screen under this view. A child a laid-out, clipping group keeps
+     * entirely out of its box is skipped, so the other top tab pages scrolled aside cost one
+     * look each. What it finds is checked the way the tabs are before it counts.
+     */
+    private static View feedPagerIn(View view) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (FEED_PAGER.equals(view.getClass().getName())) {
+            return view.isShown() && !isScrolledAway(view) ? view : null;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (outsideOf(group, child)) continue;
+            View found = feedPagerIn(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** One step of {@link #isScrolledAway}: this child has no pixel inside its group's box. */
+    private static boolean outsideOf(ViewGroup group, View child) {
+        if (!group.getClipChildren() || !group.isLaidOut()
+                || child.getWidth() == 0 || child.getHeight() == 0) {
+            return false;
+        }
+        int left = child.getLeft() + Math.round(child.getTranslationX()) - group.getScrollX();
+        int top = child.getTop() + Math.round(child.getTranslationY()) - group.getScrollY();
+        return left >= group.getWidth() || top >= group.getHeight()
+                || left + child.getWidth() <= 0 || top + child.getHeight() <= 0;
+    }
+
     /**
      * Whether one of the feeds the feed lock covers is certainly on screen: the For You and
      * Following pages under the Home tab, the bottom Friends tab's feed, and the Home feed with
      * TikTok's clear display putting its tab bar away. A cleared screen hides the Home tab, so
-     * {@link #onRecommendationFeed} alone calls it "not the feed" there, which is the answer that
-     * would let the lock's panel and its swipe block go the moment the controls are cleared.
+     * the uncovered Home tab alone calls it "not the feed" there, which is the answer that would
+     * let the lock's panel and its swipe block go the moment the controls are cleared. The lock
+     * asks for the tab and not for a feed's pager: its panel covers the top tabs, and a pager
+     * missed for a moment would lift it.
      */
     public static boolean onFeedTab(Activity activity) {
-        if (onRecommendationFeed(activity)) return true;
+        if (homeTabUncovered(activity)) return true;
         if (isCommentSheetVisible(activity)) return false;
         View homeTab = homeTab(activity);
         if (homeTab != null && cleared(activity, homeTab)) return true;
@@ -441,6 +539,12 @@ public final class FeedVisibility {
     public static View inboxTabView(Activity activity) {
         return tab(activity, "Inbox", INBOX_TAB_RESOURCE_NAMES, inboxTabReference,
                 reference -> inboxTabReference = reference);
+    }
+
+    /** The Profile tab, for its long press (#199). Null when this build renames it. */
+    public static View profileTabView(Activity activity) {
+        return tab(activity, "Profile", PROFILE_TAB_RESOURCE_NAMES, profileTabReference,
+                reference -> profileTabReference = reference);
     }
 
     private static View homeTab(Activity activity) {

@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.AbstractMap;
 import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -29,13 +30,19 @@ import app.hushgram.extension.instagram.download.FileNameTemplate;
 import app.hushgram.extension.instagram.download.SaveFolder;
 import app.hushgram.extension.instagram.direct.MessageBox;
 import app.hushgram.extension.instagram.profile.ProfileTabs;
+import app.hushgram.extension.instagram.misc.GlassBlur;
+import app.hushgram.extension.instagram.misc.GlassOpacity;
+import app.hushgram.extension.instagram.misc.HeaderText;
+import app.hushgram.extension.instagram.misc.NotificationGroups;
 import app.hushgram.extension.instagram.misc.SettingsRows;
 import app.hushgram.extension.instagram.misc.SpoofLocation;
+import app.hushgram.extension.instagram.misc.AppProxy;
 import app.hushgram.extension.instagram.reels.TabOrder;
 import app.hushgram.extension.instagram.share.ShareSheetActions;
 import app.hushgram.extension.instagram.share.SharingDomain;
 import app.hushgram.extension.shared.Utils;
 import app.hushgram.extension.shared.settings.BaseSettings;
+import app.hushgram.extension.shared.settings.IntegerSetting;
 import app.hushgram.extension.shared.settings.Setting;
 import app.hushgram.extension.shared.settings.SettingsJson;
 import app.hushgram.extension.shared.settings.preference.AbstractPreferenceFragment;
@@ -54,6 +61,12 @@ public final class ConfigurationBackup {
     static final int MAX_WORDS_TEXT = 4096;
     private static final SettingsJson.Limits LIMITS =
             new SettingsJson.Limits(4, 2048, MAX_WORDS_TEXT, MAX_ENTRIES, MAX_BYTES);
+    /**
+     * Guards the Undo state below. It's a lock of its own, never the class's: an import holds the class
+     * lock from its validation through its disk commit, and the page reads whether Undo is on offer, and
+     * its deadline, on the main thread, which mustn't wait on that.
+     */
+    private static final Object UNDO = new Object();
     private static Map<Setting<?>, Object> undoValues;
     private static Map<Setting<?>, Object> importedValues;
     private static Map<Setting<?>, Long> importedRevisions;
@@ -108,15 +121,41 @@ public final class ConfigurationBackup {
             settings.put(Settings.STORY_RING_SCALE.key, Settings.STORY_RING_SCALE);
             settings.put(Settings.STORY_RING_COLOR.key, Settings.STORY_RING_COLOR);
         }
+        if (PatchFamily.STORY_UPLOAD_QUALITY.inBuild()) {
+            settings.put(Settings.UPLOAD_QUALITY_APPLIES_TO.key, Settings.UPLOAD_QUALITY_APPLIES_TO);
+            settings.put(Settings.UPLOAD_VIDEO_BITRATE.key, Settings.UPLOAD_VIDEO_BITRATE);
+        }
         if (PatchFamily.ROUNDED_POST_CORNERS.inBuild()) settings.put(Settings.ROUNDED_CORNER_SIZE.key, Settings.ROUNDED_CORNER_SIZE);
+        if (PatchFamily.AMBIENT_LIGHT.inBuild()) {
+            settings.put(Settings.AMBIENT_LIGHT_SPREAD.key, Settings.AMBIENT_LIGHT_SPREAD);
+            settings.put(Settings.AMBIENT_LIGHT_SPEED.key, Settings.AMBIENT_LIGHT_SPEED);
+            settings.put(Settings.AMBIENT_LIGHT_BLEND.key, Settings.AMBIENT_LIGHT_BLEND);
+        }
         if (PatchFamily.STORY_PROGRESS_BAR.inBuild()) settings.put(Settings.STORY_BAR_THICKNESS.key, Settings.STORY_BAR_THICKNESS);
         if (PatchFamily.STORIES_TRAY.inBuild()) settings.put(Settings.TRAY_BADGE.key, Settings.TRAY_BADGE);
         if (PatchFamily.SPOOF_LOCATION.inBuild()) settings.put(Settings.SPOOF_LOCATION_PLACE.key, Settings.SPOOF_LOCATION_PLACE);
-        if (PatchFamily.CAPTION_WORD_REELS.inBuild()) settings.put(Settings.REELS_BLOCKED_WORDS.key, Settings.REELS_BLOCKED_WORDS);
+        if (PatchFamily.APP_PROXY.inBuild()) settings.put(Settings.APP_PROXY_SERVER.key, Settings.APP_PROXY_SERVER);
+        if (PatchFamily.CAPTION_WORD_REELS.inBuild()) {
+            settings.put(Settings.REELS_BLOCKED_WORDS.key, Settings.REELS_BLOCKED_WORDS);
+            settings.put(Settings.REELS_KEPT_LANGUAGES.key, Settings.REELS_KEPT_LANGUAGES);
+            // Also on Home, both of them: their rows show only with Home's reads in the build.
+            if (PatchFamily.feedTypesInBuild()) {
+                settings.put(Settings.HIDE_CAPTION_WORD_HOME.key, Settings.HIDE_CAPTION_WORD_HOME);
+                settings.put(Settings.HIDE_OTHER_LANGUAGE_HOME.key, Settings.HIDE_OTHER_LANGUAGE_HOME);
+            }
+        }
+        if (PatchFamily.LOW_VIEW_REELS.inBuild()) {
+            settings.put(Settings.MIN_REEL_VIEWS.key, Settings.MIN_REEL_VIEWS);
+            settings.put(Settings.MIN_REEL_LIKES.key, Settings.MIN_REEL_LIKES);
+        }
+        if (PatchFamily.STORY_PRIORITY.inBuild()) settings.put(Settings.STORY_PRIORITY_ACCOUNTS.key, Settings.STORY_PRIORITY_ACCOUNTS);
         if (PatchFamily.SANITIZE_SHARING_LINKS.inBuild()) settings.put(Settings.SHARING_DOMAIN.key, Settings.SHARING_DOMAIN);
         if (PatchFamily.LIKE_ANIMATION.inBuild()) settings.put(Settings.LIKE_ANIMATION.key, Settings.LIKE_ANIMATION);
+        if (PatchFamily.LIKE_ANIMATION.inBuild()) settings.put(Settings.GROW_LIKE_HEART.key, Settings.GROW_LIKE_HEART);
+        if (PatchFamily.HEADER_TEXT.inBuild()) settings.put(Settings.HEADER_TEXT.key, Settings.HEADER_TEXT);
         if (PatchFamily.NOTIFICATION_GROUPS.inBuild()) {
             settings.put(Settings.GROUP_NOTIFICATIONS_BY_TYPE.key, Settings.GROUP_NOTIFICATIONS_BY_TYPE);
+            settings.put(Settings.MUTED_NOTIFICATION_CHANNELS.key, Settings.MUTED_NOTIFICATION_CHANNELS);
         }
         if (PatchFamily.PLAYBACK_QUALITY.inBuild()) {
             settings.put(Settings.PLAYBACK_QUALITY.key, Settings.PLAYBACK_QUALITY);
@@ -130,11 +169,19 @@ public final class ConfigurationBackup {
             settings.put(Settings.TAP_TO_PLAY_AUTO_SCROLL_WAITS.key, Settings.TAP_TO_PLAY_AUTO_SCROLL_WAITS);
         }
         if (PatchFamily.REEL_TAP_AND_VOLUME.inBuild()) settings.put(Settings.REEL_TAP_CHOICE.key, Settings.REEL_TAP_CHOICE);
-        if (PatchFamily.REEL_SCROLLING.inBuild()) settings.put(Settings.SCROLL_BREAK.key, Settings.SCROLL_BREAK);
+        if (PatchFamily.REEL_SCROLLING.inBuild()) {
+            settings.put(Settings.SCROLL_BREAK.key, Settings.SCROLL_BREAK);
+            settings.put(Settings.REEL_CAP_COUNT.key, Settings.REEL_CAP_COUNT);
+            settings.put(Settings.REEL_CAP_BREAK.key, Settings.REEL_CAP_BREAK);
+        }
         if (PatchFamily.REEL_DECLUTTER.inBuild()) {
+            settings.put(Settings.FRIENDS_TAB_PICKS.key, Settings.FRIENDS_TAB_PICKS);
             settings.put(Settings.BURN_IN_GUARD.key, Settings.BURN_IN_GUARD);
             settings.put(Settings.BURN_IN_WAIT.key, Settings.BURN_IN_WAIT);
             settings.put(Settings.BURN_IN_STAY_DIM.key, Settings.BURN_IN_STAY_DIM);
+            settings.put(Settings.BURN_IN_LIGHT_WHEN_PAUSED.key, Settings.BURN_IN_LIGHT_WHEN_PAUSED);
+            settings.put(Settings.BURN_IN_STORIES.key, Settings.BURN_IN_STORIES);
+            settings.put(Settings.START_REEL_CLEAR_MODE.key, Settings.START_REEL_CLEAR_MODE);
         }
         if (GhostMode.offered(GhostMode.switches(PatchFamily.inThisBuild()))) {
             settings.put(Settings.GHOST_MODE_PICKS.key, Settings.GHOST_MODE_PICKS);
@@ -146,6 +193,10 @@ public final class ConfigurationBackup {
             settings.put(Settings.HIDDEN_PROFILE_TABS.key, Settings.HIDDEN_PROFILE_TABS);
         }
         if (PatchFamily.STORY_TIME.inBuild()) settings.put(Settings.STORY_TIME_MODE.key, Settings.STORY_TIME_MODE);
+        if (PatchFamily.STORY_MENTIONS.inBuild()) settings.put(Settings.STORY_MENTIONS_LOOK.key, Settings.STORY_MENTIONS_LOOK);
+        if (PatchFamily.CAROUSEL_ARROWS.inBuild()) settings.put(Settings.CAROUSEL_PILL_LOOK.key, Settings.CAROUSEL_PILL_LOOK);
+        if (PatchFamily.FEED_SEEK_BAR.inBuild()) settings.put(Settings.FEED_SEEK_BAR_LOOK.key, Settings.FEED_SEEK_BAR_LOOK);
+        if (PatchFamily.STORY_SEEK_BAR.inBuild()) settings.put(Settings.STORY_SEEK_BAR_LOOK.key, Settings.STORY_SEEK_BAR_LOOK);
         if (PatchFamily.FRIENDSHIP_STATUS.inBuild()) settings.put(Settings.FOLLOW_LABEL_PLACE.key, Settings.FOLLOW_LABEL_PLACE);
         if (PatchFamily.FULL_SCREEN_BARS.inBuild()) settings.put(Settings.FULL_SCREEN_HIDES.key, Settings.FULL_SCREEN_HIDES);
         if (PatchFamily.TAB_BAR_LAYOUT.inBuild()) settings.put(Settings.TAB_BAR_LAYOUT.key, Settings.TAB_BAR_LAYOUT);
@@ -156,8 +207,9 @@ public final class ConfigurationBackup {
         if (PatchFamily.GLASS_TAB_BAR.inBuild()) {
             settings.put(Settings.GLASS_FEED_SCROLL.key, Settings.GLASS_FEED_SCROLL);
             settings.put(Settings.GLASS_TAB_BAR_HAPTIC_STYLE.key, Settings.GLASS_TAB_BAR_HAPTIC_STYLE);
-            settings.put(Settings.GLASS_TAB_BAR_BLUR_STRENGTH.key, Settings.GLASS_TAB_BAR_BLUR_STRENGTH);
+            settings.put(Settings.GLASS_TAB_BAR_BLUR_RADIUS.key, Settings.GLASS_TAB_BAR_BLUR_RADIUS);
             settings.put(Settings.GLASS_TAB_BAR_OPACITY.key, Settings.GLASS_TAB_BAR_OPACITY);
+            settings.put(Settings.GLASS_TAB_BAR_REFRACT_STRENGTH.key, Settings.GLASS_TAB_BAR_REFRACT_STRENGTH);
             settings.put(Settings.GLASS_TAB_BAR_HEIGHT.key, Settings.GLASS_TAB_BAR_HEIGHT);
             settings.put(Settings.GLASS_TAB_BAR_CORNERS.key, Settings.GLASS_TAB_BAR_CORNERS);
             settings.put(Settings.GLASS_TAB_BAR_LIFT.key, Settings.GLASS_TAB_BAR_LIFT);
@@ -168,6 +220,7 @@ public final class ConfigurationBackup {
         }
         if (PatchFamily.ACCENT_COLOR.inBuild()) settings.put(Settings.ACCENT_HUE.key, Settings.ACCENT_HUE);
         if (PatchFamily.FONT.inBuild()) settings.put(Settings.FONT.key, Settings.FONT);
+        if (PatchFamily.EMOJI_STYLE.inBuild()) settings.put(Settings.EMOJI_FONT.key, Settings.EMOJI_FONT);
         if (PatchFamily.APP_ICON.inBuild()) settings.put(Settings.APP_ICON.key, Settings.APP_ICON);
         if (PatchFamily.SETTINGS_ROWS.inBuild()) settings.put(Settings.HIDDEN_SETTINGS_ROWS.key, Settings.HIDDEN_SETTINGS_ROWS);
         if (PatchFamily.REEL_DOWNLOAD.inBuild()) {
@@ -177,6 +230,13 @@ public final class ConfigurationBackup {
             settings.put(Settings.REEL_NOT_INTERESTED_BUTTON.key, Settings.REEL_NOT_INTERESTED_BUTTON);
             settings.put(Settings.REEL_BLOCK_BUTTON.key, Settings.REEL_BLOCK_BUTTON);
             settings.put(Settings.HIDE_SOUND_REELS.key, Settings.HIDE_SOUND_REELS);
+            settings.put(Settings.TEXT_BUTTON_ON_REELS.key, Settings.TEXT_BUTTON_ON_REELS);
+            if (PatchFamily.KEEP_REEL_SPEED.inBuild()) {
+                settings.put(Settings.SPEED_BUTTON_ON_REELS.key, Settings.SPEED_BUTTON_ON_REELS);
+            }
+            if (PatchFamily.REEL_DECLUTTER.inBuild()) {
+                settings.put(Settings.FULL_SCREEN_BUTTON_ON_REELS.key, Settings.FULL_SCREEN_BUTTON_ON_REELS);
+            }
         }
         if (PatchFamily.REEL_POST_TIME.inBuild()) {
             settings.put(Settings.REEL_POST_TIME_SECONDS.key, Settings.REEL_POST_TIME_SECONDS);
@@ -200,6 +260,8 @@ public final class ConfigurationBackup {
             settings.put(Settings.DOWNLOAD_CONVERT.key, Settings.DOWNLOAD_CONVERT);
             // The switch only. What it remembered stays in DownloadHistory's own file, never exported.
             settings.put(Settings.DOWNLOAD_SKIP_SAVED.key, Settings.DOWNLOAD_SKIP_SAVED);
+            // The switch only, like the one above. The list itself stays on the phone and is never exported.
+            settings.put(Settings.VIEWING_HISTORY.key, Settings.VIEWING_HISTORY);
             settings.put(Settings.SEND_DOWNLOADS_TO_APP.key, Settings.SEND_DOWNLOADS_TO_APP);
             settings.put(Settings.DOWNLOAD_QUALITY.key, Settings.DOWNLOAD_QUALITY);
             settings.put(Settings.SAVE_FOLDER.key, Settings.SAVE_FOLDER);
@@ -215,6 +277,9 @@ public final class ConfigurationBackup {
         settings.put(Settings.SETTINGS_SHORTCUT.key, Settings.SETTINGS_SHORTCUT);
         settings.put(Settings.SETTINGS_LOGO_PRESS.key, Settings.SETTINGS_LOGO_PRESS);
         settings.put(Settings.CATEGORY_PAGES.key, Settings.CATEGORY_PAGES);
+        settings.put(Settings.CATEGORY_GRID.key, Settings.CATEGORY_GRID);
+        settings.put(Settings.DESCRIPTIONS_BEHIND_INFO.key, Settings.DESCRIPTIONS_BEHIND_INFO);
+        settings.put(Settings.SETTINGS_BLACK_LOOK.key, Settings.SETTINGS_BLACK_LOOK);
         settings.put(Settings.DATE_SETTINGS_EXPORT.key, Settings.DATE_SETTINGS_EXPORT);
         return settings;
     }
@@ -284,6 +349,19 @@ public final class ConfigurationBackup {
                 if (entry.length() != 2 || !(entry.get("type") instanceof String) || !entry.has("value")) throw invalid();
                 Setting<?> setting = allowed.get(key);
                 Object value = setting == null ? null : accepted(setting, entry.getString("type"), entry.get("value"));
+                if (setting == null) {
+                    // A file from before the glass sliders carries a step, which comes back as the value it drew (#391).
+                    Map.Entry<Setting<?>, Object> step = oldGlassStep(key, entry.getString("type"), entry.get("value"), allowed);
+                    if (step != null) {
+                        setting = step.getKey();
+                        value = step.getValue();
+                        // A file with both the step and the slider is a hand-made one; the slider wins.
+                        if (values.has(setting.key)) {
+                            skipped++;
+                            continue;
+                        }
+                    }
+                }
                 if (value == null || !setting.includeWithImportExport) {
                     skipped++;
                     continue;
@@ -336,15 +414,24 @@ public final class ConfigurationBackup {
     /**
      * [value] as [setting] would save it, declared as [declared], or null when this build can't take
      * it: another type than the setting's, an enum constant it doesn't have, text over
-     * {@link #MAX_TEXT} characters ({@link #MAX_WORDS_TEXT} for blocked words and settings rows) or text
-     * {@link #textAllowed} refuses.
+     * {@link #MAX_TEXT} characters ({@link #MAX_WORDS_TEXT} for blocked words, settings rows and muted
+     * notification types) or text {@link #textAllowed} refuses.
      */
     @Nullable
     static Object accepted(Setting<?> setting, String declared, Object value) {
         Object fallback = setting.defaultValue;
         if (fallback instanceof Boolean) return "boolean".equals(declared) && value instanceof Boolean ? value : null;
-        int longest = setting == Settings.REELS_BLOCKED_WORDS || setting == Settings.HIDDEN_SETTINGS_ROWS
-                ? MAX_WORDS_TEXT : MAX_TEXT;
+        // A slider's whole number, inside the range its row offers.
+        if (setting instanceof IntegerSetting) {
+            IntegerSetting number = (IntegerSetting) setting;
+            if (!"integer".equals(declared) || !(value instanceof Integer)) return null;
+            int given = (Integer) value;
+            return given < number.minimum() || given > number.maximum() ? null : value;
+        }
+        int longest = setting == Settings.REELS_BLOCKED_WORDS || setting == Settings.REELS_KEPT_LANGUAGES
+                || setting == Settings.STORY_PRIORITY_ACCOUNTS || setting == Settings.FRIENDS_TAB_PICKS
+                || setting == Settings.HIDDEN_SETTINGS_ROWS
+                || setting == Settings.MUTED_NOTIFICATION_CHANNELS ? MAX_WORDS_TEXT : MAX_TEXT;
         if (!(value instanceof String) || ((String) value).length() > longest) return null;
         if (fallback instanceof Enum) {
             if (!"enum".equals(declared)) return null;
@@ -355,6 +442,27 @@ public final class ConfigurationBackup {
         }
         if (fallback instanceof String) return "string".equals(declared) && textAllowed(setting, (String) value) ? value : null;
         return null;
+    }
+
+    /**
+     * The slider and its value for an entry under the key a glass step had before its slider, from a file
+     * an older build exported, or null for any other entry or a step this build never had (#391).
+     */
+    @Nullable
+    static Map.Entry<Setting<?>, Object> oldGlassStep(String key, String declared, Object value,
+                                                       Map<String, Setting<?>> allowed) {
+        if (!"enum".equals(declared) || !(value instanceof String)) return null;
+        IntegerSetting slider = null;
+        Integer drawn = null;
+        if (Settings.OLD_GLASS_BLUR_KEY.equals(key)) {
+            slider = Settings.GLASS_TAB_BAR_BLUR_RADIUS;
+            drawn = GlassBlur.dpOf((String) value);
+        } else if (Settings.OLD_GLASS_OPACITY_KEY.equals(key)) {
+            slider = Settings.GLASS_TAB_BAR_OPACITY;
+            drawn = GlassOpacity.percentOf((String) value);
+        }
+        if (slider == null || drawn == null || allowed.get(slider.key) != slider) return null;
+        return new AbstractMap.SimpleImmutableEntry<>(slider, drawn);
     }
 
     /** Whether [text] is a list of blocked words its row could have saved: no control characters but line breaks. */
@@ -374,8 +482,12 @@ public final class ConfigurationBackup {
         if (setting == Settings.SAVE_FOLDER) return SaveFolder.isImportable(text);
         if (setting == Settings.FILENAME_TEMPLATE) return FileNameTemplate.isImportable(text);
         if (setting == Settings.SHARING_DOMAIN) return SharingDomain.normalize(text) != null;
+        // The row saves the header text cleaned, so a file holds it that way or blank.
+        if (setting == Settings.HEADER_TEXT) return text.equals(HeaderText.clean(text));
         // The Place row keeps what was typed, spaces too, and takes blank as no place.
         if (setting == Settings.SPOOF_LOCATION_PLACE) return text.trim().isEmpty() || SpoofLocation.parse(text) != null;
+        // The row saves the server as host:port, so a file holds it that way or blank.
+        if (setting == Settings.APP_PROXY_SERVER) return text.equals(AppProxy.normalize(text));
         if (setting == Settings.TAB_ORDER) return text.equals(TabOrder.join(TabOrder.parse(text)));
         // The share sheet buttons to leave out, as Instagram's names for them with commas between.
         if (setting == Settings.HIDDEN_SHARE_SHEET_BUTTONS) {
@@ -385,6 +497,10 @@ public final class ConfigurationBackup {
         if (setting == Settings.HIDDEN_MESSAGE_BOX_BUTTONS) return text.equals(MessageBox.join(MessageBox.parse(text)));
         // The rows of Instagram's settings left off, as the names of Instagram's row ids with commas between, in name order.
         if (setting == Settings.HIDDEN_SETTINGS_ROWS) return text.equals(SettingsRows.join(SettingsRows.parse(text)));
+        // The notification channels muted, as Instagram's channel ids with commas between, in id order.
+        if (setting == Settings.MUTED_NOTIFICATION_CHANNELS) {
+            return text.equals(NotificationGroups.joinChannels(NotificationGroups.mutedChannels(text)));
+        }
         // The profile tabs left off, as Instagram's keys with commas between, in the order the dialog lists them.
         if (setting == Settings.HIDDEN_PROFILE_TABS) return text.equals(ProfileTabs.join(ProfileTabs.parse(text)));
         // The same for your own profile, or the mark that it still follows other profiles.
@@ -392,7 +508,10 @@ public final class ConfigurationBackup {
             return text.equals(ProfileTabs.SAME_AS_OTHERS) || text.equals(ProfileTabs.join(ProfileTabs.parse(text)));
         }
         // The words Hide reels by caption words looks for: any text without control characters but line breaks.
-        if (setting == Settings.REELS_BLOCKED_WORDS) return blockedWordsAllowed(text);
+        if (setting == Settings.REELS_BLOCKED_WORDS || setting == Settings.REELS_KEPT_LANGUAGES
+                || setting == Settings.STORY_PRIORITY_ACCOUNTS || setting == Settings.FRIENDS_TAB_PICKS) {
+            return blockedWordsAllowed(text);
+        }
         // An enum constant name of Instagram's; a name this Instagram lacks keeps its heart.
         if (setting == Settings.LIKE_ANIMATION) return text.matches("[A-Za-z0-9_$]{0,64}");
         // The ghost switches Ghost mode turns, as their keys with commas between; blank means all of them.
@@ -413,9 +532,11 @@ public final class ConfigurationBackup {
     }
 
     /** Expiry and process lifetime bound the snapshot; there is no disk copy of Undo. */
-    public static synchronized boolean canUndo() {
-        if (undoValues != null && SystemClock.elapsedRealtime() >= undoUntil) forgetUndo();
-        return undoValues != null;
+    public static boolean canUndo() {
+        synchronized (UNDO) {
+            if (undoValues != null && SystemClock.elapsedRealtime() >= undoUntil) forgetUndo();
+            return undoValues != null;
+        }
     }
 
     /** Consumed before a commit, including a failed Undo. The caller reports rollback explicitly. */
@@ -423,12 +544,16 @@ public final class ConfigurationBackup {
         return undo(undoToken());
     }
 
-    public static synchronized long undoToken() {
-        return canUndo() ? undoId : 0;
+    public static long undoToken() {
+        synchronized (UNDO) {
+            return canUndo() ? undoId : 0;
+        }
     }
 
-    public static synchronized long undoDeadline(long token) {
-        return token != 0 && token == undoToken() ? undoUntil : 0;
+    public static long undoDeadline(long token) {
+        synchronized (UNDO) {
+            return token != 0 && token == undoToken() ? undoUntil : 0;
+        }
     }
 
     /** A queued action belongs to the import it offered, never a later restore point. */
@@ -441,10 +566,17 @@ public final class ConfigurationBackup {
         if (undoDeadline(token) == 0) return null;
         synchronized (Setting.class) {
             requirePermission(mayCommit);
-            Map<Setting<?>, Object> values = undoValues;
-            Map<Setting<?>, Object> expected = importedValues;
-            Map<Setting<?>, Long> revisions = importedRevisions;
-            forgetUndo();
+            Map<Setting<?>, Object> values;
+            Map<Setting<?>, Object> expected;
+            Map<Setting<?>, Long> revisions;
+            synchronized (UNDO) {
+                // The deadline can pass while the page's permission is checked.
+                if (undoDeadline(token) == 0) return null;
+                values = undoValues;
+                expected = importedValues;
+                revisions = importedRevisions;
+                forgetUndo();
+            }
             Map<Setting<?>, Object> before = new LinkedHashMap<>();
             boolean restart = false;
             int skipped = 0;
@@ -471,12 +603,11 @@ public final class ConfigurationBackup {
     }
 
     private static void offerUndo(Map<Setting<?>, Object> values) {
-        undoValues = values;
-        importedValues = new LinkedHashMap<>();
-        importedRevisions = new LinkedHashMap<>();
+        Map<Setting<?>, Object> imported = new LinkedHashMap<>();
+        Map<Setting<?>, Long> revisions = new LinkedHashMap<>();
         for (Setting<?> setting : values.keySet()) {
-            importedValues.put(setting, setting.savedValue());
-            importedRevisions.put(setting, setting.savedRevision());
+            imported.put(setting, setting.savedValue());
+            revisions.put(setting, setting.savedRevision());
         }
         int timeout = (int) UNDO_WINDOW_MS;
         Context context = Utils.getContext();
@@ -485,20 +616,28 @@ public final class ConfigurationBackup {
             if (accessibility != null) timeout = accessibility.getRecommendedTimeoutMillis(timeout,
                     AccessibilityManager.FLAG_CONTENT_TEXT | AccessibilityManager.FLAG_CONTENT_CONTROLS);
         }
-        undoId++;
-        undoUntil = SystemClock.elapsedRealtime() + timeout;
+        synchronized (UNDO) {
+            undoValues = values;
+            importedValues = imported;
+            importedRevisions = revisions;
+            undoId++;
+            undoUntil = SystemClock.elapsedRealtime() + timeout;
+        }
         Utils.runOnMainThreadDelayed(ConfigurationBackup::canUndo, timeout);
     }
 
-    static synchronized void forgetUndo() {
-        undoValues = null;
-        importedValues = null;
-        importedRevisions = null;
-        undoUntil = 0;
+    static void forgetUndo() {
+        synchronized (UNDO) {
+            undoValues = null;
+            importedValues = null;
+            importedRevisions = null;
+            undoUntil = 0;
+        }
     }
 
     private static String type(Object value) throws IOException {
         if (value instanceof Boolean) return "boolean";
+        if (value instanceof Integer) return "integer";
         if (value instanceof Enum) return "enum";
         if (value instanceof String) return "string";
         throw invalid();

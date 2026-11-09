@@ -110,11 +110,13 @@ The top bar with search and Messenger stays put while you scroll down, instead o
 # context: switch title under Appearance, after Keep the top bar on screen; a big screen is a tablet or the inner screen of a folding phone, and the phone layout is the one Facebook shows on a normal phone
 Phone layout on big screens	Bố cục điện thoại trên màn hình lớn
 # context: description of that switch; on a big screen Facebook keeps the tab bar at the top in a wider layout, so the tab bar switches above it do nothing there
-A tablet or an unfolded phone gets the layout Facebook uses on a phone, so the tab bar switches above work on the big screen too. Facebook's wider big screen layout goes away. Off by default, since it hasn't been tried on a big screen yet. Restart Facebook to see the change.	Máy tính bảng hoặc điện thoại gập khi mở ra sẽ dùng bố cục Facebook dành cho điện thoại, nên các công tắc thanh tab ở trên cũng hoạt động trên màn hình lớn. Bố cục rộng hơn dành cho màn hình lớn của Facebook sẽ mất đi. Mặc định tắt vì chưa được thử trên màn hình lớn. Khởi động lại Facebook để thấy thay đổi.
+A tablet or an unfolded phone gets the layout Facebook uses on a phone, so the tab bar choices above work on the big screen too. Facebook's wider big screen layout goes away. Off by default, since it hasn't been tried on a big screen yet. Restart Facebook to see the change.	Máy tính bảng hoặc điện thoại gập khi mở ra sẽ dùng bố cục Facebook dành cho điện thoại, nên các tùy chọn thanh tab ở trên cũng hoạt động trên màn hình lớn. Bố cục rộng hơn dành cho màn hình lớn của Facebook sẽ mất đi. Mặc định tắt vì chưa được thử trên màn hình lớn. Khởi động lại Facebook để thấy thay đổi.
 # context: switch title under Appearance, after Phone layout on big screens; it makes Facebook's top bar (search and Messenger) and its tab bar partly transparent
 See-through bars	Thanh trong suốt
 # context: description of that switch; the feed is the list of posts on Home, and blurred means frosted like glass
 The top bar and the tab bar turn see-through, so the feed shows through them as you scroll. On Android 12 and newer the feed behind them is blurred.	Thanh trên cùng và thanh tab trở nên trong suốt, nên bảng tin hiện xuyên qua khi bạn cuộn. Trên Android 12 trở lên, bảng tin phía sau được làm mờ.
+Rounded tab bar	Thanh tab bo tròn
+With the tab bar at the bottom, it gets round ends and sits a little smaller, just above the bottom of the screen, with a soft highlight behind the tab you're on.	Khi thanh tab ở dưới cùng, hai đầu của nó được bo tròn và thanh nhỏ hơn một chút, nằm ngay trên mép dưới màn hình, với một vệt sáng nhẹ phía sau tab bạn đang mở.
 # context: switch title under Appearance; it keeps Facebook's dark mode on whatever Facebook's own Dark mode setting says
 Force dark mode	Buộc dùng chế độ tối
 # context: description of that switch; on some tablets Facebook's own Settings page has no Dark mode row
@@ -191,7 +193,7 @@ Reels show up in four places, and each one has its own control.	Reels xuất hi�
 Reels in the feed	Reels trên bảng tin
 In News feed, Hide Reels in the feed blocks the rows of reels between posts.	Trong Bảng tin, Ẩn Reels trên bảng tin chặn các hàng reel giữa các bài viết.
 Reels that play by themselves	Reels tự phát
-In Playback, Tap to play blocks autoplay, so reels and other videos wait for your tap.	Trong Phát lại, Nhấn để phát chặn tự động phát, nên reel và video khác chờ bạn nhấn.
+In Video and audio, Tap to play blocks autoplay, so reels and other videos wait for your tap.	Trong Video và âm thanh, Nhấn để phát chặn tự động phát, nên reel và video khác chờ bạn nhấn.
 The Reels tab	Tab Reels
 # context: map line without the patch; %1$s is the patch's English name in Morphe Manager
 Facebook's own setting blocks it. Open Settings, Tab bar, Customize the bar and choose Hide next to Reels, which some accounts call Video. If neither is listed, choose the %1$s patch in Morphe Manager and patch again.	Cài đặt riêng của Facebook có thể chặn tab này. Mở Cài đặt, Thanh tab, Tùy chỉnh thanh rồi chọn Ẩn cạnh Reels (một số tài khoản gọi là Video). Nếu không thấy cả hai, hãy chọn bản vá %1$s trong Morphe Manager và vá lại.
@@ -287,6 +289,11 @@ Keep feed position on return	Giữ vị trí bảng tin khi quay lại
 Returning to Facebook within ten minutes, or switching back to Home, keeps your place. Pull to refresh still works.	Khi quay lại Facebook trong vòng mười phút, hoặc chuyển về Trang chủ, bạn vẫn ở đúng chỗ cũ. Kéo để làm mới vẫn hoạt động.
 No time limit	Không giới hạn thời gian
 With the switch above on, your place stays however long you're away. Pull to refresh and a fresh start still load new posts.	Khi công tắc phía trên bật, vị trí của bạn được giữ dù bạn rời đi bao lâu. Kéo để làm mới và mở lại từ đầu vẫn tải bài viết mới.
+Back leaves Home where it is	Nút Quay lại giữ nguyên Trang chủ
+Pressing Back on a scrolled Home no longer jumps to the top and reloads the feed. Press Back again within two seconds to do that.	Nhấn Quay lại khi đã cuộn Trang chủ xuống sẽ không còn nhảy lên đầu và tải lại bảng tin. Nhấn Quay lại lần nữa trong vòng hai giây để làm việc đó.
+Press Back again to go to the top	Nhấn Quay lại lần nữa để lên đầu
+Hide the Back reminder	Ẩn lời nhắc Quay lại
+Back keeps your place without saying "Press Back again to go to the top".	Quay lại giữ nguyên vị trí của bạn mà không hiện "Nhấn Quay lại lần nữa để lên đầu".
 A finished story stays on screen until you tap or swipe. Turn this off for Facebook's timing.	Tin đã phát xong vẫn ở trên màn hình cho đến khi bạn nhấn hoặc vuốt. Tắt mục này để dùng thời gian chuyển của Facebook.
 View stories anonymously	Xem tin ẩn danh
 Facebook isn't told which stories you watch, so you stay off their viewer lists. Replying or reacting still shows you. Stories you watch to the end show as watched on this phone only, until that person posts a new one.	Facebook không được biết bạn xem tin nào, nên bạn không có tên trong danh sách người xem. Trả lời hoặc bày tỏ cảm xúc vẫn để lộ bạn. Tin bạn xem hết chỉ hiện là đã xem trên điện thoại này, cho đến khi người đó đăng tin mới.
@@ -304,6 +311,9 @@ Hide comment and reaction previews	Ẩn bản xem trước bình luận và cả
 The comment Facebook previews under a reel and the bubbles of friends who reacted. Open the comments to see them all.	Bình luận Facebook xem trước dưới reel và bong bóng của bạn bè đã bày tỏ cảm xúc. Mở phần bình luận để xem tất cả.
 Hide Threads cards between reels	Ẩn thẻ Threads giữa các reel
 Hides the "Threads you might like" card between reels. Off by default, since it hasn't been tried on a real account yet.	Ẩn thẻ "Threads bạn có thể thích" giữa các reel. Mặc định tắt vì chưa được thử trên tài khoản thật.
+Only reels from accounts I follow	Chỉ reel từ tài khoản tôi theo dõi
+The Reels tab only shows reels from people and Pages you follow, starting with the next batch Facebook loads. The tab can take longer to fill. Off by default.	Tab Reels chỉ hiện reel của những người và Trang bạn theo dõi, bắt đầu từ đợt tiếp theo Facebook tải. Tab có thể lâu đầy hơn. Mặc định tắt.
+Facebook has no more reels your filters would keep, so these reels aren't filtered for now.	Facebook không còn reel nào mà bộ lọc của bạn giữ lại, nên tạm thời các reel này không được lọc.
 Download quality	Chất lượng tải xuống
 Best	Tốt nhất
 Smallest	Nhỏ nhất
@@ -357,7 +367,6 @@ Stops sending Facebook your list of watched reels. It uses the list to rank your
 # context: switch title under Reels and Watch; the Reels tab shows the most recently posted reels before older ones
 Newest reels first	Reel mới nhất trước
 # context: summary of that switch; "loaded" means the reels the app has already downloaded in the background, "placed" means reels already lined up as the next ones
-The Reels tab plays the newest posted of the reels Facebook has loaded for you first, instead of its own pick. It can't fetch newer ones, and reels already placed stay put. Off by default, since it hasn't been tried on a real account yet.	Tab Reels phát trước những reel được đăng gần đây nhất trong số reel Facebook đã tải sẵn cho bạn, thay vì theo lựa chọn của Facebook. Tính năng này không tải được reel mới hơn, và những reel đã xếp hàng sẽ giữ nguyên chỗ. Mặc định tắt vì chưa được thử trên tài khoản thật.
 # context: what stays in while Hushfacebook is paused, shown before the patch's name in brackets; the patch raises the app's version number so Google Play never offers an update
 Meta's apps can install beside this one	Ứng dụng của Meta có thể cài cùng ứng dụng này
 Messenger, Facebook Lite, Business Suite and Workplace can install next to this Facebook. Their shared permissions no longer clash.	Messenger, Facebook Lite, Business Suite và Workplace có thể cài cạnh Facebook này. Các quyền dùng chung không còn xung đột.
@@ -383,7 +392,7 @@ Facebook opens on %1$s. If your tab bar doesn't have it, Facebook opens on Home.
 # context: summary of the tab list when Feeds is picked; off the tab bar, Feeds opens as its own page over Home
 Facebook opens on Feeds. If your tab bar doesn't have it, the Feeds page opens over Home.	Facebook mở ở Bảng feed. Nếu thanh tab của bạn không có tab này, trang Bảng feed sẽ mở đè lên Trang chủ.
 # context: a sentence in the settings import preview and its toast; %1$s is a tab name
-Facebook will open on %1$s.	Facebook sẽ mở ở %1$s.
+With %1$s on, Facebook will open on %2$s.	Khi %1$s bật, Facebook sẽ mở ở %2$s.
 # context: switch title under Opening Facebook; Following is Facebook's feed of the friends, Pages and groups you follow, and Home is the tab
 Following feed on Home	Bảng feed Đang theo dõi trên Trang chủ
 # context: summary of that switch; the ranked feed is the one Facebook orders for you, and the Feeds tab has its own filters
@@ -464,7 +473,6 @@ Hide Meta AI in search	Ẩn Meta AI trong tìm kiếm
 # context: summary of that switch; Meta AI and Ask Meta AI are Meta's own names, as Facebook shows them
 Search no longer shows Meta AI answers or Ask Meta AI prompts, or sends your search to Meta AI. Results for people, groups, pages and posts stay.	Tìm kiếm không còn hiện câu trả lời của Meta AI hay lời nhắc Hỏi Meta AI, và không gửi nội dung tìm kiếm cho Meta AI. Kết quả về người, nhóm, trang và bài viết vẫn giữ nguyên.
 # context: settings section heading for the Default comment order switch and its list
-Comments	Bình luận
 # context: switch title; on, a post's comments open in the order chosen in the list below it
 Default comment order	Thứ tự bình luận mặc định
 # context: summary of that switch; a link to a comment is one from a notification, say
@@ -473,6 +481,14 @@ Use the order below. A choice made on a post lasts until restart. Links to comme
 Hide Meta AI comment summaries	Ẩn tóm tắt bình luận của Meta AI
 # context: summary of that switch; the buttons are a post's Like, Comment and Share row
 Hides Meta AI's summary at the top of comments and the comment summary under a post's buttons. The comments themselves stay.	Ẩn bản tóm tắt của Meta AI ở đầu phần bình luận và bản tóm tắt bình luận dưới các nút của bài viết. Bản thân các bình luận vẫn giữ nguyên.
+# context: switch title under Comments; the few comments Facebook shows under a post in the feed, below its Like, Comment and Share row
+Hide comments under posts	Ẩn bình luận dưới bài viết
+# context: summary of that switch; Comment is the post's Comment button
+Feed posts stop showing a few comments under their buttons. Tap Comment to read them all.	Bài viết trên bảng tin không còn hiện bình luận dưới các nút. Nhấn Bình luận để đọc tất cả.
+Hide dislike on comments	Ẩn nút không thích ở bình luận
+Takes the thumbs-down off comments. Like and Reply stay.	Bỏ nút ngón cái hướng xuống khỏi bình luận. Thích và Trả lời vẫn giữ nguyên.
+Hide Like on comments	Ẩn Thích ở bình luận
+Takes Like off the row under comments. Reply and the reaction count stay.	Bỏ nút Thích khỏi hàng dưới bình luận. Trả lời và số lượt bày tỏ cảm xúc vẫn giữ nguyên.
 # context: switch title under Comments; Like is the button under a post or a comment
 Like only	Chỉ Thích
 # context: summary of that switch; the reactions are the row of Love, Haha, Wow and the rest that a long press on Like opens
@@ -492,6 +508,9 @@ Comments show their replies right away, so there's no View replies to tap.	Bình
 Load whole reply threads	Tải toàn bộ chuỗi phản hồi
 # context: summary of that switch; View more replies is the row Facebook shows under an open thread that has more replies to load
 An open reply thread keeps loading as you scroll, so there's no View more replies to tap.	Chuỗi phản hồi đang mở tiếp tục tải khi bạn cuộn, nên không cần nhấn Xem thêm phản hồi.
+Hide replies button	Nút Ẩn phản hồi
+An open reply thread gets a Hide replies button, so you can close it again after reading.	Chuỗi phản hồi đang mở sẽ có nút Ẩn phản hồi để bạn đóng lại sau khi đọc.
+Hide replies	Ẩn phản hồi
 # context: switch title under Comments; View more replies is the row under an open reply thread that loads more replies, and this makes the whole row take the tap instead of only its words
 Tap anywhere on View more replies	Nhấn bất kỳ đâu trên Xem thêm phản hồi
 # context: summary of that switch
@@ -534,6 +553,24 @@ Hides ads between posts on someone's profile or a Page. Their own posts stay.	�
 Hide profile notes	Ẩn ghi chú trên trang cá nhân
 # context: summary of that switch
 Hides the note bubble that sits on profile pictures. Applies the next time you open a profile.	Ẩn bong bóng ghi chú trên ảnh đại diện. Áp dụng vào lần tới bạn mở một trang cá nhân.
+# context: switch title under News feed; Save is Facebook's own button that keeps a post in your saved items
+Save button under posts	Nút Lưu dưới bài viết
+# context: summary of that switch; Like, Comment and Share are the buttons under a post
+Adds Facebook's own Save button next to Like, Comment and Share under posts. A saved post shows its bookmark filled in.	Thêm nút Lưu của chính Facebook bên cạnh Thích, Bình luận và Chia sẻ dưới bài viết. Bài viết đã lưu sẽ hiện dấu trang được tô đầy.
+# context: switch title under News feed; a button that saves a post's video or photos to the phone
+Download button under posts	Nút Tải xuống dưới bài viết
+# context: summary of that switch; Downloads is the name of Hushfacebook's settings page for saving media
+Adds a Download button under posts with a video or photos. It saves the video, the photo, or every photo of an album, using the Downloads settings.	Thêm nút Tải xuống dưới các bài viết có video hoặc ảnh. Nút này lưu video, ảnh hoặc mọi ảnh trong album theo cài đặt Tải xuống.
+# context: switch title under News feed; Like is Facebook's own button under a post
+Hide Like under posts	Ẩn Thích dưới bài viết
+# context: switch title under News feed; Comment is Facebook's own button under a post
+Hide Comment under posts	Ẩn Bình luận dưới bài viết
+# context: switch title under News feed; Share is Facebook's own button under a post
+Hide Share under posts	Ẩn Chia sẻ dưới bài viết
+# context: switch title under News feed; Send is Facebook's own button under a post that sends it in a chat
+Hide Send under posts	Ẩn Gửi dưới bài viết
+# context: summary shared by those four switches
+Takes this button out of the row under posts in the feed. The other buttons stay, and a post with all of its buttons hidden shows no row.	Bỏ nút này khỏi hàng dưới bài viết trong bảng tin. Các nút khác vẫn còn, và bài viết bị ẩn hết nút sẽ không hiện hàng nút.
 # context: what stays in while Hushfacebook is paused, followed by the patch name in brackets; the row in Facebook's own Menu that opens Hushfacebook settings
 # context: a short message when the Hushfacebook row in Facebook's Menu couldn't open the settings
 Hushfacebook settings can't open here. Long-press the Facebook logo instead.	Không thể mở cài đặt Hushfacebook ở đây. Hãy nhấn giữ logo Facebook.
@@ -739,16 +776,9 @@ Active. Marketplace, Notifications and Profile/Menu stay. Find Hushfacebook sett
 Active. Events, Notifications and Profile/Menu stay. Find Hushfacebook settings in Menu, under Settings and privacy.	Đang hoạt động. Sự kiện, Thông báo và Trang cá nhân/Menu vẫn giữ lại. Cài đặt Hushfacebook nằm trong Menu, mục Cài đặt & quyền riêng tư.
 
 # context: Settings overview, category navigation and search.
-Marketplace only, Events only and your start tab	Chỉ Marketplace, Chỉ Sự kiện và tab mở đầu
 Ads, suggestions and word filters	Quảng cáo, gợi ý và bộ lọc từ
-Suggestions, saving, auto-advance and viewing anonymously	Gợi ý, lưu, tự chuyển và xem ẩn danh
 Cleaner reels and video controls	Reel gọn hơn và điều khiển video
-Tap to play, quality and resume	Nhấn để phát, chất lượng và phát tiếp
 Quality, format and file names	Chất lượng, định dạng và tên tệp
-Settings	Cài đặt
-Browse settings	Duyệt cài đặt
-More settings	Cài đặt khác
-Additional Facebook preferences	Tùy chọn Facebook bổ sung
 No matching settings	Không có cài đặt phù hợp
 %1$d setting found	Tìm thấy %1$d cài đặt
 %1$d settings found	Tìm thấy %1$d cài đặt
@@ -804,7 +834,7 @@ Saving... To cancel, open Downloads in Hushfacebook settings.	Đang lưu... Đ�
 # context: switch title under Reels and Watch; on, a double tap on a reel or a video doesn't like it
 Turn off double tap to like	Tắt nhấn đúp để thích
 # context: summary of that switch; Like is the name of Facebook's own button, as Facebook shows it in this language
-A double tap on a reel or video no longer likes it or shows a heart. A single tap and the Like button work as before.	Nhấn đúp vào reel hoặc video không còn thích hay hiện trái tim. Nhấn một lần và nút Thích vẫn hoạt động như trước.
+A double tap on a reel, a video or a photo in the feed no longer likes it or shows a heart. A single tap and the Like button work as before.	Nhấn đúp vào reel, video hoặc ảnh trên bảng tin không còn thích hay hiện trái tim. Nhấn một lần và nút Thích vẫn hoạt động như trước.
 # context: switch title under Reels and Watch; on, a double tap on the left or right edge of a reel or a video skips back or forward in it
 Double tap to skip	Nhấn đúp để tua
 # context: summary of that switch; the edge is about a fifth of the player's width, and 30 seconds is the whole length of the reel or video
@@ -826,7 +856,13 @@ With the switch above on, only a hold on the right third of a reel plays it at d
 # context: label of a switch under Hold a reel for 2x; a feed video is a video playing in Home's feed or in Watch, not a reel
 Hold a feed video for 2x	Nhấn giữ video trên bảng tin để phát 2x
 # context: summary of that switch; Watch is Facebook's video tab, keep its name; the switches above are Hold a reel for 2x and Only on the right edge
-Holding a video in the feed or in Watch plays it at double speed until you let go. It works without the switches above.	Nhấn giữ video trên bảng tin hoặc trong Watch sẽ phát với tốc độ gấp đôi cho đến khi bạn thả tay. Không cần bật các công tắc phía trên.
+Holding a video in the feed or in Watch plays it at double speed until you let go. Pull down before you let go to keep it at 2x, then tap the video to go back. It works without the switches above.	Nhấn giữ video trên bảng tin hoặc trong Watch sẽ phát với tốc độ gấp đôi cho đến khi bạn thả tay. Kéo xuống trước khi thả để giữ ở 2x, rồi nhấn vào video để trở lại. Không cần bật các công tắc phía trên.
+Locked at 2x. Tap the video to go back.	Đã khóa ở 2x. Nhấn vào video để trở lại.
+Hide the pull down to lock hint	Ẩn gợi ý kéo xuống để khóa
+Hide the 2x popups	Ẩn các thông báo 2x
+Holding a video for 2x shows no pill at all, so no "Speed: 2x", "Release to lock" or "Locked at 2x speed". The hold and the lock still work.	Giữ video để xem 2x sẽ không hiện thông báo nào, không có "Tốc độ: 2x", "Thả để khóa" hay "Đã khóa ở tốc độ 2x". Giữ và khóa vẫn hoạt động.
+# context: summary of that switch; the quoted hint is Facebook's own text on the pill over a video held for 2x, translate it the way Facebook would; the switches above are Hold a reel for 2x's
+Holding a video for 2x shows the plain 2x pill, without the "Pull down to lock 2x speed" hint. Pulling down still locks it. It works without the switches above.	Nhấn giữ video để phát 2x chỉ hiện nhãn 2x thông thường, không có gợi ý "Kéo xuống để khóa tốc độ 2x". Kéo xuống vẫn khóa được. Không cần bật các công tắc phía trên.
 Default playback quality	Chất lượng phát mặc định
 Play videos, reels and stories at the quality below. A quality picked in a video's own menu still wins.	Phát video, reel và tin ở chất lượng bên dưới. Chất lượng chọn trong menu của từng video vẫn được ưu tiên.
 Playback quality	Chất lượng phát
@@ -839,7 +875,7 @@ Videos play at the lowest quality Facebook offers for each.	Video phát ở ch�
 Videos play at the best quality up to %1$s that Facebook offers for each, or the closest above.	Video phát ở chất lượng tốt nhất đến %1$s mà Facebook cung cấp cho từng video, hoặc mức gần nhất cao hơn.
 Videos play at the highest quality Facebook offers for each.	Video phát ở chất lượng cao nhất Facebook cung cấp cho từng video.
 Facebook will pick the quality videos play at.	Facebook sẽ chọn chất lượng phát video.
-Playback quality will be set to %1$s.	Chất lượng phát sẽ được đặt thành %1$s.
+Default quality will be set to %1$s.	Chất lượng mặc định sẽ được đặt thành %1$s.
 # context: import preview and toast sentence when a settings file sets the Reels quality to follow the playback quality
 Reels will play at the same quality as other videos.	Reel sẽ phát ở cùng chất lượng với video khác.
 # context: import preview and toast sentence; %1$s is a Reels quality choice such as Up to 720p
@@ -946,6 +982,32 @@ Hides the row of Meta AI questions under some posts. The post, its link card and
 Keep post dates	Giữ ngày đăng bài
 # context: description of that switch; the rotating details are the texts Facebook's newer post header takes turns showing on that line
 Shows the post's date under the poster's name instead of Facebook's rotating details, which can go blank on some phones.	Hiện ngày đăng dưới tên người đăng thay cho thông tin luân phiên của Facebook, vốn có thể trống trên một số điện thoại.
+Show full post text	Hiện toàn bộ nội dung bài viết
+Translate	Dịch
+See original	Xem bản gốc
+Translation	Bản dịch
+Show original	Hiện bản gốc
+Show translation	Hiện bản dịch
+Translating...	Đang dịch...
+Couldn't translate this. Check your connection and try again.	Không dịch được. Hãy kiểm tra kết nối rồi thử lại.
+Add a Translate link to posts	Thêm liên kết Dịch vào bài viết
+Translate posts by themselves	Tự động dịch bài viết
+Posts in another language get a Translate link under their text. A tap sends that post's text to Google Translate.	Bài viết bằng ngôn ngữ khác có liên kết Dịch dưới nội dung. Khi chạm vào, nội dung bài viết đó được gửi đến Google Dịch.
+Posts in another language show translated, with See original under them. Each post's text goes to Google Translate as it's drawn.	Bài viết bằng ngôn ngữ khác hiện bản đã dịch, với Xem bản gốc ở dưới. Nội dung mỗi bài viết được gửi đến Google Dịch khi hiển thị.
+Translate to	Dịch sang
+The phone's language	Ngôn ngữ của điện thoại
+Languages to leave alone	Ngôn ngữ không dịch
+None picked. Posts in every language can be translated.	Chưa chọn ngôn ngữ nào. Bài viết bằng mọi ngôn ngữ đều có thể được dịch.
+Left alone: %s	Không dịch: %s
+Posts in the feed and captions on reels show all of their text, so there's no See more to tap. Tap the text to fold it back.	Bài viết trong bảng feed và chú thích của thước phim hiện toàn bộ nội dung, nên không cần nhấn Xem thêm. Nhấn vào nội dung để thu gọn lại.
+# context: switch title under News feed and the row it adds to a post's three-dot menu; it opens the list of people who shared the post
+See who shared	Xem ai đã chia sẻ
+Adds See who shared to a post's menu. It opens Facebook's list of the people who shared it.	Thêm Xem ai đã chia sẻ vào menu của bài viết. Mục này mở danh sách của Facebook gồm những người đã chia sẻ bài viết.
+# context: switch title under News feed; a post's photos and videos shown one at a time in a row you swipe, instead of a grid
+Photo carousel	Băng chuyền ảnh
+A post with several photos or videos shows them in a row you swipe through, one at a time, instead of a grid.	Bài viết có nhiều ảnh hoặc video sẽ hiển thị chúng trong một hàng để bạn vuốt qua từng cái một, thay vì dạng lưới.
+# context: message shown when tapping that row doesn't open the list
+Couldn't open the list of shares.	Không mở được danh sách lượt chia sẻ.
 # context: switch title under News feed; the Feeds header is the row at the top of the Feeds tab with Feeds, the menu and search, and the filters under it, All, Favorites, Friends, Groups and Pages
 Hide the Feeds header	Ẩn đầu trang Bảng feed
 # context: description of that switch; the Feeds tab is where Facebook lists posts by those filters, and the title row is the one with the tab's name
@@ -957,7 +1019,9 @@ No "Are you interested in this reel?" prompt on reels. The reel plays as usual.	
 # context: switch title under News feed; affiliate product links are the shop links creators add to their posts to earn a commission
 Hide affiliate product links	Ẩn liên kết sản phẩm tiếp thị liên kết
 # context: description of that switch; "Commission eligible" is Facebook's own label, so use Facebook's wording in your language if you know it
-Hides product cards from shopping links that creators add to posts, reels and comments. The "Commission eligible" label stays.	Ẩn thẻ sản phẩm từ liên kết mua sắm mà nhà sáng tạo thêm vào bài viết, reel và bình luận. Nhãn "Đủ điều kiện nhận hoa hồng" vẫn giữ nguyên.
+Hides product cards from shopping links that creators add to posts, reels and comments.	Ẩn thẻ sản phẩm từ liên kết mua sắm mà nhà sáng tạo thêm vào bài viết, reel và bình luận.
+Hide the Commission eligible label	Ẩn nhãn "Đủ điều kiện nhận hoa hồng"
+Hides the "Commission eligible" label under the creator's name on reels.	Ẩn nhãn "Đủ điều kiện nhận hoa hồng" dưới tên nhà sáng tạo trên reel.
 # context: The reel button and the video menu item while links are sent to another app (#41)
 Send to app	Gửi đến ứng dụng
 # context: Title of Android's app chooser when a video's link is sent
@@ -968,6 +1032,16 @@ Couldn't open an app for this link	Không mở được ứng dụng nào cho li
 Video link	Liên kết video
 # context: Toast after a long press on the reel button copied its link
 Link copied	Đã sao chép liên kết
+# context: row title in a reel's three-dot More menu; the caption is the text under the reel
+Copy caption	Sao chép chú thích
+# context: Clipboard label of a copied reel caption
+Reel caption	Chú thích reel
+# context: Toast after Copy caption copied a reel's caption
+Caption copied	Đã sao chép chú thích
+# context: switch title under Saving reels on the Reels and Watch page
+Copy reel captions	Sao chép chú thích reel
+# context: summary of that switch; More is the reel's three-dot menu, See more is the link that opens a long caption
+A reel's More menu gets Copy caption, which copies the whole caption, even the part behind See more.	Menu Khác của reel có thêm Sao chép chú thích, sao chép toàn bộ chú thích, kể cả phần ẩn sau Xem thêm.
 # context: Toast when a reel's link can't be built
 Couldn't find this reel's link	Không tìm thấy liên kết của reel này
 # context: Toast when a feed video's link can't be built
@@ -1083,6 +1157,10 @@ Keep the progress bar	Giữ thanh tiến trình
 A reel's progress bar stays full size, ready to drag. A full-screen video's controls stay until you tap.	Thanh tiến trình của reel giữ kích thước đầy đủ, sẵn sàng để kéo. Nút điều khiển của video toàn màn hình vẫn hiện cho đến khi bạn nhấn.
 Show a reel's time	Hiện thời gian của reel
 With Keep the progress bar on, a reel's elapsed and total time stay above the bar. Off, they show only while you drag it.	Khi Giữ thanh tiến trình bật, thời gian đã phát và tổng thời gian của reel luôn hiện phía trên thanh. Khi tắt, chúng chỉ hiện lúc bạn kéo thanh.
+# context: switch title under Playback; while you press a reel's progress bar, the poster's name and the like, comment and share buttons stay on screen
+Keep the name and buttons while seeking	Giữ tên và các nút khi tua
+# context: summary of that switch; the caption is the text under a reel
+Pressing a reel's progress bar leaves the name, caption and buttons on screen. Off, Facebook clears them until you let go.	Khi nhấn thanh tiến trình của reel, tên, chú thích và các nút vẫn hiện trên màn hình. Khi tắt, Facebook ẩn chúng cho đến khi bạn thả tay.
 # context: switch title under Playback, after Show a reel's time; a tap on the video's progress bar jumps to that point
 Tap the bar to seek	Nhấn vào thanh để tua
 # context: description of that switch; the dot is the bar's round handle you drag
@@ -1091,6 +1169,10 @@ Tap anywhere on a reel's or video's progress bar to jump there, instead of dragg
 Show View profile on Marketplace sellers	Hiện Xem trang cá nhân ở người bán trên Marketplace
 # context: summary of that switch
 Adds a View profile button to every seller's Marketplace page, opening their Facebook profile. Facebook only shows it to some accounts.	Thêm nút Xem trang cá nhân vào trang Marketplace của mọi người bán, mở trang cá nhân Facebook của họ. Facebook chỉ hiện nút này với một số tài khoản.
+# context: switch title under Marketplace; a listing is one item for sale on Marketplace, and the gap is an empty band between the status bar and the listing's close and share buttons (#333)
+Remove the gap above Marketplace listings	Bỏ khoảng trống phía trên tin đăng Marketplace
+# context: summary of that switch; Pixel is Google's phone, keep the name
+Takes out the empty band some phones show above a listing's top row, like Pixels on Android 17.	Bỏ dải trống mà một số điện thoại hiện phía trên hàng đầu của tin đăng, như Pixel chạy Android 17.
 # context: the Save Facebook's notification sound row under Notifications and its toasts (#83)
 Save Facebook's notification sound	Lưu âm thanh thông báo của Facebook
 Adds Facebook's chime to your phone's notification sounds, for categories set to None. Then pick it in Android's notification settings for Facebook, under Sound.	Thêm tiếng chuông của Facebook vào âm thanh thông báo của điện thoại, dành cho các danh mục đang đặt là Không có. Sau đó chọn âm thanh này trong cài đặt thông báo của Android cho Facebook, ở mục Âm thanh.
@@ -1156,6 +1238,12 @@ With Stop Story auto-advance on, a finished story plays again from the start ins
 Save photo in post menus	Lưu ảnh trong menu bài viết
 # context: summary of the Save photo in post menus switch; "Save any photo" is the label of the switch above it and "Save photo" is the menu item, so use their translations
 With Save any photo on, a post with photos gets Save photo in its three-dot menu too. A post with several saves each one, one after another.	Khi Lưu mọi ảnh bật, bài viết có ảnh cũng có mục Lưu ảnh trong menu ba chấm. Với bài viết có nhiều ảnh, từng ảnh sẽ được lưu lần lượt.
+Search photo	Tìm bằng ảnh
+Search photo with	Tìm bằng ảnh với
+Search photo in post menus	Tìm bằng ảnh trong menu bài viết
+With Save any photo on, a post with one photo gets Search photo in its three-dot menu. It hands the photo to the app you pick, such as Google Lens, to look up what's in it or copy its text.	Khi bật Lưu mọi ảnh, bài viết có một ảnh sẽ có Tìm bằng ảnh trong menu ba chấm. Ảnh được gửi tới ứng dụng bạn chọn, như Google Lens, để xem trong ảnh có gì hoặc sao chép chữ trong ảnh.
+No app on this phone can search with a photo	Không có ứng dụng nào trên điện thoại này tìm được bằng ảnh
+Couldn't get this photo. Try again in a moment.	Không lấy được ảnh này. Thử lại sau giây lát.
 # context: menu item in a post's three-dot menu that saves the post's one photo to the phone
 Save photo	Lưu ảnh
 # context: primary save row for a Story that reshares a Reel
@@ -1180,16 +1268,16 @@ With Block Instant Games ads on, a game's rewarded ad counts as watched. No ad p
 Reels quality	Chất lượng reel
 # context: title of the list that picks the quality video stories start at
 Stories quality	Chất lượng tin
-# context: first choice in the Reels and Stories quality lists: follow the Playback quality row; use this language's name for that row
-Same as Playback quality	Giống Chất lượng phát
+# context: first choice in the Reels and Stories quality lists: follow the Default quality row
+Same as default	Giống mặc định
 # context: summary of the Reels quality list when it follows the Playback quality row
-Reels follow the Playback quality row.	Reel theo dòng Chất lượng phát.
+Reels follow the Default quality row.	Reel theo dòng Chất lượng mặc định.
 # context: summary of the Stories quality list when it follows the Playback quality row
-Video stories follow the Playback quality row.	Tin video theo dòng Chất lượng phát.
+Video stories follow the Default quality row.	Tin video theo dòng Chất lượng mặc định.
 # context: summary of the Reels quality list when it has a quality of its own; %1$s is that choice, such as Highest or Up to 720p
-%1$s for reels, whatever Playback quality is set to.	%1$s cho reel, bất kể Chất lượng phát đặt ở mức nào.
+%1$s for reels, whatever Default quality is set to.	%1$s cho reel, bất kể Chất lượng mặc định đặt ở mức nào.
 # context: summary of the Stories quality list when it has a quality of its own; %1$s is that choice, such as Highest or Up to 720p
-%1$s for video stories, whatever Playback quality is set to.	%1$s cho tin video, bất kể Chất lượng phát đặt ở mức nào.
+%1$s for video stories, whatever Default quality is set to.	%1$s cho tin video, bất kể Chất lượng mặc định đặt ở mức nào.
 # context: title of the row naming a folder inside the save folder that video saves go in
 Video subfolder	Thư mục con cho video
 # context: title of the row naming a folder inside the save folder that photo saves go in
@@ -1224,10 +1312,10 @@ No dot or count on Feeds, Gaming, Events and the other tabs not listed here. The
 No dot or count on this tab. Its page still shows what's new when you open it.	Không có chấm hay số đếm trên tab này. Trang của tab vẫn hiện nội dung mới khi bạn mở.
 # context: summary of the app icon count switch
 No number on Facebook's app icon. Notifications still arrive. Some launchers add their own count, which this can't remove.	Không có số trên biểu tượng ứng dụng Facebook. Thông báo vẫn đến. Một số trình chạy tự thêm số đếm riêng, mục này không gỡ được.
-# context: switch title under News feed; it shows posts and reel captions in their original language instead of Facebook's automatic translation
+# context: switch title under News feed; it shows posts, comments and reel captions in their original language instead of Facebook's automatic translation
 Turn off auto-translation	Tắt tự động dịch
 # context: description of that switch; See translation is the name of Facebook's own link under a post that translates it on request
-Posts and reel captions stay in the language they were written in. Facebook's See translation link stays under them.	Bài viết và chú thích reel giữ nguyên ngôn ngữ gốc. Liên kết Xem bản dịch của Facebook vẫn ở bên dưới.
+Posts, comments and reel captions stay in the language they were written in. Facebook's See translation link stays under them.	Bài viết, bình luận và chú thích reel giữ nguyên ngôn ngữ gốc. Liên kết Xem bản dịch của Facebook vẫn ở bên dưới.
 # context: switch title under Reels and Watch, below Keep the reel speed; it keeps a playback speed picked on a feed or Watch video for the next videos
 Keep the video speed	Giữ tốc độ video
 # context: description of that switch; the gear menu is the settings button on a video's player, where Playback speed is picked
@@ -1280,6 +1368,13 @@ Hides short posts shown as big text on a colored background.	Ẩn bài viết ng
 Hide reposts	Ẩn bài viết được chia sẻ lại
 # context: summary of the Hide reposts switch; a caption is what the sharer wrote above the shared post
 Hides posts that share another post, with or without a caption. Original posts stay. Off by default, since it hasn't been tried on a real feed yet.	Ẩn bài viết chia sẻ lại bài viết khác, dù có lời bình hay không. Bài viết gốc vẫn giữ nguyên. Mặc định tắt vì chưa được thử trên bảng tin thật.
+Hide posts from Pages	Ẩn bài viết từ Trang
+Hides posts written by Pages, the ones you follow too. Posts from friends and groups stay, and so does a friend's share of a Page's post.	Ẩn bài viết do Trang đăng, kể cả Trang bạn theo dõi. Bài viết của bạn bè và nhóm vẫn còn, bài viết của Trang do bạn bè chia sẻ cũng vậy.
+Hide posts in other languages	Ẩn bài viết bằng ngôn ngữ khác
+Hides posts and Reels tab reels in a language you don't keep, going by the phone's own guess at each post's words or reel's caption. Ones it isn't sure about stay, and nothing leaves the phone.	Ẩn bài viết và thước phim trên tab Reels bằng ngôn ngữ bạn không giữ lại, dựa trên phán đoán của chính điện thoại về chữ trong mỗi bài viết hoặc chú thích của mỗi thước phim. Những gì nó không chắc thì vẫn còn, và không có gì rời khỏi điện thoại.
+Languages to keep	Ngôn ngữ giữ lại
+None picked, so posts in %s stay.	Chưa chọn ngôn ngữ nào, nên bài viết bằng %s vẫn còn.
+Kept: %s	Giữ lại: %s
 # context: switch title in Privacy: asks for the phone's own screen lock before Facebook shows
 Lock Facebook	Khóa Facebook
 Save crashes to Downloads	Lưu sự cố vào thư mục Download
@@ -1351,12 +1446,16 @@ Red	Đỏ
 Indigo	Chàm
 # context: Accent color choice, a yellow-orange
 Amber	Hổ phách
-# context: summary of the Accent color row, greyed out because the Material You theme patch is in the build
-Material You theme is in this build and picks Facebook's colors, so this has no effect.	Bản dựng này có Giao diện Material You và giao diện đó chọn màu cho Facebook, nên mục này không có tác dụng.
+# context: summary of the Accent color row at Facebook blue while the Material You theme patch is in the build
+Material You uses your wallpaper's accent. Pick a color to use it instead.	Material You dùng màu nhấn của hình nền. Chọn một màu để dùng màu đó thay thế.
+# context: summary of the Accent color row while the Material You theme patch is in the build; %1$s is a color name such as Teal
+Material You uses %1$s in place of your wallpaper's accent. Restart Facebook to see the change.	Material You dùng màu %1$s thay cho màu nhấn của hình nền. Khởi động lại Facebook để thấy thay đổi.
+# context: the Accent color list's first choice while the Material You theme patch is in the build: keep the phone's own wallpaper color
+Wallpaper accent	Màu nhấn của hình nền
 # context: summary of the Accent color row at its default
 Links, buttons, switches and the selected tab keep Facebook's blue.	Liên kết, nút, công tắc và tab đang chọn giữ màu xanh của Facebook.
 # context: summary of the Accent color row; %1$s is a color name such as Teal
-Links, buttons, switches and the selected tab use %1$s instead of Facebook's blue. Restart Facebook to see the change. If the Material You theme is added, it takes over.	Liên kết, nút, công tắc và tab đang chọn dùng màu %1$s thay cho màu xanh của Facebook. Khởi động lại Facebook để thấy thay đổi. Nếu có thêm Giao diện Material You, giao diện đó sẽ được ưu tiên.
+Links, buttons, switches and the selected tab use %1$s instead of Facebook's blue. Restart Facebook to see the change.	Liên kết, nút, công tắc và tab đang chọn dùng màu %1$s thay cho màu xanh của Facebook. Khởi động lại Facebook để thấy thay đổi.
 # context: what a settings import changes: Facebook goes back to its own blue
 Facebook will keep its own blue.	Facebook sẽ giữ màu xanh của riêng mình.
 # context: what a settings import changes; %1$s is a color name such as Teal
@@ -1448,6 +1547,8 @@ Only the first reel waits	Chỉ reel đầu tiên chờ
 With the switch above on, after you play one reel, the reels you swipe to play on their own. The feed, Watch and stories always wait.	Khi công tắc phía trên bật, sau khi bạn phát một reel, các reel bạn vuốt đến sẽ tự phát. Bảng tin, Watch và tin luôn chờ bạn nhấn.
 Slower speeds	Tốc độ chậm hơn
 Adds 0.1x and 0.25x to the speed menu of reels and of feed and Watch videos, for slowing down a fast moment.	Thêm 0,1x và 0,25x vào menu tốc độ của reel cũng như video trên bảng tin và Watch, để xem chậm những khoảnh khắc nhanh.
+Speed on finished live videos	Tốc độ cho video trực tiếp đã kết thúc
+A live video that has ended gets Playback speed in its gear menu, like other videos. Videos that are still live, and ads, keep Facebook's menu.	Video trực tiếp đã kết thúc có mục Tốc độ phát trong menu bánh răng, giống các video khác. Video vẫn đang trực tiếp và quảng cáo giữ nguyên menu của Facebook.
 Share now	Chia sẻ ngay
 Send in Messenger	Gửi bằng Messenger
 Share to your story	Chia sẻ lên tin của bạn
@@ -1571,13 +1672,8 @@ Report a problem	Báo cáo sự cố
 Opens a GitHub report with your versions and settings filled in. Add what happened.	Mở một báo cáo trên GitHub đã điền sẵn phiên bản và cài đặt của bạn. Hãy thêm mô tả chuyện đã xảy ra.
 # context: row near the top of the settings home page; a list of ready-made sets of switches
 Quick setups	Thiết lập nhanh
-Turn on a set of switches in one tap, or put every switch back the way it started. Press and hold to hide this row.	Bật một nhóm công tắc chỉ với một lần nhấn, hoặc đưa mọi công tắc về trạng thái ban đầu. Nhấn giữ để ẩn dòng này.
 # context: toast after a long press hides the Quick setups row from the settings home page; the page name is the one holding the row that brings it back
-Quick setups hidden. Bring it back from %1$s.	Đã ẩn Thiết lập nhanh. Bạn có thể hiện lại từ %1$s.
 # context: row on the Pause, backup and diagnostics page; shows or hides the Quick setups row on the settings home page
-Quick setups on the home page	Thiết lập nhanh trên trang chính
-Shown. Tap to hide it.	Đang hiện. Nhấn để ẩn.
-Hidden. Tap to show it again.	Đang ẩn. Nhấn để hiện lại.
 # context: name of a Quick setups choice that hides ads and nags; an adjective, as in a quiet feed
 Quiet	Yên tĩnh
 Hides ads, suggestions, promos and prompts, and stops nagging notifications.	Ẩn quảng cáo, gợi ý, quảng bá và lời nhắc, đồng thời dừng thông báo làm phiền.
@@ -1614,7 +1710,7 @@ Settings row in Menu	Dòng cài đặt trong Menu
 # context: summary of the switch for the Hushfacebook settings shortcut in the launcher icon's menu
 Puts Hushfacebook settings in the menu you get by holding Facebook's icon. Off, it leaves that menu.	Thêm cài đặt Hushfacebook vào menu hiện ra khi nhấn giữ biểu tượng Facebook. Khi tắt, lối tắt rời khỏi menu đó.
 # context: summary of the switch for opening the settings with a long press on the Facebook logo
-A long press on the Facebook logo at the top of the home feed opens these settings. Off, the long press goes back to Facebook.	Nhấn giữ logo Facebook ở đầu bảng tin trang chủ sẽ mở các cài đặt này. Khi tắt, thao tác nhấn giữ trở lại như của Facebook.
+A long press on the Facebook logo at the top of the home feed, or on the title at the top of another tab, opens these settings. Off, the long press goes back to Facebook.	Nhấn giữ logo Facebook ở đầu bảng tin trang chủ, hoặc tiêu đề ở đầu một thẻ khác, sẽ mở các cài đặt này. Khi tắt, thao tác nhấn giữ trở lại như của Facebook.
 # context: summary of the switch for the Hushfacebook settings row in Facebook's Menu
 Adds a Hushfacebook settings row at the end of Settings and privacy in Facebook's Menu. Off, the row leaves the Menu.	Thêm dòng Cài đặt Hushfacebook ở cuối mục Cài đặt & quyền riêng tư trong Menu của Facebook. Khi tắt, dòng này rời khỏi Menu.
 # context: summary shown instead of a switch's usual one while it is the only one of the three ways into the settings still on, so it is greyed out
@@ -1630,7 +1726,7 @@ On carriers with Facebook Flex, hides the purple Free mode bar. That bar is also
 # context: switch title under Picture-in-picture on the Playback page: the small window opens only from the Picture-in-picture row this adds to a reel's three-dot More menu, not when you leave Facebook
 Only from a reel's More menu	Chỉ từ menu Thêm của reel
 # context: summary of that switch; Picture-in-picture is the name of the row in the reel's menu, translated as the row is; the three dots are the reel's own menu button
-Leaving Facebook doesn't open the window. Tap Picture-in-picture in a reel's More menu (the three dots) when you want one. That row is there whenever Picture-in-picture is on.	Rời khỏi Facebook sẽ không mở cửa sổ. Khi muốn, hãy nhấn Hình trong hình trong menu Thêm của reel (dấu ba chấm). Dòng đó luôn có khi Hình trong hình bật.
+Leaving Facebook doesn't open the window. Tap Picture-in-picture in a reel's More menu (the three dots) when you want one. That row shows on upright reels, not wide ones.	Rời khỏi Facebook sẽ không mở cửa sổ. Khi muốn, hãy nhấn Hình trong hình trong menu Thêm của reel (dấu ba chấm). Dòng đó có ở thước phim dọc, không có ở thước phim ngang.
 # context: switch title under Picture-in-picture on the Playback page; the button floats over a reel or video and opens the small window when tapped
 Picture-in-picture button	Nút hình trong hình
 # context: summary of that switch; "the window" is the small picture-in-picture window
@@ -1655,6 +1751,14 @@ With Pinch to zoom on, the photo or story stays zoomed when you let go, and a st
 Double tap to zoom	Nhấn đúp để thu phóng
 # context: summary of that switch; "Pinch to zoom" is the label of the switch two rows above it, so use its translation; a story is the full-screen picture or video someone shares for a day
 With Pinch to zoom on, double tap a photo on a profile to zoom in where you tapped, and double tap again to put it back. A single tap still opens the photo, a moment later.	Khi bật Chụm để thu phóng, nhấn đúp vào ảnh trên trang cá nhân để phóng to tại chỗ bạn nhấn, nhấn đúp lần nữa để thu lại. Nhấn một lần vẫn mở ảnh, chỉ chậm hơn một chút.
+# context: a switch under Pinch to zoom; with it on, the rest of the screen gets darker behind a zoomed photo or story
+Dim around a zoom	Làm tối xung quanh khi thu phóng
+# context: that switch's summary; "Pinch to zoom" is the label of the switch above it, so use its translation; a story is the full-screen picture or video someone shares for a day
+With Pinch to zoom on, the screen around a photo or story darkens as you zoom in. Turn it off to keep the rest of the screen as it is.	Khi bật Chụm để thu phóng, màn hình xung quanh ảnh hoặc tin sẽ tối dần khi bạn phóng to. Tắt đi để giữ nguyên phần còn lại của màn hình.
+# context: a switch under Pinch to zoom; with it on, a video you zoom keeps moving instead of freezing on the frame it showed
+Keep videos playing while zoomed	Tiếp tục phát video khi thu phóng
+# context: that switch's summary; "Pinch to zoom" and "Stay zoomed" are the labels of switches above it, so use their translations; a Page is a business's or public figure's Facebook page; a story is the full-screen picture or video someone shares for a day
+With Pinch to zoom on, a video you zoom on a profile or Page keeps playing. With Stay zoomed on too, press and hold the zoom to pause the video, and again to play it. Stories hold still while you zoom.	Khi bật Chụm để thu phóng, video bạn thu phóng trên trang cá nhân hoặc Trang vẫn tiếp tục phát. Nếu bật cả Giữ thu phóng, nhấn giữ vùng thu phóng để tạm dừng video, và nhấn giữ lần nữa để phát tiếp. Tin đứng yên khi bạn thu phóng.
 No ads downloaded in advance	Không có quảng cáo tải trước
 No ad tracking	Không theo dõi quảng cáo
 No Facebook ads in other apps	Không có quảng cáo của Facebook trong ứng dụng khác
@@ -1674,6 +1778,8 @@ Hide who is typing in comments	Ẩn ai đang nhập trong bình luận
 Takes away the line that says someone is typing a comment. Your own typing is a separate switch under Privacy.	Gỡ dòng cho biết ai đó đang nhập bình luận. Việc bạn đang nhập có công tắc riêng trong Quyền riêng tư.
 Hide the search pill on reels	Ẩn gợi ý tìm kiếm trên reel
 Hides the search suggestion under a reel's caption, the magnifier with a question to look up, the one at the top of its comments and the search bar over reels you open from a profile.	Ẩn gợi ý tìm kiếm bên dưới chú thích của reel, biểu tượng kính lúp kèm câu hỏi để tra cứu, gợi ý ở đầu phần bình luận và thanh tìm kiếm phía trên các reel bạn mở từ một trang cá nhân.
+Hide the top right buttons on opened videos	Ẩn các nút góc trên bên phải trên video đã mở
+Takes Search and the button next to it off the top of a video or reel you open, and off the Reels tab. Back and Menu stay, and so does More at the bottom of the side buttons, where Download is.	Bỏ Tìm kiếm và nút bên cạnh khỏi phía trên video hoặc reel bạn mở, và khỏi tab Reels. Nút Quay lại và Menu vẫn còn, nút Thêm ở dưới cùng các nút bên cạnh, nơi có Tải xuống, cũng vẫn còn.
 # context: switch title under Appearance; the button is Facebook's Messenger icon in the top bar of Home
 Hide the Messenger button	Ẩn nút Messenger
 # context: summary of that switch; the other top bar buttons move over to fill the space; Hushfacebook is the app's name
@@ -1686,6 +1792,13 @@ Keeps the Messenger button but drops the unread count on it.	Giữ nút Messenge
 Hide the Facebook logo	Ẩn logo Facebook
 # context: summary of that switch; Hushfacebook is the app's name and stays as it is; press and hold is a long press
 Hides the Facebook logo in the top bar. The empty spot is the same size and still opens Hushfacebook settings when you press and hold it. Restart Facebook to see the change.	Ẩn logo Facebook trên thanh trên cùng. Chỗ trống có cùng kích thước và vẫn mở phần cài đặt Hushfacebook khi nhấn giữ. Hãy khởi động lại Facebook để thấy thay đổi.
+Hide the Create button	Ẩn nút Tạo
+Takes the + button for making a post, reel or story out of the top bar. Restart Facebook to see the change.	Gỡ nút + để tạo bài viết, thước phim và tin khỏi thanh trên cùng. Hãy khởi động lại Facebook để thấy thay đổi.
+Hide the search button	Ẩn nút tìm kiếm
+Takes the search button out of the top bar. Restart Facebook to see the change.	Gỡ nút tìm kiếm khỏi thanh trên cùng. Hãy khởi động lại Facebook để thấy thay đổi.
+Search with a picture	Tìm kiếm bằng hình ảnh
+Press and hold the search button to open Google Lens, then point the camera at something or pick a picture to find out what it is. The picture goes to Google, not Facebook. Restart Facebook to see the change.	Nhấn giữ nút tìm kiếm để mở Google Lens, rồi hướng máy ảnh vào thứ gì đó hoặc chọn một hình ảnh để biết đó là gì. Hình ảnh được gửi tới Google, không phải Facebook. Hãy khởi động lại Facebook để thấy thay đổi.
+No app on this phone can open Google Lens	Không có ứng dụng nào trên điện thoại này mở được Google Lens
 # context: switch title under News feed; the counts are the numbers on the Like, Comment and Share buttons under a post
 Hide counts on posts	Ẩn số đếm trên bài viết
 # context: summary of that switch; Like, Comment and Share are Facebook's own button labels, so use Facebook's wording in your language
@@ -1694,6 +1807,17 @@ Takes the numbers off the Like, Comment and Share buttons under posts, so each s
 Hide counts on reels	Ẩn số đếm trên reel
 # context: summary of that switch; Like, Comment and Share are Facebook's own button labels, so use Facebook's wording in your language
 Takes the numbers away from under a reel's Like, Comment and Share icons. The icons stay where they are. A change shows from the next reel.	Bỏ các con số bên dưới biểu tượng Thích, Bình luận và Chia sẻ của reel. Các biểu tượng vẫn ở nguyên chỗ. Thay đổi hiện từ reel tiếp theo.
+# context: Reels and Watch switch for the dedicated WhatsApp sidebar button, independent of the Share menu
+Hide WhatsApp on reels	Ẩn WhatsApp trên reel
+Hides the WhatsApp button beside reels and videos. WhatsApp stays in the Share menu. A change shows from the next video.	Ẩn nút WhatsApp bên cạnh reel và video. WhatsApp vẫn có trong menu Chia sẻ. Thay đổi có hiệu lực từ video tiếp theo.
+# context: switch title under Reels and Watch; Like is Facebook's own label for that button down a reel's right side, so use Facebook's wording in your language
+Hide Like on reels	Ẩn nút Thích trên reel
+# context: switch title under Reels and Watch; Comment is Facebook's own label for that button down a reel's right side, so use Facebook's wording in your language
+Hide Comment on reels	Ẩn nút Bình luận trên reel
+# context: switch title under Reels and Watch; Share is Facebook's own label for that button down a reel's right side, so use Facebook's wording in your language
+Hide Share on reels	Ẩn nút Chia sẻ trên reel
+# context: summary shared by the Like, Comment and Share switches on reels
+Takes this button off the side of reels. The buttons above it move down. A change shows from the next reel.	Bỏ nút này khỏi cạnh bên của reel. Các nút phía trên sẽ dịch xuống. Thay đổi có hiệu lực từ reel tiếp theo.
 # context: switch title under Reels and Watch; Save is Facebook's own label for the bookmark button down a reel's right side, so use Facebook's wording in your language
 Hide Save on reels	Ẩn nút Lưu trên reel
 # context: summary of that switch; the buttons under it are Download and More
@@ -1702,6 +1826,8 @@ Takes the Save button off the side of reels. The buttons above it move down. A c
 Hide the speaker button on reels	Ẩn nút loa trên reel
 # context: summary of that switch
 Takes the speaker button off the bottom of the side of reels. A change shows from the next reel.	Bỏ nút loa ở dưới cùng cạnh reel. Thay đổi hiện từ reel tiếp theo.
+Move the speaker above the three dots	Chuyển loa lên trên ba chấm
+Puts the speaker button in the side column of reels, right above the three dots. A change shows from the next reel.	Đặt nút loa vào cột bên của reel, ngay trên ba chấm. Thay đổi hiện từ reel tiếp theo.
 # context: switch title under News feed; the reaction preview is the stack of reaction icons and the line with the number of reactions under a post
 Hide the reaction preview on posts	Ẩn bản xem trước biểu cảm trên bài viết
 # context: summary of that switch; "reactions" are Facebook's Like, Love, Haha and other reactions
@@ -1819,8 +1945,8 @@ Silent parts play in this video	Đoạn im lặng được phát trong video nà
 Skipping silent parts again	Lại bỏ qua đoạn im lặng
 # context: switch title under News feed; posts Facebook shows from groups the user hasn't joined, which come with a Join button next to the group's name
 Hide posts from groups you're not in	Ẩn bài viết từ nhóm bạn chưa tham gia
-# context: summary of that switch; a friend's share of a group post is a post on the friend's own profile that shares a group post, and it stays
-Hides posts from groups you haven't joined, like a friend's post in a public group. Posts from your groups and a friend's share of a group post stay.	Ẩn bài viết từ các nhóm bạn chưa tham gia, như bài viết của bạn bè trong một nhóm công khai. Bài viết từ nhóm của bạn và bài viết nhóm do bạn bè chia sẻ vẫn giữ nguyên.
+# context: summary of that switch; a group post a friend commented on or shared reaches the feed wrapped in the friend's activity, and the switch hides it too
+Hides posts from groups you haven't joined, like a friend's post in a public group, and a group post a friend commented on or shared. Posts from your groups stay.	Ẩn bài viết từ các nhóm bạn chưa tham gia, như bài viết của bạn bè trong một nhóm công khai, và bài viết nhóm mà bạn bè đã bình luận hoặc chia sẻ. Bài viết từ nhóm của bạn vẫn giữ nguyên.
 # context: switch title under Search; For you is the section of searches Facebook suggests on the search screen before anything is typed, under a header that reads For you
 Hide For you in search	Ẩn Dành cho bạn trong tìm kiếm
 # context: summary of that switch; recent searches are the user's own past searches, and the suggestions as you type are the ones under the search box while typing
@@ -1833,6 +1959,12 @@ Hides the People you may know row Facebook shows when you open search. Your rece
 Don't save search history	Không lưu lịch sử tìm kiếm
 # context: summary of that switch; searches already in the history are the user's own past searches, which stay until the user deletes them
 What you search for, and the pages and profiles you open from a search, aren't added to your Facebook search history. Searches already there stay until you delete them.	Những gì bạn tìm kiếm, cùng các trang và trang cá nhân bạn mở từ một lần tìm kiếm, sẽ không được thêm vào lịch sử tìm kiếm Facebook của bạn. Các tìm kiếm đã có sẵn vẫn giữ lại cho đến khi bạn xóa.
+# context: switch title under Search; on, the Date posted filter in post search asks for a from and to month instead of a list of years; Date posted is Facebook's own filter name in search results
+Search date range	Khoảng ngày trong tìm kiếm
+# context: summary of that switch; Date posted is Facebook's own filter name in post search results, named here as Facebook shows it
+The Date posted filter in post search asks for a from and to date, in place of a list of years.	Bộ lọc ngày đăng trong tìm kiếm bài viết hỏi ngày bắt đầu và ngày kết thúc, thay cho danh sách năm.
+From day	Từ ngày
+To day	Đến ngày
 # context: switch title under Reels and Watch; the audio line is the scrolling line at the bottom of a reel naming its sound, like "Name · Original audio" or a song title
 Hide the audio line on reels	Ẩn dòng âm thanh trên reel
 # context: summary of that switch; "Original audio" is Facebook's own label, so use the wording Facebook shows in this language
@@ -1929,6 +2061,478 @@ Couldn't remove the header picture. Try again.	Không thể xóa ảnh tiêu đ�
 The app holding that picture is taking too long, so Hushfacebook stopped waiting. The top of Home didn't change.	Ứng dụng chứa ảnh đó phản hồi quá lâu nên Hushfacebook đã ngừng chờ. Đầu Trang chủ không thay đổi.
 # context: toast when a tap on Home header picture comes while the last stalled app still holds a worker
 The app holding the last picture still hasn't answered. Try again later.	Ứng dụng chứa ảnh trước đó vẫn chưa phản hồi. Hãy thử lại sau.
+Inline feed video controls	Nút điều khiển video trong bảng tin
+Adds a play/pause button to feed videos. Tap the video itself to open it full screen. Ads keep their own controls. With Tap to play on too, Facebook's own Autoplay setting stays as you set it so the button can show, and videos still wait for your tap.	Thêm nút phát/tạm dừng vào video trong bảng tin. Chạm vào video để mở toàn màn hình. Quảng cáo giữ nguyên các nút điều khiển. Khi Nhấn để phát cũng bật, cài đặt tự động phát của Facebook giữ nguyên như bạn đã chọn để nút này có thể hiện, và video vẫn chờ bạn nhấn.
+Play feed video	Phát video trong bảng tin
+Pause feed video	Tạm dừng video trong bảng tin
+Support	Hỗ trợ
+Reports, restart and app information	Báo cáo, khởi động lại và thông tin ứng dụng
+Your start tab and launch settings	Tab khởi đầu và cài đặt khi mở ứng dụng
+Saving, playback and anonymous viewing	Lưu, phát và xem ẩn danh
+Sorting, replies and reactions	Sắp xếp, trả lời và cảm xúc
+Expanded	Đã mở rộng
+Collapsed	Đã thu gọn
+Ads and suggestions	Quảng cáo và gợi ý
+Feed layout	Bố cục bảng feed
+Content filters	Bộ lọc nội dung
+Reels tab and ads	Tab Thước phim và quảng cáo
+On reels and videos	Trên thước phim và video
+Video controls	Điều khiển video
+Saving reels	Lưu thước phim
+Autoplay and resume	Tự phát và phát tiếp
+Video quality	Chất lượng video
+Sound	Âm thanh
+Controls and picture-in-picture	Điều khiển và hình trong hình
+Tab bar	Thanh tab
+Top bar	Thanh trên cùng
+Tabs to hide	Tab cần ẩn
+Dots and counts	Chấm và số đếm
+Text and emoji	Chữ và emoji
+Colors and theme	Màu sắc và giao diện
+Screen and motion	Màn hình và chuyển động
+App icon and header	Biểu tượng ứng dụng và tiêu đề
+Backup and restore	Sao lưu và khôi phục
+Troubleshooting	Khắc phục sự cố
+Help and restart	Trợ giúp và khởi động lại
+Support the project	Ủng hộ dự án
+Video and audio	Video và âm thanh
+Comments and writing	Bình luận và viết
+Tabs and navigation	Tab và điều hướng
+Links and sharing	Liên kết và chia sẻ
+Chats and Messenger	Đoạn chat và Messenger
+Built-in changes	Thay đổi tích hợp sẵn
+Autoplay, quality and sound	Tự phát, chất lượng và âm thanh
+Tab bar, top bar, hidden tabs and dots	Thanh tab, thanh trên cùng, tab ẩn và dấu chấm
+Default quality	Chất lượng mặc định
+Tab bar position	Vị trí thanh tab
+Tab bar while scrolling	Thanh tab khi cuộn
+At the bottom	Ở dưới cùng
+At the top	Ở trên cùng
+Hides while scrolling	Ẩn khi cuộn
+Stays on screen	Luôn trên màn hình
+Facebook decides where the tab bar goes on your account. Restart Facebook after you change this.	Facebook quyết định vị trí thanh tab trên tài khoản của bạn. Hãy khởi động lại Facebook sau khi đổi mục này.
+Facebook decides whether the bottom tab bar slides away as you scroll. Restart Facebook after you change this.	Facebook quyết định thanh tab dưới cùng có trượt đi khi bạn cuộn hay không. Hãy khởi động lại Facebook sau khi đổi mục này.
+# context: heading above a text field under a word list being edited, where a person types text to test the lists on
+Try the lists on some text	Thử các danh sách trên một đoạn văn bản
+# context: hint inside that test field
+Text of a post	Nội dung một bài viết
+# context: line under the test field when the Words to hide list is empty
+The hide list is empty, so no post would be hidden.	"Từ cần ẩn" đang trống, nên không bài viết nào bị ẩn.
+# context: line under the test field before anything is typed in it
+Type or paste a post's text to see what these lists would do with it. It isn't saved.	Gõ hoặc dán nội dung một bài viết để xem các danh sách này sẽ làm gì với nó. Nội dung không được lưu.
+# context: line under the test field: the lists would hide a post with the typed text
+A post with this text would be hidden.	Bài viết có nội dung này sẽ bị ẩn.
+# context: line under the test field: the Words that keep a post list matches the typed text
+A post with this text would stay, because the keep list matches it.	Bài viết có nội dung này sẽ được giữ lại, vì "Từ giữ lại bài viết" khớp với nó.
+# context: line under the test field: the lists' patterns (regular expressions) ran out of time on the typed text, and such a post stays
+A post with this text would stay, because the patterns took too long on it.	Bài viết có nội dung này sẽ được giữ lại, vì các mẫu xử lý nó quá lâu.
+# context: line under the test field: no word, phrase or pattern of either list matches the typed text
+A post with this text would stay. Nothing on either list matches it.	Bài viết có nội dung này sẽ được giữ lại. Không có gì trong hai danh sách khớp.
+# context: added after one of those lines when the typed text was too long; %1$d is how many characters were read
+Only the first %1$d characters were checked.	Chỉ %1$d ký tự đầu tiên được kiểm tra.
+Save on	Lưu vào
+Phone storage	Bộ nhớ điện thoại
+SD card that isn't in the phone	Thẻ SD không có trong điện thoại
+Videos and photos are saved on the phone's storage.	Video và ảnh được lưu vào bộ nhớ điện thoại.
+Videos and photos are saved on the phone's storage. Put in an SD card to save on it instead.	Video và ảnh được lưu vào bộ nhớ điện thoại. Lắp thẻ SD để lưu vào thẻ.
+The SD card you picked isn't in the phone, so videos and photos are saved on the phone's storage until it's back.	Thẻ SD bạn đã chọn không có trong điện thoại, nên video và ảnh được lưu vào bộ nhớ điện thoại cho đến khi thẻ được lắp lại.
+Videos and photos are saved on %1$s, in the same folders. Saves you already have stay where they are.	Video và ảnh được lưu vào %1$s, trong cùng các thư mục. Những gì đã lưu vẫn ở nguyên chỗ cũ.
+Pause reels while comments are open	Tạm dừng reel khi đang mở bình luận
+A reel stops while you read its comments and plays on from the same spot when you close them.	Reel dừng lại khi bạn đọc bình luận và phát tiếp từ đúng chỗ đó khi bạn đóng bình luận.
+Sort loaded reels	Sắp xếp reel đã tải
+The Reels tab plays the reels Facebook has loaded for you in the order picked below, instead of its own pick. It can't fetch more, and reels already placed stay put. Off by default, since it hasn't been tried on a real account yet.	Tab Reels phát các reel Facebook đã tải sẵn cho bạn theo thứ tự chọn bên dưới, thay vì theo lựa chọn của Facebook. Tính năng này không tải thêm được reel, và những reel đã xếp hàng sẽ giữ nguyên chỗ. Mặc định tắt vì chưa được thử trên tài khoản thật.
+Reels order	Thứ tự reel
+Most liked	Nhiều cảm xúc nhất
+Of the reels Facebook has loaded, the ones with the most reactions play first.	Trong số reel Facebook đã tải, những reel có nhiều cảm xúc nhất được phát trước.
+Of the reels Facebook has loaded, the newest posted play first.	Trong số reel Facebook đã tải, những reel đăng gần đây nhất được phát trước.
+Reels order will be set to %1$s.	Thứ tự reel sẽ được đặt thành %1$s.
+Cast button on feed videos	Nút truyền trên video bảng tin
+Adds a cast button to feed videos. It hands the video to a casting app you have, such as Web Video Caster, which sends it to your TV. Facebook has no casting of its own anymore.	Thêm nút truyền vào video trên bảng tin. Nút này chuyển video sang ứng dụng truyền bạn có, như Web Video Caster, để phát lên TV. Facebook không còn tính năng truyền riêng nữa.
+Cast this video	Truyền video này
+Full player button on feed videos	Nút trình phát đầy đủ trên video bảng tin
+Adds a button to feed videos that opens the video in Facebook's own full player, with all its controls. Live videos get it too. With Tap to play on, it needs Inline feed video controls on too.	Thêm nút vào video bảng tin để mở video trong trình phát đầy đủ của Facebook, với mọi nút điều khiển. Video trực tiếp cũng có nút này. Khi Nhấn để phát bật, Nút điều khiển video trong bảng tin cũng phải bật.
+# context: a switch under Video and audio; with it on, a video opened full screen starts with its details and comments panel closed, so the video is in the middle of the screen
+Open full screen videos centered	Mở video toàn màn hình ở giữa
+# context: that switch's summary; the arrow is the small button under the video that opens and closes the details and comments panel
+Videos you open full screen, from a comment or a link, start with their details and comments folded away, so the video sits in the middle of the screen. The arrow under it still brings them back.	Video bạn mở toàn màn hình, từ bình luận hoặc liên kết, bắt đầu với phần chi tiết và bình luận được thu gọn, nên video nằm giữa màn hình. Mũi tên bên dưới vẫn mở lại chúng.
+Open in the full player	Mở trong trình phát đầy đủ
+Seek bar on feed videos	Thanh tua trên video bảng tin
+Shows a bar along the bottom of a feed video. Drag it and let go to jump to that point. Live videos and ads keep their own controls. With Tap to play on, it needs Inline feed video controls on too.	Hiển thị một thanh dọc theo cạnh dưới của video bảng tin. Kéo rồi thả để nhảy đến điểm đó. Video trực tiếp và quảng cáo vẫn giữ điều khiển riêng. Khi Nhấn để phát bật, Nút điều khiển video trong bảng tin cũng phải bật.
+Feed video position	Vị trí video bảng tin
+# context: title of the row that holds a color code for the count badges on the tabs
+Badge color	Màu huy hiệu
+# context: title of the row that holds a color code for the Facebook logo at the top of Home
+Logo color	Màu logo
+# context: dialog message of the Logo color row; keep #RRGGBB and #2ECC71 as they are
+A color code (#RRGGBB) for the Facebook logo at the top of Home, like #2ECC71. Leave it blank for Facebook's blue.	Mã màu (#RRGGBB) cho logo Facebook ở đầu Trang chủ, ví dụ #2ECC71. Để trống để dùng màu xanh của Facebook.
+# context: dialog message of the Badge color row; keep #RRGGBB and #2ECC71 as they are
+A color code (#RRGGBB) for the count badges on the tabs, like #2ECC71. Leave it blank for Facebook's red.	Mã màu (#RRGGBB) cho huy hiệu số trên các tab, ví dụ #2ECC71. Để trống để dùng màu đỏ của Facebook.
+# context: summary of the Logo color row while it's blank
+The Facebook logo keeps its blue. Type a color code to change it.	Logo Facebook giữ màu xanh. Nhập mã màu để thay đổi.
+# context: summary of the Badge color row while it's blank
+Badges keep Facebook's red. Type a color code to change it.	Huy hiệu giữ màu đỏ của Facebook. Nhập mã màu để thay đổi.
+# context: summary of the Logo color row; %1$s is a color code like #2ECC71
+The Facebook logo at the top of Home is %1$s. Restart Facebook to see the change.	Logo Facebook ở đầu Trang chủ có màu %1$s. Khởi động lại Facebook để thấy thay đổi.
+# context: summary of the Badge color row; %1$s is a color code like #2ECC71
+Count badges on the tabs are %1$s. Restart Facebook to see the change.	Huy hiệu số trên các tab có màu %1$s. Khởi động lại Facebook để thấy thay đổi.
+# context: shown when Save is tapped on the Badge or Logo color row with text that isn't a color code; %1$s is what was typed; keep #RRGGBB and #2ECC71 as they are
+"%1$s" isn't a color. Type a six-digit color code (#RRGGBB), like #2ECC71, or leave it blank for Facebook's own.	“%1$s” không phải là màu. Hãy nhập mã màu sáu chữ số (#RRGGBB), ví dụ #2ECC71, hoặc để trống để dùng màu của Facebook.
+# context: shown when Save is tapped on the Badge or Logo color row with a see-through color; %1$s is what was typed; keep #RRGGBB and #2ECC71 as they are
+%1$s is see-through. Type a solid six-digit color code (#RRGGBB), like #2ECC71.	%1$s trong suốt. Hãy nhập mã màu đặc sáu chữ số (#RRGGBB), ví dụ #2ECC71.
+# context: import preview sentence: the file sets the Badge color row back to blank; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, badges will be Facebook's red.	Nếu Facebook đã vá có Màu huy hiệu và logo, huy hiệu sẽ có màu đỏ của Facebook.
+# context: import preview sentence: the file sets the Logo color row back to blank; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.	Nếu Facebook đã vá có Màu huy hiệu và logo, logo sẽ có màu xanh của Facebook.
+# context: import preview sentence: the file sets the Badge color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, badges will be %1$s.	Nếu Facebook đã vá có Màu huy hiệu và logo, huy hiệu sẽ có màu %1$s.
+# context: import preview sentence: the file sets the Logo color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, the logo will be %1$s.	Nếu Facebook đã vá có Màu huy hiệu và logo, logo sẽ có màu %1$s.
+# context: title of the row that holds a color code for the selected tab's icon and the line over it in the tab bar
+Selected tab color	Màu tab đang chọn
+# context: dialog message of the Selected tab color row; keep #RRGGBB and #2ECC71 as they are
+A color code (#RRGGBB) for the selected tab's icon and the line over it in the tab bar, like #2ECC71. Leave it blank for Facebook's own.	Mã màu (#RRGGBB) cho biểu tượng của tab đang chọn và đường kẻ phía trên nó trên thanh tab, ví dụ #2ECC71. Để trống để dùng màu của Facebook.
+# context: summary of the Selected tab color row while it's blank
+The selected tab keeps Facebook's color. Type a color code to change it.	Tab đang chọn giữ màu của Facebook. Nhập mã màu để thay đổi.
+# context: summary of the Selected tab color row; %1$s is a color code like #2ECC71
+The selected tab in the tab bar is %1$s. Restart Facebook to see the change.	Tab đang chọn trên thanh tab có màu %1$s. Khởi động lại Facebook để thấy thay đổi.
+# context: import preview sentence: the file sets the Selected tab color row back to blank; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, the selected tab will be Facebook's color.	Nếu Facebook đã vá có Màu huy hiệu và logo, tab đang chọn sẽ có màu của Facebook.
+# context: import preview sentence: the file sets the Selected tab color row; %1$s is a color code like #2ECC71; "Badge and logo colors" is the patch's name, keep it as translated for that patch
+If your patched Facebook includes Badge and logo colors, the selected tab will be %1$s.	Nếu Facebook đã vá có Màu huy hiệu và logo, tab đang chọn sẽ có màu %1$s.
+Hide the emoji row on comments	Ẩn hàng emoji ở bình luận
+The row of emoji over the comment box goes away. You can still type emoji from your keyboard.	Hàng emoji phía trên ô bình luận biến mất. Bạn vẫn có thể nhập emoji từ bàn phím.
+Hide the line over the comment box	Ẩn đường kẻ phía trên ô bình luận
+The thin line along the top of the comment box goes away.	Đường kẻ mảnh ở mép trên ô bình luận biến mất.
+Show Comment when comments are off	Hiện nút Bình luận khi bình luận bị tắt
+Show the post date on reels	Hiện ngày đăng trên reel
+Shows when a reel or a video you open full screen was posted, under the name of who posted it. A change shows from the next reel.	Hiện thời điểm một reel hoặc video bạn mở toàn màn hình được đăng, ngay dưới tên người đăng. Thay đổi có hiệu lực từ reel tiếp theo.
+Keeps the Comment button on reels whose comments are turned off, so you can still read the ones already there. A change shows from the next reel.	Giữ nút Bình luận trên các reel đã tắt bình luận, để bạn vẫn đọc được các bình luận đã có. Thay đổi có hiệu lực từ reel tiếp theo.
+Select part of a post's text	Chọn một phần văn bản của bài viết
+Holding a post's text opens it in a box where you can select just the part you want and copy that, or copy all of it. The hold itself copies nothing.	Nhấn giữ văn bản của bài viết sẽ mở nó trong một hộp để bạn chọn đúng phần mình muốn và sao chép, hoặc sao chép tất cả. Chỉ nhấn giữ thì không sao chép gì.
+Select text	Chọn văn bản
+Done	Xong
+Copy all	Sao chép tất cả
+Copied	Đã sao chép
+Oldest	Cũ nhất
+Comments open oldest first, on every post. Facebook's sort menu then shows All comments.	Bình luận mở theo thứ tự cũ nhất trước, trên mọi bài viết. Menu sắp xếp của Facebook khi đó hiện Tất cả bình luận.
+Comments will open oldest first.	Bình luận sẽ mở theo thứ tự cũ nhất trước.
+# context: title of the News feed row counting what Hushfacebook hid in Home since Facebook was opened; it resets when Facebook restarts
+Hidden since Facebook started	Đã ẩn từ khi mở Facebook
+# context: that row's summary before anything was hidden
+Nothing hidden yet. Scroll Home and come back.	Chưa ẩn gì cả. Hãy cuộn Trang chủ rồi quay lại.
+# context: one kind in that row's list with how many of it were hidden, such as ads (12)
+%1$s (%2$d)	%1$s (%2$d)
+# context: the last item of that list, one hidden post of the kinds not named
+%1$d other	%1$d mục khác
+# context: the last item of that list, several hidden posts of the kinds not named
+%1$d others	%1$d mục khác
+# context: that row's summary when one thing was hidden; %2$s is the list of kinds with counts
+%1$d post or card: %2$s	%1$d bài viết hoặc thẻ: %2$s
+# context: that row's summary when several things were hidden; %2$s is the list of kinds with counts
+%1$d posts and cards: %2$s	%1$d bài viết và thẻ: %2$s
+# context: a kind in that list, sponsored posts
+ads	quảng cáo
+# context: a kind in that list, reels in the feed
+reels	Reels
+# context: a kind in that list, suggested posts and cards
+suggestions	gợi ý
+# context: a kind in that list, cards like Memories and friend requests
+Memories and other cards	Kỷ niệm và các thẻ khác
+# context: a kind in that list
+posts from groups you're not in	bài viết từ nhóm bạn chưa tham gia
+# context: a kind in that list, the Stories row at the top of Home
+rows of Stories	hàng Tin
+# context: a kind in that list, posts made with AI
+AI posts	bài viết AI
+# context: a kind in that list, posts hidden by the user's own word, people and Page filters
+posts your filters matched	bài viết khớp với bộ lọc của bạn
+# context: a kind in that list, posts hidden because the user already saw them
+posts you've seen	bài viết bạn đã xem
+# context: row title in News feed settings and the title of its list: Facebook's own names for kinds of post and card the user can pick to hide
+Feed types to hide	Loại bảng tin cần ẩn
+# context: warning under that row: hiding a type Home's ordinary posts use can leave Home with nothing to show
+Picking a type Home needs can leave it empty.	Chọn một loại mà Trang chủ cần có thể khiến Trang chủ trống.
+# context: that row's summary while nothing is picked; Debug logging is the name of a switch
+None picked. Hides posts and cards by Facebook's own type name, as Debug logging records it.	Chưa chọn mục nào. Ẩn bài viết và thẻ theo tên loại của chính Facebook, như Ghi nhật ký gỡ lỗi ghi lại.
+# context: message when the list has no types to offer because Home hasn't been scrolled since Facebook started
+No types seen yet. Scroll Home and come back.	Chưa thấy loại nào. Hãy cuộn Trang chủ rồi quay lại.
+# context: import preview and toast, no feed type will be in that list after the import
+Your list of feed types to hide will be empty.	Danh sách loại bảng tin cần ẩn sẽ trống.
+# context: import preview and toast, one feed type will be in that list after the import
+Your list of feed types to hide will hold %1$d type.	Danh sách loại bảng tin cần ẩn sẽ có %1$d loại.
+# context: import preview and toast, several feed types will be in that list after the import
+Your list of feed types to hide will hold %1$d types.	Danh sách loại bảng tin cần ẩn sẽ có %1$d loại.
+# context: title of the full screen cover the Opening pause puts over Facebook's first screen when it's opened from its icon
+Still want to open Facebook?	Bạn vẫn muốn mở Facebook?
+# context: line under that title while it counts down, one second left before the Open now button works
+You can open it in %1$d second.	Bạn có thể mở sau %1$d giây.
+# context: line under that title while it counts down, several seconds left before the Open now button works
+You can open it in %1$d seconds.	Bạn có thể mở sau %1$d giây.
+# context: line under that title once the countdown is over and both buttons work
+Open it, or close it and do something else.	Hãy mở, hoặc đóng lại và làm việc khác.
+# context: button on that cover that shows Facebook, working only once the countdown is over
+Open now	Mở ngay
+# context: button on that cover that sends Facebook to the background
+Close	Đóng
+# context: switch title in the Opening Facebook settings: a short countdown before Facebook shows when it's opened from its icon
+Opening pause	Tạm dừng khi mở
+# context: that switch's summary
+Opening Facebook from its icon shows a short countdown first, so you can change your mind. Links, notifications and shares open it straight away, and so does coming back within a minute.	Khi mở Facebook từ biểu tượng, một bộ đếm ngược ngắn hiện ra trước để bạn có thể đổi ý. Liên kết, thông báo và nội dung chia sẻ mở ngay, quay lại trong vòng một phút cũng vậy.
+# context: row title and list title under that switch: how long the countdown lasts
+Pause length	Thời lượng tạm dừng
+# context: a choice in that list
+5 seconds	5 giây
+# context: a choice in that list
+10 seconds	10 giây
+# context: that row's summary; Open now is the cover's button and %1$s is the chosen length, such as 5 seconds
+Open now works after %1$s.	Mở ngay dùng được sau %1$s.
+# context: import preview and toast; Opening pause is the switch's name and %1$s is the length the import sets, such as 10 seconds
+With Opening pause on, Facebook will wait %1$s before it opens.	Khi bật Tạm dừng khi mở, Facebook sẽ chờ %1$s trước khi mở.
+# context: a row on the Playback page that opens a list of 7 days, 30 days and Until you clear it; entries are the reels, videos and stories on the Recently watched list
+Keep watched entries for	Giữ mục đã xem trong
+# context: a choice in that list; it means the list itself is cleared with its Clear button
+Until you clear it	Đến khi bạn xóa
+# context: that row's summary when Until you clear it is picked
+Reels, videos and stories stay on the list until you clear it.	Reel, video và tin ở lại danh sách cho đến khi bạn xóa.
+# context: that row's summary; %1$s is the chosen time, 7 days or 30 days
+Reels, videos and stories leave the list %1$s after you watch them.	Reel, video và tin rời khỏi danh sách %1$s sau khi bạn xem.
+# context: screen reader label of the remove button on one Recently watched row; %1$s is the row's title, such as Reel, Video or the poster's name
+Remove %1$s	Xóa %1$s
+# context: line under the Recently watched list, next to its Undo button, after one entry was removed; %1$s is that row's title
+Removed %1$s	Đã xóa %1$s
+# context: toast when Undo can't put a removed entry back
+It wasn't put back. It was watched again since, or its time on the list is up.	Không khôi phục được. Mục này đã được xem lại từ lúc đó, hoặc thời gian trong danh sách đã hết.
+# context: import preview and toast; Recently watched is the list's name
+Recently watched will keep entries until you clear them.	Đã xem gần đây sẽ giữ các mục cho đến khi bạn xóa.
+# context: import preview and toast; Recently watched is the list's name and %1$s is 7 days or 30 days
+Recently watched will keep entries for %1$s.	Đã xem gần đây sẽ giữ các mục trong %1$s.
+# context: a switch on the Feeds page, under Opening pause; it covers Home, Feeds, Video and Reels after a chosen time of use
+Take breaks	Nghỉ giải lao
+# context: that switch's summary; Home, Feeds, Video and Reels are Facebook's tabs, Menu is Facebook's Menu tab; the last part means being away from Facebook as long as a break also counts as a break
+After the time you pick on Home, Feeds, Video and Reels, they're covered for a break. Chats, your profile and the Menu still work, and time away as long as a break counts as one.	Sau khoảng thời gian bạn chọn trên Trang chủ, Bảng feed, Video và Reels, các mục này sẽ bị che để bạn nghỉ. Đoạn chat, trang cá nhân và Menu vẫn hoạt động, và rời đi lâu bằng một lần nghỉ cũng được tính là một lần nghỉ.
+# context: a row under Take breaks that opens a list of times; it's how long you can browse before a break starts
+Break after	Nghỉ sau
+# context: a row under Take breaks that opens a list of times; it's how long a break lasts
+Break length	Thời lượng nghỉ
+# context: a switch under Take breaks; with it on, watching 20 different reels also starts a break
+Also after 20 reels	Cả sau 20 reel
+# context: that switch's summary; a reel is one of Facebook's short videos, and it counts toward the 20 once it has played for 3 seconds
+A break also starts once you've watched 20 reels, if that comes first. A reel counts once it's played for 3 seconds, and ads and live videos don't count.	Một lần nghỉ cũng bắt đầu khi bạn đã xem 20 reel, nếu điều đó đến trước. Một reel được tính sau khi phát 3 giây, quảng cáo và video trực tiếp không được tính.
+# context: a choice in those lists
+10 minutes	10 phút
+# context: a choice in those lists
+30 minutes	30 phút
+# context: a choice in those lists
+45 minutes	45 phút
+# context: the Break after row's summary; %1$s is the chosen time, such as 30 minutes
+A break starts after %1$s of Home, Feeds, Video and Reels.	Lần nghỉ bắt đầu sau %1$s trên Trang chủ, Bảng feed, Video và Reels.
+# context: the Break length row's summary; %1$s is the chosen time, such as 5 minutes
+Home, Feeds, Video and Reels stay covered for %1$s.	Trang chủ, Bảng feed, Video và Reels bị che trong %1$s.
+# context: title of the cover shown over Home, Feeds, Video and Reels during a break
+Time for a break	Đến giờ nghỉ rồi
+# context: line on the break cover; %1$d is the whole minutes left, here 1
+Home, Feeds, Video and Reels open again in %1$d minute.	Trang chủ, Bảng feed, Video và Reels sẽ mở lại sau %1$d phút.
+# context: line on the break cover; %1$d is the whole minutes left, more than 1
+Home, Feeds, Video and Reels open again in %1$d minutes.	Trang chủ, Bảng feed, Video và Reels sẽ mở lại sau %1$d phút.
+# context: line on the break cover in its last minute
+Home, Feeds, Video and Reels open again in under a minute.	Trang chủ, Bảng feed, Video và Reels sẽ mở lại sau chưa đầy một phút.
+# context: line on the break cover; Menu is Facebook's Menu tab
+Chats, your profile and the Menu still work.	Đoạn chat, trang cá nhân và Menu vẫn hoạt động.
+# context: button on the break cover that switches to Facebook's Menu tab
+Go to the Menu	Đi tới Menu
+# context: button on the break cover that sends Facebook to the background
+Close Facebook	Đóng Facebook
+# context: button on the break cover that opens the Take breaks settings
+Break settings	Cài đặt nghỉ
+# context: toast when a break's time is up and the cover goes away
+Your break is over.	Giờ nghỉ của bạn đã hết.
+# context: import preview and toast; Take breaks is the switch's name and %1$s is a time such as 30 minutes
+With Take breaks on, a break will start after %1$s of browsing.	Khi bật Nghỉ giải lao, lần nghỉ sẽ bắt đầu sau %1$s lướt xem.
+# context: import preview and toast; Take breaks is the switch's name and %1$s is a time such as 5 minutes
+With Take breaks on, a break will last %1$s.	Khi bật Nghỉ giải lao, mỗi lần nghỉ sẽ kéo dài %1$s.
+# context: Marketplace search, the Advanced Marketplace search switch and its Adv. Filters button and dialog
+Advanced Marketplace search	Tìm kiếm Marketplace nâng cao
+Lets you type rules into Marketplace search. Put a word in quotes, like "word", to keep only titles with it, put a minus in front, like -word, to hide titles with it, and add in:place to keep listings in that place.	Cho phép bạn nhập quy tắc vào ô tìm kiếm Marketplace. Đặt một từ trong ngoặc kép, như "từ", để chỉ giữ tiêu đề có từ đó, thêm dấu trừ phía trước, như -từ, để ẩn tiêu đề có từ đó, và thêm in:nơi để chỉ giữ tin đăng ở nơi đó.
+Adv. Filters button	Nút Bộ lọc NC
+Adds an Adv. Filters button under Marketplace's Filters on search results. It opens lists of words to keep, words to hide and places, and writes the rules into the search for you.	Thêm nút Bộ lọc NC dưới Bộ lọc của Marketplace trong kết quả tìm kiếm. Nút này mở danh sách từ cần giữ, từ cần ẩn và nơi chốn, rồi viết quy tắc vào ô tìm kiếm cho bạn.
+# context: switch title and summary under Marketplace; a listing is something for sale
+Show when listings went up	Hiện thời điểm đăng tin
+A listing's page says how long ago it was listed and the date, under its price and next to its place. Facebook only shows it for new listings.	Trang của tin đăng hiện tin đã đăng bao lâu và ngày đăng, dưới giá và cạnh địa điểm. Facebook chỉ hiện điều này với tin mới.
+# context: added after a listing's place on its Marketplace page, like Moncton, NB; %1$s is how long ago in your language from the phone, like 3 weeks ago, %2$s is the date
+Listed %1$s (%2$s)	Đã đăng %1$s (%2$s)
+How Adv. Filters works	Cách Bộ lọc NC hoạt động
+Type a word or a phrase and tap Add. A phrase of more than one word has to be in the title as written. A term matches anywhere in a title, so cat also matches cats. Put it in quotes with a space after it, like "cat ", to leave out cats. Go puts these into the search box and searches again.	Nhập một từ hoặc cụm từ rồi nhấn Thêm. Cụm từ có nhiều hơn một từ phải có trong tiêu đề đúng như đã viết. Một từ khớp ở bất kỳ đâu trong tiêu đề, nên cat cũng khớp với cats. Đặt nó trong ngoặc kép với một dấu cách phía sau, như "cat ", để loại cats ra. Đi sẽ đưa những mục này vào ô tìm kiếm và tìm lại.
+You can also type "word", -word or in:place straight into the search box.	Bạn cũng có thể nhập "từ", -từ hoặc in:nơi thẳng vào ô tìm kiếm.
+Adv. Filters	Bộ lọc NC
+Adv. Filters (%1$d)	Bộ lọc NC (%1$d)
+Advanced Marketplace filters	Bộ lọc Marketplace nâng cao
+Advanced Marketplace filters, %1$d on	Bộ lọc Marketplace nâng cao, %1$d đang bật
+Add	Thêm
+Title must include	Tiêu đề phải có
+Hide titles with	Ẩn tiêu đề có
+Only show listings in	Chỉ hiện tin đăng ở
+Go	Đi
+Clear all	Xóa hết
+Search box not found. Type the search again.	Không tìm thấy ô tìm kiếm. Hãy nhập lại tìm kiếm.
+The search box didn't open. Type the search again.	Ô tìm kiếm không mở ra. Hãy nhập lại tìm kiếm.
+Hide stories from Pages	Ẩn tin từ Trang
+Hide seen stories	Ẩn tin đã xem
+Shows only people's stories in the Stories tray, without the Pages you follow. Applies when Facebook next loads the tray.	Chỉ hiện tin của mọi người trong khay tin, không có các Trang bạn theo dõi. Áp dụng khi Facebook tải lại khay tin lần sau.
+Stories you've already watched leave the Stories tray until there's a new one. Applies when Facebook next loads the tray.	Tin bạn đã xem rời khỏi khay tin cho đến khi có tin mới. Áp dụng khi Facebook tải lại khay tin lần sau.
+90 days	90 ngày
+Tap a reel above its comments	Chạm vào reel phía trên bình luận
+Tapping the reel above its comments plays or pauses it, and the comments stay open. Works while comments open part way up, not at full height.	Chạm vào reel phía trên phần bình luận sẽ tạm dừng hoặc phát tiếp, và bình luận vẫn mở. Có tác dụng khi bình luận không mở ở chiều cao tối đa.
+# context: sentence added after the summary of the Download feed and Watch videos switch; Save video is the row's name, keep it as translated for that row
+A video comment gets Save video when you long-press it.	Nhấn giữ một bình luận video để hiện Lưu video.
+# context: switch title next to Hide the Follow button on reels; Subscribe is Facebook's own button name, keep it as Facebook translates it
+Hide the Subscribe button on videos	Ẩn nút Đăng ký trên video
+# context: summary under that switch; "there" is next to the author of a reel or video, Subscribe and Follow are Facebook's button names
+The Subscribe button some authors get there instead, which subscribes with one tap. Follow buttons stay.	Nút Đăng ký mà một số tác giả có ở đó thay cho nút kia, chỉ một lần chạm là đăng ký. Nút Theo dõi vẫn giữ nguyên.
+# context: switch title under Play SDR versions of HDR videos; washed-out means pale, faded colors
+Fix washed-out video colors	Sửa màu video bị nhạt
+# context: summary under that switch; Disable HW overlays and developer options are Android's own setting names, use the names Android shows in this language
+Videos and reels draw together with the rest of the screen, like Disable HW overlays in developer options. Try it if reels look pale until something covers them. Uses a little more battery and can make videos stutter, mostly high frame rate ones.	Video và reel được vẽ cùng phần còn lại của màn hình, giống Tắt lớp phủ HW trong Tùy chọn cho nhà phát triển. Hãy thử nếu reel trông nhạt màu cho đến khi có gì đó che lên. Tốn pin hơn một chút. Video có thể bị giật, nhất là video có tốc độ khung hình cao.
+# context: Reels and Watch: title of the list that fades a full-screen video's buttons while the screen sits untouched, so they don't burn into an OLED screen (#288)
+Burn-in guard	Chống lưu ảnh màn hình
+Dim when idle	Làm mờ khi để yên
+Dim when idle and shift	Làm mờ khi để yên và dịch chuyển
+On the Reels screen, the buttons, caption and bars fade when you leave them alone. Touching one of them brings them back.	Trên màn hình Reels, các nút, chú thích và thanh sẽ mờ đi khi bạn để yên. Chạm vào một trong số đó sẽ hiện lại chúng.
+On the Reels screen, the buttons, caption and bars fade when you leave them alone, and the screen moves a step every 2 minutes. Touching one of them brings them back.	Trên màn hình Reels, các nút, chú thích và thanh sẽ mờ đi khi bạn để yên, và màn hình dịch đi một chút sau mỗi 2 phút. Chạm vào một trong số đó sẽ hiện lại chúng.
+Off. It can fade a reel's buttons while the screen sits untouched, so they don't burn into an OLED screen.	Tắt. Có thể làm mờ các nút của reel khi không ai chạm vào màn hình, để chúng không bị lưu ảnh trên màn hình OLED.
+# context: Reels and Watch: title of the list that sets how long the screen goes untouched before Burn-in guard fades it
+Dim after	Làm mờ sau
+At once	Ngay lập tức
+# context: a choice in the Dim after list; %1$d is 2, 5 or 10
+After %1$d seconds	Sau %1$d giây
+# context: summary under Dim after; %1$s is the chosen wait, At once or After 5 seconds
+%1$s. Tapping the video and double-tapping it to like don't count as a touch, so the buttons stay faded.	%1$s. Chạm vào video và chạm hai lần để thích không được tính là chạm, nên các nút vẫn mờ.
+# context: Reels: Burn-in guard's switch that keeps the faded buttons faded while you tap
+Stay dim when I tap	Vẫn mờ khi tôi chạm
+Once Burn-in guard fades the buttons, they stay faded on Reels whatever you tap or swipe, the next reel too. They still work. Leaving Reels brings them back.	Khi Chống lưu ảnh màn hình đã làm mờ các nút, chúng vẫn mờ trên Reels dù bạn chạm hay vuốt gì, kể cả ở reel tiếp theo. Các nút vẫn hoạt động. Rời khỏi Reels sẽ hiện lại chúng.
+# context: Reels: switch that shows the Reels screen and its video in black and white
+Show Reels in gray	Hiện Reels màu xám
+Reels and their buttons show in black and white, which makes them easier to put down. Your feed, stories, photos and chats keep their colors. It starts from the next reel, and Reels use a little more battery.	Reels và các nút của nó hiện đen trắng, giúp bạn dễ dừng xem hơn. Bảng tin, tin, ảnh và đoạn chat vẫn giữ màu. Bắt đầu từ reel tiếp theo, và Reels tốn pin hơn một chút.
+# context: settings import preview; %1$s is a Burn-in guard choice such as Dim when idle
+Burn-in guard will be set to %1$s.	Chống lưu ảnh màn hình sẽ được đặt thành %1$s.
+Burn-in guard will dim the Reels screen as soon as you stop touching it.	Chống lưu ảnh màn hình sẽ làm mờ màn hình Reels ngay khi bạn ngừng chạm vào.
+# context: settings import preview; %1$d is 2, 5 or 10
+Burn-in guard will dim the Reels screen after %1$d seconds without a touch.	Chống lưu ảnh màn hình sẽ làm mờ màn hình Reels sau %1$d giây không chạm.
+Mute stories	Tắt tiếng tin
+Video stories wait for a tap	Tin video chờ bạn nhấn
+Stories start with the sound off every time you open Facebook. Tap a speaker or press volume up to hear them, and they stay on until you mute again.	Tin luôn bắt đầu không có tiếng mỗi khi bạn mở Facebook. Nhấn vào biểu tượng loa hoặc nhấn tăng âm lượng để nghe, và âm thanh sẽ bật cho đến khi bạn tắt tiếng lại.
+Video stories don't start by themselves. Touch and hold a story, then let go, to play it. Works with Tap to play on or off.	Tin video không tự phát. Nhấn giữ một tin rồi thả ra để phát. Hoạt động dù "Nhấn để phát" bật hay tắt.
+# context: switch title under News feed; the numbers are the friends, followers and following counts at the top of your own profile
+Local profile counts	Số liệu hồ sơ của riêng bạn
+# context: summary of that switch; 'below' means the three rows right under it
+Shows the friends, followers and following numbers you type below on your own profile, on this phone only. Other profiles and Facebook's real numbers aren't touched. Applies the next time you open your profile.	Hiện số bạn bè, người theo dõi và đang theo dõi mà bạn nhập bên dưới trên hồ sơ của chính bạn, chỉ trên điện thoại này. Hồ sơ khác và số thật của Facebook không bị thay đổi. Có hiệu lực lần tới khi bạn mở hồ sơ.
+# context: row title; the number of friends your own profile shows on this phone
+Friends shown	Số bạn bè hiển thị
+# context: row title; the number of followers your own profile shows on this phone
+Followers shown	Số người theo dõi hiển thị
+# context: row title; the number of people your own profile follows, shown on this phone
+Following shown	Số đang theo dõi hiển thị
+# context: message in that row's edit dialog
+Digits only, up to 10. Your own profile shows this number on this phone. Leave it blank for Facebook's real one.	Chỉ nhập chữ số, tối đa 10. Hồ sơ của bạn hiện số này trên điện thoại này. Để trống để dùng số thật của Facebook.
+# context: summary of that row when it is blank
+Facebook's real number shows. Type digits to show your own.	Đang hiện số thật của Facebook. Nhập chữ số để hiện số của bạn.
+# context: summary of that row; %1$s is the number typed, already grouped for the language
+Your profile shows %1$s on this phone.	Hồ sơ của bạn hiện %1$s trên điện thoại này.
+# context: switch title under Stories; the stories row at the top of Home shown as round pictures
+Round stories tray	Thanh tin tròn
+# context: summary of that switch
+Draws the stories row on Home as round pictures, like Instagram. Applies the next time Home loads its stories.	Hiển thị hàng tin ở Trang chủ dưới dạng ảnh tròn, giống Instagram. Có hiệu lực lần tới khi Trang chủ tải tin.
+# context: row title and dialog title; how wide each round story picture is
+Round picture size	Kích thước ảnh tròn
+# context: message in that row's edit dialog; dp is the Android density-independent size unit; %1$s is the smallest, %2$s the largest, %3$s the default
+Width in dp, from %1$s to %2$s. Leave it blank for %3$s.	Chiều rộng tính bằng dp, từ %1$s đến %2$s. Để trống để dùng %3$s.
+# context: summary of that row; %1$s is the width in dp
+Round pictures are %1$s dp wide.	Ảnh tròn rộng %1$s dp.
+Block button on comments	Nút chặn ở bình luận
+The thumbs-down on a comment becomes Block. One tap opens Facebook's own block screen for that person.	Nút không thích ở bình luận trở thành Chặn. Chạm một lần sẽ mở màn hình chặn của Facebook cho người đó.
+Block	Chặn
+Couldn't open Block for this comment.	Không mở được Chặn cho bình luận này.
+Block button on reaction lists	Nút chặn ở danh sách cảm xúc
+In the list of people who reacted to a post, the button on each row, like Add friend or Message, becomes Block. One tap opens Facebook's own block screen.	Trong danh sách những người đã bày tỏ cảm xúc với bài viết, nút ở mỗi dòng, như Thêm bạn bè hoặc Nhắn tin, trở thành Chặn. Chạm một lần sẽ mở màn hình chặn của Facebook.
+Couldn't open Block for this person.	Không mở được Chặn cho người này.
+this person	người này
+Most viewed on profile Reels	Xem nhiều nhất trong Reels của trang cá nhân
+A profile's Reels tab lists its most viewed reels first instead of the newest. Off keeps Facebook's order. Only the reels the tab has loaded are sorted, and a reel with no view count stays after the rest.	Tab Reels của một trang cá nhân hiện các reel được xem nhiều nhất trước, thay vì mới nhất. Tắt thì giữ thứ tự của Facebook. Chỉ các reel tab đã tải mới được sắp xếp, và reel không có lượt xem nằm sau các reel còn lại.
+Not in this build, so dark mode stays Facebook's dark gray. Morphe Manager doesn't pick it by default. Turn on Expert mode in Manager, choose the %1$s patch and patch again.	Không có trong bản dựng này, nên chế độ tối vẫn là màu xám đậm của Facebook. Morphe Manager không chọn mục này theo mặc định. Hãy bật Chế độ chuyên gia trong Manager, chọn bản vá %1$s và vá lại.
+Cast button on reels	Nút truyền trên reels
+Adds a cast button to reels, under Download. It hands the reel to a casting app you have, such as Web Video Caster, which sends it to your TV.	Thêm nút truyền vào reels, bên dưới nút Tải xuống. Nút này chuyển reel sang ứng dụng truyền bạn có, như Web Video Caster, để phát lên TV.
+Tab order	Thứ tự tab
+Professional dashboard	Bảng điều khiển chuyên nghiệp
+Ad Center	Trung tâm quảng cáo
+Create	Tạo
+Explore	Khám phá
+As Facebook has it. Tap to put the tabs in the order you want. Facebook opens on the first one. Restart Facebook after you change this.	Như Facebook mặc định. Nhấn để sắp xếp các tab theo thứ tự bạn muốn. Facebook mở ở tab đầu tiên. Hãy khởi động lại Facebook sau khi đổi mục này.
+In this order: %1$s. Facebook opens on the first one. Restart Facebook after you change this.	Theo thứ tự này: %1$s. Facebook mở ở tab đầu tiên. Hãy khởi động lại Facebook sau khi đổi mục này.
+Tap a tab to move it up	Nhấn vào một tab để đưa nó lên trên
+Your tab bar will keep Facebook's order.	Thanh tab của bạn sẽ giữ thứ tự của Facebook.
+Your tab bar will go in this order: %1$s.	Thanh tab của bạn sẽ theo thứ tự này: %1$s.
+Show only watched stories	Chỉ hiện tin đã xem
+The Stories tray keeps only the stories you've already watched, so you can find one again. Turn it off to see the new ones. Hide seen stories waits while this is on. Applies when Facebook next loads the tray.	Khay Tin chỉ giữ những tin bạn đã xem, để bạn tìm lại được. Tắt đi để xem tin mới. Ẩn tin đã xem tạm dừng khi mục này bật. Áp dụng khi Facebook tải lại khay.
+Show Posts in search	Hiện Bài viết trong tìm kiếm
+Puts Posts back in the row over search results, after Reels, so you can see only posts for what you searched.	Đưa Bài viết trở lại hàng phía trên kết quả tìm kiếm, sau Reels, để bạn chỉ xem bài viết cho nội dung đã tìm.
+Restore feed sound after opened videos	Khôi phục âm thanh bảng tin sau khi mở video
+A video you open plays with its sound as usual. Back in the feed, the sound is what it was before you opened it, even after a long watch.	Video bạn mở vẫn phát kèm âm thanh như bình thường. Khi quay lại bảng tin, âm thanh sẽ giống như trước khi bạn mở video, kể cả khi bạn xem lâu.
+Hide the Join button on posts	Ẩn nút Tham gia trên bài viết
+Hides the Join button next to the group's name on posts from groups you haven't joined, and the Join group bar under their videos. A change shows on the posts drawn after it.	Ẩn nút Tham gia cạnh tên nhóm trên các bài viết từ nhóm bạn chưa tham gia, cùng thanh Tham gia nhóm bên dưới video của các nhóm đó. Thay đổi hiện ở các bài viết được tải sau đó.
+Hide the Reels title	Ẩn tiêu đề Reels
+Takes the word Reels off the top of the Reels tab. The buttons beside it stay.	Bỏ chữ Reels ở đầu tab Reels. Các nút bên cạnh vẫn giữ nguyên.
+Videos in search results wait for a tap	Video trong kết quả tìm kiếm chờ bạn chạm
+Videos in search results don't start by themselves. Tap one to play it. Works with Tap to play on or off.	Video trong kết quả tìm kiếm không tự phát. Chạm vào một video để phát. Hoạt động cả khi Chạm để phát bật hoặc tắt.
+Custom color	Màu tùy chỉnh
+Preview	Xem trước
+Blue	Xanh dương
+Type a six-digit color code, like #2ECC71.	Nhập mã màu sáu chữ số, ví dụ #2ECC71.
+Pick Custom color again to change it.	Chọn lại Màu tùy chỉnh để thay đổi.
+Switches that are on	Công tắc đang bật
+Every switch you have on, in one list. Turn one off here and it's off everywhere.	Mọi công tắc bạn đang bật, trong một danh sách. Tắt một công tắc ở đây thì nó tắt ở mọi nơi.
+No switches are on yet.	Chưa có công tắc nào được bật.
+Emoji after the logo	Biểu tượng cảm xúc sau logo
+An emoji drawn right after the Facebook logo at the top of Home, in its own colors. Leave it blank for none.	Một biểu tượng cảm xúc nằm ngay sau logo Facebook ở đầu Trang chủ, giữ nguyên màu riêng của nó. Để trống nếu không muốn có.
+No emoji after the logo. Type one to show it there.	Chưa có biểu tượng cảm xúc sau logo. Nhập một biểu tượng để hiển thị ở đó.
+The top of Home shows %1$s after the logo. Restart Facebook to see the change.	Đầu Trang chủ hiển thị %1$s sau logo. Hãy khởi động lại Facebook để thấy thay đổi.
+If your patched Facebook includes Accent color, the Custom choice will be %1$s.	Nếu Facebook đã vá của bạn có Màu nhấn, lựa chọn Tùy chỉnh sẽ là %1$s.
+If your patched Facebook includes Accent color, the Custom choice will keep Facebook's blue.	Nếu Facebook đã vá của bạn có Màu nhấn, lựa chọn Tùy chỉnh sẽ giữ màu xanh của Facebook.
+If your patched Facebook includes Emoji after the logo, the top of Home will show %1$s after the logo.	Nếu Facebook đã vá của bạn có Biểu tượng cảm xúc sau logo, đầu Trang chủ sẽ hiện %1$s sau logo.
+The top of Home will show no emoji after the logo.	Đầu Trang chủ sẽ không hiện biểu tượng cảm xúc nào sau logo.
+Show the post date as	Hiện ngày đăng dạng
+How long ago	Cách đây bao lâu
+The date	Ngày cụ thể
+# context: summary under Show the post date as; %1$s is an example, 3 weeks ago or Oct 12
+Like "%1$s". A change shows from the next reel.	Ví dụ "%1$s". Thay đổi hiện từ reel tiếp theo.
+Reel post dates will show how long ago they were posted.	Ngày đăng reel sẽ hiện là đăng cách đây bao lâu.
+Reel post dates will show the day they were posted.	Ngày đăng reel sẽ hiện ngày cụ thể đã đăng.
+Hide pictures on the Blocked list	Ẩn ảnh trong danh sách chặn
+People you've blocked show without their profile pictures on the Blocking page in Facebook's settings. Reopen the page if it's already open.	Những người bạn đã chặn hiển thị không có ảnh đại diện trên trang Chặn trong phần cài đặt Facebook. Mở lại trang nếu trang đang mở.
+Hide Up next on videos	Ẩn Tiếp theo trên video
+Takes the UP NEXT bar with the next video off the bottom of a video you open from the feed, and the empty space kept for it, so the seek bar stays at the bottom. A change shows from the next video you open.	Gỡ thanh TIẾP THEO kèm video kế tiếp khỏi cuối video bạn mở từ bảng tin, cùng khoảng trống dành cho nó, nên thanh tiến trình vẫn ở dưới cùng. Thay đổi áp dụng từ video tiếp theo bạn mở.
+Icons look soft on this screen. Repatch with the 120-640dpi bundle.	Biểu tượng trông bị mờ trên màn hình này. Hãy vá lại bằng gói 120-640dpi.
+Icons look soft on this screen	Biểu tượng trông bị mờ trên màn hình này
+The Facebook you patched has no images made for this screen, so some icons are enlarged. Patch Facebook again from the (arm64-v8a) (120-640dpi) bundle on APKMirror, which has images for every screen.	Facebook bạn đã vá không có hình ảnh dành cho màn hình này, nên một số biểu tượng bị phóng to. Hãy vá lại Facebook từ gói (arm64-v8a) (120-640dpi) trên APKMirror, gói này có hình ảnh cho mọi màn hình.
+Let each post come back once	Cho mỗi bài viết quay lại một lần
+A post you scrolled past shows up one more time, and scrolling past it again hides it. Fewer posts go missing after a quick scroll.	Bài viết bạn đã cuộn qua sẽ xuất hiện thêm một lần nữa, và cuộn qua lần nữa sẽ ẩn nó. Cuộn nhanh sẽ ít làm mất bài viết hơn.
+There's no Facebook link in what you shared.	Nội dung bạn chia sẻ không có liên kết Facebook.
+Open in Facebook from the share menu	Open in Facebook trong menu chia sẻ
+Share a Facebook link from Messenger's browser or any other app and pick Open in Facebook, and it opens here.	Chia sẻ một liên kết Facebook từ trình duyệt của Messenger hoặc ứng dụng khác rồi chọn Open in Facebook để mở tại đây.
+GmsCore support	Hỗ trợ GmsCore
+Version %1$s for Facebook %2$s	Phiên bản %1$s cho Facebook %2$s
+Show all settings as a list	Hiện tất cả cài đặt dạng danh sách
+Show settings by category	Hiện cài đặt theo danh mục
+Story play button	Nút phát tin
+Double tap for next story	Nhấn đúp để sang tin tiếp theo
+A tap in the middle of a story shows a play and pause button, like Reels. Taps on the sides still change stories.	Chạm vào giữa tin sẽ hiện nút phát và tạm dừng, giống Reels. Chạm hai bên vẫn chuyển tin.
+Stories change only on a double tap, the left side for the one before and anywhere else for the next. A single tap pauses or plays the story, or shows the play button when that's on.	Tin chỉ chuyển khi nhấn đúp, bên trái về tin trước và chỗ khác sang tin tiếp theo. Chạm một lần sẽ tạm dừng hoặc phát tin, hoặc hiện nút phát khi tùy chọn đó đang bật.
+Pause story	Tạm dừng tin
+Play story	Phát tin
+Hide song and effect credits	Ẩn thông tin bài hát và hiệu ứng
+Hide reply suggestions	Ẩn gợi ý trả lời
+Takes the song and effect credits off the line under the poster's name on a story. Applies from the next story you open.	Bỏ thông tin bài hát và hiệu ứng khỏi dòng dưới tên người đăng tin. Áp dụng từ tin tiếp theo bạn mở.
+Takes the row of suggested replies off the bottom of a story. The reply box stays. Applies from the next story you open.	Bỏ hàng câu trả lời gợi ý ở cuối tin. Ô trả lời vẫn giữ nguyên. Áp dụng từ tin tiếp theo bạn mở.
+Progress bar at the bottom	Thanh tiến trình ở dưới
+Shows a thin bar along the bottom of a story that fills as it plays, like the one on Reels.	Hiện một thanh mỏng ở cuối tin, đầy dần khi tin phát, giống thanh trên Reels.
 
 # context: Liquid Glass appearance and Home scroll options
 Liquid Glass bottom bar	Thanh Liquid Glass

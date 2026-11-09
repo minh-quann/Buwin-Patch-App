@@ -1,5 +1,6 @@
 # Turkish for Buwin: the English key, a tab, the translation. One row per string.
 # After editing, run python scripts/gen-l10n.py from the repository root.
+%1$d of them because storage is low.	Bunların %1$d tanesi depolama alanı azaldığı için.
 %1$s of %2$s	%1$s / %2$s
 %1$s so far	Şimdiye kadar %1$s
 %1$s. It was set when you patched, so Pause can't turn it off. To rule it out, patch again and leave out that patch.	%1$s. Yamaladığında ayarlandığı için Duraklatma bunu kapatamaz. Bunu elemek için yeniden yamala ve o yamayı dışarıda bırak.
@@ -7,38 +8,59 @@
 A diagnostic report is already being saved.	Bir tanılama raporu zaten kaydediliyor.
 A file named %1$s in %2$s paused Buwin.	%2$s içindeki %1$s adlı bir dosya Buwin'u duraklattı.
 About	Hakkında
-Add the source to saved photos	Kayıtlı fotoğraflara kaynağı ekle
+Add the source to saved photos and videos	Kayıtlı fotoğraf ve videolara kaynağı ekle
 Ads and privacy	Reklamlar ve gizlilik
+Asks Android to run Instagram at your screen's fastest refresh rate, at the same resolution. Some phones keep their own limit for apps, and battery saver can still lower it.	Android'den Instagram'ı ekranının en yüksek yenileme hızında, aynı çözünürlükte çalıştırmasını ister. Bazı telefonlar uygulamalara kendi sınırını koyar ve pil tasarrufu hızı yine de düşürebilir.
 Back	Geri
 Before you sign in	Giriş yapmadan önce
 Cancel	İptal
+Chat saved in Downloads/Buwin.	Sohbet İndirilenler/Buwin klasörüne kaydedildi.
+Chat saved in the app's Download folder.	Sohbet uygulamanın İndirme klasörüne kaydedildi.
 Clear diagnostic data	Tanılama verilerini temizle
 Copy a quick report or save the full one to %1$s. Links, IDs, cookies and sign-in details are left out. Check it for other private text before you share it.	Kısa bir rapor kopyala veya tam raporu %1$s konumuna kaydet. Bağlantılar, kimlikler, çerezler ve oturum açma bilgileri dahil edilmez. Paylaşmadan önce başka özel metin olup olmadığına bak.
 Copy a short report to the clipboard.	Kısa raporu panoya kopyalar.
 Copy quick report	Hızlı raporu kopyala
 Copying to the gallery	Galeriye kopyalanıyor
+Couldn't find this chat's messages.	Sohbet mesajları bulunamadı.
 Couldn't put back the diagnostic data. Try again.	Tanılama verileri geri getirilemedi. Tekrar dene.
-Couldn't start the report export. Try again shortly.	Rapor dışa aktarımı başlatılamadı. Birazdan tekrar dene.
+Couldn't save the chat.	Sohbet kaydedilemedi.
+Couldn't start the report export. Try again shortly.	Rapor aktarımı başlamadı. Birazdan tekrar dene.
 Couldn't turn Buwin back on. Try again.	Buwin yeniden açılamadı. Tekrar dene.
 Debug logging	Hata ayıklama günlüğü
-Diagnostic data cleared. Tap again to put it back.	Tanılama verileri temizlendi. Geri getirmek için tekrar dokun.
+Diagnostic data cleared. Tap again to put it back.	Tanılama verileri silindi. Geri almak için dokun.
 Diagnostic data put back.	Tanılama verileri geri getirildi.
 Diagnostic report copied to the clipboard.	Tanılama raporu panoya kopyalandı.
 Download failed	İndirme başarısız oldu
 Downloading	İndiriliyor
-Empties the activity log that a diagnostic report would include.	Bir tanılama raporuna dahil edilecek etkinlik günlüğünü boşaltır.
+Empties the activity log and any kept crash that a diagnostic report would include.	Bir tanılama raporuna dahil edilecek etkinlik günlüğünü ve kayıtlı çökme kaydını boşaltır.
 Every switch but Debug logging acts as if it were off, and what was set when you patched stays in. Your settings stay as they are.	Hata ayıklama günlüğü dışındaki her anahtar kapalıymış gibi davranır, yamaladığında ayarlananlar ise devrede kalır. Ayarların olduğu gibi kalır.
+Export a chat as text	Bir sohbeti metin olarak dışa aktar
+Export chat	Sohbeti dışa aktar
 Export diagnostic report	Tanılama raporunu dışa aktar
 From the next start, every switch but Debug logging acts as if it were off. Changes made when you patched stay in, and your choices stay saved.	Sonraki açılıştan itibaren Hata ayıklama günlüğü dışındaki her anahtar kapalıymış gibi davranır. Yamaladığında ayarlananlar devrede kalır ve tercihlerin kayıtlı kalır.
+Here it is.	İşte burada.
+Jump to a date	Bir tarihe atla
+Jump to the first message	İlk mesaja atla
+Jump to the first message or a date	İlk mesaja veya bir tarihe atla
+Loading older messages.	Eski mesajlar yükleniyor.
+Loading older messages. %1$d message so far.	Eski mesajlar yükleniyor. Şimdilik %1$d mesaj.
+Loading older messages. %1$d messages so far.	Eski mesajlar yükleniyor. Şimdilik %1$d mesaj.
 Lock these settings	Bu ayarları kilitle
+Mark a chat seen when you reply	Yanıt verdiğinde sohbeti görüldü olarak işaretle
+No messages found to save.	Kaydedilecek mesaj yok.
 Pick a wait from 1 to 72 hours. Locked, nothing here changes until you ask to unlock and the wait is over.	1 ile 72 saat arasında bir bekleme seç. Kilitliyken, kilidi açmayı isteyip bekleme bitene kadar burada hiçbir şey değişmez.
 Ask to unlock	Kilidi açmayı iste
+Saved to %1$s in lower quality because storage is low	Depolama alanı azaldığı için %1$s konumuna daha düşük kaliteyle kaydedildi
+Saved to the gallery in lower quality because storage is low	Depolama alanı azaldığı için galeriye daha düşük kaliteyle kaydedildi
+Sending a message in a chat lets the other person see that you've read what they sent before it. Chats you don't answer stay unseen to them.	Bir sohbette mesaj göndermen, karşı tarafın öncesinde yazdıklarını okuduğunu görmesini sağlar. Yanıtlamadığın sohbetler onlar için görülmemiş kalır.
+That's as far back as this chat goes.	Sohbet bundan öteye gitmiyor.
 These settings are locked. Tap to start the %1$s wait, then they open for 10 minutes.	Bu ayarlar kilitli. %1$s beklemeyi başlatmak için dokun, sonra 10 dakika açık kalırlar.
 Unlock asked	Kilit açma istendi
 These settings open at %1$s, for 10 minutes.	Bu ayarlar 10 dakikalığına şu saatte açılır: %1$s
 These settings open at %1$s, for 10 minutes. Tap to stop the wait.	Bu ayarlar 10 dakikalığına şu saatte açılır: %1$s. Beklemeyi durdurmak için dokun.
 Stop the wait	Beklemeyi durdur
 Keep waiting	Beklemeye devam et
+Use the highest refresh rate	En yüksek yenileme hızını kullan
 Wait stopped. These settings stay locked.	Bekleme durduruldu. Bu ayarlar kilitli kalır.
 Settings are open	Ayarlar açık
 They lock again at %1$s. Tap to lock them now or turn the lock off.	Şu saatte yeniden kilitlenir: %1$s. Şimdi kilitlemek veya kilidi kapatmak için dokun.
@@ -71,7 +93,10 @@ Joining the picture and sound	Görüntü ve ses birleştiriliyor
 Licenses	Lisanslar
 Link expired. Reopen the item and try again.	Bağlantının süresi doldu. Öğeyi yeniden açıp tekrar dene.
 Nobody outside Meta knows what gets an account suspended. A patched Instagram can't pass Google's check that it came from the Play Store, and no patch changes that. If you'd rather not risk your account, try a spare one first. Installing updates over the top with the same signing key keeps Instagram's data and your sign-in. On a rooted phone, a Root Mount install keeps the sign-in you already have.	Meta dışında kimse bir hesabın neden askıya alındığını bilmiyor. Yamalı bir Instagram, Google'ın Play Store'dan geldiğini doğrulayan kontrolünü geçemez ve hiçbir yama bunu değiştirmez. Hesabını riske atmak istemiyorsan önce yedek bir hesapla dene. Güncellemeleri aynı imza anahtarıyla üzerine kurmak Instagram'ın verilerini ve oturumunu korur. Root'lu bir telefonda Root Mount kurulumu mevcut oturumunu korur.
-No app on this phone can open the link. The address is %1$s.	Bu telefondaki hiçbir uygulama bağlantıyı açamıyor. Adres: %1$s.
+# context: a toast when Source code and issues or the Ko-fi row finds no browser; the next toast shows the address
+No app can open this link.	Bu bağlantıyı açabilecek uygulama yok.
+# context: a toast when Report a problem finds no browser; the next toast shows the GitHub address
+No app can open the bug report.	Hata raporunu açabilecek uygulama yok.
 Not saved: that isn't an Instagram photo or video	Kaydedilmedi: Bu bir Instagram fotoğrafı veya videosu değil
 Not saved: the file is over 512 MB	Kaydedilmedi: Dosya 512 MB'tan büyük
 OK	Tamam
@@ -98,16 +123,16 @@ Set when you patched	Yamaladığında ayarlananlar
 Settings couldn't open	Ayarlar açılamadı
 Settings couldn't refresh completely. Reopen settings and try again.	Ayarlar tamamen yenilenemedi. Ayarları yeniden açıp tekrar dene.
 Source code and issues	Kaynak kodu ve sorunlar
-Hides sponsored posts, reels and stories. No empty gap is left where an ad would have been.	Sponsorlu gönderileri, reels'leri ve hikâyeleri gizler. Reklamın olacağı yerde boşluk kalmaz.
+Hides sponsored posts, reels, stories and the ad in comments. No empty gap is left where an ad would have been.	Sponsorlu gönderileri, reels'leri, hikâyeleri ve yorumlardaki reklamı gizler. Reklamın olacağı yerde boşluk kalmaz.
 Stays in while paused	Duraklatılsa da devrede kalır
 Removes tracking tags from links you copy or share, and opens bio links without Instagram's click tracker. The link still opens the same post, reel or profile.	Kopyaladığın veya paylaştığın bağlantılardan izleme etiketlerini kaldırır ve biyografideki bağlantıları Instagram'ın tıklama izleyicisi olmadan açar. Bağlantı yine aynı gönderiyi, reels'i veya profili açar.
 Tap to hide this.	Gizlemek için dokun.
 Couldn't hide this notice. Try again.	Bu bildirim gizlenemedi. Tekrar dene.
 Tap to turn it back on.	Yeniden açmak için dokun.
-The diagnostic report couldn't be saved yet. Try again in a moment.	Tanılama raporu henüz kaydedilemedi. Birazdan tekrar dene.
-The diagnostic report couldn't be saved. Try again.	Tanılama raporu kaydedilemedi. Tekrar dene.
+The report isn't saved yet. Try again in a moment.	Rapor henüz kaydedilmedi. Birazdan tekrar dene.
+Couldn't save the diagnostic report. Try again.	Tanılama raporu kaydedilemedi. Tekrar dene.
 The file %1$s couldn't be removed. Delete it from %2$s to turn Buwin back on.	%1$s dosyası kaldırılamadı. Buwin'u yeniden açmak için onu %2$s içinden sil.
-The setting couldn't finish updating. Its saved value is shown.	Ayarın güncellenmesi tamamlanamadı. Kayıtlı değeri gösteriliyor.
+Couldn't finish that change. Showing what's saved.	Değişiklik tamamlanamadı. Kayıtlı değer gösteriliyor.
 There's no diagnostic data to clear.	Temizlenecek tanılama verisi yok.
 There's no diagnostic data to put back.	Geri getirilecek tanılama verisi yok.
 Try again, or go back to Instagram.	Tekrar dene veya Instagram'a geri dön.
@@ -115,7 +140,8 @@ Updates	Güncellemeler
 Version	Sürüm
 Version %1$s for Instagram %2$s	Instagram %2$s için %1$s sürümü
 While you view anonymously, a story you've watched turns gray and moves to the end of the row, on this phone only. Instagram still isn't told you watched it.	Anonim izlerken izlediğin bir hikaye griye döner ve sıranın sonuna geçer, yalnızca bu telefonda. Instagram yine de onu izlediğini öğrenmez.
-Writes the account that posted, the post date and a link to the post into a saved photo's details, the EXIF a gallery or exiftool reads. JPEG photos only, and only what the save knows. The picture itself is unchanged.	Gönderiyi paylaşan hesabı, gönderi tarihini ve gönderiye bir bağlantıyı, kaydedilen bir fotoğrafın ayrıntılarına, yani bir galeri ya da exiftool'un okuduğu EXIF'e yazar. Yalnızca JPEG fotoğraflar ve yalnızca kaydın bildiği kadar. Resmin kendisi değişmez.
+Writes the account that posted, the post date and a link to the post into a saved photo or video, in the EXIF or MP4 tags a gallery or exiftool reads. JPEG photos and MP4 videos only, and only what the save knows. The picture and the sound are unchanged.	Gönderiyi paylaşan hesabı, gönderi tarihini ve gönderiye bir bağlantıyı kaydedilen bir fotoğrafa ya da videoya, yani bir galeri ya da exiftool'un okuduğu EXIF veya MP4 etiketlerine yazar. Yalnızca JPEG fotoğraflar ve MP4 videolar, ve yalnızca kaydın bildiği kadar. Görüntü ve ses değişmez.
+You	Sen
 You paused Buwin.	Buwin'u duraklattın.
 the re-signed build fix	yeniden imzalanmış sürüm düzeltmesi
 Don't send reel watch history	Reel izleme geçmişini gönderme
@@ -144,6 +170,13 @@ The rows of suggested reels between posts in your home feed. A reel someone you 
 Hide the Follow button	Takip Et düğmesini gizle
 The Follow and Subscribe buttons beside a reel's author. Their profile still has them.	Bir reelin sahibinin yanındaki Takip Et ve Abone Ol düğmeleri. Profilinde hâlâ var.
 Hide promotion buttons on reels	Reels'teki tanıtım düğmelerini gizle
+# context: Reels settings: three switches for overlays Instagram shows next to a reel's author name, suggested searches, shopping buttons and poll prompts (#332)
+Hide suggested searches on reels	Reels'teki önerilen aramaları gizle
+The search terms Instagram suggests near a reel's author.	Instagram'ın bir Reels'in sahibinin yanında önerdiği arama terimleri.
+Hide shopping buttons on reels	Reels'teki alışveriş düğmelerini gizle
+The product tag and shopping buttons near a reel's author.	Bir Reels'in sahibinin yanındaki ürün etiketi ve alışveriş düğmeleri.
+Hide poll prompts on reels	Reels'teki anket istemlerini gizle
+The poll and vote prompts near a reel's author.	Bir Reels'in sahibinin yanındaki anket ve oylama istemleri.
 Hides the buttons that push Edits, templates, Meta AI and Ray-Ban Meta glasses. Live badges and state-controlled media labels stay.	Edits, şablonlar, Meta AI ve Ray-Ban Meta gözlüklerini öne çıkaran düğmeleri gizler. Canlı rozeti ve devlet kontrollü medya etiketi kalır.
 Hide friends' activity and comment previews	Arkadaş etkinliğini ve yorum önizlemesini gizle
 The bubbles of friends who liked or commented, the Followed by and Liked by lines with their faces, the comment shown under a reel and the row of friends who saw it. Comments are still a tap away.	Beğenen ya da yorum yapan arkadaşların baloncukları, fotoğraflarıyla birlikte takip eden ve beğenen arkadaş satırları, reelin altında gösterilen yorum ve onu gören arkadaşların sırası. Yorumlar hâlâ bir dokunuş uzakta.
@@ -151,7 +184,12 @@ Downloads	İndirmeler
 Save videos other apps can open	Videoları diğer uygulamaların açabileceği biçimde kaydet
 For WhatsApp, video editors such as CapCut and InShot, or a gallery or player that plays saves without sound. May lower quality.	WhatsApp, CapCut ve InShot gibi video düzenleyiciler ya da kaydedilen videoları sessiz oynatan bir galeri veya oynatıcı için. Kaliteyi düşürebilir.
 Convert to keep the full size	Tam boyutu korumak için dönüştür
-Saves videos other apps can open, at full size. A video Instagram only has as VP9 or AV1 is converted to H.264 on your phone instead of saved smaller. Slower, and videos over 3 minutes stay smaller.	Videoları diğer uygulamaların açabileceği biçimde, tam boyutta kaydeder. Instagram'da yalnızca VP9 veya AV1 olarak bulunan bir video, daha küçük kaydedilmek yerine telefonunda H.264'e dönüştürülür. Daha yavaştır ve 3 dakikadan uzun videolar küçük kalır.
+For phones that play AV1 badly. A video Instagram has at full size only as AV1 is saved as VP9 when it has one, or at its largest H.264 size. Convert to keep the full size then converts only VP9.	AV1'i kötü oynatan telefonlar için. Instagram'ın tam boyutta yalnızca AV1 olarak sunduğu bir video, varsa VP9 olarak, yoksa en büyük H.264 boyutunda kaydedilir. Tam boyutu korumak için dönüştür o zaman yalnızca VP9'u dönüştürür.
+Never save AV1 video	AV1 videoları asla kaydetme
+# context: Downloads settings: a switch that passes HDR pictures over for apps that show HDR with a yellow or green cast (#352)
+Never save HDR video	HDR videoları asla kaydetme
+For apps that show HDR with a yellow or green cast, such as Messenger. A video Instagram has at full size only in HDR is saved at its largest standard size instead.	HDR'yi sarı veya yeşil bir tonla gösteren uygulamalar için, Messenger gibi. Instagram'da tam boyutu yalnızca HDR olan bir video, en büyük standart boyutunda kaydedilir.
+Saves videos other apps can open, at full size. A video Instagram only has as VP9 or AV1 is converted to H.264 on your phone instead of saved smaller. Slower, and videos over 3 minutes or in HDR stay smaller.	Videoları diğer uygulamaların açabileceği biçimde, tam boyutta kaydeder. Instagram'da yalnızca VP9 veya AV1 olarak bulunan bir video, daha küçük kaydedilmek yerine telefonunda H.264'e dönüştürülür. Daha yavaştır ve 3 dakikadan uzun ya da HDR videolar küçük kalır.
 Converting to H.264	H.264'e dönüştürülüyor
 Download quality	İndirme kalitesi
 Best	En iyi
@@ -160,7 +198,8 @@ Each video saves at the best quality Instagram offers for it.	Her video, Instagr
 Each video saves at its lowest quality, for the smallest file.	Her video en düşük kalitesinde kaydedilir, böylece dosya en küçük olur.
 Each video saves at %1$s or the closest quality below it. A video with nothing that low saves at the closest quality above.	Her video %1$s kalitesinde ya da bunun altındaki en yakın kalitede kaydedilir. Bu kadar düşük kalitesi olmayan video, bunun üstündeki en yakın kalitede kaydedilir.
 Save folder	Kayıt klasörü
-Choose a folder name under Movies and Pictures. Invalid characters become underscores. Leave it blank to use the default folder, %1$s.	Movies ve Pictures altında bir klasör adı seç. Geçersiz karakterler alt çizgiye dönüşür. Varsayılan %1$s klasörünü kullanmak için boş bırak.
+Choose a folder name under Movies and Pictures. Invalid characters become underscores. Leave it blank to use the default folder, %1$s. For an SD card or anywhere else, use Choose a folder.	Movies ve Pictures altında bir klasör adı seç. Geçersiz karakterler alt çizgiye dönüşür. Varsayılan %1$s klasörünü kullanmak için boş bırak. SD kart veya başka bir yer için Klasör seç seçeneğini kullan.
+Use Choose a folder for a path or an SD card.	Yol veya SD kart için: Klasör seç.
 Save	Kaydet
 Folder name	Klasör adı
 Folder set to %1$s.	Klasör %1$s olarak ayarlandı.
@@ -174,7 +213,8 @@ Cancel saving this video	Bu videonun kaydedilmesini iptal et
 Cancel saving this photo	Bu fotoğrafın kaydedilmesini iptal et
 Download on reels	Reels'te indir
 Adds Download to every reel's more menu, saved at your download quality. Off or paused, Instagram's own menu returns.	Her reelin diğer seçenekler menüsüne İndir ekler, indirme kalitende kaydedilir. Kapalıyken veya duraklatıldığında Instagram'ın kendi menüsü geri gelir.
-Videos are named %1$s. Photos are always named %2$s followed by the date and time.	Videoların adı %1$s olur. Fotoğrafların adı her zaman %2$s ile başlar, ardından tarih ve saat gelir.
+Videos are named %1$s. Photos are named %2$s followed by the date and time.	Videoların adı %1$s olur. Fotoğrafların adı %2$s ile başlar, ardından tarih ve saat gelir.
+With Name saves by account and post time on, only a save that doesn't know who posted or when is named this way.	Kaydedilenleri hesaba ve paylaşım zamanına göre adlandır açıkken bu ad yalnızca kimin ya da ne zaman paylaştığı bilinmeyen kayıtlara verilir.
 Download	İndir
 Download as video	Video olarak indir
 Download as photo	Fotoğraf olarak indir
@@ -182,6 +222,12 @@ Download on stories	Hikayelerde indir
 Adds Download to the menu of anyone's story, photo or video, saved at your download quality. Off or paused, Instagram's own menu returns.	Herkesin hikayesinin menüsüne İndir ekler, fotoğraf ya da video, indirme kalitende kaydedilir. Kapalıyken veya duraklatıldığında Instagram'ın kendi menüsü geri gelir.
 Upload stories at full quality	Hikayeleri tam kalitede yükle
 Video stories you post are sent at 1080p and a higher bitrate, as with Instagram's own Upload at highest quality setting on. Instagram still shrinks story videos to 720p on its servers, so the difference viewers see is small. Photo stories already go up larger than Instagram keeps.	Paylaştığın video hikayeler 1080p ve daha yüksek bit hızıyla gönderilir, Instagram'ın kendi En yüksek kalitede yükle ayarı açıkken olduğu gibi. Instagram hikaye videolarını sunucularında yine de 720p'ye küçültür, bu yüzden görünen fark küçüktür. Fotoğraf hikayeler zaten Instagram'ın sakladığından daha büyük yüklenir.
+# context: Stories settings under Upload stories at full quality: which uploads it covers (Stories only, or Stories, posts and reels), and the video bitrate; %1$s is a number of megabits a second (#37)
+Upload quality applies to	Yükleme kalitesinin geçerli olduğu yerler
+Stories only	Yalnızca hikayeler
+Stories, posts and reels	Hikayeler, gönderiler ve Reels
+Video bitrate	Video bit hızı
+%1$s Mbps	%1$s Mbps
 Download feed videos	Akıştaki videoları indir
 Adds Download to the menu of a post in your feed with a video. Uses the quality below. Off or paused, Instagram's own menu returns.	Akışındaki videolu bir gönderinin menüsüne İndir ekler. Aşağıdaki kaliteyi kullanır. Kapalıyken veya duraklatıldığında Instagram'ın kendi menüsü geri gelir.
 Playback	Oynatma
@@ -237,10 +283,17 @@ Once you turn on Instagram's auto scroll in Reels, it stays on after a restart o
 Move on when a reel ends	Reel bitince sonrakine geç
 When a reel ends, Reels moves on to the next one instead of playing it again. It uses Instagram's own auto scroll, even on accounts where Instagram doesn't offer it. While it's on, Instagram's own Auto scroll switch can't turn it off. Restart Instagram to see the change.	Bir reel bittiğinde Reels onu yeniden oynatmak yerine sonrakine geçer. Instagram'ın kendi otomatik kaydırmasını kullanır, Instagram'ın bunu sunmadığı hesaplarda bile. Açıkken Instagram'ın kendi otomatik kaydırma anahtarı bunu kapatamaz. Değişikliği görmek için Instagram'ı yeniden başlat.
 Stop Reels scrolling	Reels'te kaydırmayı durdur
+# context: Reels page, the three switches under Stop Reels scrolling. They name that switch by its label, and each lets one kind of viewer keep scrolling.
+Still scroll reels from a profile	Profilden açılan reel'lerde kaydırmaya devam et
+With Stop Reels scrolling on, reels you open from a profile still move on when you swipe.	Reels'te kaydırmayı durdur açıkken, bir profilden açtığın reel'ler kaydırınca yine ilerler.
+Still scroll reels from Search and Explore	Arama ve Keşfet'ten açılan reel'lerde kaydırmaya devam et
+With Stop Reels scrolling on, reels you open from Search, Explore, a hashtag or a place still move on when you swipe.	Reels'te kaydırmayı durdur açıkken, Arama, Keşfet, bir hashtag veya bir yerden açtığın reel'ler kaydırınca yine ilerler.
+Still scroll reels from a song page	Şarkı sayfasından açılan reel'lerde kaydırmaya devam et
+With Stop Reels scrolling on, reels you open from a song or audio page still move on when you swipe.	Reels'te kaydırmayı durdur açıkken, bir şarkı veya ses sayfasından açtığın reel'ler kaydırınca yine ilerler.
 A swipe in Reels no longer moves on to the next reel, and pulling down doesn't load new ones. The reel you opened still plays. Restart Instagram to see the change.	Reels'te kaydırmak artık sonraki reels'e geçmez, aşağı çekmek de yenilerini yüklemez. Açtığın reels oynamaya devam eder. Değişikliği görmek için Instagram'ı yeniden başlat.
 Lock a reel at 2x (hold its edge, then slide down) and the next reels play at 2x too. Slide the lock off, or hold the edge and let go, to go back to normal speed.	Bir reel'i 2x'te kilitle (kenarını basılı tut, sonra aşağı kaydır), sonraki reels'ler de 2x oynar. Normal hıza dönmek için kilidi kaydırıp kaldır ya da kenarı basılı tutup bırak.
 Open links in external browser	Bağlantıları harici tarayıcıda aç
-Web links you tap open in your usual browser, without Instagram's click tracker. Instagram pages and ads still open in the app.	Dokunduğun web bağlantıları, Instagram'ın tıklama izleyicisi olmadan her zamanki tarayıcında açılır. Instagram sayfaları ve reklamlar uygulamada açılmaya devam eder.
+Web links you tap open in your usual browser, without Instagram's click tracker. Ads and Meta's own sites (Instagram, Facebook, Messenger, Threads) still open in the app.	Dokunduğun web bağlantıları, Instagram'ın tıklama izleyicisi olmadan her zamanki tarayıcında açılır. Reklamlar ve Meta'nın kendi siteleri (Instagram, Facebook, Messenger, Threads) uygulamada açılmaya devam eder.
 Feed	Akış
 Hide suggested accounts	Önerilen hesapları gizle
 Hide paid partnership Reels	Ücretli ortaklık reel'lerini gizle
@@ -268,8 +321,8 @@ Hide the Muse card	Muse kartını gizle
 Removes the Meet Muse card, with its Try Muse button, from Home and your profile. Your other cards stay.	Meet Muse kartını ve Try Muse düğmesini Ana Sayfa'dan ve profilinden kaldırır. Diğer kartların kalır.
 Hide the Muse button on your profile	Profilinde Muse düğmesini gizle
 Removes the Muse button from the top bar of your profile. Your username and the menu stay.	Muse düğmesini profilinin üst çubuğundan kaldırır. Kullanıcı adın ve menü kalır.
-Hide Blend on reels	Reels'te Blend'i gizle
-Removes the Blend invite button from reels. Everything else on a reel stays.	Blend davet düğmesini Reels'ten kaldırır. Reels'in geri kalanı olduğu gibi kalır.
+Hide Blend on reels	Reels'te Derleme'yi gizle
+Removes the Blend invite button from reels. Everything else on a reel stays.	Derleme davet düğmesini Reels'ten kaldırır. Reels'in geri kalanı olduğu gibi kalır.
 Explore	Keşfet
 Hide the Explore grid	Keşfet ızgarasını gizle
 Hides the grid of posts and reels under the Search tab's bar. Search, recent searches and results stay.	Arama sekmesindeki çubuğun altındaki gönderi ve reels ızgarasını gizler. Arama, son aramalar ve sonuçlar kalır.
@@ -340,9 +393,9 @@ Layout	Düzen
 Remove the empty space at the bottom	Alttaki boş alanı kaldır
 Removes the empty gap under Instagram's tab bar that appears when your phone hides its navigation bar or Instagram is in a pop-up window. Restart Instagram to see the change.	Telefonun gezinme çubuğunu gizlediğinde veya Instagram açılır pencerede olduğunda Instagram'ın sekme çubuğunun altında oluşan boş boşluğu kaldırır. Değişikliği görmek için Instagram'ı yeniden başlat.
 Only accounts you follow	Yalnızca takip ettiğin hesaplar
-Removes For you from the choices at the top of Home, so it stays on Following or Favorites. Needs Start Home on Following. Restart Instagram to see the change.	Ana Sayfa'nın üstündeki seçeneklerden Senin için'i kaldırır, böylece Takip edilenler veya Favoriler'de kalır. Start Home on Following gerekir. Değişikliği görmek için Instagram'ı yeniden başlat.
+Removes For you from the choices at the top of Home, so it stays on Following or Favorites. Needs Start Home on Following. Restart Instagram to see the change.	Ana Sayfa'nın üstündeki seçeneklerden Senin için'i kaldırır, böylece Takip edilenler veya Favoriler'de kalır. Ana Sayfa'yı Takip Edilenler ile aç seçeneğinin açık olması gerekir. Değişikliği görmek için Instagram'ı yeniden başlat.
 Instagram logo on Home	Ana sayfada Instagram logosu
-Keeps Instagram's logo at the top of Home in place of the feed's name. Tap it to switch feeds. Needs Start Home on Following. Restart Instagram to see the change.	Ana Sayfa'nın üstünde akışın adı yerine Instagram logosunu tutar. Akışı değiştirmek için üzerine dokun. Ana Sayfa'yı Takip Edilenler ile aç gerekir. Değişikliği görmek için Instagram'ı yeniden başlat.
+Keeps Instagram's logo at the top of Home in place of the feed's name. Tap it to switch feeds. Restart Instagram to see the change.	Ana Sayfa'nın üstünde akışın adı yerine Instagram logosunu tutar. Akışı değiştirmek için üzerine dokun. Değişikliği görmek için Instagram'ı yeniden başlat.
 Profiles	Profiller
 Show if a profile follows you	Bir profilin seni takip edip etmediğini göster
 Adds Follows you or Doesn't follow you beside the name on someone's profile, after their pronouns if they've set any. Nothing shows until Instagram has checked.	Birinin profilinde adının yanına, zamirleri varsa onlardan sonra, Seni takip ediyor ya da Seni takip etmiyor ekler. Instagram kontrol edene kadar hiçbir şey görünmez.
@@ -355,7 +408,7 @@ Doesn't follow you	Seni takip etmiyor
 Hide suggested people	Önerilen kişileri gizle
 Takes Suggested for you and the Discover people button off profiles, yours included. Bios, counts, posts and follower lists stay.	Senin için önerilenler bölümünü ve Kişileri keşfet düğmesini profillerden, seninki dahil, kaldırır. Biyografiler, sayılar, gönderiler ve takipçi listeleri kalır.
 Hide Suggested for you on follow lists	Takip listelerinde Senin için önerilenleri gizle
-Leaves the Suggested for you section off the followers, following and mutual lists, and the Suggested tab off other people's follow lists. Every account in the lists stays.	Takipçiler, takip edilenler ve ortak takipçiler listelerindeki Senin için önerilenler bölümünü ve başkalarının takip listelerindeki Önerilenler sekmesini kaldırır. Listelerdeki her hesap kalır.
+Leaves the Suggested for you section off the followers, following and mutual lists and the screen where you approve follow requests, and the Suggested tab off other people's follow lists. Every account in the lists and every real request stays.	Takipçiler, takip edilenler ve ortak takipçiler listelerindeki ve takip isteklerini onayladığın ekrandaki Senin için önerilenler bölümünü, ayrıca başkalarının takip listelerindeki Önerilenler sekmesini kaldırır. Listelerdeki her hesap ve her gerçek istek kalır.
 Hide Complete your profile	Profilini tamamla'yı gizle
 Takes the Complete your profile cards, like Add bio and Find people to follow, off your own profile. Your bio, counts and posts stay.	Biyografi ekle ve Takip edilecek kişileri bul gibi Profilini tamamla kartlarını kendi profilinden kaldırır. Biyografin, sayıların ve gönderilerin kalır.
 Hide People you don't follow back	Geri takip etmediğin kişiler bölümünü gizle
@@ -364,15 +417,24 @@ Hide suggestions in notifications	Bildirimlerdeki önerileri gizle
 Takes rows that only suggest something off your notifications, like a thread from an account you don't follow or someone you might know. Likes, comments, mentions and new followers stay.	Takip etmediğin bir hesabın gönderisi ya da tanıyor olabileceğin biri gibi yalnızca öneri olan satırları bildirimlerinden kaldırır. Beğeniler, yorumlar, bahsetmeler ve yeni takipçiler kalır.
 Hide Featured in notifications	Bildirimlerde Öne Çıkanlar'ı gizle
 Takes the Featured section off the top of your notifications, the posts and threads Instagram picks to show you there. Everything under it stays.	Bildirimlerinin en üstündeki Öne Çıkanlar bölümünü, yani Instagram'ın orada göstermek için seçtiği gönderileri ve gönderi dizilerini kaldırır. Altındaki her şey kalır.
+Keep Featured off the heart's dot	Öne Çıkanlar kalpteki noktayı yakmasın
+Stops the red dot on the heart from showing up for Featured alone. Likes, comments and new followers still light it.	Kalpteki kırmızı noktanın yalnızca Öne Çıkanlar yüzünden görünmesini engeller. Beğeniler, yorumlar ve yeni takipçiler noktayı yakmaya devam eder.
 Hide highlights	Öne çıkanları gizle
 Takes the row of story highlights off profiles, yours included. Bios, counts and posts stay, and so does Add to highlight on your stories.	Hikaye öne çıkanları satırını profillerden, seninki dahil, kaldırır. Biyografiler, sayılar ve gönderiler kalır, hikayelerindeki Öne çıkanlara ekle de kalır.
 Hide the Threads button	Threads düğmesini gizle
 Takes the Threads button off the top of profiles, yours included. The menu and the other buttons stay where they were.	Threads düğmesini profillerin üstünden, seninki dahil, kaldırır. Menü ve diğer düğmeler oldukları yerde kalır.
 Show profile posts as a list	Profil gönderilerini liste olarak göster
 Opening someone's profile takes you on to their posts as a scrolling list of full posts. Go Back for the grid. Your own profile keeps its grid.	Birinin profilini açtığında doğrudan gönderilerine, tam gönderilerden oluşan kaydırılabilir bir listeye geçersin. Izgara için Geri'ye dön. Kendi profilin ızgara olarak kalır.
+Jump a profile's posts to a date	Profil gönderilerinde bir tarihe git
+Puts a calendar on a profile's top bar. Pick a day and the posts grid goes back to that day. Pull down for the newest again.	Profilin üst çubuğuna bir takvim ekler. Bir gün seçtiğinde gönderi ızgarası o güne döner. En yenileri için aşağı çek.
+Open the profile's posts first	Önce profilin gönderilerini aç
+Still loading, try again	Hâlâ yükleniyor, tekrar dene
+Going to that date	O tarihe gidiliyor
 The cards of people and creators to follow that Instagram puts between reels. Every reel still plays.	Instagram'ın reel'ler arasına koyduğu, takip edilecek kişi ve içerik üreticisi kartları. Her reel oynatılmaya devam eder.
 Leaves out reels with a Paid partnership label, and reels Instagram marks as boosted. Ads have their own switch.	Ücretli ortaklık etiketi taşıyan reel'leri ve Instagram'ın öne çıkarılmış olarak işaretlediği reel'leri dışarıda bırakır. Reklamların kendi anahtarı var.
-Turn on Start Home on Following to use this choice.	Bu seçimi kullanmak için Ana sayfayı Takip edilenler ile başlat seçeneğini açın.
+Turn on Start Home on Following to use this choice.	Bu seçimi kullanmak için Ana Sayfa'yı Takip Edilenler ile aç seçeneğini açın.
+# context: Settings page: the summary of a greyed-out slider in place of its value; %1$s is the title of the switch it waits on, like Glass tab bar
+Turn on %1$s to use this slider.	Bu kaydırıcıyı kullanmak için %1$s seçeneğini açın.
 Turn on Story ring size to use this choice.	Bu seçimi kullanmak için Hikâye halkası boyutu seçeneğini açın.
 Turn on Default playback quality to use this choice.	Bu seçimi kullanmak için Varsayılan oynatma kalitesi seçeneğini açın.
 Updating remembered positions...	Kaydedilen konumlar güncelleniyor...
@@ -383,7 +445,7 @@ Buwin remembers where you stopped in up to 200 videos for 30 days. Tap to clear 
 Remembered playback positions restored.	Kaydedilen oynatma konumları geri yüklendi.
 Undo has expired.	Geri yükleme süresi doldu.
 You cleared the remembered playback positions.	Kaydedilen oynatma konumlarını sildiniz.
-Couldn't update the remembered playback positions.	Kaydedilen oynatma konumları güncellenemedi.
+Couldn't update remembered playback positions.	Kaydedilen oynatma konumları güncellenemedi.
 Settings backup	Ayar yedeği
 Export Buwin settings	Buwin ayarlarını dışa aktar
 Choose a file for your installed patches' settings. Accounts and history stay on this device.	Yüklü yamaların ayarları için bir dosya seçin. Hesaplar ve geçmiş bu cihazda kalır.
@@ -392,10 +454,10 @@ Choose a settings file. All valid choices apply together, and ones this version 
 Undo settings import	Ayarları içe aktarmayı geri al
 Undo is available until %1$s. Restarting Instagram discards Undo.	%1$s saatine kadar geri alabilirsiniz. Instagram yeniden başlatıldığında geri alma seçeneği silinir.
 No settings import to undo.	Geri alınacak ayar içe aktarma işlemi yok.
-This phone has no file picker. Your settings haven't changed.	Bu telefonda dosya seçici yok. Ayarların değişmedi.
-Couldn't use that settings file. Your settings haven't changed.	Bu ayar dosyası kullanılamadı. Ayarlarınız değişmedi.
+There's no file picker. Your settings haven't changed.	Bu telefonda dosya seçici yok. Ayarların değişmedi.
+Couldn't use that file. Your settings haven't changed.	O dosya kullanılamadı. Ayarların değişmedi.
 Buwin settings exported.	Buwin ayarları dışa aktarıldı.
-Couldn't export Buwin settings. Try another file.	Buwin ayarları dışa aktarılamadı. Başka bir dosya deneyin.
+Couldn't export Buwin settings. Try another file.	Ayarlar dışa aktarılamadı. Başka dosya dene.
 Settings restored.	Ayarlar geri yüklendi.
 Imported %1$d settings. Skipped %2$d that this version doesn't know.	%1$d ayar içe aktarıldı. Bu sürümün tanımadığı %2$d tanesi atlandı.
 Imported %1$d settings.	%1$d ayar içe aktarıldı.
@@ -434,6 +496,14 @@ Comment copied	Yorum kopyalandı
 Couldn't copy comment	Yorum kopyalanamadı
 Save comment photo	Yorum fotoğrafını kaydet
 Adds Save to a selected comment's menu when the comment has its own photo or GIF. Saves the largest size Instagram sent.	Kendi fotoğrafı veya GIF'i olan seçili bir yorumun menüsüne Kaydet seçeneğini ekler. Instagram'ın gönderdiği en büyük boyutu kaydeder.
+Reply with a comment's GIF	Yorumun GIF'iyle yanıtla
+When a comment has a GIF, its menu gets a GIF reply that sends that same GIF back as your reply, animated.	Bir yorumda GIF varsa menüsüne, aynı GIF'i animasyonlu olarak yanıtın olarak gönderen bir GIF yanıtı eklenir.
+Show a comment GIF's name	Yorumdaki GIF'in adını göster
+When a comment has a GIF or sticker, its menu shows its name. Tap the name to copy it.	Bir yorumda GIF veya çıkartma varsa menüsünde adı görünür. Kopyalamak için ada dokun.
+GIF name	GIF adı
+GIF name copied	GIF adı kopyalandı
+Couldn't copy the GIF name	GIF adı kopyalanamadı
+Couldn't reply with this GIF	Bu GIF ile yanıt verilemedi
 # context: View stories anonymously's second switch, and the label TalkBack reads for its eye button in a story's header
 Mark as seen button	Görüldü olarak işaretle düğmesi
 Adds an eye button to the top of each story while you view anonymously. Tap it to show up on that story's viewer list. The other stories stay hidden.	Anonim izlerken her hikayenin üstüne bir göz düğmesi ekler. O hikayenin izleyici listesinde görünmek için düğmeye dokun. Diğer hikayeler gizli kalır.
@@ -454,9 +524,9 @@ Adds a white round handle to the seek bar that you can drag. Ads keep their own 
 Bigger seek bar on reels	Reel'lerde daha büyük ilerleme çubuğu
 Makes the seek bar thicker, with a round white handle and the time above it, over a soft dark fade so it shows on any video. Drag it to seek. It also keeps the bar on short reels.	İlerleme çubuğunu daha kalın yapar. Yuvarlak beyaz tutamaç ve üstünde süre gösterir, her videoda görünsün diye yumuşak koyu bir geçişin üzerinde durur. Sürükleyerek ilerle. Kısa Reel'lerde de çubuğu tutar.
 Seek bar like DM videos	Mesajlardaki videolar gibi ilerleme çubuğu
-Gives reels the seek bar of a video in a chat, a thin gray line that turns white as it plays, with a big round white handle. The time shows above it. Drag it to seek. When Bigger seek bar is on too, this look wins. It also keeps the bar on short reels.	Reel'lere sohbetteki bir videonun ilerleme çubuğunu verir. Oynadıkça beyaza dönen ince gri bir çizgi ve büyük, yuvarlak beyaz bir tutamaç. Süre üstünde görünür. Sürükleyerek ilerle. Daha büyük ilerleme çubuğu da açıksa bu görünüm kullanılır. Kısa Reel'lerde de çubuğu tutar.
+Gives reels the seek bar of a video in a chat, a thin gray line that turns white as it plays, with a big round white handle. The time shows above it. Drag it to seek. When Bigger seek bar on reels is on too, this look wins. It also keeps the bar on short reels.	Reel'lere sohbetteki bir videonun ilerleme çubuğunu verir. Oynadıkça beyaza dönen ince gri bir çizgi ve büyük, yuvarlak beyaz bir tutamaç. Süre üstünde görünür. Sürükleyerek ilerle. Reel'lerde daha büyük ilerleme çubuğu da açıksa bu görünüm kullanılır. Kısa Reel'lerde de çubuğu tutar.
 Blur the bars around a reel	Reel çevresindeki çubukları bulanıklaştır
-A reel that doesn't fill the screen shows a blurred copy of itself above and below it instead of black bars, and the strip under the tab bar and the band behind the clock show the reel blurred too. Open Reels again after a change.	Ekranı doldurmayan bir Reel, siyah çubuklar yerine üstünde ve altında kendisinin bulanık bir kopyasını gösterir, sekme çubuğunun altındaki şerit ve saatin arkasındaki alan da Reel'i bulanık gösterir. Değişiklikten sonra Reels'i yeniden aç.
+A reel that doesn't fill the screen shows a blurred copy of itself above and below it instead of black bars, and the strip under the tab bar and the band behind the clock show the reel blurred too. The copy shows only where a reel leaves room, as with Show the whole reel on. Open Reels again after a change.	Ekranı doldurmayan bir Reel, siyah çubuklar yerine üstünde ve altında kendisinin bulanık bir kopyasını gösterir, sekme çubuğunun altındaki şerit ve saatin arkasındaki alan da Reel'i bulanık gösterir. Kopya yalnızca Reel'in boşluk bıraktığı yerde görünür, örneğin Reels videosunun tamamını göster açıkken. Değişiklikten sonra Reels'i yeniden aç.
 # Chosen navigation long-press settings entry. Account tab availability varies.
 Settings entry	Ayarlara erişim
 Open settings with a tab long press	Sekmeye uzun basarak ayarları aç
@@ -498,7 +568,7 @@ Group notifications	Bildirimleri grupla
 Hide shopping	Alışverişi gizle
 Hide surveys	Anketleri gizle
 Hide the caught up card	Hepsini gördün kartını gizle
-Hides the card after the posts from accounts you follow that says you've seen the latest ones, and its Older posts link. When Home has no new posts at all, the card stays. Pull down on Home to refresh after changing it.	Takip ettiğin hesapların gönderilerinden sonra gelen, en yenilerini gördüğünü söyleyen kartı ve onun Eski gönderiler bağlantısını gizler. Ana Sayfa'da hiç yeni gönderi yoksa kart kalır. Değiştirdikten sonra yenilemek için Ana Sayfa'yı aşağı çek.
+Hides the card after the posts from accounts you follow that says you've seen the latest ones, and its Older posts link. When Home has no new posts at all, only that line goes and the link stays. Pull down on Home to refresh after changing it.	Takip ettiğin hesapların gönderilerinden sonra gelen, en yenilerini gördüğünü söyleyen kartı ve onun Eski gönderiler bağlantısını gizler. Ana Sayfa'da hiç yeni gönderi yoksa yalnızca o yazı gider, bağlantı kalır. Değiştirdikten sonra yenilemek için Ana Sayfa'yı aşağı çek.
 Instagram is locked	Instagram kilitli
 Instagram locks as soon as you leave it or the screen turns off.	Instagram'dan çıktığın veya ekran kapandığı anda Instagram kilitlenir.
 Instagram locks once you've been away from it for %1$s.	Instagram'dan %1$s boyunca uzak kaldığında Instagram kilitlenir.
@@ -509,8 +579,8 @@ New message	Yeni mesaj
 Notifications	Bildirimler
 Puts every notification from Instagram in one group that shows how many it holds, so they don't fill your notification shade. Tapping one still opens it.	Instagram'ın her bildirimini kaç tane içerdiğini gösteren tek bir gruba koyar, böylece bildirim panelini doldurmazlar. Birine dokunmak yine onu açar.
 Right away	Hemen
-Set a screen lock on your phone so Buwin can lock Instagram.	Buwin'ın Instagram'ı kilitleyebilmesi için telefonunda bir ekran kilidi ayarla.
-Set a screen lock on your phone so Buwin can lock your messages.	Buwin'ın mesajlarını kilitleyebilmesi için telefonunda bir ekran kilidi ayarla.
+Set a phone screen lock so Buwin can lock Instagram.	Instagram'ı kilitlemek için ekran kilidi kur.
+Set a phone screen lock so Buwin can lock messages.	Mesajları kilitlemek için ekran kilidi kur.
 Hides the cards between posts that ask you to rate what you saw.	Gönderiler arasında gördüklerini puanlamanı isteyen kartları gizler.
 Hides the rows of products to shop and live shopping that Instagram puts between posts, and the shop tiles in Explore. Posts with tagged products don't show the shopping bag.	Instagram'ın gönderiler arasına koyduğu alışveriş ürünü satırlarını ve canlı alışverişi, ayrıca Keşfet'teki mağaza kutucuklarını gizler. Ürün etiketli gönderilerde alışveriş çantası görünmez.
 Unlock	Kilidi aç
@@ -519,8 +589,8 @@ Unlock your messages	Mesajlarının kilidini aç
 Your inbox and chats stay covered until your fingerprint, face or screen lock says it's you. Message notifications say only that a message came.	Parmak izin, yüzün veya ekran kilidin sen olduğunu doğrulayana kadar gelen kutun ve sohbetlerin kapalı kalır. Mesaj bildirimleri yalnızca bir mesaj geldiğini söyler.
 Your messages are locked	Mesajların kilitli
 Allow screenshots	Ekran görüntülerine izin ver
-Couldn't change every Ghost mode switch. Check them below.	Hayalet modu anahtarlarının hepsi değiştirilemedi. Aşağıdan kontrol et.
-Couldn't change every Ghost mode switch. Open Buwin settings to check them.	Hayalet modu anahtarlarının hepsi değiştirilemedi. Buwin ayarlarından kontrol et.
+Ghost mode partly changed. Check the switches below.	Hayalet modu kısmen değişti. Aşağıdaki anahtarlara bak.
+Ghost mode partly changed. Check Buwin settings.	Hayalet modu kısmen değişti. Buwin ayarlarına bak.
 Don't report screenshots	Ekran görüntülerini bildirme
 Ghost mode	Hayalet modu
 Ghost mode is off, and so is each of its switches.	Hayalet modu kapalı, anahtarlarının her biri de kapalı.
@@ -528,15 +598,19 @@ Ghost mode is on, and so is each of its switches.	Hayalet modu açık, anahtarla
 Instagram doesn't notice when you take a screenshot, so whoever sent you a disappearing photo or video isn't told. Your screenshots save as usual.	Ekran görüntüsü aldığında Instagram bunu fark etmez, böylece sana kaybolan bir fotoğraf veya video gönderen kişiye haber verilmez. Ekran görüntülerin her zamanki gibi kaydedilir.
 Keep in chat	Sohbette tut
 Lives you watch don't put you on the host's viewer list, so they aren't told you're there. Commenting or reacting still shows you. The viewer count you see stops updating, and a live that ends can keep looking live until you leave it.	İzlediğin canlı yayınlar seni yayıncının izleyici listesine eklemez, böylece orada olduğun ona söylenmez. Yorum yapmak veya tepki vermek seni yine gösterir. Gördüğün izleyici sayısı güncellenmeyi bırakır ve biten bir canlı yayın, sen çıkana kadar canlı görünmeye devam edebilir.
+Mark as seen button on lives	Canlı yayınlarda görüldü olarak işaretle düğmesi
+Adds an eye button to the top of a live while you watch anonymously. Tap it to show up on that live's viewer list. Other lives stay hidden.	Anonim izlerken canlı yayının üstüne bir göz düğmesi ekler. O canlı yayının izleyici listesinde görünmek için düğmeye dokun. Diğer canlı yayınlar gizli kalır.
 Screenshots and screen recordings work wherever Instagram blocks them, like disappearing photos and videos. Turn on Don't report screenshots too if the sender shouldn't hear about it.	Ekran görüntüleri ve ekran kayıtları, kaybolan fotoğraf ve videolar gibi Instagram'ın engellediği her yerde çalışır. Gönderen bunu duymamalıysa Ekran görüntülerini bildirme'yi de aç.
 Turns the switches that keep what you do to yourself on or off in one go, like View stories anonymously and Hide that you're typing. Each one keeps its own switch.	Yaptıklarını kendine saklayan anahtarları, Hikayeleri anonim olarak izle ve Yazdığını gizle gibi, tek seferde açar veya kapatır. Her biri kendi anahtarını korur.
 View live anonymously	Canlı yayınları anonim izle
 Photos and videos sent as view once or replayable stay in the chat so you can open them again. Open the chat again to update ones already loaded.	Tek seferlik veya tekrar oynatılabilir gönderilen fotoğraflar ve videolar sohbette kalır, böylece tekrar açabilirsin. Önceden yüklenenleri güncellemek için sohbeti yeniden aç.
 Swipe through a chat's reels	Bir sohbetin reels videolarında kaydır
 Swiping up on a reel you opened from a chat goes through the other reels shared in that chat before any suggested reels. Back takes you to the chat.	Bir sohbetten açtığın bir reels videosunda yukarı kaydırınca, önerilen videolardan önce o sohbette paylaşılan diğer videolar gelir. Geri tuşu seni sohbete döndürür.
+Stop after the chat's reels	Sohbetin reels videolarından sonra dur
+Reels you opened from a chat end after the last one shared in that chat, with no suggested reels after it. Works with Swipe through a chat's reels on.	Bir sohbetten açtığın reels videoları o sohbette paylaşılan sonuncusunda biter, ardından önerilen video gelmez. Bir sohbetin reels videolarında kaydır açıkken çalışır.
 Adds Download cover under Download. It saves the still picture a reel shows before it plays, at its largest size.	İndir'in altına Kapağı indir ekler. Bir reel'in oynatılmadan önce gösterdiği hareketsiz görüntüyü en büyük boyutunda kaydeder.
 Adds Download audio under Download. It saves the sound of the reel as an audio file.	İndir'in altına Sesi indir ekler. Reel'in sesini bir ses dosyası olarak kaydeder.
-After 20 reels, swiping in Reels stops until Instagram has been in the background for 15 minutes. A reel you open from a message or a post still plays.	20 reel'den sonra Instagram 15 dakika arka planda kalana kadar Reels'te kaydırma durur. Bir mesajdan veya gönderiden açtığın reel yine oynar.
+After the reels you pick below, swiping in Reels stops until Instagram has been in the background for the time you pick. A reel you open from a message or a post still plays.	Aşağıda seçtiğin sayıda reel'den sonra Instagram seçtiğin süre boyunca arka planda kalana kadar Reels'te kaydırma durur. Bir mesajdan veya gönderiden açtığın reel yine oynar.
 Find the reel you came from	Geldiğin reel'i bul
 Open a creator's profile from a reel, then their Reels tab, and it scrolls to that reel and outlines it for a moment. A photo reel is found in their posts. Stop looking ends the search where it is.	Bir reel'den içerik üreticinin profilini, ardından Reels sekmesini aç, sekme o reel'e kayar ve onu kısa bir süre çerçeveler. Fotoğraflı bir reel gönderilerinde bulunur. Aramayı durdur düğmesi aramayı olduğu yerde bitirir.
 Wait for a tap to find it	Bulmak için dokunmayı bekle
@@ -561,13 +635,18 @@ Tells Instagram your phone is at %1$s.	Instagram'a telefonunun %1$s konumunda ol
 Tells Instagram your phone is at the place set below, for the location sticker, nearby places and maps. Photos keep their own places.	Instagram'a telefonunun aşağıda belirlenen yerde olduğunu söyler. Konum çıkartması, yakındaki yerler ve haritalar için geçerlidir. Fotoğraflar kendi konumlarını korur.
 No place set. Until there is one, Instagram is told 0, 0 while Spoof location is on.	Yer ayarlanmadı. Bir yer olana kadar, Konumu taklit et açıkken Instagram'a 0, 0 söylenir.
 Only on mobile data	Yalnızca mobil veride
-Loads smaller photos and starts videos, reels and stories at the lowest quality. Grid thumbnails stay as they are. It takes priority over Full resolution photos and the quality above.	Daha küçük fotoğraflar yükler ve videoları, reels'leri ve hikâyeleri en düşük kalitede başlatır. Izgara küçük resimleri olduğu gibi kalır. Full resolution photos ve yukarıdaki kaliteye göre önceliklidir.
+Loads smaller photos and starts videos, reels and stories at the lowest quality. Grid thumbnails stay as they are. It takes priority over Full resolution photos and the quality above.	Daha küçük fotoğraflar yükler ve videoları, reels'leri ve hikâyeleri en düşük kalitede başlatır. Izgara küçük resimleri olduğu gibi kalır. Tam çözünürlüklü fotoğraflar ve yukarıdaki kaliteye göre önceliklidir.
 Place	Yer
 Send downloads to another app	İndirmeleri başka bir uygulamaya gönder
 Send to	Gönderilecek uygulama
-Sent to another app. To save here instead, turn off Send downloads to another app under Downloads.	Başka bir uygulamaya gönderildi. Burada kaydetmek için İndirmeler'de İndirmeleri başka bir uygulamaya gönder'i kapat.
+Sent to another app. Change this in Downloads.	Başka uygulamaya gönderildi. İndirmeler'den değiştir.
 Spoof location	Konumu taklit et
-Stop after 20 reels	20 reel'den sonra dur
+Stop after a set number of reels	Belirli sayıda reel'den sonra dur
+# context: Reels settings: two sliders under Stop after a set number of reels (#405). The first picks how many reels play before swiping stops, %1$d is 5 to 100; the second how long Instagram stays in the background before swiping comes back, %1$d is 5 to 120 minutes
+Reels before swiping stops	Kaydırma durmadan önceki reel sayısı
+%1$d reels	%1$d reel
+Time away before swiping comes back	Kaydırma geri gelmeden önceki ara
+%1$d minutes in the background	Arka planda %1$d dakika
 Take a scroll break	Kaydırmaya mola ver
 # context: a choice in the scroll break list; %1$d is 10, 20, 30 or 60
 After %1$d minutes	%1$d dakika sonra
@@ -578,8 +657,8 @@ Home, Reels and Explore open again when the countdown ends. Messages and your pr
 # context: read aloud by the screen reader on the break screen; %1$s is the time left, like 4:59
 Time for a break. Home, Reels and Explore open again in %1$s.	Mola zamanı. Ana Sayfa, Reels ve Keşfet şu süre sonra yeniden açılır: %1$s
 Storage	Depolama
-That isn't a place. Type a latitude and a longitude with a comma between them.	Bu bir yer değil. Aralarında virgül olan bir enlem ve bir boylam yaz.
-That's %1$d reels. Swiping in Reels is off until Instagram has been in the background for %2$d minutes.	%1$d reel oldu. Instagram %2$d dakika arka planda kalana kadar Reels'te kaydırma kapalı.
+That isn't a place. Type latitude, longitude.	Bu bir yer değil. Enlem, boylam yaz.
+%1$d reels. Swipe again after %2$d minutes away.	%1$d reel. %2$d dakika ara verince kaydır.
 The latitude and the longitude in degrees, with a comma between them, like 40.758, -73.9855. North and east are positive, south and west negative. A map app shows both when you press and hold a spot.	Derece cinsinden enlem ve boylam, aralarında virgülle, örneğin 40.758, -73.9855. Kuzey ve doğu pozitif, güney ve batı negatiftir. Bir harita uygulaması, bir noktaya basılı tuttuğunda ikisini de gösterir.
 Turn off HDR brightness boosts	HDR parlaklık artışını kapat
 What you open from search stays out of Recent, in the app and on Instagram's side. Searches already there stay until you clear them.	Aramadan açtıkların ne uygulamada ne de Instagram tarafında Son aramalar'a girer. Orada zaten olan aramalar sen temizleyene kadar kalır.
@@ -590,6 +669,8 @@ Hide story rewinds	Hikaye geri sarmalarını gizle
 Nothing in the row of stories at the top of Home loads, your own story included, and highlights on profiles stay empty too. Saves data. A story ring on a profile or in a chat still opens its stories.	Ana Sayfa'nın üstündeki hikaye satırında, kendi hikayen dahil hiçbir şey yüklenmez ve profillerdeki öne çıkanlar da boş kalır. Veri tasarrufu sağlar. Bir profildeki veya sohbetteki hikaye halkası yine hikayelerini açar.
 Expandable categories	Genişletilebilir kategoriler
 Tap a category to show or hide its settings on this page.	Bir kategorinin ayarlarını bu sayfada göstermek veya gizlemek için kategoriye dokunun.
+Descriptions behind an info button	Açıklamalar bilgi düğmesinin arkasında
+Shows each switch by its name alone. Tap the i next to a name to read what it does.	Her anahtarı yalnızca adıyla gösterir. Ne yaptığını okumak için adın yanındaki i'ye dokun.
 Expanded	Genişletildi
 Collapsed	Daraltıldı
 Hide the Buwin row in Instagram's menu	Instagram menüsündeki Buwin satırını gizle
@@ -632,7 +713,7 @@ Sharing domain	Paylaşım alan adı
 Start a video call?	Görüntülü arama başlatılsın mı?
 Start a voice call?	Sesli arama başlatılsın mı?
 Tapping a call button in a chat asks first, so a stray tap doesn't ring anyone. Call starts it, Cancel doesn't.	Bir sohbette arama düğmesine dokunmak önce sorar, böylece yanlışlıkla bir dokunuş kimseyi aramaz. Ara başlatır, İptal başlatmaz.
-That isn't a domain. Type one like example.com, or leave it blank.	Bu bir alan adı değil. example.com gibi bir tane yaz veya boş bırak.
+That isn't a domain. Try one like example.com.	Bu bir alan adı değil. example.com gibi yaz.
 The heart plays %1$s when you double tap a post.	Bir gönderiye iki kez dokunduğunda kalp %1$s oynatır.
 The heart that pops up when you double tap a post plays the animation you pick below. They're animations Instagram made for its Rings creators.	Bir gönderiye çift dokunduğunda çıkan kalp, aşağıdan seçtiğin animasyonu oynatır. Bunlar Instagram'ın Rings içerik üreticileri için yaptığı animasyonlardır.
 Turn on Change the like animation to use this choice.	Bu seçimi kullanmak için Beğeni animasyonunu değiştir'i aç.
@@ -642,6 +723,8 @@ Ask before a refresh	Yenilemeden önce sor
 Continue	Devam et
 Like or unlike this post?	Bu gönderiyi beğen veya beğenmekten vazgeç?
 Asks before pulling down refreshes Home, Reels or another list. Cancel keeps what's on screen.	Aşağı çekmenin Ana Sayfa'yı, Reels'i veya başka bir listeyi yenilemesinden önce sorar. İptal, ekrandakini korur.
+Skip the collections tray	Koleksiyonlar panelini atla
+Saving a post or reel shows Instagram's Saved message instead of the tray that asks you to start a collection.	Bir gönderiyi veya Reels videosunu kaydettiğinde, koleksiyon oluşturmanı isteyen panel yerine Instagram yalnızca kaydedildiğini söyleyen mesajı gösterir.
 Refresh	Yenile
 Refresh this list?	Bu liste yenilensin mi?
 Asks before the Like button under a post likes or unlikes it, so a stray tap doesn't do it for you. Double taps aren't asked about.	Bir gönderinin altındaki Beğen düğmesi beğenmeden veya beğeniyi geri almadan önce sorar, böylece yanlışlıkla dokunma bunu yapmaz. Çift dokunuşta sorulmaz.
@@ -673,7 +756,7 @@ Details	Ayrıntılar
 Details in a post's menu	Gönderi menüsünde Ayrıntılar
 Media ID %1$s	Medya kimliği %1$s
 Media link	Medya bağlantısı
-Media link copied	Medya bağlantısı kopyalandı
+Media link copied. It stops working after a few days.	Medya bağlantısı kopyalandı. Birkaç gün sonra çalışmaz.
 No direct link for this one	Bunun için doğrudan bağlantı yok
 Posted %1$s	Paylaşıldı: %1$s
 Size %1$d × %2$d	Boyut %1$d × %2$d
@@ -702,6 +785,7 @@ Small, under the picture	Küçük, fotoğrafın altında
 The chip sits under the posts, followers and following counts.	Çip gönderi, takipçi ve takip sayılarının altında durur.
 A smaller chip, centered under the profile picture. A profile with no room there gets the small chip under the counts.	Profil fotoğrafının altında ortalanmış daha küçük bir çip. Orada yeri olmayan bir profilde küçük çip sayıların altına gelir.
 Turn on Show it as a chip to use this choice.	Bu seçimi kullanmak için Çip olarak göster seçeneğini açın.
+Turn on Show if a profile follows you to use this choice.	Bu seçimi kullanmak için Bir profilin seni takip edip etmediğini göster seçeneğini açın.
 The Add comment bar under a reel you open from a profile's reposts. The comment button still opens the comments.	Bir profilin yeniden paylaşımlarından açtığın reels'in altındaki Yorum ekle çubuğu. Yorum düğmesi yorumları açmaya devam eder.
 Hide the comment bar on all reels	Tüm reels'te yorum çubuğunu gizle
 The Add a comment bar under every reel, including the ones in the Reels tab. The comment button still opens the comments.	Reels sekmesindekiler dahil her reels'in altındaki Yorum ekle çubuğu. Yorum düğmesi yorumları açmaya devam eder.
@@ -712,7 +796,7 @@ Bio copied	Biyografi kopyalandı
 Copy bio	Biyografiyi kopyala
 Copy username and bio	Kullanıcı adını ve biyografiyi kopyala
 Profile extras button	Profil ekstra düğmesi
-Puts a button next to the three dots on profiles that opens Buwin's profile actions. The rows in the three-dot menu stay too.	Profillerde üç noktanın yanına Buwin'ın profil eylemlerini açan bir düğme koyar. Üç nokta menüsündeki satırlar da kalır.
+Puts a button next to the three dots on profiles that opens Buwin's profile actions. Needs Save profile picture, View profile picture or Copy username and bio on. The rows in the three-dot menu stay too.	Profillerde üç noktanın yanına Buwin'ın profil eylemlerini açan bir düğme koyar. Profil fotoğrafını kaydet, Profil fotoğrafını görüntüle veya Kullanıcı adını ve biyografiyi kopyala açık olmalı. Üç nokta menüsündeki satırlar da kalır.
 Buwin profile actions	Buwin profil eylemleri
 Nothing to do for this profile	Yapılacak bir şey yok
 Couldn't copy the bio	Biyografi kopyalanamadı
@@ -733,9 +817,9 @@ No accounts are hidden yet. Add a username to take that account's posts out of H
 Add a username	Kullanıcı adı ekle
 Hide their posts	Gönderilerini gizle
 Posts from @%1$s are hidden	@%1$s hesabının gönderileri gizlendi
-Posts from @%1$s are hidden from Home and Following	@%1$s hesabının gönderileri Ana Sayfa'da ve Takip Edilenler'de gizlendi
+@%1$s is hidden in Home and Following	@%1$s, Ana Sayfa ve Takip Edilenler'de gizli
 Posts from @%1$s show again	@%1$s hesabının gönderileri yeniden görünür
-A username is up to 30 letters, numbers, dots and underscores	Kullanıcı adı en fazla 30 harf, rakam, nokta ve alt çizgiden oluşur
+Up to 30 letters, numbers, dots and underscores	En fazla 30 harf, rakam, nokta ve alt çizgi
 # context: a row in a post's menu that puts the post's author on Hidden accounts
 Hide posts from this account	Bu hesabın gönderilerini gizle
 Couldn't hide this account	Bu hesap gizlenemedi
@@ -752,6 +836,12 @@ Accent color	Vurgu rengi
 Turns Instagram's blue, on Follow buttons, links and the like, into the color you pick below. Restart Instagram to see the change.	Instagram'ın Takip Et düğmelerinde, bağlantılarda ve benzeri yerlerdeki mavisini aşağıda seçtiğin renge çevirir. Değişikliği görmek için Instagram'ı yeniden başlat.
 Badges in the accent color	Rozetler vurgu renginde
 The red dots and counts for new messages and notifications take the color you picked. Restart Instagram to see the change.	Yeni mesajlar ve bildirimler için kırmızı noktalar ve sayılar seçtiğin rengi alır. Değişikliği görmek için Instagram'ı yeniden başlat.
+Icons in the accent color	Simgeler vurgu renginde
+Instagram's icons on the top bar, the tab bar and under posts take the color you picked. Text stays as it is. Restart Instagram to see the change.	Instagram'ın üst çubuktaki, sekme çubuğundaki ve gönderilerin altındaki simgeleri seçtiğin rengi alır. Metin olduğu gibi kalır. Değişikliği görmek için Instagram'ı yeniden başlat.
+Story rings in the accent color	Hikaye halkaları vurgu renginde
+Story rings take the color you picked instead of Instagram's gradient. A few other gradients share those colors and change with them. Restart Instagram to see the change.	Hikaye halkaları Instagram'ın gradyanı yerine seçtiğin rengi alır. Aynı renkleri kullanan birkaç başka gradyan da onlarla değişir. Değişikliği görmek için Instagram'ı yeniden başlat.
+Backgrounds in the accent color	Arka planlar vurgu renginde
+Screens, panels, cards and menus take a dark or light shade of the color you picked. Story and reel viewers keep their own background. Wins over Pure black dark mode. Restart Instagram to see the change.	Ekranlar, paneller, kartlar ve menüler seçtiğin rengin koyu veya açık bir tonunu alır. Hikaye ve Reels görüntüleyicileri kendi arka planını korur. Pure black dark mode'a göre önceliklidir. Değişikliği görmek için Instagram'ı yeniden başlat.
 # context: Layout list under Accent color; its choices are Instagram blue and the colors below
 Color	Renk
 Instagram blue	Instagram mavisi
@@ -772,13 +862,13 @@ Download video covers	Video kapaklarını indir
 Adds Download cover to the menu of a feed post with a video, and of a carousel showing one. It saves the still picture shown before the video plays, at its largest size.	Videolu bir akış gönderisinin ve video gösteren bir karuselin menüsüne Kapağı indir ekler. Video oynatılmadan önce görünen hareketsiz görüntüyü en büyük boyutunda kaydeder.
 # context: Downloads switch under the feed video and photo downloads; it puts a Download icon in a feed post's action row beside Save
 Download button on feed posts	Akış gönderilerinde indirme düğmesi
-Puts a download icon in the row under a post, left of Save, so one tap saves it without opening the menu. On a carousel it asks for this page or all of them.	Bir gönderinin altındaki satıra, Kaydet'in soluna bir indirme simgesi koyar, böylece tek dokunuşla menüyü açmadan kaydedebilirsin. Karuselde yalnızca bu sayfayı mı yoksa hepsini mi istediğini sorar.
+Puts a download icon in the row under a post, left of Save, so one tap saves it without opening the menu. On a carousel it asks for this page or all of them. Needs Download feed videos or photos.	Bir gönderinin altındaki satıra, Kaydet'in soluna bir indirme simgesi koyar, böylece tek dokunuşla menüyü açmadan kaydedebilirsin. Karuselde yalnızca bu sayfayı mı yoksa hepsini mi istediğini sorar. Akıştaki videoları indir veya Akıştaki fotoğrafları indir açık olmalı.
 Download button on reels	Reels'te indirme düğmesi
 Puts a download icon under Save beside a reel, so one tap saves it the way Download in its menu does. Needs Download on reels.	Bir reel'in yanında Kaydet'in altına bir indirme simgesi koyar, böylece tek dokunuş onu menüsündeki İndir gibi kaydeder. Reels'te indir açık olmalı.
 Nothing to download on this post	Bu gönderide indirilecek bir şey yok
 # context: Downloads switch; a hold with two or three fingers on a feed post or a reel saves it
 Hold to download	Basılı tutarak indir
-Hold two fingers still on a feed post's picture or video, or on a reel, and it saves what's under them, the same as Download in the menu. Instagram's one-finger long press stays as it was. Needs Download feed videos or photos, and Download on reels for reels.	Bir akış gönderisinin fotoğrafı ya da videosu veya bir reel üzerinde iki parmağınızı kıpırdatmadan tutun, altındaki şey menüdeki İndir ile aynı şekilde kaydedilir. Instagram'ın tek parmakla uzun basması olduğu gibi kalır. Akıştaki videoları indir veya Akıştaki fotoğrafları indir açık olmalı, reels için de Reels'te indir.
+Hold two fingers still on a feed post's picture or video, or on a reel, and it saves what's under them, the same as Download in the menu. Fingers below can make it three. Instagram's one-finger long press stays as it was. Needs Download feed videos or photos, and Download on reels for reels.	Bir akış gönderisinin fotoğrafı ya da videosu veya bir reel üzerinde iki parmağınızı kıpırdatmadan tutun, altındaki şey menüdeki İndir ile aynı şekilde kaydedilir. Aşağıdaki Parmak sayısı ile üçe çıkarabilirsiniz. Instagram'ın tek parmakla uzun basması olduğu gibi kalır. Akıştaki videoları indir veya Akıştaki fotoğrafları indir açık olmalı, reels için de Reels'te indir.
 # context: Downloads list under Hold to download; how many fingers the hold takes
 Fingers	Parmak sayısı
 # context: Downloads list under Hold to download; how long the fingers stay down before it saves
@@ -803,6 +893,9 @@ Glass tab bar	Cam sekme çubuğu
 Haptics on the tab bar	Sekme çubuğunda titreşim
 Home, Reels and the other tabs run down behind the pill, so the glass has real content to blur.	Ana Sayfa, Reels ve diğer sekmeler hapın arkasından devam eder, böylece cam bulanıklaştıracak gerçek içeriğe sahip olur.
 Show content behind the tab bar	İçeriği sekme çubuğunun arkasında göster
+# context: Layout: Glass tab bar's switch that runs the Reels video behind the pill and lifts its caption, buttons and seek bar above it (#372)
+Run Reels behind the tab bar	Reels'i sekme çubuğunun arkasında oynat
+The Reels video fills the screen behind the pill. Its caption, buttons and seek bar sit just above the pill.	Reels videosu hapın arkasında ekranı doldurur. Açıklama, düğmeler ve ilerleme çubuğu hapın hemen üstünde durur.
 Tab bar	Sekme çubuğu
 Saved	Kaydedilenler
 Saved tab on your profile	Profilinde Kaydedilenler sekmesi
@@ -821,7 +914,7 @@ Full tick	Tam tık
 This chat is locked	Bu sohbet kilitli
 Unlock this chat	Bu sohbetin kilidini aç
 Locked chats	Kilitli sohbetler
-Lock single chats. A locked chat asks for your fingerprint, face or screen lock each time you open it, and its notifications say only that a message came.	Sohbetleri tek tek kilitler. Kilitli bir sohbet her açışında parmak izini, yüzünü veya ekran kilidini ister ve bildirimleri yalnızca bir mesaj geldiğini söyler.
+Lock single chats. A locked chat opens only once you unlock it the way Unlock with says, and its notifications say only that a message came.	Sohbetleri tek tek kilitler. Kilitli bir sohbet ancak Kilidi şununla aç seçeneğindeki yolla kilidini açtığında açılır ve bildirimleri yalnızca bir mesaj geldiğini söyler.
 Open a chat in Instagram, then come back here to lock it.	Instagram'da bir sohbet aç, sonra kilitlemek için buraya dön.
 %1$s (opened last)	%1$s (en son açılan)
 %1$s is locked	%1$s kilitli
@@ -833,13 +926,18 @@ Hide single chats. A hidden chat leaves your inbox and its notifications don't p
 Double-tap Messages for hidden chats	Gizli sohbetler için Mesajlar'a çift dokun
 Two quick taps on the Messages button, on the tab bar or at the top of Home, open your hidden chats. While a lock is on, it asks for it first. One tap opens Messages as usual.	Sekme çubuğundaki veya Ana Sayfa'nın üstündeki Mesajlar düğmesine hızlıca iki kez dokunmak gizli sohbetlerini açar. Bir kilit açıksa önce onu sorar. Tek dokunuş Mesajlar'ı her zamanki gibi açar.
 Open a chat in Instagram, then come back here to hide it.	Instagram'da bir sohbet açın, sonra gizlemek için buraya dönün.
+Pinned chats	Sabitlenen sohbetler
+Keeps the chats you pick at the top of your inbox. The pins stay on this phone, and Instagram's own order holds for every other chat.	Seçtiğin sohbetleri gelen kutusunun en üstünde tutar. Sabitlemeler yalnızca bu telefonda kalır, diğer sohbetler Instagram'ın sırasını korur.
+Open a chat in Instagram, then come back here to pin it.	Instagram'da bir sohbet aç, sonra sabitlemek için buraya dön.
+%1$s is pinned	%1$s sabitlendi
+%1$s is unpinned	%1$s sabitlemesi kaldırıldı
 %1$s is hidden	%1$s gizlendi
 %1$s is shown again	%1$s yeniden gösteriliyor
 Pick the playback quality with a tab long press	Sekmeye uzun basarak oynatma kalitesini seç
 Tab long presses keep Instagram's own action. Choose one to pick the playback quality instead.	Sekmelere uzun basmak Instagram işlemini korur. Bunun yerine oynatma kalitesini seçmek için bir sekme seç.
 Long press %1$s to pick the playback quality instead of that tab's usual action. Normal taps and other tabs stay the same. Needs Default playback quality on. If the same tab opens Buwin, that comes first.	Sekmenin normal işlemi yerine oynatma kalitesini seçmek için %1$s üzerine uzun bas. Normal dokunuşlar ve diğer sekmeler aynı kalır. Varsayılan oynatma kalitesi açık olmalı. Aynı sekme Buwin'ı açıyorsa o öncelikli olur.
-Playback quality: %1$s. The next video you open uses it.	Oynatma kalitesi: %1$s. Açacağın sonraki video bunu kullanır.
-Couldn't save the playback quality. Open Buwin settings to set it.	Oynatma kalitesi kaydedilemedi. Ayarlamak için Buwin ayarlarını aç.
+Playback quality: %1$s. The next video uses it.	Kalite: %1$s. Sonraki videoda geçerli.
+Couldn't save the quality. Set it in Buwin settings.	Kalite kaydedilemedi. Buwin ayarlarında seç.
 Support Buwin	Buwin'ı destekle
 Hide the Home tab	Ana Sayfa sekmesini gizle
 Takes Home off the tab bar. Your Start tab opens wherever Home would, so pick one other than Home that's on the bar, or Home stays. Restart Instagram to see the change.	Ana Sayfa'yı sekme çubuğundan kaldırır. Ana Sayfa'nın açılacağı her yerde Başlangıç sekmesi açılır, bu yüzden çubukta olan ve Ana Sayfa olmayan bir Başlangıç sekmesi seç, yoksa Ana Sayfa kalır. Değişikliği görmek için Instagram'ı yeniden başlat.
@@ -860,22 +958,26 @@ Adds a magnifier at the top of Home that opens Search, like the Search tab does.
 Messages button on Home's header	Ana sayfa üstünde Mesajlar düğmesi
 Adds a Messages button at the top of Home when Instagram moved Messages to your tab bar. A tap opens your messages like the tab does. Restart Instagram to see the change.	Instagram Mesajlar'ı sekme çubuğuna taşıdıysa Ana sayfanın üstüne bir Mesajlar düğmesi ekler. Dokununca mesajların sekmedeki gibi açılır. Değişikliği görmek için Instagram'ı yeniden başlat.
 # context: toasts when the Messages button on Home's header can't open Messages because it isn't on the swiping tab bar
-To open Messages here, turn on Show the Messages tab and restart.	Mesajlar'ı burada açmak için Mesajlar sekmesini göster'i aç ve yeniden başlat.
-Restart Instagram to put Messages on your tab bar.	Mesajlar'ı sekme çubuğuna koymak için Instagram'ı yeniden başlat.
+Turn on Show the Messages tab and restart.	Mesajlar sekmesini göster'i aç ve yeniden başlat.
+Restart Instagram to put Messages on your tab bar.	Mesajlar için Instagram'ı yeniden başlat.
 Center the logo on Home's header	Ana sayfa üstündeki logoyu ortala
 Puts Instagram's logo in the middle of the top of Home, even with header buttons hidden or added. A feed's name shown there is centered too. Restart Instagram to see the change.	Üstteki düğmeler gizlenmiş ya da eklenmiş olsa bile Instagram logosunu Ana sayfanın üstünde ortaya koyar. Orada gösterilen akış adı da ortalanır. Değişikliği görmek için Instagram'ı yeniden başlat.
 Center the name on profiles	Profillerde adı ortala
 Puts the username in the middle of the bar at the top of a profile, yours and other people's. The buttons stay where they are.	Bir profilin üstündeki çubukta kullanıcı adını ortaya koyar, seninkinde ve başkalarınınkinde. Düğmeler yerinde kalır.
 Center titles on other screens	Diğer ekranlarda başlığı ortala
 Puts the title in the middle of the bar at the top of other screens, like notifications, as far as the buttons beside it allow. The buttons stay where they are.	Bildirimler gibi diğer ekranların üstündeki çubukta başlığı, yanındaki düğmelerin izin verdiği kadar ortaya koyar. Düğmeler yerinde kalır.
-Search isn't on your tab bar, so this button can't open it here.	Ara sekme çubuğunda değil, bu yüzden bu düğme onu burada açamaz.
-To open Search here, turn off Hide the Search tab and restart.	Ara'yı burada açmak için Ara sekmesini gizle'yi kapat ve yeniden başlat.
-Restart Instagram to bring Search back to your tab bar.	Ara'yı sekme çubuğuna geri getirmek için Instagram'ı yeniden başlat.
+This button needs Search on your tab bar.	Bu düğme için Ara sekme çubuğunda olmalı.
+Turn off Hide the Search tab and restart.	Ara sekmesini gizle'yi kapat ve yeniden başlat.
+Restart Instagram to bring Search back to your tab bar.	Ara'yı geri getirmek için Instagram'ı yeniden başlat.
 Tab order	Sekme sırası
 The tab bar keeps Instagram's order.	Sekme çubuğu Instagram'ın sırasını korur.
 Tabs go in this order: %1$s. Restart Instagram to see the change.	Sekmeler bu sırada: %1$s. Değişikliği görmek için Instagram'ı yeniden başlat.
 Show and reorder tabs	Sekmeleri göster ve sırala
 Drag to move %1$s	%1$s öğesini taşımak için sürükle
+Move up	Yukarı taşı
+Move down	Aşağı taşı
+# context: Show and reorder tabs: what a screen reader is told after Move up or Move down on a row's handle; %1$s is the tab, %2$d its new place and %3$d how many tabs the list holds (#207)
+%1$s is now %2$d of %3$d	%1$s artık %3$d öğeden %2$d. sırada
 Reset	Sıfırla
 Create	Oluştur
 Start tab	Başlangıç sekmesi
@@ -896,22 +998,26 @@ Start stories with sound	Hikayeleri sesli başlat
 Stories open with their sound on, the same as tapping Instagram's speaker. Your phone's ringer and volume still count, so on silent or with the volume down, stories stay quiet.	Hikayeler, Instagram'ın hoparlörüne dokunmuş gibi sesi açık olarak açılır. Telefonunuzun zil modu ve ses düzeyi yine geçerlidir, bu yüzden sessizde veya ses kapalıyken hikayeler sessiz kalır.
 Stop swipe up to reply	Yanıtlamak için yukarı kaydırmayı durdur
 A swipe up on someone's story no longer opens the reply box and its reactions. Tap Send message to reply.	Birinin hikayesinde yukarı kaydırmak artık yanıt kutusunu ve tepkilerini açmaz. Yanıtlamak için Mesaj gönder'e dokunun.
+# context: Stories switch; Send message is Instagram's reply field at the bottom of someone else's story, beside its heart (like) and share buttons. Use Instagram's own label for it.
+Hide the reply box on stories	Hikayelerde yanıt kutusunu gizle
+Takes the Send message box off the bottom of other people's stories. The like and share buttons next to it stay where they are.	Başkalarının hikayelerinin altındaki Mesaj gönder kutusunu kaldırır. Yanındaki beğen ve paylaş düğmeleri yerinde kalır.
 # context: toast when Download all is tapped while another post is still saving; it waits its turn
 Queued. It starts once the post before it is saved.	Sırada. Önceki gönderi kaydedilince başlayacak.
 # context: toast when Download all is tapped but the waiting line is already full; %1$d is the number waiting
 Not saved: %1$d posts are already waiting	Kaydedilmedi: zaten %1$d gönderi bekliyor
 Show all settings as a list	Tüm ayarları liste olarak göster
+Show categories as a grid	Kategorileri ızgara olarak göster
+Show categories as rows	Kategorileri satır olarak göster
 Show settings by category	Ayarları kategoriye göre göster
-Tab bar opacity	Sekme çubuğu opaklığı
 Tab bar height	Sekme çubuğu yüksekliği
-Clearest	En saydam
-Clear	Saydam
-Frosted	Buzlu
 Standard	Standart
 Blur strength	Bulanıklık gücü
-# context: a blur strength step of the tab bar
-Light	Hafif
-Strong	Güçlü
+# context: the blur slider's value under its title; dp is Android's screen unit, keep it
+%1$d dp	%1$d dp
+# context: the tab bar opacity slider's value under its title
+%1$d%%	%%%1$d
+# context: a slider's value when it sits at the starting setting, %1$s is the value
+%1$s (standard)	%1$s (standart)
 Compact	Kompakt
 Tall	Yüksek
 Tab bar corners	Sekme çubuğu köşeleri
@@ -923,14 +1029,14 @@ More	Daha fazla
 Hide the tab bar as you scroll	Kaydırırken sekme çubuğunu gizle
 Scrolling a list down slides the tab bar out of the way. Scrolling up, reaching the top, or changing tab brings it back. It works with or without Glass tab bar. Restart Instagram after changing it.	Bir listeyi aşağı kaydırmak sekme çubuğunu yoldan çeker. Yukarı kaydırmak, en üste ulaşmak veya sekme değiştirmek onu geri getirir. Cam sekme çubuğu açık da kapalı da çalışır. Değiştirdikten sonra Instagram'ı yeniden başlatın.
 Hide the tab bar on Reels	Reels'te sekme çubuğunu gizle
-# context: a choice in the Hide the tab bar on Reels list under Glass tab bar; the bar is never hidden there
+# context: a choice in the Hide the tab bar on Reels list; the bar is never hidden there
 Never	Hiçbir zaman
 # context: a choice in the Hide the tab bar on Reels list; %1$d is 2, 3, 5 or 8
 After %1$d seconds	%1$d saniye sonra
 # context: summary of the Hide the tab bar on Reels row while its choice is Never
-Never. Pick a time and the pill slides away once a reel has played that long without a touch. Restart Instagram after changing it.	Hiçbir zaman. Bir süre seçerseniz, bir reel o kadar süre dokunulmadan oynadığında çubuk kayarak kaybolur. Değiştirdikten sonra Instagram'ı yeniden başlatın.
+Never. Pick a time and the tab bar slides away once a reel has played that long without a touch. Restart Instagram after changing it.	Hiçbir zaman. Bir süre seçerseniz, bir reel o kadar süre dokunulmadan oynadığında çubuk kayarak kaybolur. Değiştirdikten sonra Instagram'ı yeniden başlatın.
 # context: summary of the Hide the tab bar on Reels row; %1$d is the seconds picked, 2, 3, 5 or 8
-On Reels, the pill slides away after %1$d seconds without a touch. Tap the bottom edge of the screen, change tab or press Back to bring it back. Restart Instagram after changing it.	Reels'te çubuk, %1$d saniye dokunulmadığında kayarak kaybolur. Geri getirmek için ekranın alt kenarına dokunun, sekme değiştirin veya Geri'ye basın. Değiştirdikten sonra Instagram'ı yeniden başlatın.
+On Reels, the tab bar slides away after %1$d seconds without a touch. Tap the bottom edge of the screen, change tab or press Back to bring it back. Restart Instagram after changing it.	Reels'te çubuk, %1$d saniye dokunulmadığında kayarak kaybolur. Geri getirmek için ekranın alt kenarına dokunun, sekme değiştirin veya Geri'ye basın. Değiştirdikten sonra Instagram'ı yeniden başlatın.
 Start feed videos with sound	Akış videolarını sesli başlat
 The first video on Home plays with its sound on, the same as tapping its speaker. Your phone's ringer and volume still count, so on silent or with the volume down, it stays quiet.	Ana Sayfa'daki ilk video, hoparlörüne dokunmuş gibi sesi açık olarak oynar. Telefonunuzun zil modu ve ses düzeyi yine geçerlidir, bu yüzden sessizde veya ses kapalıyken video sessiz kalır.
 Tap a feed video to pause it	Duraklatmak için akış videosuna dokun
@@ -939,12 +1045,18 @@ Long press a photo to zoom	Yakınlaştırmak için fotoğrafa uzun bas
 Press and hold a photo in a feed to see it twice as big around your finger, and slide to look around. Let go to close it. While this is on, it takes the place of Instagram's own long press on a photo.	Bir akıştaki fotoğrafa basılı tut, parmağının çevresinde iki kat büyük gör ve etrafa bakmak için kaydır. Kapatmak için bırak. Bu açıkken, Instagram'ın bir fotoğraftaki kendi uzun basmasının yerini alır.
 Keep the zoom open	Yakınlaştırmayı açık tut
 The zoom stays up after you let go. Drag to look around, pinch to zoom from 1x to 4x, and tap or press Back to close it.	Parmağını kaldırdığında yakınlaştırma açık kalır. Etrafa bakmak için sürükle, 1x ile 4x arasında yakınlaştırmak için iki parmakla sıkıştır, kapatmak için dokun ya da Geri'ye bas.
+# context: Feed settings, right under Keep the zoom open, and the toast when a post's video can't be opened in the full screen viewer. Close matches the viewer's Close button.
+Long press a post for full screen	Tam ekran için gönderiye uzun bas
+Press and hold a post in a feed to open it full screen. Pinch a photo to zoom and tap it to close. A video plays with a slider and a Close button. While this is on, it goes before the zoom and Instagram's own long press.	Akıştaki bir gönderiye basılı tutarak onu tam ekranda aç. Fotoğrafı iki parmakla yakınlaştır, kapatmak için dokun. Video bir kaydırıcı ve Kapat düğmesiyle oynatılır. Bu açıkken yakınlaştırmadan ve Instagram'ın kendi uzun basmasından önce gelir.
+Couldn't play this video	Bu video oynatılamadı
 # context: what TalkBack reads for the zoomed photo left open over the feed
 Zoomed photo	Yakınlaştırılmış fotoğraf
 Full screen Reels	Tam ekran Reels
 Hides the status bar and the navigation bar while Reels shows. Swipe in from the edge to bring them back for a moment. Back and the keyboard work as usual.	Reels görünürken durum çubuğunu ve gezinme çubuğunu gizler. Kısa süreliğine geri getirmek için kenardan içeri kaydır. Geri ve klavye her zamanki gibi çalışır.
 Fill the screen	Ekranı doldur
 Reels that are nearly the screen's shape fill it, cut a little at the sides, instead of showing black bars above and below. Square and wide videos still fit.	Ekranın şekline yakın Reels videoları, üstte ve altta siyah çubuklar göstermek yerine kenarlardan biraz kırpılarak ekranı doldurur. Kare ve geniş videolar yine sığdırılır.
+Show the whole reel	Reels videosunun tamamını göster
+Every reel fits inside the screen, with black bars where its shape differs, so nothing is cut off at the sides. Works without Full screen Reels and wins over Fill the screen.	Her Reels videosu ekrana sığar, şeklinin farklı olduğu yerlerde siyah çubuklar gösterilir, böylece kenarlardan hiçbir şey kesilmez. Tam ekran Reels olmadan da çalışır ve Ekranı doldur'un önüne geçer.
 Full screen Home	Tam ekran Ana sayfa
 Hides the status bar and the navigation bar while Home shows. Swipe in from the edge to bring them back for a moment.	Ana sayfa görünürken durum çubuğunu ve gezinme çubuğunu gizler. Kısa süreliğine geri getirmek için kenardan içeri kaydır.
 Full screen Messages	Tam ekran Mesajlar
@@ -966,7 +1078,7 @@ Copy, save or hide comments.	Yorumları kopyala, kaydet ya da gizle.
 See who follows you back, and clear extras off profiles.	Seni kimin geri takip ettiğini gör ve profillerdeki fazlalıkları kaldır.
 Change how Instagram looks, from its colors to its emoji.	Instagram'ın görünüşünü, renklerinden emojilerine kadar değiştir.
 Pick your tabs, their order and how the bar looks.	Sekmelerini, sıralarını ve çubuğun görünümünü seç.
-Group Instagram's notifications so they don't pile up.	Instagram bildirimlerini birikmesinler diye grupla.
+Group or mute Instagram's notifications so they don't pile up.	Instagram bildirimlerini birikmesinler diye grupla ya da sessize al.
 Keep Instagram's saved photos and videos from filling your phone.	Instagram'ın sakladığı fotoğraf ve videoların telefonunu doldurmasını önle.
 Save photos, videos and more, and choose where they go.	Fotoğraf, video ve daha fazlasını kaydet, nereye gideceklerini seç.
 Stop background work Instagram doesn't need.	Instagram'ın ihtiyaç duymadığı arka plan işlerini durdur.
@@ -984,6 +1096,15 @@ Hide Your algorithm on reels	Reels'te Algoritman düğmesini gizle
 Takes the Your algorithm button off the top of the Reels tab and closes up the gap. The rest of the bar stays.	Algoritman düğmesini Reels sekmesinin üstünden kaldırır ve boşluğu kapatır. Çubuğun geri kalanı kalır.
 Hide the Friends tab on Reels	Reels'te Arkadaşlar sekmesini gizle
 Takes the Friends tab, with reels the people you follow shared, off the top of the Reels tab. Reels stays where it is.	Takip ettiğin kişilerin paylaştığı reels videolarının olduğu Arkadaşlar sekmesini Reels sekmesinin üstünden kaldırır. Reels yerinde kalır.
+# context: Reels settings. Shows Instagram's Friends tab at the top of the Reels tab on accounts that never got it. Friends tab wording matches the Hide the Friends tab row above it.
+Show the Friends tab on Reels	Reels'te Arkadaşlar sekmesini göster
+Adds the Friends tab to the top of the Reels tab if your account never got it. What's in it still comes from Instagram, so it can be empty. Hide the Friends tab wins.	Hesabın hiç almadıysa Arkadaşlar sekmesini Reels sekmesinin üstüne ekler. İçeriği yine Instagram'dan gelir, bu yüzden boş olabilir. Arkadaşlar sekmesini gizle önceliklidir.
+# context: Reels settings and the list held open from the Friends tab at the top of the Reels tab. Friends tab wording matches the Hide the Friends tab row above it. The last two are short toasts.
+Hold the Friends tab to pick friends	Arkadaş seçmek için Arkadaşlar sekmesini basılı tut
+Hold the Friends tab on Reels and pick from the friends it has shown you. It then keeps only reels they liked or shared. A page with none of them keeps one reel so the next page can load.	Reels'te Arkadaşlar sekmesini basılı tut ve sana gösterdiği arkadaşlar arasından seç. Sekme artık yalnızca onların beğendiği veya paylaştığı reelleri tutar. Onların olmadığı bir sayfa, sonraki sayfa yüklenebilsin diye bir reel bırakır.
+Pick friends	Arkadaş seç
+Open the Friends tab first.	Önce Arkadaşlar sekmesini aç.
+Applies to the next reels loaded.	Sonraki yüklenen reellere uygulanır.
 Hide the Save button on reels	Reels'te Kaydet düğmesini gizle
 Burn-in guard	Ekran yanığı koruması
 Dim when idle	Boştayken karart
@@ -997,11 +1118,25 @@ Off. It can fade a reel's buttons while the screen sits untouched, so they don't
 Takes the Save button out of the column of buttons beside a reel, and the count under it. Posts in your feed keep theirs.	Kaydet düğmesini reel'in yanındaki düğme sütunundan ve altındaki sayıyı kaldırır. Akışındaki gönderiler kendi düğmesini korur.
 Keep clear mode on	Temiz mod açık kalsın
 Turn on Instagram's clear mode on a reel and the next reels open in it too. Leave clear mode yourself and the next reels show their buttons again.	Bir reel'de Instagram'ın temiz modunu aç, sonraki reels'ler de bu modda açılır. Temiz moddan kendin çıkarsan sonraki reels'ler düğmelerini yeniden gösterir.
+# context: Reels settings: a switch under Keep clear mode on (#138). Clear mode is the name used for Instagram's own mode that hides a reel's buttons; Allow screenshots is Buwin's switch of that name
+Start every reel in clear mode	Her reel'i temiz modda başlat
+Reels open in clear mode from the first one, with no tap. Leave it yourself and the next reels show their buttons again. Instagram blocks screenshots in clear mode unless Allow screenshots is on.	Reels'ler ilkinden itibaren dokunmadan temiz modda açılır. Temiz moddan kendin çıkarsan sonraki reels'ler düğmelerini yeniden gösterir. Ekran görüntülerine izin ver açık değilse Instagram temiz modda ekran görüntülerini engeller.
+# context: Reels settings: a switch under Start every reel in clear mode (#480). It stops the short vibration Instagram plays when a reel opens in clear mode; Keep clear mode on is Buwin's switch of that name, so use the same words as that row
+Don't vibrate in clear mode	Temiz modda titreşim olmasın
+Stops the short buzz Instagram plays when a reel opens in clear mode. With Keep clear mode on, that's every swipe.	Bir reel temiz modda açıldığında Instagram'ın yaptığı kısa titreşimi durdurur. Temiz mod açık kalsın açıkken bu her kaydırmada olur.
+# context: Reels settings: a switch under Don't vibrate in clear mode (#480). It keeps the seek bar on screen in clear mode; seek bar and clear mode use the same words as Keep a seek bar and Keep clear mode on
+Always show seek bar in clear mode	Temiz modda ilerleme çubuğu hep görünsün
+Keeps the seek bar on a reel in clear mode, and you can still drag it, while the other buttons stay hidden. Short reels get a bar too, in clear mode or not.	Temiz moddaki bir reel'de ilerleme çubuğunu tutar ve onu sürükleyebilirsin, diğer düğmeler gizli kalır. Kısa reel'lerde de, temiz modda olsun olmasın, çubuk görünür.
 Unlock with	Kilidi şununla aç
 Phone lock	Telefon kilidi
 Buwin PIN	Buwin PIN'i
 A PIN you set here unlocks your messages, in place of your screen lock. It can't be recovered, only cleared by clearing Instagram's storage.	Burada belirlediğin PIN, ekran kilidi yerine mesajlarının kilidini açar. Geri alınamaz, ancak Instagram'ın depolamasını temizleyerek kaldırılır.
 Your fingerprint, face or screen lock unlocks your messages.	Telefonunun parmak izi, yüz veya ekran kilidi mesajlarının kilidini açar.
+Fingerprint or face only	Yalnızca parmak izi veya yüz
+Only your fingerprint or face unlocks your messages. If the phone has none set up, your screen lock does.	Mesajlarının kilidini yalnızca parmak izin veya yüzün açar. Telefonda hiçbiri ayarlı değilse ekran kilidin açar.
+Add a fingerprint or face in your phone's settings first.	Önce telefonunun ayarlarından bir parmak izi veya yüz ekle.
+This phone has no fingerprint or face unlock to use.	Bu telefonda kullanılabilecek bir parmak izi veya yüz kilidi yok.
+Your phone won't let Buwin use your fingerprint or face right now. Check its fingerprint and face settings.	Telefonun şu an Buwin'ın parmak izini veya yüzünü kullanmasına izin vermiyor. Parmak izi ve yüz ayarlarına bak.
 Set or change the 4 to 8 digit PIN. It stays on this phone and isn't in a backup.	4 ile 8 haneli PIN'i belirle veya değiştir. Bu telefonda kalır, yedeğe girmez.
 PIN saved.	PIN kaydedildi.
 PIN	PIN
@@ -1031,6 +1166,8 @@ Rounded corners on Reels	Reels'te yuvarlak köşeler
 Rounded corners on stories	Hikayelerde yuvarlak köşeler
 Seek bar on stories	Hikayelerde arama çubuğu
 Shows a bar near the bottom of a video story. Drag it to jump to any point in the video. Photos don't get one.	Video hikayenin altına yakın bir çubuk gösterir. Videoda istediğin noktaya atlamak için sürükle. Fotoğraflarda görünmez.
+Seek bar on feed videos	Akış videolarında arama çubuğu
+Shows a bar along the bottom of the video playing in a feed. Drag it and let go to jump to that point in the video.	Bir akışta oynayan videonun altında bir çubuk gösterir. Videonun o noktasına atlamak için sürükleyip bırak.
 Thicker story progress bar	Daha kalın hikaye ilerleme çubuğu
 Draws the bar along the top of a story as thick as the choice below. Its segments and timing stay as they were.	Bir hikayenin üstündeki çubuğu aşağıdaki seçim kadar kalın çizer. Bölümleri ve zamanlaması olduğu gibi kalır.
 Thickness	Kalınlık
@@ -1043,14 +1180,16 @@ A carousel post's page sits a little in from the edges, with the start of the ne
 Large	Büyük
 Small	Küçük
 # context: a toast shown once when safe mode has paused Buwin on its own after crashes at start
-Buwin paused itself because Instagram kept crashing as it started. Its switches stay off until you turn it back on in Buwin settings.	Instagram açılırken sürekli çöktüğü için Buwin kendini duraklattı. Buwin ayarlarından yeniden açana kadar anahtarları kapalı kalır.
+Instagram kept crashing, so Buwin paused itself.	Instagram sürekli çöktü, Buwin duraklatıldı.
+# context: the second toast after safe mode paused Buwin, saying where to turn it back on
+Turn it back on in Buwin settings.	Buwin ayarlarından yeniden aç.
 # context: a toast when a save couldn't reach Instagram's servers or the connection dropped
 Download failed. Check your connection and try again.	İndirme başarısız oldu. Bağlantını kontrol edip tekrar dene.
 # context: a toast when a save arrived incomplete or couldn't be written to the phone
 Download didn't finish. Check your connection and free storage, then try again.	İndirme tamamlanmadı. Bağlantını ve boş depolama alanını kontrol edip tekrar dene.
 Some changes apply when Instagram restarts. Tap to restart it now.	Bazı değişiklikler Instagram yeniden başladığında uygulanır. Şimdi yeniden başlatmak için dokun.
-A save or an export is still running. Restart once it's done.	Bir kaydetme ya da dışa aktarma hâlâ sürüyor. Bitince yeniden başlat.
-Couldn't restart Instagram. Close it and open it again.	Instagram yeniden başlatılamadı. Kapatıp yeniden aç.
+Still saving or exporting. Restart once it's done.	Kayıt ya da aktarım sürüyor. Bitince yeniden başlat.
+Couldn't restart Instagram. Close it and open it again.	Instagram yeniden başlamadı. Kapatıp yeniden aç.
 Already saved. Download again within 30 seconds for a copy.	Zaten kaydedildi. Kopya için 30 saniye içinde yeniden indir.
 Already saved %1$d. Download again within 30 seconds for those.	Zaten kaydedilen %1$d. Bunlar için 30 saniye içinde yeniden indir.
 Skip what's already saved	Zaten kaydedilenleri atla
@@ -1076,10 +1215,10 @@ Instagram's own font. You can also pick your phone's font or a .ttf or .otf file
 Instagram's text uses your phone's font. Restart Instagram to see a change.	Instagram'daki yazılar telefonunun yazı tipini kullanır. Bir değişikliği görmek için Instagram'ı yeniden başlat.
 Instagram's text uses the font file you picked. Pick it again to change the file. Restart Instagram to see a change.	Instagram'daki yazılar seçtiğin yazı tipi dosyasını kullanır. Dosyayı değiştirmek için yeniden seç. Bir değişikliği görmek için Instagram'ı yeniden başlat.
 # context: toasts after a font file is picked in the Font list
-That file isn't a font Buwin can use. Your font hasn't changed.	Bu dosya Buwin'ın kullanabileceği bir yazı tipi değil. Yazı tipin değişmedi.
-Font saved. Restart Instagram to see it.	Yazı tipi kaydedildi. Görmek için Instagram'ı yeniden başlat.
+That file isn't a usable font. Yours didn't change.	Yazı tipi kullanılamıyor. Seninki değişmedi.
+Font saved. Restart Instagram to see it.	Yazı tipi kaydedildi. Instagram'ı yeniden başlat.
 # context: toast when Instagram starts and the picked font file won't load
-Couldn't load your font file, so Instagram's font shows. Pick it again in Buwin settings > Layout.	Yazı tipi dosyan yüklenemedi, bu yüzden Instagram'ın yazı tipi gösteriliyor. Buwin ayarları > Düzen bölümünden yeniden seç.
+Couldn't load your font. Pick it again in Layout.	Yazı tipin yüklenemedi. Düzen'den yeniden seç.
 # context: Reels switch title; it leaves out reels that carry Instagram's own AI label
 Hide AI-labeled reels	Yapay zeka etiketli reel'leri gizle
 # context: the line under the Hide AI-labeled reels switch
@@ -1152,14 +1291,22 @@ Hide the Create button	Oluştur düğmesini gizle
 Takes the plus for new posts off the top of your own profile. The other buttons stay where they were.	Yeni gönderiler için artı düğmesini kendi profilinin üstünden kaldırır. Diğer düğmeler oldukları yerde kalır.
 Hide Share profile	Profili paylaş düğmesini gizle
 Takes the Share profile button off your profile, and Edit profile stretches to fill the space.	Profili paylaş düğmesini profilinden kaldırır, Profili düzenle de boşluğu dolduracak şekilde genişler.
+# context: Profiles: switches that hide Subscribe and the arrow at the end of the action buttons on someone's profile, which opens a menu of the buttons that didn't fit (#248). Subscribe is Instagram's own button label, as in the Feed switch that hides Follow and Subscribe.
+Hide Subscribe on profiles	Profillerde Abone Ol düğmesini gizle
+Takes the Subscribe button off creators' profiles, and the other buttons stretch to fill the space.	Abone Ol düğmesini içerik üreticilerinin profillerinden kaldırır, diğer düğmeler de boşluğu dolduracak şekilde genişler.
+Hide the arrow at the end of the buttons	Düğmelerin sonundaki oku gizle
+Takes the arrow off the end of a profile's row of buttons, along with the menu it opens, and the other buttons stretch to fill the space.	Bir profilin düğme sırasının sonundaki oku, açtığı menüyle birlikte kaldırır, diğer düğmeler de boşluğu dolduracak şekilde genişler.
 # context: Layout: Glass tab bar's switch that stops the liquid pill shrinking as you scroll (#256)
 Keep the pill full size	Hapı tam boyutta tut
 Scrolling a list down leaves the liquid pill as it is, every tab in place. Restart Instagram after changing it.	Bir listeyi aşağı kaydırınca sıvı cam hap olduğu gibi kalır, her sekme yerinde durur. Değiştirdikten sonra Instagram'ı yeniden başlat.
+# context: Layout: Glass tab bar's switch that makes the liquid pill's rim bend and mirror what's behind it like glass (#369)
+Bend light at the edges	Kenarlarda ışığı kır
+The liquid pill's rim bends what's behind it like real glass, so what passes under the edge shows upside down. Android 13 and newer. Restart Instagram after changing it.	Sıvı cam hapın kenarı arkasındakini gerçek cam gibi kırar, kenarın altından geçen her şey ters görünür. Android 13 ve sonrası. Değiştirdikten sonra Instagram'ı yeniden başlat.
 # context: Ghost mode: the row and dialog picking which switches Ghost mode turns (#251). %1$s is a list of switch names
 All of them. Tap to leave some out, and Ghost mode leaves those as you set them.	Hepsi. Bazılarını dışarıda bırakmak için dokun, Hayalet modu onları senin ayarladığın gibi bırakır.
 %1$s. The others stay as you set them.	%1$s. Diğerleri senin ayarladığın gibi kalır.
 Switches Ghost mode turns	Hayalet modunun değiştirdiği anahtarlar
-Ghost mode needs at least one switch to turn.	Hayalet modunun değiştireceği en az bir anahtar olmalı.
+Ghost mode needs at least one switch to turn.	Hayalet modu için en az bir anahtar gerekli.
 # context: Ghost mode: turning it on or off with a long press on a tab (#255). %1$s is a tab's name
 Turn Ghost mode on or off with a tab long press	Sekmeye uzun basarak Hayalet modunu aç veya kapat
 Tab long presses keep Instagram's own action. Choose one to turn Ghost mode on or off instead.	Sekmelere uzun basmak Instagram işlemini korur. Bunun yerine Hayalet modunu açıp kapatmak için bir sekme seç.
@@ -1173,9 +1320,9 @@ Share to	Şununla paylaş
 Copy link	Bağlantıyı kopyala
 QR code	QR kodu
 WhatsApp status	WhatsApp durumu
-Reply to author	Yazara yanıt ver
+Reply to author (posts and reels)	Yazara yanıt ver (gönderiler ve reels)
 Watch on TV	TV'de izle
-Download profile card	Profil kartını indir
+Download profile card (on profiles)	Profil kartını indir (profillerde)
 Add to channel	Kanala ekle
 WhatsApp	WhatsApp
 SMS	SMS
@@ -1205,6 +1352,8 @@ Takes the voice and video call buttons off the top of a chat. The name keeps its
 Buttons in the message box	Mesaj kutusundaki düğmeler
 Every button in the message box shows. Untick the ones you don't use. The text box and Send always stay.	Mesaj kutusundaki tüm düğmeler görünür. Kullanmadıklarının işaretini kaldır. Metin kutusu ve Gönder her zaman kalır.
 Left off the message box: %1$s. The text box and Send stay.	Mesaj kutusundan çıkarılanlar: %1$s. Metin kutusu ve Gönder kalır.
+Gallery and Voice message are in the plus menu while Gallery and microphone in the plus menu is on. The text box and Send always stay.	Galeri ve mikrofon artı menüsünde seçeneği açıkken Galeri ve Sesli mesaj artı menüsündedir. Metin kutusu ve Gönder her zaman kalır.
+Left off the message box: %1$s. Gallery and Voice message are in the plus menu while Gallery and microphone in the plus menu is on. The text box and Send stay.	Mesaj kutusundan çıkarılanlar: %1$s. Galeri ve mikrofon artı menüsünde seçeneği açıkken Galeri ve Sesli mesaj artı menüsündedir. Metin kutusu ve Gönder kalır.
 Gallery	Galeri
 Stickers	Çıkartmalar
 Voice message	Sesli mesaj
@@ -1232,6 +1381,7 @@ App icon	Uygulama simgesi
 Instagram on black	Siyah üzerinde Instagram
 Instagram on plum	Mürdüm üzerinde Instagram
 Instagram in black on white	Beyaz üzerinde siyah Instagram
+Hand-drawn Instagram	Elle çizilmiş Instagram
 Instagram's own	Instagram'ın kendi simgesi
 Instagram's own. Pick another to change the icon on your home screen and in the app drawer.	Instagram'ın kendi simgesi. Ana ekrandaki ve uygulama çekmecesindeki simgeyi değiştirmek için başka birini seç.
 %1$s. It shows once you leave Instagram. If the icon is gone from your home screen, add it again from the app drawer.	%1$s. Instagram'dan çıktığında görünür. Simge ana ekrandan kaybolursa uygulama çekmecesinden yeniden ekle.
@@ -1244,16 +1394,16 @@ Add .ttf or .otf files from your phone. Uncheck one to take it out.	Telefonundan
 No fonts added yet. Add a .ttf or .otf file and it shows up in the story text editor alongside Instagram's fonts.	Henüz yazı tipi eklenmedi. Bir .ttf veya .otf dosyası ekle, hikaye metin düzenleyicisinde Instagram'ın yazı tipleriyle birlikte görünür.
 Add a font file	Yazı tipi dosyası ekle
 Removed from your story fonts	Hikaye yazı tiplerinden çıkarıldı
-That file isn't a font Buwin can use. Nothing was added.	Bu dosya Buwin'ın kullanabileceği bir yazı tipi değil. Hiçbir şey eklenmedi.
-Added %1$s. Pick it in the story text editor alongside Instagram's fonts.	%1$s eklendi. Hikaye metin düzenleyicisinde Instagram'ın yazı tipleriyle birlikte onu seç.
+That file isn't a usable font. Nothing was added.	Yazı tipi kullanılamıyor. Hiçbir şey eklenmedi.
+Added %1$s. Pick it in the story text editor.	%1$s eklendi. Hikâye metin düzenleyicisinden seç.
 # context: Logo and titles at the start, a Tab bar switch under Center titles on other screens; the opposite of the three Center switches (#310)
 Logo and titles at the start	Logo ve başlıklar başta
 Puts Instagram's logo and every bar's title at the start of the bar, where Instagram used to show them. Turn it on if Instagram centers them for you. It wins over the centering switches above. Restart Instagram to see the change on Home.	Instagram logosunu ve her çubuğun başlığını, Instagram'ın eskiden gösterdiği gibi çubuğun başına koyar. Instagram bunları senin için ortalıyorsa aç. Yukarıdaki ortalama anahtarlarından önce gelir. Değişikliği Ana sayfada görmek için Instagram'ı yeniden başlat.
 # context: Emoji font in story text, a switch under Stories after Your story fonts; turning it on opens the phone's file picker for an emoji font file (.ttf), used only for emoji typed in Instagram's story text editor (#275)
 Emoji font in story text	Hikâye metninde emoji yazı tipi
 Emoji you type in story text draw from an emoji font file you pick. Turning it on asks for the file. Off, Instagram's emoji come back.	Hikâye metnine yazdığın emojiler, seçtiğin bir emoji yazı tipi dosyasından çizilir. Açınca dosyayı sorar. Kapalıyken Instagram'ın emojileri geri gelir.
-That file isn't a font Buwin can use. Story emoji haven't changed.	Bu dosya Buwin'ın kullanabileceği bir yazı tipi değil. Hikâye emojileri değişmedi.
-Emoji font saved. Emoji in story text draw in it.	Emoji yazı tipi kaydedildi. Hikâye metnindeki emojiler artık onunla çiziliyor.
+That file isn't a usable font. Emoji didn't change.	Yazı tipi kullanılamıyor. Emojiler değişmedi.
+Emoji font saved. Emoji in story text draw in it.	Emoji yazı tipi kaydedildi. Hikâye metninde geçerli.
 Rows in Instagram's settings	Instagram ayarlarındaki satırlar
 Every row of Instagram's Settings and activity shows. Untick the ones you don't use.	Instagram'ın Ayarlar ve hareketler ekranındaki tüm satırlar görünür. Kullanmadıklarının işaretini kaldır.
 %1$d row is left off Instagram's Settings and activity.	Instagram'ın Ayarlar ve hareketler ekranından %1$d satır kaldırıldı.
@@ -1270,7 +1420,7 @@ Instagram's choice	Instagram'ın seçimi
 Keeps the newer bar, with Messages on it, and you can swipe sideways between every tab, even if Instagram moves your account back to the older one. Restart Instagram to see the change.	Mesajlar'ın bulunduğu yeni çubuğu korur ve Instagram hesabını eski çubuğa geri alsa bile tüm sekmeler arasında yana kaydırabilirsin. Değişikliği görmek için Instagram'ı yeniden başlat.
 Keeps the older bar, with Create on it and Messages at the top of Home. Swiping only moves between Home and the screens beside it. Restart Instagram to see the change.	Oluştur'un bulunduğu ve Mesajlar'ın Ana Sayfa'nın üstünde olduğu eski çubuğu korur. Kaydırma yalnızca Ana Sayfa ile yanındaki ekranlar arasında geçiş yapar. Değişikliği görmek için Instagram'ı yeniden başlat.
 Instagram picks the tab bar for your account, and it can switch between the two on its own.	Instagram hesabın için sekme çubuğunu seçer ve ikisi arasında kendiliğinden geçiş yapabilir.
-Group Instagram's notifications, and take suggestions off the Notifications page.	Instagram bildirimlerini grupla ve önerileri Bildirimler sayfasından kaldır.
+Group or mute Instagram's notifications, and take suggestions off the Notifications page.	Instagram bildirimlerini grupla ya da sessize al ve önerileri Bildirimler sayfasından kaldır.
 Take suggestions and Featured off the Notifications page.	Önerileri ve Öne Çıkanlar'ı Bildirimler sayfasından kaldır.
 Version warnings	Sürüm uyarıları
 Pause Buwin, lock these settings, or make a report when something breaks.	Buwin'u duraklat, bu ayarları kilitle veya bir sorun olduğunda rapor oluştur.
@@ -1280,11 +1430,11 @@ Photos and videos go to %1$s. Tap to pick another folder.	Fotoğraflar ve videol
 Buwin can't reach %1$s anymore, so saves go to Movies and Pictures. Pick the folder again.	Buwin artık %1$s klasörüne erişemiyor, bu yüzden kaydedilenler Movies ve Pictures klasörlerine gidiyor. Klasörü yeniden seç.
 Use Movies and Pictures	Movies ve Pictures kullan
 Stop using the folder you picked. Saves go back to Movies and Pictures.	Seçtiğin klasörü kullanmayı bırak. Kaydedilenler yeniden Movies ve Pictures klasörlerine gider.
-Couldn't use that folder. Saves still go where they did.	Bu klasör kullanılamadı. Kaydedilenler eskisi gibi aynı yere gidiyor.
-Saves go to Movies and Pictures again.	Kaydedilenler yeniden Movies ve Pictures klasörlerine gidiyor.
+Couldn't use that folder. Saves go where they did.	O klasör kullanılamadı. Kayıtlar eski yere gidiyor.
+Saves go to Movies and Pictures again.	Kayıtlar yine Movies ve Pictures'a gidiyor.
 %1$s didn't take this save, so it went to Movies and Pictures.	%1$s bu kaydı kabul etmedi, bu yüzden Movies ve Pictures klasörlerine gitti.
 Start reels with sound	Reel'leri sesli başlat
-A reel you tap open from a post on Home plays with sound, and Home is muted again when you go back. Your phone's ringer and volume still count.	Ana Sayfa'daki bir gönderiden açtığınız reel sesli oynar ve geri döndüğünüzde Ana Sayfa yeniden sessize alınır. Telefonunuzun zil modu ve ses düzeyi yine geçerlidir.
+A reel you open from the Reels tab or a post on Home plays with sound, and Home is muted again when you go back. Your phone's ringer and volume still count.	Reels sekmesinden veya Ana Sayfa'daki bir gönderiden açtığınız reel sesli oynar ve geri döndüğünüzde Ana Sayfa yeniden sessize alınır. Telefonunuzun zil modu ve ses düzeyi yine geçerlidir.
 Keep your place in Home	Ana sayfadaki yerini koru
 Coming back to Instagram leaves Home on the post you were on, however long you were away. Pull down to refresh still reloads it.	Instagram'a döndüğünde, ne kadar uzak kalmış olursan ol, Ana sayfa bulunduğun gönderide kalır. Yenilemek için aşağı çekmek yine de yeniden yükler.
 Filter the Stories tray by verified accounts	Hikaye sırasını doğrulanmış hesaplara göre filtrele
@@ -1292,3 +1442,377 @@ The row of stories at the top of Home keeps only the accounts the choice below n
 Stories to keep	Tutulacak hikayeler
 Only verified accounts	Yalnızca doğrulanmış hesaplar
 Only accounts that aren't verified	Yalnızca doğrulanmamış hesaplar
+Pinch to zoom	İki parmakla yakınlaştır
+Two fingers zoom into a playing reel, the way a photo zooms. Lift them and it goes back. Restart Instagram to see the change.	Oynayan bir reel'i bir fotoğraf gibi iki parmakla yakınlaştırırsın. Parmaklarını kaldırınca eski haline döner. Değişikliği görmek için Instagram'ı yeniden başlat.
+Mute notification types	Bildirim türlerini sessize al
+Stops the notification types you tick, even ones Instagram's own notification settings can't turn off.	İşaretlediğin bildirim türlerini durdurur, Instagram'ın kendi bildirim ayarlarının kapatamadıklarını da.
+%1$d notification type is muted.	%1$d bildirim türü sessizde.
+%1$d notification types are muted.	%1$d bildirim türü sessizde.
+Instagram hasn't set up its notification types on this phone yet. Open Instagram once, then come back here.	Instagram bu telefonda bildirim türlerini henüz ayarlamadı. Instagram'ı bir kez aç, sonra buraya dön.
+Unmute all	Tümünün sesini aç
+Settings button on Home's header	Ana sayfa üstünde Ayarlar düğmesi
+Adds a gear at the top of Home that opens Buwin settings. Restart Instagram to see the change.	Ana sayfanın üstüne Buwin ayarlarını açan bir dişli ekler. Değişikliği görmek için Instagram'ı yeniden başlat.
+Download button on stories	Hikayelerde indirme düğmesi
+Puts a Download button at the top of a story, beside the three dots. One tap saves the photo or video in front, the same as Download in the menu.	Bir hikayenin üstüne, üç noktanın yanına bir indirme düğmesi koyar. Tek dokunuş, menüdeki İndir gibi önündeki fotoğrafı veya videoyu kaydeder.
+Start reels muted	Reel'leri sessiz başlat
+Every reel starts silent, wherever you open it from. The volume keys or the speaker icon unmute it. Wins over Start reels with sound.	Her reel, nereden açarsan aç sessiz başlar. Ses tuşları veya hoparlör simgesi sesi açar. Reel'leri sesli başlat ayarından önce gelir.
+Hide captions	Açıklamaları gizle
+Takes the caption off posts in your feed and off reels. The post stays, and the comments sheet still shows it.	Akıştaki gönderilerden ve reel'lerden açıklamayı kaldırır. Gönderi kalır, yorumlar sayfası açıklamayı yine gösterir.
+Keep Home's top bar	Ana sayfanın üst çubuğunu sabitle
+Keeps the Instagram logo and the buttons beside it at the top of Home while you scroll, instead of sliding them away.	Kaydırırken Instagram logosunu ve yanındaki düğmeleri kaydırıp gizlemek yerine Ana sayfanın üstünde tutar.
+# context: Feed settings: the See-through top bar switch, right under Keep Home's top bar (#418). It blurs the posts that scroll under Home's header, the bar with the Instagram logo.
+See-through top bar	Saydam üst çubuk
+Shows your feed blurred under Home's top bar, like frosted glass.	Akışınızı Ana sayfanın üst çubuğunun altında buzlu cam gibi bulanık gösterir.
+Keep the Reels top bar	Reels üst çubuğunu sabitle
+Keeps the Reels title, the Friends tab and the buttons beside them at the top while you swipe through reels, instead of sliding them away.	Reels arasında kaydırırken Reels başlığını, Arkadaşlar sekmesini ve yanındaki düğmeleri gizlemek yerine üstte tutar.
+Keep a viewing history	Görüntüleme geçmişi tut
+Remembers the posts, reels, stories and profiles that come up on screen, and who posted them, newest first, on this phone only. Nothing is sent anywhere, and nothing more is asked of Instagram. Turn it off and it stops at once. Clear it below.	Ekranda görünen gönderileri, reels'leri, hikayeleri ve profilleri, kimin paylaştığıyla birlikte, yalnızca bu telefonda, en yeniler üstte olacak şekilde hatırlar. Hiçbir yere gönderilmez ve Instagram'dan fazladan hiçbir şey istenmez. Kapatınca hemen durur. Aşağıdan temizleyebilirsin.
+Viewing history	Görüntüleme geçmişi
+Nothing here yet. With Keep a viewing history on, what you look at shows up here.	Henüz bir şey yok. Görüntüleme geçmişi tut açıkken baktıkların burada görünür.
+Post	Gönderi
+Reel	Reels
+Story	Hikaye
+Clear viewing history	Görüntüleme geçmişini temizle
+Forgets every post, reel, story and profile on the list, for all your accounts. The switch stays as it is.	Listedeki tüm gönderileri, reels'leri, hikayeleri ve profilleri tüm hesapların için unutur. Anahtar olduğu gibi kalır.
+Viewing history cleared.	Görüntüleme geçmişi temizlendi.
+Couldn't clear the viewing history. Try again.	Görüntüleme geçmişi temizlenemedi. Tekrar dene.
+Mark one-time photos and videos	Tek seferlik fotoğraf ve videoları işaretle
+Puts a border and Instagram's view once icon on a one-time photo or video in a chat, so you can tell it from the rest before you open it. Only how the chat looks changes.	Sohbetteki tek seferlik bir fotoğrafa veya videoya bir çerçeve ve Instagram'ın tek görüntüleme simgesini koyar, böylece açmadan önce diğerlerinden ayırt edebilirsin. Yalnızca sohbetin görünümü değişir.
+Fall back to Following	Takip edilenler'e geç
+When For you brings an account only suggested posts, page after page, Home opens on Following for that account. A feed you pick at the top of Home stays picked. Restart Instagram to see the change.	Senin için bir hesaba sayfa sayfa yalnızca önerilen gönderiler getirirse, Ana Sayfa o hesap için Takip edilenler'de açılır. Ana Sayfa'nın üstünde seçtiğin akış seçili kalır. Değişikliği görmek için Instagram'ı yeniden başlat.
+Only suggestions in For you. Home will open on Following.	Senin için'de sadece öneri var. Takip edilenler açılacak.
+Mix in Following	Takip edilenleri karıştır
+For you shows a page of posts from accounts you follow after each page of its own, until you've seen them all. Pull down on Home to start both over. Restart Instagram to see the change.	Senin için, kendi her sayfasından sonra takip ettiğin hesapların gönderilerinden bir sayfa gösterir, hepsini görene kadar. İkisini de baştan başlatmak için Ana Sayfa'yı aşağı çek. Değişikliği görmek için Instagram'ı yeniden başlat.
+Explore without personalization	Kişiselleştirme olmadan Keşfet
+Explore asks for the grid that isn't personalized every time it opens, and stays on it past ten minutes. Instagram only promises that grid in the EU.	Keşfet her açıldığında kişiselleştirilmemiş ızgarayı ister ve on dakika sonra da öyle kalır. Instagram bu ızgarayı yalnızca AB'de garanti eder.
+Hide Explore's personalized menu	Keşfet'in kişiselleştirme menüsünü gizle
+Hides the top bar button that switches Explore's personalization, where Instagram shows it (in the EU).	Instagram'ın gösterdiği yerlerde (AB'de), Keşfet'in kişiselleştirmesini değiştiren üst çubuk düğmesini gizler.
+# context: Feed settings: the Carousel arrows switch and the two arrow buttons' TalkBack labels (#417)
+Carousel arrows	Çoklu gönderi okları
+Puts a back and a next arrow on a carousel post's photos and videos. Tap one to move a page without swiping.	Çoklu gönderinin fotoğraf ve videolarına bir geri ve bir ileri oku koyar. Kaydırmadan sayfa değiştirmek için birine dokun.
+Previous page	Önceki sayfa
+Next page	Sonraki sayfa
+# context: Feed settings: the Page dots on a pill switch, right under Carousel arrows (#419). A pill is a small bar with round ends that holds the dots.
+Page dots on a pill	Hap üzerinde sayfa noktaları
+Moves a carousel post's page dots onto a round pill at the bottom of its photo or video, with the page you're on in blue.	Çoklu gönderinin sayfa noktalarını fotoğrafın veya videonun altındaki yuvarlak bir hapın üzerine taşır. Bulunduğun sayfa mavi görünür.
+# context: Feed settings: the Ambient light switch and its Glow spread and Glow speed lists (#416)
+Ambient light	Ortam ışığı
+Puts a soft glow in a post's own colors around its photo or video, and in the bands around a reel that doesn't fill the screen. The glow follows a video as it plays.	Bir gönderinin fotoğrafının veya videosunun çevresine kendi renklerinde yumuşak bir parıltı ekler. Ekranı doldurmayan bir reels videosunun çevresindeki şeritlere de ekler. Parıltı, video oynarken onu takip eder.
+Glow spread	Parıltı yayılımı
+Glow speed	Parıltı hızı
+Narrow	Dar
+Medium	Orta
+Wide	Geniş
+Slow	Yavaş
+Fast	Hızlı
+# context: Reels settings: a switch for a Lens icon beside each reel that opens Google Lens on the reel to copy its text (#303)
+Copy text button on reels	Reels'te Metni kopyala düğmesi
+Puts a Lens icon beside a reel. Tap it and Google Lens opens on what's showing, so you can select and copy its text.	Bir reel'in yanına Lens simgesi koyar. Dokunduğunda Google Lens ekranda görünenle açılır, böylece metni seçip kopyalayabilirsin.
+# context: Stories settings: the same Lens button, in the story header beside the three dots (#303)
+Copy text button on stories	Hikayelerde Metni kopyala düğmesi
+Puts a Lens icon at the top of a story, beside the three dots. Tap it and Google Lens opens on what's showing, so you can select and copy its text.	Bir hikayenin üstüne, üç noktanın yanına Lens simgesi koyar. Dokunduğunda Google Lens ekranda görünenle açılır, böylece metni seçip kopyalayabilirsin.
+# context: the spoken label of that Lens icon, for screen readers
+Copy text	Metni kopyala
+# context: title of the share sheet offered when Google Lens isn't installed; the apps listed below it read the picture's text
+Copy text with	Metni şununla kopyala
+# context: toast, under two lines of about 28 characters: the screen picture for Lens couldn't be made
+Couldn't copy this screen	Bu ekran kopyalanamadı
+# context: toast, under two lines of about 28 characters: no installed app takes a picture to read its text
+No app here can read text	Metni okuyacak uygulama yok
+# context: Ads and privacy settings: switch that sends only Instagram's traffic through a proxy server the person sets (#219)
+App-only proxy	Yalnızca uygulama için proxy
+# context: summary under that switch
+Sends Instagram through the HTTP proxy set below. Other apps and your phone's own settings aren't changed.	Instagram'ı aşağıda ayarlanan HTTP proxy üzerinden gönderir. Diğer uygulamalar ve telefonunun kendi ayarları değişmez.
+# context: title of the row and its dialog where the proxy server is typed
+Proxy server	Proxy sunucusu
+# context: that dialog's message; keep the example address as it is
+An HTTP proxy's address and port, with a colon between them, like 192.168.1.10:8080. Proxies that need a password, and SOCKS proxies, don't work here. Instagram needs a restart to use it.	Bir HTTP proxy'nin adresi ve portu, aralarında iki nokta üst üste ile, örneğin 192.168.1.10:8080. Parola isteyen proxy'ler ve SOCKS proxy'ler burada çalışmaz. Kullanmak için Instagram'ın yeniden başlaması gerekir.
+# context: toast and field error, under two lines of about 28 characters: what was typed isn't host:port; keep the example address
+That isn't a proxy server. Try 10.0.0.2:8080.	Proxy sunucusu değil. Örnek: 10.0.0.2:8080
+# context: the server row's summary while it's blank
+No server set. Until there is one, Instagram goes out directly.	Sunucu ayarlanmadı. Ayarlanana kadar Instagram doğrudan bağlanır.
+# context: the server row's summary; %1$s is the server as host:port
+Instagram goes through %1$s.	Instagram %1$s üzerinden bağlanır.
+# context: Stories settings: switch that slows the zoom a story opens with from the stories row and takes out its bounce (#409)
+Smooth story opening	Hikâyeleri yumuşak aç
+# context: summary under that switch
+A story you tap in the stories row opens with a slower zoom that doesn't bounce, and closes the same way.	Hikâye satırında dokunduğun bir hikâye, sekmeyen daha yavaş bir yakınlaştırmayla açılır ve aynı şekilde kapanır.
+Emoji pack	Emoji paketi
+Your phone's emoji	Telefonunun emojileri
+An emoji font file	Bir emoji yazı tipi dosyası
+Your phone's emoji, or Google's with the switch above on. You can also download a free emoji pack or pick a color emoji font file.	Telefonunun emojileri, yukarıdaki anahtar açıksa Google'ınkiler. Ücretsiz bir emoji paketi indirebilir ya da renkli bir emoji yazı tipi dosyası seçebilirsin.
+Emoji draw as %1$s, downloaded from its maker. Restart Instagram to see a change.	Emojiler, yapımcısından indirilen %1$s olarak çizilir. Bir değişikliği görmek için Instagram'ı yeniden başlat.
+Emoji draw from the emoji font file you picked. Pick it again to change the file. Restart Instagram to see a change.	Emojiler seçtiğin emoji yazı tipi dosyasından çizilir. Dosyayı değiştirmek için yeniden seç. Bir değişikliği görmek için Instagram'ı yeniden başlat.
+Downloading the emoji...	Emojiler indiriliyor...
+Couldn't download the emoji. Try again.	Emojiler indirilemedi. Tekrar dene.
+Emoji saved. Restart Instagram to see them.	Emojiler kaydedildi. Instagram'ı yeniden başlat.
+No color emoji in that file. Nothing changed.	Bu dosyada renkli emoji yok. Hiçbir şey değişmedi.
+Couldn't load your emoji, so the phone's show.	Emojilerin yüklenemedi. Telefonunkiler görünüyor.
+# context: Stories settings: the Ambient light in stories switch (#420)
+Ambient light in stories	Hikayelerde ortam ışığı
+Fills the bands above and below a story that doesn't fill the screen with a soft glow in its own colors. Glow spread and Glow speed, under Feed, set it too.	Ekranı doldurmayan bir hikayenin üstündeki ve altındaki boşlukları kendi renklerinde yumuşak bir parıltıyla doldurur. Akış altındaki Parıltı yayılımı ve Parıltı hızı bunu da ayarlar.
+# context: Ads and privacy settings: switch that keeps Instagram's screens asking to sync contacts and to turn on location services from opening at each start (#295, #329, #421)
+Skip the contacts and location popups	Kişiler ve konum açılır pencerelerini atla
+# context: summary under that switch
+The screens asking you to sync your contacts and turn on location services stop opening each time Instagram starts. Nothing else is skipped.	Kişilerini eşitlemeni ve konum hizmetlerini açmanı isteyen ekranlar, Instagram her açıldığında artık açılmaz. Başka hiçbir şey atlanmaz.
+# context: Ads and privacy settings: switch that keeps Instagram's reminder to review whether it can process your data for ads from opening by itself; it answers nothing and changes no ad choice (#331)
+Skip the ad data reminder	Reklam verisi hatırlatıcısını atla
+# context: summary under that switch
+Instagram's reminder to review whether it can process your data for ads stops opening by itself. Your ad choice doesn't change, and nothing is answered for you.	Instagram'ın verilerini reklamlar için işleyip işleyemeyeceğini gözden geçirmeni isteyen hatırlatıcısı artık kendiliğinden açılmaz. Reklam tercihin değişmez ve senin yerine hiçbir şey yanıtlanmaz.
+# context: Playback settings: switch that stops feed videos and reels from playing again from the start when they end (#248, #175)
+Stop videos looping	Videoları tekrarlama
+# context: summary under that switch; auto scroll is Instagram's own Reels setting, worded as in Keep auto scroll on
+Feed videos and reels stop at their last frame instead of playing again. Reels still loop while auto scroll is on, so it can move on.	Akıştaki videolar ve reels videoları yeniden oynatılmak yerine son karelerinde durur. Otomatik kaydırma açıkken reels videoları bir sonrakine geçebilmesi için tekrarlanmaya devam eder.
+Not used while you've picked a folder. Saves go there.	Bir klasör seçiliyken kullanılmaz. Her şey o klasöre kaydedilir.
+All	Tümü
+Posts	Gönderiler
+Nothing matches.	Eşleşen bir şey yok.
+Couldn't open that one.	Bu açılamadı.
+Tap to see all %1$d, by kind or by search.	%1$d kaydın tümünü türe göre veya arayarak görmek için dokunun.
+Instagram gradient on dark	Koyu üzerinde Instagram gradyanı
+Retro Instagram	Retro Instagram
+Menu button on Home's header	Ana sayfa üstünde menü düğmesi
+Adds a menu button at the top of Home with your viewing history, Ghost mode and Buwin settings. Restart Instagram to see the change.	Ana sayfanın üstüne görüntüleme geçmişin, Hayalet modu ve Buwin ayarlarını içeren bir menü düğmesi ekler. Değişikliği görmek için Instagram'ı yeniden başlat.
+Buwin menu	Buwin menüsü
+Seek bar button on feed videos	Akış videolarında arama çubuğu düğmesi
+Adds a small button at the bottom left of a feed video that shows or hides its seek bar. It works with Seek bar on feed videos on or off.	Akış videosunun sol altına arama çubuğunu gösteren veya gizleyen küçük bir düğme ekler. Akış videolarında arama çubuğu açık da olsa kapalı da olsa çalışır.
+Seek bar	Arama çubuğu
+Tint intensity	Renk tonu yoğunluğu
+Refraction intensity	Kırılma yoğunluğu
+Preview of the tab bar	Sekme çubuğu önizlemesi
+Keep stories playing while zooming	Yakınlaştırırken hikâyeler oynamaya devam etsin
+A story keeps playing while you pinch to zoom it. Hold it still first and it stays paused while you zoom.	Bir hikâye, iki parmakla yakınlaştırırken oynamaya devam eder. Önce basılı tutarsan yakınlaştırırken duraklatılmış kalır.
+Follower history	Takipçi geçmişi
+Nothing logged yet. With Recent unfollowers on, each time you scroll your own Followers list to the end, changes since the last time are added here.	Henüz bir şey kaydedilmedi. Son takipten çıkanlar açıkken kendi takipçi listeni sonuna kadar her kaydırışında, son seferden beri olan değişiklikler buraya eklenir.
+%1$s unfollowed you, %2$s	%1$s seni takibi bıraktı, %2$s
+%1$s followed you again, %2$s	%1$s seni yeniden takip etti, %2$s
+%1$s started following you, %2$s	%1$s seni takip etmeye başladı, %2$s
+Hide the Map bubble	Harita balonunu gizle
+Takes only the Map bubble out of the row of notes. Your notes stay.	Notlar satırından yalnızca Harita balonunu kaldırır. Notların kalır.
+Hide Saved in the plus menu	Artı menüsündeki Kaydedilenler'i gizle
+Takes Saved off the menu the plus button opens in a chat's message bar.	Bir sohbetin mesaj çubuğundaki artı düğmesinin açtığı menüden Kaydedilenler'i kaldırır.
+Hide AI images in the plus menu	Artı menüsündeki yapay zeka görsellerini gizle
+Takes AI images off the menu the plus button opens in a chat's message bar.	Bir sohbetin mesaj çubuğundaki artı düğmesinin açtığı menüden yapay zeka görsellerini kaldırır.
+Hide Draw in the plus menu	Artı menüsündeki Çiz'i gizle
+Takes Draw off the menu the plus button opens in a chat's message bar.	Bir sohbetin mesaj çubuğundaki artı düğmesinin açtığı menüden Çiz'i kaldırır.
+Gallery and microphone in the plus menu	Galeri ve mikrofon artı menüsünde
+Moves the gallery and microphone buttons off the message bar and into the plus menu. They work as before. Turn it off and they're back the next time a chat opens.	Galeri ve mikrofon düğmelerini mesaj çubuğundan artı menüsüne taşır. Eskisi gibi çalışırlar. Kapatırsan bir sohbet bir sonraki açılışında geri gelirler.
+Custom app icon	Özel uygulama simgesi
+Pick a picture, frame it and add it to your home screen as a shortcut to Instagram.	Bir resim seç, konumunu ayarla ve Instagram kısayolu olarak ana ekranına ekle.
+Drag to move, pinch to zoom.	Taşımak için sürükle, yakınlaştırmak için sıkıştır.
+Add to home screen	Ana ekrana ekle
+Couldn't read that picture.	Bu resim okunamadı.
+This launcher can't add it.	Bu başlatıcı ekleyemiyor.
+Glass in chats	Sohbetlerde cam
+Gives a chat's top bar frosted glass and puts the back, call and video buttons on round glass circles. It shows the next time you open a chat. Needs Android 12 or newer for the blur.	Bir sohbetin üst çubuğuna buzlu cam efekti verir ve geri, arama ve video düğmelerini yuvarlak cam dairelere koyar. Sohbeti bir sonraki açışında görünür. Bulanıklık için Android 12 veya daha yenisi gerekir.
+# context: Reels switch Hide reels with few views, its summary, the Minimum views row, its dialog message and the row's summary, then the Minimum likes row, its dialog message, its summary and its summary at 0; %1$s is a number with thousands separators (#444)
+Hide reels with few views	Az izlenen reelleri gizle
+Leaves out reels in the Reels tab with fewer views or likes than the numbers below. Reels from accounts you follow, reels sent to you and reels with no count still play.	Reels sekmesinde izlenmesi veya beğenisi aşağıdaki sayılardan az olan reelleri çıkarır. Takip ettiğin hesapların reelleri, sana gönderilen reeller ve sayısı olmayan reeller oynamaya devam eder.
+Minimum views	En az izlenme
+Reels with fewer views than this are left out. Type a whole number.	Bundan az izlenen reeller çıkarılır. Tam sayı yaz.
+Fewer than %1$s views	%1$s izlenmeden az
+Minimum likes	En az beğeni
+Reels with fewer likes than this are left out. Type a whole number, or 0 to not look at likes.	Bundan az beğenisi olan reeller çıkarılır. Tam sayı yaz ya da beğenilere bakılmasın diye 0 yaz.
+Fewer than %1$s likes	%1$s beğeniden az
+Likes aren't looked at	Beğenilere bakılmıyor
+# context: Stories switch Stories priority, its summary, the Priority accounts row, its dialog message and the row's summaries (none, one account, several accounts) (#451)
+Stories priority	Hikaye önceliği
+Puts the accounts on your list first in the stories row at the top of Home while they have a story you haven't watched, in the order of the list. Once you've watched it, Instagram's own placement applies again. Your own story stays first.	Listendeki hesapları, henüz izlemediğin bir hikayeleri olduğu sürece Ana Sayfa'nın üstündeki hikaye satırında listenin sırasıyla en öne koyar. İzledikten sonra Instagram'ın kendi yerleşimi yeniden geçerli olur. Kendi hikayen ilk sırada kalır.
+Priority accounts	Öncelikli hesaplar
+Usernames, one on each line. The first line goes first. A leading @ and capital letters don't matter.	Kullanıcı adları, her satıra bir tane. İlk satır en öne gelir. Baştaki @ ve büyük harfler önemli değildir.
+No accounts yet	Henüz hesap yok
+%1$d account	%1$d hesap
+%1$d accounts	%1$d hesap
+Home header text	Ana Sayfa üst yazısı
+# context: placeholder in the empty Home header text field, where the person types their own words for the top of Home
+Your words	Kendi yazın
+Words of your own at the top of Home, in place of Instagram's logo. Up to %1$d characters. Leave it blank to keep the logo.	Ana Sayfa'nın üstünde Instagram logosu yerine kendi sözlerin. En fazla %1$d karakter. Logoyu tutmak için boş bırak.
+Instagram's logo stays at the top of Home.	Ana Sayfa'nın üstünde Instagram logosu kalır.
+The top of Home says %1$s.	Ana Sayfa'nın üstünde %1$s yazıyor.
+Home header picture	Ana Sayfa üst resmi
+Remove the header picture	Üst resmi kaldır
+The top of Home goes back to your header text, or to Instagram's logo.	Ana Sayfa'nın üstü yazına ya da Instagram logosuna döner.
+Pick a picture to show at the top of Home, in place of Instagram's logo or your text.	Ana Sayfa'nın üstünde Instagram logosu ya da yazın yerine gösterilecek bir resim seç.
+The top of Home shows %1$s. Tap to pick another.	Ana Sayfa'nın üstünde %1$s görünüyor. Başka birini seçmek için dokun.
+Header picture set.	Üst resim ayarlandı.
+Header picture removed.	Üst resim kaldırıldı.
+That isn't a picture.	Bu bir resim değil.
+That picture is over %1$d MB.	Bu resim %1$d MB'tan büyük.
+Couldn't save the picture.	Resim kaydedilemedi.
+Open a chat, tap the clock button next to the call buttons at the top, or long press the chat's name, and pick Jump to the first message or Jump to a date. The chat loads its older messages on its own, with a count and a Cancel button.	Bir sohbet aç, üstte arama düğmelerinin yanındaki saat düğmesine dokun ya da sohbetin adına uzun bas, sonra İlk mesaja atla veya Bir tarihe atla seçeneğini seç. Sohbet eski mesajlarını kendisi yükler, bir sayaç ve İptal düğmesi gösterir.
+Open a chat, tap the clock button next to the call buttons at the top, or long press the chat's name, and pick Export chat. The whole chat is saved as a text file in Downloads, Buwin folder, one line per message.	Bir sohbet aç, üstte arama düğmelerinin yanındaki saat düğmesine dokun ya da sohbetin adına uzun bas, sonra Sohbeti dışa aktar seçeneğini seç. Sohbetin tamamı İndirilenler içindeki Buwin klasörüne metin dosyası olarak kaydedilir, her mesaj bir satırdır.
+Instagram stopped loading older messages.	Instagram eski mesajları yüklemeyi bıraktı.
+Black settings page	Siyah ayarlar sayfası
+Black rows and dialogs, Buwin's name at the top, and each category on one line.	Siyah satırlar ve pencereler, üstte Buwin adı ve her kategori tek satırda.
+Mark as read	Okundu olarak işaretle
+Nothing to mark as read	Okundu yapılacak bir şey yok
+Mark as read button in chats	Sohbetlerde Okundu olarak işaretle düğmesi
+A check mark shows at the top of a chat while it hasn't told the other person you've seen it. Tap it and they see Seen.	Karşı taraf sohbeti gördüğünü bilmediği sürece sohbetin üstünde bir onay işareti görünür. Ona dokunursan Görüldü'yü görür.
+# context: a switch on the Messages page and the eye it adds to a chat's header (#13). "Seen" is Instagram's own read receipt label in a chat. A tap on the eye opens a menu with the three rows after the summary; the toasts and the eye's spoken label say what the chat does now.
+Choose Seen in each chat	Her sohbette Görüldü'yü seç
+An eye at the top of each chat holds or sends Seen in that chat alone, whatever Read messages without the seen receipt says. Changing it doesn't send anything by itself.	Her sohbetin üstündeki göz, Mesajları görüldü bilgisi olmadan oku ne derse desin, Görüldü'yü yalnızca o sohbette tutar ya da gönderir. Değiştirmek kendi başına hiçbir şey göndermez.
+Use the Buwin setting	Buwin ayarını kullan
+Hold Seen in this chat	Bu sohbette Görüldü'yü tut
+Send Seen in this chat	Bu sohbette Görüldü'yü gönder
+Seen held in this chat	Bu sohbette Görüldü tutuluyor
+Seen goes out in this chat	Bu sohbette Görüldü gönderiliyor
+This chat uses the setting	Bu sohbet ayarı kullanıyor
+Couldn't save the choice	Seçim kaydedilemedi
+Red story mentions	Kırmızı hikaye bahsetmeleri
+Draws the mention pill's text in red instead of white, so it stands out on bright stories.	Bahsetme etiketinin yazısını beyaz yerine kırmızı çizer, böylece parlak hikayelerde öne çıkar.
+Only received reels	Yalnızca alınan reels
+Swiping through a chat's reels skips the ones you sent there, so it only goes through the reels the other person shared. Works with Swipe through a chat's reels on.	Bir sohbetin reels'lerinde gezinirken orada gönderdiklerin atlanır, yalnızca karşı tarafın paylaştıkları gösterilir. Bir sohbetin reels videolarında kaydır açıkken çalışır.
+# context: Messages settings (#489), and the banner over a reel opened from a chat when the other person wrote after it; a tap goes back to the chat
+Messages after a reel	Reels videosundan sonraki mesajlar
+While you swipe through a chat's reels, a banner says when the other person sent a message after the reel on screen. Tap it to go back to the chat at that message. Works with Swipe through a chat's reels on.	Bir sohbetin reels videolarında kaydırırken, karşı taraf ekrandaki videodan sonra mesaj gönderdiyse bir afiş bunu gösterir. Sohbette o mesaja dönmek için afişe dokun. Bir sohbetin reels videolarında kaydır açıkken çalışır.
+New message after this reel	Bu videodan sonra yeni mesaj
+Hide the audio icon on posts	Gönderilerdeki ses simgesini gizle
+Takes the speaker icon off videos in your feed. Tapping the video still turns the sound on or off. Posts already on screen change when they load again.	Akışındaki videolardan hoparlör simgesini kaldırır. Videoya dokunmak sesi yine açıp kapatır. Ekranda zaten olan gönderiler yeniden yüklendiğinde değişir.
+Light when paused	Duraklatınca aydınlık
+Pause a reel and Burn-in guard brings the buttons back to full brightness until you play it again or swipe on. The wait then starts over.	Bir reel'i duraklatın, Ekran yanığı koruması tuşları siz tekrar oynatana veya kaydırana kadar tam parlaklığa getirsin. Sonra bekleme baştan başlar.
+Grow the heart	Kalbi büyüt
+Double tap the same post again within a second and a half and the heart pops up bigger, up to nearly twice its size. A pause and it starts small again.	Aynı gönderiye bir buçuk saniye içinde tekrar çift dokunursanız kalp daha büyük çıkar, boyutunun neredeyse iki katına kadar. Ara verirseniz yine küçük başlar.
+Instagram in pink	Pembe Instagram
+# context: Stories settings: a speed button in a video story's header, cycling 1x, 1.5x and 2x (#469)
+Speed button on stories	Hikayelerde hız düğmesi
+Puts a speed button at the top of a video story, beside the three dots. Tap it for 1.5x, again for 2x and once more for 1x. Later video stories keep the speed until you change it or restart Instagram. Ads play at normal speed.	Bir video hikayesinin üstüne, üç noktanın yanına bir hız düğmesi koyar. 1,5x için dokun, 2x için tekrar dokun, 1x için bir kez daha dokun. Sonraki video hikayeleri, sen değiştirene veya Instagram'ı yeniden başlatana kadar bu hızı korur. Reklamlar normal hızda oynatılır.
+# context: TalkBack label of that button; %1$s is the speed shown on it, such as 1.5x
+Playback speed, %1$s	Oynatma hızı, %1$s
+Where the mention pill goes	Bahsetme etiketinin yeri
+Under the name, 1 mention	Adın altında, 1 bahsetme
+Top bar, @1 mention	Üst çubuk, @1 bahsetme
+Top bar, @1	Üst çubuk, @1
+The pill sits under the story's name and reads like 1 mention. Its list opens over the story.	Etiket hikâyenin adının altında durur ve 1 bahsetme gibi yazar. Listesi hikâyenin üzerinde açılır.
+The pill sits in the top bar next to the menu and reads like @1 mention. Its list opens from the bottom of the screen.	Etiket üst çubukta menünün yanında durur ve @1 bahsetme gibi yazar. Listesi ekranın altından açılır.
+The pill sits in the top bar next to the menu and shows only the count, like @1. Its list opens from the bottom of the screen.	Etiket üst çubukta menünün yanında durur ve yalnızca sayıyı gösterir, @1 gibi. Listesi ekranın altından açılır.
+Turn on See who a story mentions to use this choice.	Bu seçimi kullanmak için Bir hikâyede kimlerden bahsedildiğini gör seçeneğini açın.
+Story mentions	Hikâye bahsetmeleri
+Accounts mentioned in this story	Bu hikâyede bahsedilen hesaplar
+# context: Feed settings: picks how the carousel page-dots pill looks (#471)
+Pill look	Hap görünümü
+# context: Feed and Stories settings: picks how the seek bar over a video looks (#471)
+Seek bar look	Arama çubuğu görünümü
+# context: a look for the page-dots pill and the seek bars: opaque, as before
+Solid	Opak
+# context: a look for the page-dots pill and the seek bars: partly transparent
+See-through	Saydam
+# context: a look for the page-dots pill and the seek bars: blurs what's under it
+Frosted glass	Buzlu cam
+A light pill with dark dots, as it's always been.	Her zamanki gibi koyu noktalı açık renkli bir hap.
+A see-through dark pill with white dots, so more of the photo shows.	Fotoğrafın daha fazlası görünsün diye beyaz noktalı, saydam koyu bir hap.
+A frosted glass pill that blurs the photo under it. Before Android 12 it's see-through instead.	Altındaki fotoğrafı bulanıklaştıran buzlu camdan bir hap. Android 12 öncesinde bunun yerine saydam olur.
+Turn on Page dots on a pill to use this choice.	Bu seçimi kullanmak için Hap üzerinde sayfa noktaları seçeneğini açın.
+Turn on Seek bar on feed videos or its button to use this choice.	Bu seçimi kullanmak için Akış videolarında arama çubuğu seçeneğini veya düğmesini açın.
+Turn on Seek bar on stories to use this choice.	Bu seçimi kullanmak için Hikayelerde arama çubuğu seçeneğini açın.
+A white bar and handle, as they've always been.	Her zamanki gibi beyaz bir çubuk ve tutamaç.
+A fainter bar and handle, so more of the video shows through.	Videonun daha fazlası görünsün diye daha soluk bir çubuk ve tutamaç.
+A white bar on a strip of frosted glass that blurs the video under it. Before Android 12 the strip is see-through instead.	Altındaki videoyu bulanıklaştıran buzlu cam bir şerit üzerinde beyaz bir çubuk. Android 12 öncesinde şerit bunun yerine saydam olur.
+# context: Instagram's Blend, the shared reels feed in a chat, as Instagram names it in this language (Turkish Instagram: Derleme).
+Don't report Blend visits	Derleme ziyaretlerini bildirme
+Opening a Blend doesn't tell the chat it belongs to that you visited it. The Blend and its reels open as usual.	Bir Derleme'yi açman, ait olduğu sohbete onu ziyaret ettiğini bildirmez. Derleme ve Reels videoları her zamanki gibi açılır.
+# context: the little round profile pictures in a corner of a feed post or reel showing that a friend liked, commented on or reshared it. Instagram's own setting for them comes from its server, not the app.
+Hide activity bubbles	Etkinlik balonlarını gizle
+Takes the little round pictures off posts and reels that show a friend liked, commented on or reshared them. Posts already on screen change when they load again.	Bir arkadaşının beğendiğini, yorum yaptığını veya yeniden paylaştığını gösteren küçük yuvarlak resimleri gönderilerden ve Reels videolarından kaldırır. Ekrandaki gönderiler yeniden yüklendiğinde değişir.
+# context: a switch for foldable phones and tablets. Instagram normally moves its tab bar to a rail down the side on a wide screen; this keeps the narrow phone layout instead.
+Phone layout on big screens	Büyük ekranlarda telefon düzeni
+On a foldable or tablet, Instagram keeps its phone layout across the whole screen, with the tab bar at the bottom instead of down the side. Restart Instagram to see the change.	Katlanabilir telefonda veya tablette Instagram tüm ekranda telefon düzenini korur, sekme çubuğu yanda değil altta durur. Değişikliği görmek için Instagram'ı yeniden başlat.
+# context: a switch on the Messages page. It adds a Preview row to the menu a long press on a chat in the inbox opens; Preview shows the chat's newest messages in a box without opening the chat, so no seen receipt goes out. "Seen" is Instagram's own read receipt label in a chat.
+Preview chats	Sohbet önizleme
+Long press a chat in your messages and tap Preview to read its newest messages without opening it, so nobody sees Seen. You can reply from there too.	Mesajlarında bir sohbete uzun bas ve Önizle'ye dokun, sohbeti açmadan en yeni mesajlarını oku. Böylece kimse Görüldü'yü görmez. Oradan yanıt da verebilirsin.
+# context: the row in a chat's long press menu and the title of the box it opens, which shows the chat's newest messages without opening the chat.
+Preview	Önizle
+# context: the hint in the reply field at the bottom of the chat preview box.
+Write a message	Bir mesaj yaz
+# context: shown in the chat preview box while its messages load.
+Loading	Yükleniyor
+Nothing here yet	Burada henüz bir şey yok
+# context: the chat preview box, and a short toast, when the chat's messages can't be read. Toasts stay short.
+Couldn't load this chat	Bu sohbet yüklenemedi
+# context: a short toast after a reply typed in the chat preview box went out.
+Sent	Gönderildi
+Couldn't send	Gönderilemedi
+# context: what a message with no text shows as in the chat preview box, by what it holds.
+Photo or video	Fotoğraf veya video
+GIF or sticker	GIF veya çıkartma
+# context: a view once photo or video in the chat preview box shows only this label, never the photo or video. Use Instagram's own wording for view once.
+View once message	Tek seferlik görüntülenen mesaj
+Attachment	Ek
+# context: the button next to the reply field in the chat preview box.
+Send	Gönder
+Dim stories too	Hikayeleri de karart
+Burn-in guard also fades the top and bottom of a story while you watch without touching, the eye button too. Any tap brings them back.	Ekran yanığı koruması, dokunmadan izlerken bir hikayenin üstünü ve altını da soldurur, göz tuşu dahil. Herhangi bir dokunuş geri getirir.
+# context: Reels settings: a switch for a speed icon beside each reel that opens a list of speeds, after Copy text button on reels (#480). Keep the reel speed is Buwin's switch of that name
+Speed button on reels	Reels'te hız düğmesi
+Puts a speed icon beside a reel. Tap it to pick a speed from 0.5x to 3x. With Keep the reel speed on, the next reels play at it too.	Bir reel'in yanına hız simgesi koyar. 0,5x ile 3x arasında bir hız seçmek için dokun. Reel hızını koru açıksa sonraki reel'ler de bu hızda oynar.
+# context: Reels settings: a switch for an icon beside each reel that does what Instagram's own Full screen row in the reel's menu does (#480). Full screen is Instagram's term for it (bundled 453 string packs: Vollbild, pantalla completa, layar penuh, schermo intero, 전체 화면, tela cheia, tam ekran, toàn màn hình, 全螢幕); Start every reel in clear mode is Buwin's switch of that name
+Full screen button on reels	Reels'te tam ekran düğmesi
+Puts a Full screen icon beside a reel, so one tap does what Full screen in its menu does. Start every reel in clear mode opens every reel that way.	Bir reel'in yanına Tam ekran simgesi koyar, böylece tek dokunuş menüsündeki Tam ekran ile aynı işi yapar. Her reel'i temiz modda başlat her reel'i böyle açar.
+# context: TalkBack label of the speed icon beside a reel (#480)
+Playback speed	Oynatma hızı
+# context: TalkBack label of the Full screen icon beside a reel, Instagram's own term (#480)
+Full screen	Tam ekran
+# context: toast when a speed picked from that icon's list couldn't be set (#480)
+Speed didn't change	Hız değişmedi
+# context: toast when a tap on the Full screen icon couldn't open the reel full screen (#480)
+Full screen didn't open	Tam ekran açılmadı
+# context: Stories switch that lays a story over the whole screen on tall phones (#436)
+Stories fill the screen	Hikayeler ekranı doldursun
+# context: that switch's summary (#436)
+On a tall screen a story covers the whole screen, with the reply bar on top of it like on shorter phones, instead of a rounded card above the bar.	Uzun bir ekranda hikaye, çubuğun üstünde yuvarlak köşeli bir kart yerine daha kısa telefonlardaki gibi tüm ekranı kaplar ve yanıt çubuğu üstünde durur.
+# context: a button in the select-text window that copies the whole text (#492)
+Copy all	Tümünü kopyala
+# context: toast after Copy all in the select-text window (#492)
+Copied	Kopyalandı
+# context: title of the window showing one comment (#492)
+Comment	Yorum
+# context: toast when the select-text window fails (#492)
+Couldn't open the text	Metin açılamadı
+# context: menu row that opens text for selecting (#492)
+Select text	Metni seç
+# context: settings switch title (#492)
+Select text to copy	Kopyalamak için metin seç
+# context: that switch summary (#492)
+Adds Select text to a selected comment's menu, a post's details and a profile's menu. It opens the text in a window where you can select part of it and copy it. Links work there.	Bir yorumun menüsüne, gönderi ayrıntılarına ve profil menüsüne Metni seç ekler. Metin bir pencerede açılır, bir kısmını seçip kopyalayabilirsin. Bağlantılar çalışır.
+# context: notification channel name (#492)
+Unfollow alerts	Takibi bırakma uyarıları
+# context: that channel description (#492)
+Who stopped following you, after you open your Followers list	Takipçi listeni açtıktan sonra seni takibi bırakanlar
+# context: unfollow notification title, one person (#492)
+1 person stopped following you	1 kişi seni takip etmeyi bıraktı
+# context: unfollow notification title, several people (#492)
+%1$d people stopped following you	%1$d kişi seni takip etmeyi bıraktı
+# context: names then a count of the rest (#492)
+%1$s and %2$d more	%1$s ve %2$d kişi daha
+# context: settings switch title (#492)
+Notify me of unfollowers	Takibi bırakanları bildir
+# context: that switch summary (#492)
+After you scroll your own Followers list to the end, posts a notification naming who has left since last time. Nothing extra is asked of Instagram.	Kendi takipçi listeni sonuna kadar kaydırdığında, son seferden beri kimlerin ayrıldığını bildirimle gösterir. Instagram'dan fazladan bir şey istenmez.
+# context: settings switch title and button label, the row Instagram calls About this account (#492)
+About this account	Bu hesap hakkında
+About this account button	Bu hesap hakkında düğmesi
+Puts an (i) next to the three dots on a profile that opens Instagram's About this account for that account. Instagram took its own away.	Profilde üç noktanın yanına, o hesap için Instagram'ın Bu hesap hakkında ekranını açan bir (i) koyar. Instagram kendi düğmesini kaldırdı.
+# context: Reels switch Hide reels in other languages, its Languages to keep row (codes like en or names like Hindi), that row's summary (%1$s is the kept language names, %2$s the pieces not recognized) and the Also on Home switch under it
+Hide reels in other languages	Diğer dillerdeki reels'leri gizle
+Leaves out reels in the Reels tab whose caption is in a language you didn't list below. A caption too short to tell, or a reel you open yourself, still shows.	Reels sekmesinde, açıklaması aşağıda yazmadığın bir dilde olan reels'leri dışarıda bırakır. Anlaşılamayacak kadar kısa bir açıklama ya da kendi açtığın bir reels yine görünür.
+Languages to keep	Korunacak diller
+Language codes or names, with a comma or a new line between them, like en, Hindi or Español. Leave it empty to keep your phone's languages.	Virgül veya yeni satırla ayrılmış dil kodları ya da adları, örneğin en, Hindi veya Español. Telefonunun dillerini korumak için boş bırak.
+Leaves out posts on Home whose caption is in another language too. Pull down on Home to refresh after changing it.	Ana sayfada açıklaması başka bir dilde olan gönderileri de dışarıda bırakır. Değiştirdikten sonra yenilemek için ana sayfada aşağı çek.
+Keeps %1$s	%1$s korunuyor
+Keeps your phone's languages: %1$s	Telefonunun dilleri korunuyor: %1$s
+Keeps %1$s. Didn't recognize: %2$s	%1$s korunuyor. Tanınmadı: %2$s
+Didn't recognize: %1$s	Tanınmadı: %1$s
+# context: Playback settings switch and the background playback notification, its channel and its buttons (#497)
+Keep playing in the background	Arka planda oynatmaya devam et
+A video or reel playing with sound keeps going when you leave Instagram or turn the screen off. A notification lets you pause or stop it.	Sesli oynatılan bir video veya reel, Instagram'dan çıktığında ya da ekranı kapattığında devam eder. Bir bildirimle duraklatabilir veya durdurabilirsin.
+Background playback	Arka planda oynatma
+The video playing while Instagram is in the background, with buttons to pause or stop it	Instagram arka plandayken oynatılan video, duraklatma ve durdurma düğmeleriyle
+Playing in the background	Arka planda oynatılıyor
+Paused in the background	Arka planda duraklatıldı
+Play	Oynat
+Stop	Durdur
+# context: a warning added to a setting's description
+Can slow down older phones.	Eski telefonları yavaşlatabilir.
+# context: a switch under Ambient light
+Blend post edges	Gönderi kenarlarını yumuşat
+# context: what that switch does
+Fades the top and bottom of a post's photo or video into its glow, so the edge doesn't show as a hard line.	Bir gönderinin fotoğrafının veya videosunun üstünü ve altını parıltısına karıştırır, böylece kenar sert bir çizgi gibi görünmez.

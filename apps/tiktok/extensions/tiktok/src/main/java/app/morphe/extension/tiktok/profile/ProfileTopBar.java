@@ -36,9 +36,9 @@ import app.morphe.extension.tiktok.settings.Settings;
  */
 public final class ProfileTopBar {
     /** TuxNavBar's end row, the icons at the right of a page's top bar. */
-    private static final String[] END_ROW_IDS = {"47.4.3:pu9"};
+    private static final String[] END_ROW_IDS = {"47.7.2:pvt"};
     /** The capsule inside the profile views entrance, which keeps it in both of its looks. */
-    private static final String[] VIEWS_CAPSULE_IDS = {"47.4.3:t_v"};
+    private static final String[] VIEWS_CAPSULE_IDS = {"47.7.2:tet"};
     private static final String FAMILY = "profile top bar";
     private static final ResourceIdCache RESOURCE_IDS = new ResourceIdCache();
 
@@ -55,17 +55,14 @@ public final class ProfileTopBar {
 
     /** One pass over the window under {@code root}. */
     public static void apply(View root) {
-        if (root == null) return;
-        int rowId = identifier(root, END_ROW_IDS);
-
         boolean views = Settings.HIDE_PROFILE_VIEWS_BUTTON.get();
         boolean friends = Settings.HIDE_PROFILE_ADD_FRIENDS.get();
         if (!views) restore(VIEWS_HIDDEN);
         if (!friends) restore(FRIENDS_HIDDEN);
-        if (!views && !friends) return;
-        if (rowId == 0) return;
+        if ((!views && !friends) || root == null) return;
+        int rowId = identifier(root, END_ROW_IDS);
         int capsuleId = identifier(root, VIEWS_CAPSULE_IDS);
-        if (capsuleId == 0) return;
+        if (rowId == 0 || capsuleId == 0) return;
         List<ViewGroup> rows = new ArrayList<>();
         collect(root, rowId, rows);
         for (ViewGroup row : rows) {

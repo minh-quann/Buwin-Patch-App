@@ -7,10 +7,12 @@ package app.morphe.patches.facebook.reels.hold
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.media.reelspeed.speedSetters
 import app.morphe.patches.facebook.media.taptoplay.FRAGMENT_ACTIVITY
@@ -21,9 +23,12 @@ import app.morphe.patches.facebook.media.taptoplay.touchDispatches
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegister
+import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
+import app.morphe.patches.facebook.misc.extension.patchLog
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructionsAtControlFlowLabel
+import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.findMutableMethodOf
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -93,7 +98,8 @@ val holdReelFor2xPatch = bytecodePatch(
     name = "Hold a reel for 2x",
     description = "Hold a reel to play it at double speed, and let go to go back to normal. Handy for skimming. " +
         "The reel's more button still opens Facebook's long-press menu. A second switch does the same for videos " +
-        "playing in the feed and in Watch. Both start off. Turn them on in Hushfacebook settings > Reels and Watch.",
+        "playing in the feed and in Watch, and a third keeps the plain 2x pill without Facebook's \"Pull down to lock " +
+        "2x speed\" hint. All start off. Turn them on in Hushfacebook settings > Reels and Watch.",
 ) {
     category("Playback")
     dependsOn(settingsPatch, reelLiftGuardPatch)
@@ -106,6 +112,7 @@ val holdReelFor2xPatch = bytecodePatch(
         val feed = findFeedVideoAnchors(anchors)
         applyReelHoldAnchors(anchors)
         applyFeedVideoHold(anchors, feed)
+        applyLockHint()
         enableStatus("reelHold")
     }
 }
@@ -126,7 +133,7 @@ internal fun BytecodePatchContext.findFeedVideoAnchors(anchors: ReelHoldAnchors)
     val (attach, playerParameter) = attaches.singleOrNull()
         ?: refuse("expected one static attach holding \"$ATTACH_VIEW_LOG\" taking a ViewGroup and $player, found ${attaches.size}")
     if (attach.localRegisterCount() < 2) refuse("the attach ${attach.name} has fewer than two locals to hand its arguments over in")
-    val written = containersWritten(attach, player)
+    val written = containersWritten(attach, classDefBy(player))
     val container = written.singleOrNull()
         ?: refuse("expected the attach to write one ViewGroup field of $player, found ${written.map { it.name }}")
     val field = classDefBy(player).fields.singleOrNull { it.name == container.name && it.type == container.type }
@@ -183,6 +190,128 @@ internal fun BytecodePatchContext.applyFeedVideoHold(anchors: ReelHoldAnchors, f
             invoke-virtual/range { p0 .. p1 }, $player->${anchors.setter.name}(F)V
             return-void
         """,
+    )
+}
+
+/**
+ * Hide the pull down to lock hint's two hooks: first in the 2x pill's constructor, its state goes
+ * through the extension's LockHint and back, and first in the Reels pill's, its hints flag does.
+ * A build where either pill moved keeps the rest of Hold a reel for 2x, with that pill's hint left
+ * as Facebook draws it and a warning saying why. Hide the 2x popups hooks the same two pills' renders,
+ * the reel gesture's two toasts and the seek bar plugin's component.
+ */
+internal fun BytecodePatchContext.applyLockHint() {
+    applyVideoLockHint()
+    applyReelLockHint()
+    applyReelLockPopups()
+    applyVideoLockPopup()
+}
+
+private fun BytecodePatchContext.applyReelLockPopups() {
+    val gestures = mutableListOf<Method>()
+    classDefForEachReferencing(strings = REEL_LOCK_GESTURE_TAGS) { classDef ->
+        gestures += classDef.methods.filter(::isReelLockGesture)
+    }
+    val gesture = gestures.singleOrNull() ?: return patchLog.warning(
+        "$PATCH: expected one reel lock gesture, found ${gestures.size}. Hide the 2x popups leaves its popup alone in this build",
+    )
+    val gates = reelLockPopupGates(gesture)
+    if (gates.size != 2) return patchLog.warning(
+        "$PATCH: expected two popups in the reel lock gesture, found ${gates.size}. Hide the 2x popups leaves them alone in this build",
+    )
+    val mutable = mutableClassDefBy(gesture.definingClass).findMutableMethodOf(gesture)
+    gates.sortedDescending().forEach { gate ->
+        val flag = mutable.getInstruction<OneRegisterInstruction>(gate).registerA
+        mutable.addInstructionsAtControlFlowLabel(
+            gate,
+            """
+                invoke-static/range { v$flag .. v$flag }, $LOCK_POPUP_SHOWS
+                move-result v$flag
+            """,
+        )
+    }
+}
+
+private fun BytecodePatchContext.applyVideoLockPopup() {
+    val showers = mutableListOf<Method>()
+    classDefForEachReferencing(names = listOf(LOCK_POPUP_ANNOUNCE)) { classDef ->
+        showers += classDef.methods.filter(::isLockPopupShower)
+    }
+    val component = showers.singleOrNull()?.let(::lockPopupComponent) ?: return patchLog.warning(
+        "$PATCH: expected one seek bar lock popup, found ${showers.size}. Hide the 2x popups leaves it alone in this build",
+    )
+    hidePillOnAsk(component)
+}
+
+private fun BytecodePatchContext.applyReelLockHint() {
+    val states = mutableListOf<String>()
+    classDefForEachReferencing(strings = REEL_PILL_STATES) { if (isReelPillStates(it)) states += it.type }
+    val state = states.singleOrNull() ?: return patchLog.warning(
+        "$PATCH: expected one Reels 2x pill state enum, found ${states.size}. Hide the pull down to lock hint leaves Reels alone in this build",
+    )
+    val pills = mutableListOf<Method>()
+    classDefForEachReferencing(types = listOf(state)) { classDef ->
+        if (!classDef.type.startsWith(EXTENSION_CLASSES)) pills += classDef.methods.filter { isReelPillConstructor(it, state) }
+    }
+    val pill = pills.singleOrNull() ?: return patchLog.warning(
+        "$PATCH: expected one Reels 2x pill constructor taking $state, found ${pills.size}. Hide the pull down to lock hint leaves Reels alone in this build",
+    )
+    if (pill.parameterRegisterNumber(3) > 15) return patchLog.warning(
+        "$PATCH: the Reels 2x pill's hints flag sits past register 15. Hide the pull down to lock hint leaves Reels alone in this build",
+    )
+    mutableClassDefBy(pill.definingClass).findMutableMethodOf(pill).addInstructions(
+        0,
+        """
+            invoke-static { p2, p4 }, $LOCK_HINT_REEL_PILL
+            move-result p4
+        """,
+    )
+    hidePillOnAsk(pill.definingClass)
+}
+
+private fun BytecodePatchContext.applyVideoLockHint() {
+    val states = mutableListOf<String>()
+    classDefForEachReferencing(strings = PILL_STATES) { if (isPillStates(it)) states += it.type }
+    val state = states.singleOrNull() ?: return patchLog.warning(
+        "$PATCH: expected one 2x pill state enum, found ${states.size}. Hide the pull down to lock hint does nothing in this build",
+    )
+    val pills = mutableListOf<Method>()
+    classDefForEachReferencing(types = listOf(state)) { classDef ->
+        if (!classDef.type.startsWith(EXTENSION_CLASSES)) pills += classDef.methods.filter { isPillConstructor(it, state) }
+    }
+    val pill = pills.singleOrNull() ?: return patchLog.warning(
+        "$PATCH: expected one 2x pill constructor taking $state, found ${pills.size}. Hide the pull down to lock hint does nothing in this build",
+    )
+    mutableClassDefBy(pill.definingClass).findMutableMethodOf(pill).addInstructions(
+        0,
+        """
+            invoke-static/range { p1 .. p1 }, $LOCK_HINT_PILL
+            move-result-object p1
+            check-cast p1, $state
+        """,
+    )
+    hidePillOnAsk(pill.definingClass)
+}
+
+/** First in the render of the pill [component]: a yes from the extension returns no component. */
+private fun BytecodePatchContext.hidePillOnAsk(component: String) {
+    val classDef = mutableClassDefBy(component)
+    val render = pillRender(classDef)?.let(classDef::findMutableMethodOf) ?: return patchLog.warning(
+        "$PATCH: the 2x pill $component has no one render method. Hide the 2x popups leaves that pill alone in this build",
+    )
+    if (render.localRegisterCount() < 1) return patchLog.warning(
+        "$PATCH: the 2x pill's render has no register free. Hide the 2x popups leaves that pill alone in this build",
+    )
+    render.addInstructionsWithLabels(
+        0,
+        """
+            invoke-static { }, $HIDES_2X_PILL
+            move-result v0
+            if-eqz v0, :draw
+            const/4 v0, 0x0
+            return-object v0
+        """,
+        ExternalLabel("draw", render.getInstruction(0)),
     )
 }
 

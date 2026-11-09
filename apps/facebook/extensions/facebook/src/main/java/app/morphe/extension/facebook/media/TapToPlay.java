@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
+import app.morphe.extension.facebook.reels.FeedVideoControls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
@@ -53,13 +54,20 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  *   <li>A link another app handed Facebook opened a screen no more than {@link #LINK_WINDOW_MS}
  *       ago, the trigger is BY_USER, and nothing else has let a start through or moved on since
  *       ({@link #activityCreated}). Facebook's video player opens a shared video from a browser
- *       with BY_USER and no tap, and it has no play button of its own to tap.</li>
+ *       with BY_USER and no tap, and it has no play button of its own to tap. Its fullscreen player
+ *       opening fresh counts as such a link: a video in a comment opens there from a sheet whose taps
+ *       never reach {@link TapClock} (#242).</li>
  *   <li>The start is a reel's (BY_SHORT_FORM_VIDEO_FULLY_VISIBLE, or BY_AUTOPLAY on a reel's
  *       player), it's the first one on a Facebook screen a tap opened no more than
  *       {@link #TAPPED_SCREEN_WINDOW_MS} ago, that screen is in front, and nothing has been swiped
  *       since ({@link #activityCreated}). A tile in Home's Reels row, or a reel in the feed, opens
  *       its reel in a screen of its own, so the tap on it is the tap for that reel (#106). The
  *       Reels tab opens no screen, so its first reel still waits, and so do the tiles in the feed.</li>
+ *   <li>It's the first start since a video tapped in a feed opened Facebook's player no more than
+ *       {@link #TAPPED_SCREEN_WINDOW_MS} ago ({@link #feedVideoOpening}), the trigger isn't one Facebook
+ *       sends because something came into view or came back unless a reel's, and nothing has been
+ *       swiped since. A plain video's player isn't a reel's, and it starts once the viewer has
+ *       loaded, past the tap window, so the rule above never let it through (#239).</li>
  *   <li>The Facebook screen last brought to the front shows in a picture-in-picture window
  *       ({@link #inPictureInPicture}). Android keeps every tap on that window for its own buttons,
  *       and Facebook pauses the player on its way in and starts it again in the window, so a start
@@ -71,10 +79,15 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  *       between, came from that tap, like the Reels tab's, and waits.</li>
  * </ul>
  *
+ * <p>With {@link Settings#TAP_TO_PLAY_STORIES} on, a video story's start follows a rule of its
+ * own instead, whether this switch is on or off ({@link #decideStory}): the tap that opened the
+ * story, or moved to it, doesn't count, so it waits for a touch on the story itself (#261).
+ *
  * <p>Every other start is held, and the player stays where it was, showing its first frame or its
- * cover. Facebook's own Autoplay setting reads Off while the switch is on ({@link #autoplaySetting}),
- * so the surfaces that ask it draw their play button, and the Reels controls show theirs up front
- * ({@link #showReelPlayButton}). Off, paused, before the settings are ready, or
+ * cover. Facebook's own Autoplay setting reads Off while the switch is on and Inline feed video
+ * controls is off ({@link #autoplaySetting}), so the surfaces that ask it draw their play button,
+ * and the Reels controls show theirs up front ({@link #showReelPlayButton}). Off, paused, before
+ * the settings are ready, or
  * when anything here throws, every start goes ahead and the setting reads what you chose, as it
  * would unpatched.
  */
@@ -113,6 +126,12 @@ public final class TapToPlay {
 
     /** No window closed back into Facebook since the last start it let through. */
     private static final long NOT_BACK = Long.MIN_VALUE;
+
+    /**
+     * The screen Facebook plays a video full screen in, opened by a tap on a video, a comment's
+     * included, or by a link. It starts the video with BY_USER and draws no play button to tap.
+     */
+    static final String FULLSCREEN_PLAYER = "FullscreenVideoPlayerActivity";
 
     /** The trigger Facebook's player gets when it opens a video a link asked for. */
     private static final String BY_USER = "BY_USER";
@@ -165,10 +184,16 @@ public final class TapToPlay {
     private static volatile WeakReference<Activity> tappedScreen = new WeakReference<>(null);
     /** When a tap opened {@link #tappedScreen}, on the uptime clock. */
     private static volatile long tappedScreenAt;
+    /** When a video tapped in a feed last opened Facebook's player, on the uptime clock, until a start takes it. */
+    private static final AtomicLong FEED_VIDEO_OPENED_AT = new AtomicLong(NO_LINK);
     /** The player whose last held start was a reel's own, weakly. A tap that plays it starts a run. */
     private static volatile WeakReference<Object> heldReel = new WeakReference<>(null);
     /** Whether a run of reels is going: a tap played a waiting reel, and nothing was held since. */
     private static volatile boolean reelRun;
+    /** The player whose story start was last held, weakly, until a tap of its own plays it. */
+    private static volatile WeakReference<Object> heldStory = new WeakReference<>(null);
+    /** When {@link #heldStory} was first held, on the uptime clock. */
+    private static volatile long heldStoryAt;
     /** The player last let through while Facebook showed in the picture-in-picture window, weakly. */
     private static volatile WeakReference<Object> windowPlayer = new WeakReference<>(null);
     /** When the screen came back from that window, on the uptime clock, or {@link #NOT_BACK}. */
@@ -189,7 +214,11 @@ public final class TapToPlay {
 
     /** The hook, first thing in FbGrootPlayer's play. False, and the play returns at once. */
     public static boolean allowStart(Object player, Object trigger) {
-        return allow(player, trigger, "player start", "", true);
+        // A reel waits while its comments are open, whatever this switch says (#266).
+        boolean allowed = !PauseUnderComments.holdsStart(player, trigger)
+                && allow(player, trigger, "player start", "", true);
+        FeedVideoControls.changed(player);
+        return allowed;
     }
 
     /** The hook, first thing in the older Rich Video Player's playback controller play. */
@@ -252,6 +281,7 @@ public final class TapToPlay {
      * start right after may go ahead ({@link #backFromWindow}).
      */
     public static void paused(Object player) {
+        FeedVideoControls.changed(player);
         try {
             HookStatus.invoked(FamilyNames.TAP_TO_PLAY);
             HookStatus.bound(FamilyNames.TAP_TO_PLAY, "player pause");
@@ -267,10 +297,13 @@ public final class TapToPlay {
 
     /** The hook, first thing where FbGrootPlayer binds a video. A new video waits for a tap. */
     public static void rebound(Object player) {
+        FeedVideoControls.rebound(player);
         try {
             HookStatus.invoked(FamilyNames.TAP_TO_PLAY);
             HookStatus.bound(FamilyNames.TAP_TO_PLAY, "player rebind");
             ARMED.disarmUnlessArmedSince(player, SystemClock.uptimeMillis() - BIND_GRACE_MS);
+            // The story viewer can bind the next story to the same player: it waits on its own.
+            if (player != null && player == heldStory.get()) heldStory = new WeakReference<>(null);
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.TAP_TO_PLAY, "player rebind", failure);
         }
@@ -282,12 +315,21 @@ public final class TapToPlay {
      * sent records that link, so the first BY_USER start within {@link #LINK_WINDOW_MS} that would
      * otherwise be held plays. One link plays one start, and only before anything else happens: a
      * start a tap or a control let through, or a swipe, drops it, so a link the opened video didn't
-     * need can't reach the next one.
+     * need can't reach the next one. Facebook's fullscreen player made fresh counts the same way,
+     * whoever opened it: it opens only for a video someone asked for.
      */
     public static void activityCreated(Activity activity, @Nullable Bundle state) {
         try {
             if (state != null || !on()) return;
             screenCreated(activity, SystemClock.uptimeMillis());
+            if (FULLSCREEN_PLAYER.equals(activity.getClass().getSimpleName())) {
+                // Only a video someone asked for opens it, often from a comment sheet whose taps
+                // the tap clock never hears, and it starts that video with BY_USER (#242).
+                linkOpened(SystemClock.uptimeMillis());
+                Logger.diagnosticDebug(DiagnosticCategory.OTHER, SOURCE, () -> "Tap to play: Facebook's fullscreen player"
+                        + " opened, so its first BY_USER start in the next " + LINK_WINDOW_MS / 1000 + " s plays");
+                return;
+            }
             Intent intent = activity.getIntent();
             if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return;
             Uri referrer = activity.getReferrer();
@@ -334,6 +376,48 @@ public final class TapToPlay {
         tappedScreen = new WeakReference<>(null);
     }
 
+    /**
+     * Clean up Reels' hooks, as a video tapped in a feed opens Facebook's player: its Warion step, and
+     * the reels viewer reading a feed as where the video opens from. Called whatever that patch's own
+     * switches say (#239).
+     */
+    public static void feedVideoOpening() {
+        try {
+            if (!on()) return;
+            feedVideoOpened(SystemClock.uptimeMillis());
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.TAP_TO_PLAY, "feed video opened", failure);
+        }
+    }
+
+    /**
+     * Records a feed video's player opening at [now] when a tap ended no more than
+     * {@link #SCREEN_AFTER_TAP_MS} before, so that player's first start within
+     * {@link #TAPPED_SCREEN_WINDOW_MS} plays, a plain video's BY_AUTOPLAY included.
+     */
+    static void feedVideoOpened(long now) {
+        long sinceTap = TapClock.msSinceTap(now);
+        if (sinceTap < 0 || sinceTap > SCREEN_AFTER_TAP_MS) return;
+        FEED_VIDEO_OPENED_AT.set(now);
+        Logger.diagnosticDebug(DiagnosticCategory.OTHER, SOURCE, () -> "Tap to play: a tap opened a feed video's"
+                + " player, so its first start in the next " + TAPPED_SCREEN_WINDOW_MS / 1000 + " s plays");
+    }
+
+    /**
+     * Whether a feed video's player opened by a tap is waiting at [now] for its first start. Taking
+     * it leaves none, and so does one past its window.
+     */
+    private static boolean takeFeedVideo(long now) {
+        long at = FEED_VIDEO_OPENED_AT.get();
+        if (at == NO_LINK || now < at || !FEED_VIDEO_OPENED_AT.compareAndSet(at, NO_LINK)) return false;
+        return now - at <= TAPPED_SCREEN_WINDOW_MS;
+    }
+
+    /** Forgets a feed video's player waiting for its start: it started, or the person moved on. */
+    private static void dropFeedVideo() {
+        FEED_VIDEO_OPENED_AT.set(NO_LINK);
+    }
+
     /** Records a link from another app opening a screen at [now]. */
     static void linkOpened(long now) {
         LINK_OPENED_AT.set(now);
@@ -362,13 +446,16 @@ public final class TapToPlay {
         ARMED.expireBindGrace();
         dropLink();
         dropTappedScreen();
+        dropFeedVideo();
     }
 
     /**
      * The hook at each return of Facebook's Autoplay setting reader (VideoAutoPlaySettingsChecker).
      * While the switch is on it answers Off, the constant of the same enum named OFF, so the
      * surfaces that ask Facebook's setting draw their own play button. The stored setting is never
-     * written, so turning the switch off shows what you chose again.
+     * written, so turning the switch off shows what you chose again. With Inline feed video controls
+     * on it answers what you chose: the feed gives a video a player only while autoplay is allowed,
+     * and that button needs one to start. The gate still holds every start (#239).
      */
     public static Object autoplaySetting(Object answer) {
         try {
@@ -377,6 +464,7 @@ public final class TapToPlay {
             Enum<?> chosen = (Enum<?>) answer;
             Object off = offConstant(chosen.getDeclaringClass());
             HookStatus.bound(FamilyNames.TAP_TO_PLAY, "Autoplay setting");
+            if (Settings.INLINE_FEED_VIDEO_CONTROLS.get()) return answer;
             logSettingOnce(chosen.name());
             return off;
         } catch (Throwable failure) {
@@ -446,7 +534,23 @@ public final class TapToPlay {
                 failNext = null;
                 throw failure;
             }
-            if (!on()) {
+            if (groot && player != null && storiesWait() && playsStory(player)) {
+                HookStatus.bound(FamilyNames.TAP_TO_PLAY, "story start");
+                String name = trigger instanceof Enum ? ((Enum<?>) trigger).name() : null;
+                boolean allowed = decideStory(player, name, SystemClock.uptimeMillis(), path);
+                if (!allowed) PictureInPicture.startHeld(player);
+                return allowed;
+            }
+            // A player on a search results surface follows the rules below even with Tap to play off (#363).
+            boolean search = !on() && groot && player != null && searchWaits() && playsSearch(player);
+            if (search) {
+                path += " (search results)";
+                if (!searchLogged) {
+                    searchLogged = true;
+                    Logger.printDebug(() -> "Tap to play: videos in search results wait for a tap");
+                }
+            }
+            if (!on() && !search) {
                 // Starts going ahead with the switch off aren't a run of reels the person started.
                 reelRun = false;
                 heldReel = new WeakReference<>(null);
@@ -470,6 +574,89 @@ public final class TapToPlay {
         return Utils.settingsReady() && Settings.TAP_TO_PLAY.get();
     }
 
+    private static volatile boolean searchLogged;
+
+    /** Whether videos in search results wait for a tap, with Tap to play on or off (#363). */
+    private static boolean searchWaits() {
+        return Utils.settingsReady() && Settings.TAP_TO_PLAY_SEARCH.get();
+    }
+
+    /** Whether [player] plays on a search results surface: its PlayerOrigin is one of search's. */
+    private static boolean playsSearch(Object player) {
+        Object origin = origins.of(player);
+        return origin != null && isSearchOrigin(origin.toString());
+    }
+
+    /**
+     * Whether a PlayerOrigin's text, "origin::subOrigin" or just "origin", is search's. Facebook's
+     * search origins are search_results_page, search_results_bloks, search_results_legacy and
+     * search_result, and the rest of the search screens (search_typeahead, search_nullstate) begin
+     * the same way. A reel or story opened from search carries search as its sub-origin and keeps
+     * the reel or story rules instead.
+     */
+    static boolean isSearchOrigin(@Nullable String origin) {
+        if (origin == null) return false;
+        int split = origin.indexOf("::");
+        String main = split < 0 ? origin : origin.substring(0, split);
+        return main.toLowerCase(java.util.Locale.US).startsWith("search");
+    }
+
+    /** Whether video stories wait for a tap of their own, with Tap to play on or off (#261). */
+    private static boolean storiesWait() {
+        return Utils.settingsReady() && Settings.TAP_TO_PLAY_STORIES.get();
+    }
+
+    /** Reads a player's PlayerOrigin, from the getter the patch fills. Tests put a stand-in here. */
+    interface Origins {
+        @Nullable Object of(Object player);
+    }
+
+    static volatile Origins origins = FeedVideoControls::playerOrigin;
+
+    /** Whether [player] plays a story: its PlayerOrigin is the story viewer's. */
+    private static boolean playsStory(Object player) {
+        Object origin = origins.of(player);
+        return origin != null && isStoryOrigin(origin.toString());
+    }
+
+    /**
+     * Whether a PlayerOrigin's text, "origin::subOrigin" or just "origin", is a story's. The story
+     * viewer's players say fb_stories_video_view, and a story opened from somewhere else carries
+     * the story viewer as its sub-origin. A reel's sub-origin makes it a reel.
+     */
+    static boolean isStoryOrigin(@Nullable String origin) {
+        if (origin == null) return false;
+        int split = origin.indexOf("::");
+        String main = split < 0 ? origin : origin.substring(0, split);
+        String sub = split < 0 ? null : origin.substring(split + 2);
+        return QualityChoice.surfaceOf(main, sub) == QualityChoice.Surface.STORY;
+    }
+
+    /**
+     * The story rule, with the clock passed in. A story's start goes ahead when its player is
+     * armed, for a media control, or when it's the player last held for a story and a tap ended
+     * after that hold, no more than {@link #TAP_WINDOW_MS} ago. The tap that opened the story, or
+     * moved to it, ended before its first start, so the story waits for one of its own: touch and
+     * hold it, then let go, and the story viewer asks to play again. Arms the player when it lets
+     * the start through.
+     */
+    static boolean decideStory(Object player, @Nullable String trigger, long now, String path) {
+        boolean armed = ARMED.armed(player);
+        long sinceTap = TapClock.msSinceTap(now);
+        boolean control = trigger != null && CONTROLS.contains(trigger);
+        boolean waiting = player == heldStory.get();
+        boolean tapped = waiting && sinceTap >= 0 && sinceTap <= TAP_WINDOW_MS && now - sinceTap > heldStoryAt;
+        boolean allowed = armed || control || tapped;
+        if (allowed && (!armed || control)) ARMED.arm(player, now);
+        if (allowed && waiting) heldStory = new WeakReference<>(null);
+        if (!allowed && !waiting) {
+            heldStory = new WeakReference<>(player);
+            heldStoryAt = now;
+        }
+        logDecision(allowed, trigger, sinceTap, armed, path + (tapped ? " (a story you tapped)" : " (a story)"));
+        return allowed;
+    }
+
     /**
      * The rule, with the clock passed in. Arms the player when it lets the start through.
      * [autoplayedReel] says the start is BY_AUTOPLAY on a player that plays a reel ({@link #playsReel}).
@@ -491,23 +678,31 @@ public final class TapToPlay {
         boolean back = !armed && !control && !tapped && !inWindow && backFromWindow(player, now);
         boolean linked = !armed && !control && !tapped && !window && !back && BY_USER.equals(trigger) && takeLink(now);
         boolean reelStart = REEL_IN_VIEW.equals(trigger) || autoplayedReel;
+        boolean free = !armed && !control && !tapped && !window && !back && !linked;
         // A tile in Home's Reels row opens its reel in a screen of its own: that tap was for this reel (#106).
-        boolean opened = !armed && !control && !tapped && !window && !back && !linked && reelStart
-                && takeTappedScreen(now);
+        boolean opened = free && reelStart && takeTappedScreen(now);
+        // A video tapped in a feed opens Facebook's player, and a plain one's start isn't a reel's (#239).
+        boolean feedVideo = free && !opened && (reelStart || !visibilityDriven(trigger)) && takeFeedVideo(now);
+        // One tap opens one video: whichever rule played it, the other has nothing left to wait for.
+        if (opened || feedVideo) {
+            dropTappedScreen();
+            dropFeedVideo();
+        }
         // A swipe forgets the last tap, so a reel that starts right after one came from that tap, on
         // the Reels tab say, not from swiping through Reels, and it waits.
-        boolean run = !armed && !control && !tapped && !window && !back && !linked && !opened && reelRun && !recentTap
+        boolean run = free && !opened && !feedVideo && reelRun && !recentTap
                 && reelStart && Settings.TAP_TO_PLAY_REELS_AFTER_FIRST.get();
-        boolean allowed = armed || control || linked || tapped || window || back || opened || run;
+        boolean allowed = armed || control || linked || tapped || window || back || opened || feedVideo || run;
         if (allowed && (!armed || control)) ARMED.arm(player, now);
         if (allowed && inWindow && player != null) windowPlayer = new WeakReference<>(player);
         noteReelRun(player, autoplayedReel || trigger != null && trigger.startsWith(REEL_TRIGGERS), allowed,
                 tapped || control);
         // The tile's tap played this reel, as a tap on a waiting reel does, so the reels after it can follow.
-        if (opened) reelRun = true;
+        if (opened || feedVideo) reelRun = true;
         logDecision(allowed, trigger, sinceTap, armed, linked ? path + " (a link asked for it)"
                 : window ? path + " (in picture-in-picture)" : back ? path + " (back from picture-in-picture)"
                 : opened ? path + " (a reel a tap opened)"
+                : feedVideo ? path + " (a feed video a tap opened)"
                 : run ? path + " (a reel after one you played)"
                 : autoplayedReel ? path + " (a reel)" : path);
         return allowed;
@@ -641,9 +836,13 @@ public final class TapToPlay {
         front = new WeakReference<>(null);
         heldReel = new WeakReference<>(null);
         reelRun = false;
+        heldStory = new WeakReference<>(null);
+        heldStoryAt = 0;
+        origins = FeedVideoControls::playerOrigin;
         forgetWindow();
         LINK_OPENED_AT.set(NO_LINK);
         dropTappedScreen();
+        dropFeedVideo();
         tappedScreenAt = 0;
         synchronized (LOG_LOCK) {
             decisions = 0;
@@ -658,6 +857,14 @@ public final class TapToPlay {
 
     static boolean armed(Object player) {
         return ARMED.armed(player);
+    }
+
+    /**
+     * Arms [player] for the start Pause reels while comments are open sends when the sheet closes.
+     * The reel was playing before the sheet paused it, so it plays on with no tap.
+     */
+    static void armForResume(Object player) {
+        ARMED.arm(player, SystemClock.uptimeMillis());
     }
 
     static int armedCount() {

@@ -27,7 +27,9 @@ import org.robolectric.shadows.ShadowLooper;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 import app.hushgram.extension.instagram.settings.FamilyNames;
 import app.hushgram.extension.instagram.settings.Settings;
@@ -82,11 +84,28 @@ public class ReelClearModeTest {
         /** A reel whose id can't be read. */
         Reel unreadable;
 
+        /** The handlers asked to turn clear mode on, in order. */
+        final List<Object> askedHandlers = new ArrayList<>();
+        /** Another viewer's handler and the reel its own pager is on, when a test opens more than one. */
+        final Map<Object, Reel> pageOf = new IdentityHashMap<>();
+
         @Override
         public void enter(Object handler, Object source) {
             asked++;
+            askedHandlers.add(handler);
             if (enterFailure != null) throw enterFailure;
-            turnOn(handler, source);
+            Reel own = pageOf.get(handler);
+            if (own == null) {
+                turnOn(handler, source);
+                return;
+            }
+            Reel was = page;
+            page = own;
+            try {
+                turnOn(handler, source);
+            } finally {
+                page = was;
+            }
         }
 
         void turnOn(Object handler, Object source) {
@@ -106,6 +125,16 @@ public class ReelClearModeTest {
             posted.add(work);
         }
 
+        /** While set, a first try waits in {@link #fading} for its test to run it. */
+        boolean holdFade;
+        final List<Runnable> fading = new ArrayList<>();
+
+        @Override
+        public void afterFadeMoved(Runnable work) {
+            if (holdFade) fading.add(work);
+            else work.run();
+        }
+
         @Override
         public long now() {
             return now;
@@ -115,6 +144,14 @@ public class ReelClearModeTest {
         public boolean showing(Object pager) {
             if (showingFailure != null) throw showingFailure;
             return pager == this.pager && pagerShown;
+        }
+
+        /** The handler's menu row reason, or null for a handler without one. */
+        Object menuReason = Reason.OVERFLOW_MENU;
+
+        @Override
+        public Object reason(Object handler) {
+            return menuReason;
         }
 
         void runPosted() {
@@ -140,6 +177,7 @@ public class ReelClearModeTest {
     @After
     public void restore() {
         Settings.KEEP_REEL_CLEAR_MODE.resetToDefault();
+        Settings.START_REEL_CLEAR_MODE.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         ReelClearMode.forget();
@@ -212,6 +250,73 @@ public class ReelClearModeTest {
         assertTrue(HookStatus.report().toString(), counted(10));
         assertTrue(ReelClearMode.wanted());
         assertEquals("reels started in clear mode", ReelClearMode.CARRIED);
+    }
+
+    /**
+     * Instagram's fade only writes the top bar while its spring moves. Turned on in the same moment
+     * it was turned off, the spring doesn't, and the top bar stays on the next reel.
+     */
+    @Test
+    public void theNextReelsTurnOnWaitsForTheFadeToMove() {
+        Reel first = reel("first");
+        Reel second = reel("second");
+        viewer.page = first;
+        tapClearMode();
+        viewer.holdFade = true;
+
+        viewer.page = second;
+        ReelClearMode.left(viewer.handler, first, Reason.REELS_VIEWER_SWIPE_OR_EXIT);
+        assertEquals("not in the same moment as the turn-off", 0, viewer.asked);
+        assertEquals(1, viewer.fading.size());
+        assertTrue(ReelClearMode.wanted());
+
+        viewer.fading.remove(0).run();
+        assertEquals(1, viewer.asked);
+        assertEquals(Arrays.asList("first OVERFLOW_MENU", "second OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(HookStatus.report().toString(), counted(1));
+    }
+
+    /** You leave clear mode, or turn it on again, while the first try waits: the try does nothing. */
+    @Test
+    public void aFirstTryThatWaitedLeavesAloneWhatYouDidSince() {
+        Reel first = reel("first");
+        Reel second = reel("second");
+        viewer.page = first;
+        tapClearMode();
+        viewer.holdFade = true;
+
+        viewer.page = second;
+        ReelClearMode.left(viewer.handler, first, Reason.REELS_VIEWER_SWIPE_OR_EXIT);
+        ReelClearMode.left(viewer.handler, second, Reason.EXIT_BUTTON);
+        assertFalse(ReelClearMode.wanted());
+        viewer.fading.remove(0).run();
+        assertEquals("you left it", 0, viewer.asked);
+
+        tapClearMode();
+        ReelClearMode.left(viewer.handler, second, Reason.REELS_VIEWER_SWIPE_OR_EXIT);
+        Runnable stale = viewer.fading.remove(0);
+        ReelClearMode.forget();
+        ReelClearMode.access = viewer;
+        Settings.KEEP_REEL_CLEAR_MODE.save(true);
+        stale.run();
+        assertEquals("everything was forgotten", 0, viewer.asked);
+    }
+
+    /** The switch goes off while the first try waits: nothing is asked for, and nothing is wanted after. */
+    @Test
+    public void aFirstTryThatWaitedAsksNothingWithTheSwitchOff() {
+        Reel first = reel("first");
+        viewer.page = first;
+        tapClearMode();
+        viewer.holdFade = true;
+
+        viewer.page = reel("second");
+        ReelClearMode.left(viewer.handler, first, Reason.REELS_VIEWER_SWIPE_OR_EXIT);
+        Settings.KEEP_REEL_CLEAR_MODE.save(false);
+        viewer.fading.remove(0).run();
+
+        assertEquals(0, viewer.asked);
+        assertFalse(ReelClearMode.wanted());
     }
 
     /** The exit button and the menu are your own way out: the next reels show their buttons, however many follow. */
@@ -928,5 +1033,338 @@ public class ReelClearModeTest {
         ReelClearMode.left(viewer.handler, third, Reason.EXIT_BUTTON);
         assertEquals("leaving clear mode yourself, Instagram's fade back in goes through", 1f, ReelClearMode.chrome(1f, 0.9f), 0f);
         assertEquals("and so does a reset", 1f, ReelClearMode.chrome(1f, 0f), 0f);
+    }
+
+    private static boolean started(int times) {
+        return HookStatus.report().toString().contains(ReelClearMode.STARTED + " " + times);
+    }
+
+    /** Stands in for Instagram's handler: its turn-on takes the reason enum, its other methods don't. */
+    @SuppressWarnings("unused")
+    private static final class StockHandler {
+        void A00(Object action) {
+        }
+
+        void A01(Reason reason) {
+        }
+    }
+
+    /** A handler whose only enum parameter names no menu row. */
+    @SuppressWarnings("unused")
+    private static final class OtherHandler {
+        void A01(Scroll state) {
+        }
+    }
+
+    @Test
+    public void theMenuReasonIsTheHandlersOwnEnumConstant() {
+        assertSame(Reason.OVERFLOW_MENU, ReelClearMode.PATCHED.reason(new StockHandler()));
+        assertNull("no enum parameter names one", ReelClearMode.PATCHED.reason(new OtherHandler()));
+        assertNull("no enum parameter at all", ReelClearMode.PATCHED.reason(new Object()));
+    }
+
+    /** Start every reel in clear mode (#138): the first reel with an exit button gets it with no tap. */
+    @Test
+    public void startEveryReelPutsTheFirstReelWithAButtonInClearModeAndCarriesIt() {
+        assertFalse("starts off", Settings.START_REEL_CLEAR_MODE.defaultValue);
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        Reel first = new Reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        assertTrue(ReelClearMode.starting());
+
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("tried once", 1, viewer.asked);
+        assertEquals("a reel with no exit button yet could never leave it, so it waits", Collections.emptyList(), viewer.turnedOn);
+        assertFalse(ReelClearMode.wanted());
+        assertTrue(ReelClearMode.starting());
+
+        ReelClearMode.built(first);
+        viewer.runPosted();
+        assertEquals(Collections.singletonList("reel 0 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(ReelClearMode.wanted());
+        assertTrue(started(1));
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("nothing more is asked while it's on", 2, viewer.asked);
+
+        Reel second = reel("reel 1");
+        swipe(first, second);
+        assertEquals("carried like your own", Arrays.asList("reel 0 OVERFLOW_MENU", "reel 1 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(counted(1));
+        assertTrue(started(1));
+    }
+
+    @Test
+    public void leavingItYourselfStopsTheStartingUntilAnotherViewer() {
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertTrue(ReelClearMode.wanted());
+
+        ReelClearMode.left(viewer.handler, first, Reason.EXIT_BUTTON);
+        assertFalse(ReelClearMode.wanted());
+        assertFalse(ReelClearMode.starting());
+        Reel second = reel("reel 1");
+        viewer.page = second;
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("the next reels show their buttons", Collections.singletonList("reel 0 OVERFLOW_MENU"), viewer.turnedOn);
+
+        ReelClearMode.ready(viewer.handler);
+        assertFalse("the same viewer set up again doesn't start it", ReelClearMode.starting());
+        Object another = new Object();
+        ReelClearMode.ready(another);
+        assertTrue("another viewer does", ReelClearMode.starting());
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals(Arrays.asList("reel 0 OVERFLOW_MENU", "reel 1 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(started(2));
+    }
+
+    @Test
+    public void anotherViewerForgetsTheClearModeOfTheOneBefore() {
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertTrue(ReelClearMode.wanted());
+
+        // Reels closed with no turn-off, and opened again.
+        Reel again = reel("reel 5");
+        viewer.page = again;
+        ReelClearMode.ready(new Object());
+        assertFalse("what the old viewer was in went with it", ReelClearMode.wanted());
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals(Arrays.asList("reel 0 OVERFLOW_MENU", "reel 5 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(ReelClearMode.wanted());
+    }
+
+    @Test
+    public void offPausedOrUnreadyNothingIsStarted() {
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        assertFalse("its own switch off", ReelClearMode.starting());
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals(0, viewer.asked);
+
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        Settings.KEEP_REEL_CLEAR_MODE.save(false);
+        ReelClearMode.ready(viewer.handler);
+        assertFalse("Keep clear mode on off", ReelClearMode.starting());
+        Settings.KEEP_REEL_CLEAR_MODE.save(true);
+
+        ReelClearMode.ready(viewer.handler);
+        assertTrue(ReelClearMode.starting());
+        Settings.START_REEL_CLEAR_MODE.save(false);
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("turned off before the try", 0, viewer.asked);
+        assertFalse(ReelClearMode.starting());
+
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        ReelClearMode.ready(viewer.handler);
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("paused", 0, viewer.asked);
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> ReelClearMode.ready(viewer.handler));
+        assertFalse("unready", ReelClearMode.starting());
+        assertTrue(viewer.turnedOn.isEmpty());
+        assertFalse(started(1));
+    }
+
+    @Test
+    public void aHandlerWithNoMenuReasonOrATurnOnThatThrowsStartsNothing() {
+        Settings.START_REEL_CLEAR_MODE.save(true);
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        viewer.menuReason = null;
+        ReelClearMode.ready(viewer.handler);
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals(0, viewer.asked);
+        assertFalse(ReelClearMode.starting());
+
+        viewer.menuReason = Reason.OVERFLOW_MENU;
+        viewer.enterFailure = new IllegalStateException("the handler changed");
+        ReelClearMode.ready(new Object());
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals(1, viewer.asked);
+        assertTrue(reported("clear mode start"));
+        assertFalse(ReelClearMode.starting());
+        assertFalse(ReelClearMode.wanted());
+        ReelClearMode.paged();
+        viewer.runPosted();
+        assertEquals("not tried again", 1, viewer.asked);
+    }
+
+    // ------------------------------------------------------------------ the Full screen icon (#480)
+
+    private static boolean fullScreens(int times) {
+        return HookStatus.report().toString().contains(ReelClearMode.FULL_SCREEN + " " + times);
+    }
+
+    @Test
+    public void theFullScreenIconPutsItsReelInClearModeAndKeepCarriesIt() {
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        assertTrue(ReelClearMode.fullScreen(first));
+        assertEquals("Instagram's turn-on, with its menu row's reason", List.of("reel 0 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(HookStatus.report().toString(), fullScreens(1));
+        assertTrue("Keep clear mode on carries it like your own", ReelClearMode.wanted());
+
+        Reel second = reel("reel 1");
+        swipe(first, second);
+        assertEquals(List.of("reel 0 OVERFLOW_MENU", "reel 1 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(counted(1));
+    }
+
+    @Test
+    public void withKeepOffTheIconPutsOnlyItsReelInClearMode() {
+        Settings.KEEP_REEL_CLEAR_MODE.save(false);
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        ReelClearMode.ready(viewer.handler);
+        assertTrue(ReelClearMode.fullScreen(first));
+        assertEquals(List.of("reel 0 OVERFLOW_MENU"), viewer.turnedOn);
+        assertFalse(ReelClearMode.wanted());
+
+        swipe(first, reel("reel 1"));
+        assertEquals("the next reel shows its buttons", 1, viewer.asked);
+        assertEquals(1, viewer.turnedOn.size());
+    }
+
+    @Test
+    public void theIconLandsOnlyOnTheReelItWasTappedOnNewestViewerFirst() {
+        Reel tapped = reel("tapped");
+        Reel other = reel("other");
+        Object older = new Object();
+        Object newer = new Object();
+        viewer.pageOf.put(older, tapped);
+        viewer.pageOf.put(newer, other);
+        ReelClearMode.ready(older);
+        ReelClearMode.ready(newer);
+
+        assertTrue(ReelClearMode.fullScreen(tapped));
+        assertEquals("the newest viewer is asked first, then the one showing the reel", List.of(newer, older), viewer.askedHandlers);
+        assertEquals("only the tapped reel went into clear mode", List.of("tapped OVERFLOW_MENU"), viewer.turnedOn);
+
+        viewer.askedHandlers.clear();
+        ReelClearMode.ready(older);
+        assertTrue(ReelClearMode.fullScreen(tapped));
+        assertEquals("a viewer opened again is the newest", List.of(older), viewer.askedHandlers);
+
+        Reel gone = reel("gone");
+        assertFalse("no viewer shows a reel scrolled away from", ReelClearMode.fullScreen(gone));
+        assertEquals(2, viewer.turnedOn.size());
+    }
+
+    @Test
+    public void noViewerNoReasonPausedOrFailingDoesNothing() {
+        Reel first = reel("reel 0");
+        viewer.page = first;
+        assertFalse("no viewer yet", ReelClearMode.fullScreen(first));
+        assertFalse(ReelClearMode.fullScreen(null));
+        assertEquals(0, viewer.asked);
+
+        ReelClearMode.ready(viewer.handler);
+        viewer.menuReason = null;
+        assertFalse("a handler with no menu row reason isn't asked", ReelClearMode.fullScreen(first));
+        assertEquals(0, viewer.asked);
+
+        viewer.menuReason = Reason.OVERFLOW_MENU;
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertFalse(ReelClearMode.fullScreen(first));
+        assertEquals(0, viewer.asked);
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+
+        viewer.enterFailure = new IllegalStateException("the handler changed");
+        assertFalse(ReelClearMode.fullScreen(first));
+        assertTrue(reported("full screen icon"));
+        assertFalse(ReelClearMode.wanted());
+
+        // What failed left nothing behind: your own turn-on still works as Instagram's.
+        viewer.enterFailure = null;
+        tapClearMode();
+        assertEquals(List.of("reel 0 OVERFLOW_MENU"), viewer.turnedOn);
+        assertTrue(ReelClearMode.wanted());
+    }
+
+    /**
+     * Always show seek bar in clear mode (#480) keeps the bar on a reel in clear mode with Keep clear
+     * mode on. It can't invent one Instagram wouldn't draw, and paused the bar stays anyway.
+     */
+    @Test
+    public void theSeekBarStaysInClearModeWithItsSwitchOn() {
+        try {
+            assertFalse("starts off", Settings.CLEAR_MODE_SEEK_BAR.defaultValue);
+            assertFalse("off, Keep clear mode on takes it away", ReelClearMode.scrubber(1, 1));
+
+            Settings.CLEAR_MODE_SEEK_BAR.save(true);
+            assertTrue("on, it stays", ReelClearMode.scrubber(1, 1));
+            assertTrue("out of clear mode, Instagram's yes stands", ReelClearMode.scrubber(1, 0));
+            assertFalse("Instagram's no stands", ReelClearMode.scrubber(0, 1));
+
+            Settings.KEEP_REEL_CLEAR_MODE.save(false);
+            assertTrue("with Keep clear mode on off, it stays", ReelClearMode.scrubber(1, 1));
+            Settings.KEEP_REEL_CLEAR_MODE.save(true);
+
+            BaseSettings.PAUSED.save(true);
+            PauseForTests.pause(HushgramPause.Reason.SWITCH);
+            assertTrue("paused, it stays", ReelClearMode.scrubber(1, 1));
+            BaseSettings.PAUSED.save(false);
+            PauseForTests.resume();
+            assertFalse("nothing threw", reported("clear mode seek bar"));
+        } finally {
+            Settings.CLEAR_MODE_SEEK_BAR.resetToDefault();
+        }
+    }
+
+    /**
+     * Don't vibrate in clear mode (#480): the buzz Instagram plays drawing a reel's exit button is
+     * skipped only with its switch on, whatever Keep clear mode on says, and plays while paused or
+     * unready.
+     */
+    @Test
+    public void theExitButtonsBuzzIsSkippedOnlyWithItsSwitchOn() {
+        try {
+            assertFalse("starts off", Settings.QUIET_REEL_CLEAR_MODE.defaultValue);
+            assertFalse("off plays the buzz", ReelClearMode.quiet());
+
+            Settings.QUIET_REEL_CLEAR_MODE.save(true);
+            assertTrue(ReelClearMode.quiet());
+            Settings.KEEP_REEL_CLEAR_MODE.save(false);
+            assertTrue("clear mode you turn on yourself is quiet too", ReelClearMode.quiet());
+            Settings.KEEP_REEL_CLEAR_MODE.save(true);
+
+            BaseSettings.PAUSED.save(true);
+            PauseForTests.pause(HushgramPause.Reason.SWITCH);
+            assertFalse("paused plays the buzz", ReelClearMode.quiet());
+            BaseSettings.PAUSED.save(false);
+            PauseForTests.resume();
+
+            SettingsContextRule.withoutContext(() -> assertFalse("unready plays the buzz", ReelClearMode.quiet()));
+            assertTrue("and quiet again once resumed and ready", ReelClearMode.quiet());
+            assertFalse("nothing threw", reported("clear mode vibration"));
+        } finally {
+            Settings.QUIET_REEL_CLEAR_MODE.resetToDefault();
+        }
     }
 }

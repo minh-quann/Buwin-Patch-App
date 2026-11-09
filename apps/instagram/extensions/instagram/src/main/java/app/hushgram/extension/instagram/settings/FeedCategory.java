@@ -6,9 +6,14 @@
  */
 package app.hushgram.extension.instagram.settings;
 
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.ambientSpeedRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.ambientSpreadRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.carouselPillLookRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.category;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.cornerSizeRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.feedSeekBarLookRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.onFlip;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.slowsOlderPhones;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.toggle;
 
 import android.content.Context;
@@ -17,7 +22,10 @@ import android.preference.PreferenceScreen;
 
 import java.util.Set;
 
+import app.hushgram.extension.instagram.feed.AmbientLight;
+import app.hushgram.extension.instagram.feed.CarouselArrows;
 import app.hushgram.extension.instagram.feed.FeedFollowButton;
+import app.hushgram.extension.instagram.feed.HideCaptions;
 import app.hushgram.extension.instagram.feed.CarouselPeek;
 import app.hushgram.extension.instagram.feed.ReelCorners;
 import app.hushgram.extension.instagram.feed.StoryCorners;
@@ -37,19 +45,28 @@ final class FeedCategory {
         boolean tabSwipe = build.contains(PatchFamily.TAB_SWIPE);
         boolean askLike = build.contains(PatchFamily.ASK_BEFORE_LIKE);
         boolean askRefresh = build.contains(PatchFamily.ASK_BEFORE_REFRESH);
+        boolean saveTray = build.contains(PatchFamily.SAVE_TRAY);
         boolean postTime = build.contains(PatchFamily.POST_TIME);
         boolean hiddenLikes = build.contains(PatchFamily.HIDDEN_LIKE_COUNTS);
         boolean backHome = build.contains(PatchFamily.BACK_LEAVES_HOME);
         boolean homePlace = build.contains(PatchFamily.HOME_PLACE);
         boolean feedSound = build.contains(PatchFamily.FEED_SOUND);
         boolean feedTapPause = build.contains(PatchFamily.FEED_TAP_PAUSE);
+        boolean feedSeekBar = build.contains(PatchFamily.FEED_SEEK_BAR);
         boolean longPressZoom = build.contains(PatchFamily.LONG_PRESS_ZOOM);
         boolean roundedCorners = build.contains(PatchFamily.ROUNDED_POST_CORNERS);
+        boolean carouselArrows = build.contains(PatchFamily.CAROUSEL_ARROWS);
+        boolean ambientLight = build.contains(PatchFamily.AMBIENT_LIGHT);
         boolean fullScreen = build.contains(PatchFamily.FULL_SCREEN_BARS);
         boolean feedFollow = build.contains(PatchFamily.FEED_FOLLOW);
+        boolean hideCaptions = build.contains(PatchFamily.HIDE_CAPTIONS);
+        boolean feedAudioIcon = build.contains(PatchFamily.FEED_AUDIO_ICON);
+        boolean homeTopBar = build.contains(PatchFamily.HOME_TOP_BAR);
+        boolean activityBubbles = build.contains(PatchFamily.ACTIVITY_BUBBLES);
         PreferenceCategory feed = glassBar || suggestions || following || swipe || fullResolution || homeFeed || tabSwipe
-                || askLike || askRefresh || postTime || hiddenLikes || backHome || homePlace || feedSound || feedTapPause || longPressZoom || roundedCorners
-                || fullScreen || feedFollow
+                || askLike || askRefresh || saveTray || postTime || hiddenLikes || backHome || homePlace || feedSound || feedTapPause || feedSeekBar || longPressZoom
+                || roundedCorners || carouselArrows || ambientLight
+                || fullScreen || feedFollow || hideCaptions || feedAudioIcon || homeTopBar || activityBubbles
                 ? category(screen, L10n.t("Feed"), SettingsIcons.FEED,
                         L10n.t("Choose what Home shows and how it behaves.")) : null;
         if (glassBar) {
@@ -72,7 +89,19 @@ final class FeedCategory {
                             + "Favorites. Needs Start Home on Following. Restart Instagram to see the change.")));
             feed.addPreference(toggle(context, Settings.LOGO_ON_FOLLOWING, L10n.t("Instagram logo on Home"),
                     L10n.t("Keeps Instagram's logo at the top of Home in place of the feed's name. Tap it to switch "
-                            + "feeds. Needs Start Home on Following. Restart Instagram to see the change.")));
+                            + "feeds. Restart Instagram to see the change.")));
+            if (suggestions && PatchFamily.feedTypesInBuild()) {
+                feed.addPreference(toggle(context, Settings.FOLLOWING_FALLBACK, L10n.t("Fall back to Following"),
+                        L10n.t("When For you brings an account only suggested posts, page after page, Home opens on "
+                                + "Following for that account. A feed you pick at the top of Home stays picked. Restart "
+                                + "Instagram to see the change.")));
+            }
+            if (PatchFamily.followingMixInBuild()) {
+                feed.addPreference(toggle(context, Settings.FOLLOWING_MIX, L10n.t("Mix in Following"),
+                        L10n.t("For you shows a page of posts from accounts you follow after each page of its own, "
+                                + "until you've seen them all. Pull down on Home to start both over. Restart Instagram "
+                                + "to see the change.")));
+            }
         }
         if (suggestions) {
             feed.addPreference(toggle(context, Settings.HIDE_SUGGESTED_ACCOUNTS, L10n.t("Hide suggested accounts"),
@@ -94,8 +123,8 @@ final class FeedCategory {
                             + "interested and Interested buttons. Nothing is answered for you.")));
             feed.addPreference(toggle(context, Settings.HIDE_CAUGHT_UP_CARD, L10n.t("Hide the caught up card"),
                     L10n.t("Hides the card after the posts from accounts you follow that says you've seen the latest "
-                            + "ones, and its Older posts link. When Home has no new posts at all, the card stays. Pull "
-                            + "down on Home to refresh after changing it.")));
+                            + "ones, and its Older posts link. When Home has no new posts at all, only that line goes "
+                            + "and the link stays. Pull down on Home to refresh after changing it.")));
             if (PatchFamily.feedTypesInBuild()) {
                 feed.addPreference(toggle(context, Settings.HIDE_FEED_VIDEOS, L10n.t("Hide videos"),
                         L10n.t("Removes every single-video post and reel from Home, even from accounts you follow. "
@@ -148,6 +177,11 @@ final class FeedCategory {
                     L10n.t("Asks before pulling down refreshes Home, Reels or another list. Cancel keeps what's on "
                             + "screen.")));
         }
+        if (saveTray) {
+            feed.addPreference(toggle(context, Settings.SKIP_COLLECTIONS_TRAY, L10n.t("Skip the collections tray"),
+                    L10n.t("Saving a post or reel shows Instagram's Saved message instead of the tray that asks you "
+                            + "to start a collection.")));
+        }
         if (backHome) {
             feed.addPreference(toggle(context, Settings.BACK_LEAVES_HOME, L10n.t("Back leaves Home as it is"),
                     L10n.t("Back on Home leaves Instagram without first scrolling the feed to the top and reloading "
@@ -179,6 +213,15 @@ final class FeedCategory {
                     L10n.t("Tap the video playing in a feed to pause it in place instead of opening it in Reels, and tap it "
                             + "again to play it. Ads keep Instagram's own tap.")));
         }
+        if (feedSeekBar) {
+            feed.addPreference(toggle(context, Settings.FEED_SEEK_BAR, L10n.t("Seek bar on feed videos"),
+                    L10n.t("Shows a bar along the bottom of the video playing in a feed. Drag it and let go to jump "
+                            + "to that point in the video.")));
+            feed.addPreference(toggle(context, Settings.FEED_SEEK_BUTTON, L10n.t("Seek bar button on feed videos"),
+                    L10n.t("Adds a small button at the bottom left of a feed video that shows or hides its seek bar. "
+                            + "It works with Seek bar on feed videos on or off.")));
+            feed.addPreference(feedSeekBarLookRow(context));
+        }
         if (longPressZoom) {
             feed.addPreference(toggle(context, Settings.LONG_PRESS_TO_ZOOM, L10n.t("Long press a photo to zoom"),
                     L10n.t("Press and hold a photo in a feed to see it twice as big around your finger, and slide to "
@@ -187,6 +230,10 @@ final class FeedCategory {
             feed.addPreference(toggle(context, Settings.LONG_PRESS_ZOOM_STAYS_OPEN, L10n.t("Keep the zoom open"),
                     L10n.t("The zoom stays up after you let go. Drag to look around, pinch to zoom from 1x to 4x, "
                             + "and tap or press Back to close it.")));
+            feed.addPreference(toggle(context, Settings.LONG_PRESS_FULL_SCREEN, L10n.t("Long press a post for full screen"),
+                    L10n.t("Press and hold a post in a feed to open it full screen. Pinch a photo to zoom and tap it "
+                            + "to close. A video plays with a slider and a Close button. While this is on, it goes "
+                            + "before the zoom and Instagram's own long press.")));
         }
         if (roundedCorners) {
             feed.addPreference(toggle(context, Settings.ROUNDED_POST_CORNERS, L10n.t("Rounded corners on posts"),
@@ -204,6 +251,26 @@ final class FeedCategory {
                     L10n.t("A carousel post's page sits a little in from the edges, with the start of the next page "
                             + "showing at the right.")), CarouselPeek::switchChanged));
         }
+        if (carouselArrows) {
+            feed.addPreference(onFlip(toggle(context, Settings.CAROUSEL_ARROWS, L10n.t("Carousel arrows"),
+                    L10n.t("Puts a back and a next arrow on a carousel post's photos and videos. Tap one to move a "
+                            + "page without swiping.")), CarouselArrows::switchChanged));
+            feed.addPreference(onFlip(toggle(context, Settings.CAROUSEL_DOTS_PILL, L10n.t("Page dots on a pill"),
+                    L10n.t("Moves a carousel post's page dots onto a round pill at the bottom of its photo or video, "
+                            + "with the page you're on in blue.")), CarouselArrows::switchChanged));
+            feed.addPreference(carouselPillLookRow(context));
+        }
+        if (ambientLight) {
+            feed.addPreference(onFlip(toggle(context, Settings.AMBIENT_LIGHT, L10n.t("Ambient light"),
+                    slowsOlderPhones(L10n.t("Puts a soft glow in a post's own colors around its photo or video, and in the bands "
+                            + "around a reel that doesn't fill the screen. The glow follows a video as it plays."))),
+                    AmbientLight::switchChanged));
+            feed.addPreference(ambientSpreadRow(context));
+            feed.addPreference(ambientSpeedRow(context));
+            feed.addPreference(toggle(context, Settings.AMBIENT_LIGHT_BLEND, L10n.t("Blend post edges"),
+                    L10n.t("Fades the top and bottom of a post's photo or video into its glow, so the edge doesn't "
+                            + "show as a hard line.")));
+        }
         if (fullScreen) {
             feed.addPreference(toggle(context, Settings.FULL_SCREEN_HOME, L10n.t("Full screen Home"),
                     L10n.t("Hides the status bar and the navigation bar while Home shows. Swipe in from the edge to "
@@ -213,6 +280,29 @@ final class FeedCategory {
             feed.addPreference(onFlip(toggle(context, Settings.HIDE_FEED_FOLLOW, L10n.t("Hide Follow on posts"),
                     L10n.t("Takes the Follow and Subscribe buttons off the top of posts in your feed. The name, time and menu stay.")),
                     FeedFollowButton::switchChanged));
+        }
+        if (activityBubbles) {
+            feed.addPreference(toggle(context, Settings.HIDE_ACTIVITY_BUBBLES, L10n.t("Hide activity bubbles"),
+                    L10n.t("Takes the little round pictures off posts and reels that show a friend liked, commented on "
+                            + "or reshared them. Posts already on screen change when they load again.")));
+        }
+        if (hideCaptions) {
+            feed.addPreference(onFlip(toggle(context, Settings.HIDE_CAPTIONS, L10n.t("Hide captions"),
+                    L10n.t("Takes the caption off posts in your feed and off reels. The post stays, and the comments sheet "
+                            + "still shows it.")),
+                    HideCaptions::switchChanged));
+        }
+        if (homeTopBar) {
+            feed.addPreference(toggle(context, Settings.KEEP_HOME_TOP_BAR, L10n.t("Keep Home's top bar"),
+                    L10n.t("Keeps the Instagram logo and the buttons beside it at the top of Home while you scroll, "
+                            + "instead of sliding them away.")));
+            feed.addPreference(toggle(context, Settings.SEE_THROUGH_HOME_TOP_BAR, L10n.t("See-through top bar"),
+                    L10n.t("Shows your feed blurred under Home's top bar, like frosted glass.")));
+        }
+        if (feedAudioIcon) {
+            feed.addPreference(toggle(context, Settings.HIDE_FEED_AUDIO_ICON, L10n.t("Hide the audio icon on posts"),
+                    L10n.t("Takes the speaker icon off videos in your feed. Tapping the video still turns the sound on "
+                            + "or off. Posts already on screen change when they load again.")));
         }
     }
 }

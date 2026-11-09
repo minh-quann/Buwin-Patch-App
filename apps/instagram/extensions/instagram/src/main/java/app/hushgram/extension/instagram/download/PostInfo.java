@@ -32,6 +32,7 @@ import java.util.regex.Pattern;
 import app.hushgram.extension.instagram.settings.FamilyNames;
 import app.hushgram.extension.instagram.settings.ScreenColors;
 import app.hushgram.extension.instagram.settings.Settings;
+import app.hushgram.extension.instagram.comment.SelectText;
 import app.hushgram.extension.shared.L10n;
 import app.hushgram.extension.shared.Utils;
 import app.hushgram.extension.shared.diagnostics.HookStatus;
@@ -202,6 +203,8 @@ public final class PostInfo {
                 if (copies != null) rows.addView(copies);
                 content.removeView(message);
                 content.addView(rows, position, size);
+                // The rows came after the dialog was painted.
+                ScreenColors.startTextAtTheStart(rows);
             }
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.VIDEO_DOWNLOAD, "feed details", failure);
@@ -265,6 +268,12 @@ public final class PostInfo {
                 copy(activity, "copy caption", L10n.t(activity, "Caption"), caption,
                         L10n.t(activity, "Caption copied"), L10n.t(activity, "Couldn't copy the caption"));
             }));
+            if (SelectText.on()) {
+                rows.addView(row(themed, L10n.t(activity, "Select text"), () -> {
+                    dialog.dismiss();
+                    SelectText.show(activity, L10n.t(activity, "Caption"), caption);
+                }));
+            }
             String words = withoutHashtags(caption);
             if (words != null) {
                 rows.addView(row(themed, L10n.t(activity, "Copy caption without hashtags"), () -> {
@@ -382,7 +391,7 @@ public final class PostInfo {
     static void copy(Context context, String link) {
         try {
             copy(context, "copy media link", L10n.t(context, "Media link"), link,
-                    L10n.t(context, "Media link copied"), L10n.t(context, "Couldn't copy the media link"));
+                    L10n.t(context, "Media link copied. It stops working after a few days."), L10n.t(context, "Couldn't copy the media link"));
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.VIDEO_DOWNLOAD, "copy media link", failure);
         }

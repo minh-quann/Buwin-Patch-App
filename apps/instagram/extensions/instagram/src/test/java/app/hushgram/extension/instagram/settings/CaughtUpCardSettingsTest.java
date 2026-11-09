@@ -34,7 +34,7 @@ public class CaughtUpCardSettingsTest {
     private HushgramPreferenceFragment page;
 
     @Before public void prepare() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         Settings.HIDE_CAUGHT_UP_CARD.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
@@ -60,7 +60,7 @@ public class CaughtUpCardSettingsTest {
         Preference row = page.getPreferenceScreen().findPreference(Settings.HIDE_CAUGHT_UP_CARD.key);
         assertNotNull(row);
         assertEquals("Hide the caught up card", row.getTitle().toString());
-        assertTrue(row.getSummary().toString(), row.getSummary().toString().contains("When Home has no new posts at all, the card stays."));
+        assertTrue(row.getSummary().toString(), row.getSummary().toString().contains("When Home has no new posts at all, only that line goes and the link stays."));
         PreferenceGroup feed = (PreferenceGroup) row.getParent();
         assertEquals("Feed", feed.getTitle().toString());
         int at = -1, interestAt = -1;

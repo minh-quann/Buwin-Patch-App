@@ -57,19 +57,19 @@ public final class SettingsStatusPreference extends Preference {
         setKey(KEY);
         setPersistent(false);
         setSelectable(false);
-        // No fixed order: the home page lists the card where it adds it, under the Buwin
+        // No fixed order: the home page lists the card where it adds it, under the Hushfeed
         // heading, while the restart row keeps its -950 just under the page header.
         if (BuwinPause.isPaused()) {
-            setTitle(L10n.t(context, "Buwin is paused"));
+            setTitle(L10n.t(context, "Hushfeed is paused"));
             showPause(context);
         } else {
-            setTitle(L10n.t(context, "Buwin is active"));
+            setTitle(L10n.t(context, "Hushfeed is active"));
             setSummary(MorpheTikTokAboutPreference.versionSummary(
                     context, bundleVersion, appVersion));
         }
     }
 
-    /** What the card offers while Buwin is paused, in place of Diagnostics. */
+    /** What the card offers while Hushfeed is paused, in place of Diagnostics. */
     public void setTurnBackOnAction(Runnable action) {
         turnBackOnAction = action;
     }
@@ -86,7 +86,7 @@ public final class SettingsStatusPreference extends Preference {
     private void showPause(Context context) {
         backOnAtRestart = !BuwinPause.pausesNextStart(context);
         setSummary(backOnAtRestart
-                ? L10n.t(context, "Buwin turns back on when TikTok restarts.")
+                ? L10n.t(context, "Hushfeed turns back on when TikTok restarts.")
                 : pausedSummary(context, BuwinPause.reason()));
     }
 
@@ -94,11 +94,11 @@ public final class SettingsStatusPreference extends Preference {
     static String pausedSummary(Context context, BuwinPause.Reason reason) {
         switch (reason) {
             case CRASH_LOOP:
-                return L10n.t(context, "TikTok closed three times within a minute of starting, so Buwin paused itself. Your settings stay as they are.");
+                return L10n.t(context, "TikTok closed three times within a minute of starting, so Hushfeed paused itself. Your settings stay as they are.");
             case MARKER_FILE:
-                return L10n.t(context, "A file named hushfeed-safe-mode in TikTok's folder under Android/data paused Buwin. Your settings stay as they are.");
+                return L10n.t(context, "A file named hushfeed-safe-mode in TikTok's folder under Android/data paused Hushfeed. Your settings stay as they are.");
             default:
-                return L10n.t(context, "Buwin's switches are paused. Your settings stay saved. Changes made when you patched, like the app's name or icon, stay.");
+                return L10n.t(context, "Hushfeed's switches are paused. Your settings stay saved. Changes made when you patched, like the app's name or icon, stay.");
         }
     }
 
@@ -178,7 +178,7 @@ public final class SettingsStatusPreference extends Preference {
         boolean offerTurnBackOn = BuwinPause.isPaused() && turnBackOnAction != null;
         Runnable cardAction = offerTurnBackOn ? turnBackOnAction : diagnosticsAction;
         if (cardAction != null) {
-            String label = L10n.t(context, offerTurnBackOn ? "Turn Buwin back on" : "Diagnostics");
+            String label = L10n.t(context, offerTurnBackOn ? "Turn Hushfeed back on" : "Diagnostics");
             TextView action = SettingsUi.text(
                     context, label, SettingsUi.TEXT_BODY_SMALL, SettingsUi.accent(),
                     android.graphics.Typeface.BOLD);
@@ -238,7 +238,7 @@ public final class SettingsStatusPreference extends Preference {
         }
     }
 
-    /** The same tile with two bars: Buwin is paused. */
+    /** The same tile with two bars: Hushfeed is paused. */
     private static final class PausedDrawable extends Drawable {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);

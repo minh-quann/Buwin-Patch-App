@@ -1,0 +1,523 @@
+/*
+ * Copyright 2026 Hushfacebook contributors
+ * https://github.com/SysAdminDoc/Hushfacebook
+ */
+package app.morphe.extension.facebook.ads;
+
+import android.content.res.Resources;
+import android.graphics.Color;
+import android.icu.text.RelativeDateTimeFormatter;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.CharacterStyle;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.UpdateAppearance;
+import android.util.TypedValue;
+
+import androidx.annotation.Nullable;
+
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import app.morphe.extension.facebook.settings.FamilyNames;
+import app.morphe.extension.facebook.theme.ReactColours;
+import app.morphe.extension.shared.L10n;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.diagnostics.HookStatus;
+
+/**
+ * When a Marketplace listing went up, on the listing's own page (#303). Facebook only says so for a
+ * new listing ("Just listed · 19 hours ago"), but the page's answer always carries the
+ * listing's {@code creation_time}. Each listing in the answer that has one gets it written after its
+ * place, in its {@code location_text}: "Moncton, NB · Listed 3 weeks ago (Oct 12, 2026)". A listing
+ * the answer names twice, once without its time, gets the time it has under the same id.
+ *
+ * <p>The same date also goes on a line of its own under the listing's price, where Facebook writes
+ * "Just listed" for a day-old one ({@link #priceLine}). JavaScript writes the price from the
+ * answer's listing_price, so the answer's amount and title say which text React builds is the price.
+ * A vehicle gets no such line: Facebook already writes "Listed 3 weeks ago" under its price.
+ *
+ * <p>Read from 585's MarketplacePDPSurfaceQuery on the S22, 2026-10-31:
+ * data.viewer.marketplace_pdp.listing.primary_mp_ent has creation_time (seconds) and location_text
+ * {text}, and data.listing has location_text and the same id. Nothing else in the answer changes.
+ */
+public final class MarketplaceListingAge {
+    /** The queries a listing's own page answers with. */
+    static final String[] QUERIES = {
+            "MarketplacePDPSurfaceQuery",
+            "MarketplaceProductDetailsPageAppQuery",
+    };
+
+    static final String CREATION_TIME = "creation_time";
+    static final String LOCATION_TEXT = "location_text";
+    static final String TEXT = "text";
+    static final String ID = "id";
+
+    /** What goes between the place and when it was listed, as Facebook writes its own. */
+    static final String DOT = " " + (char) 0xB7 + " ";
+
+    /** A time before this (2004) or this far past now isn't a listing's. */
+    private static final long EARLIEST_SECONDS = 1_072_915_200L;
+    private static final long SLACK_SECONDS = 24 * 60 * 60;
+
+    static final String LISTING_PRICE = "listing_price";
+    /** The price in its currency's smallest unit, a string of digits: "15000" for $150. */
+    static final String AMOUNT = "amount_with_offset";
+    static final String CATEGORY = "marketplace_listing_category_id";
+    /**
+     * What Facebook's fields only a vehicle fills start with (vehicle_odometer_data,
+     * vehicle_make_display_name, vehicle_transmission_type). They're null on anything else.
+     */
+    static final String VEHICLE = "vehicle_";
+
+    /** Listings whose page answered lately, by title, oldest first. Guarded by itself. */
+    private static final LinkedHashMap<String, Priced> PRICED = new LinkedHashMap<>();
+    static final int MAX_PRICED = 16;
+    private static volatile boolean anyPriced;
+    /** The listing whose title React built last, and how many texts it built since. Guarded by PRICED. */
+    @Nullable
+    private static Priced titled;
+    private static int since;
+    /** The price comes this many texts after the title at most: a listing page draws it right under. */
+    static final int MAX_BETWEEN = 4;
+    /** Longer texts are neither a title nor a price. */
+    static final int MAX_TEXT_CHARS = 300;
+    static final int MAX_PRICE_CHARS = 24;
+    /** "CA$", "zł", "kr": a price's letters. More than this is a sentence that holds a number. */
+    static final int MAX_PRICE_LETTERS = 3;
+    /** The date line's size, Facebook's for the line under the price, never larger than the price. */
+    static final float LINE_SP = 14;
+    /** How strongly the date line shows the price's colour, so it reads as the quieter line. */
+    static final float LINE_ALPHA = 0.7f;
+
+    private MarketplaceListingAge() {
+    }
+
+    /** Whether [trackingName] is one of {@link #QUERIES}. */
+    static boolean listingPage(@Nullable String trackingName) {
+        String query = MarketplaceAdFilter.marketplaceQuery(trackingName);
+        if (query == null) return false;
+        for (String page : QUERIES) {
+            if (page.equals(query)) return true;
+        }
+        return false;
+    }
+
+    /** One listing page's answer on its way to JavaScript, read as it comes in. */
+    static final class Answer {
+        private final long now;
+        private final StringBuilder waiting = new StringBuilder();
+        private int characters;
+        private int depth;
+        private boolean inString;
+        private boolean escaped;
+        /** False once the answer grew too long to read: the rest goes on as it comes. */
+        private boolean reading = true;
+        /** Each listing's time by its id, for a later payload that names it again. */
+        private final Map<String, Long> times = new HashMap<>();
+        /** Each listing's price and title by its id, which may come in another payload than its time. */
+        private final Map<String, String> prices = new HashMap<>();
+        private final Map<String, String> titles = new HashMap<>();
+        /** The ids of listings that are vehicles, which get no line under their price. */
+        private final Set<String> vehicles = new HashSet<>();
+
+        Answer(long now) {
+            this.now = now;
+        }
+
+        /**
+         * [piece], with every payload it finishes read and its listings dated. An unfinished
+         * payload's start waits for the piece that finishes it. The same string when nothing changed.
+         */
+        String read(String piece) {
+            if (!reading) return piece;
+            StringBuilder out = new StringBuilder(piece.length());
+            boolean held = waiting.length() > 0;
+            int from = 0;
+            for (int i = 0; i < piece.length(); i++) {
+                if (++characters > MarketplaceSearchAds.MAX_RESPONSE_CHARS) {
+                    reading = false;
+                    out.append(waiting).append(piece, from, piece.length());
+                    waiting.setLength(0);
+                    return out.toString();
+                }
+                char c = piece.charAt(i);
+                if (depth == 0) {
+                    if (c == '{' || c == '[') {
+                        out.append(piece, from, i);
+                        from = i;
+                        depth = 1;
+                    }
+                } else if (inString) {
+                    if (escaped) escaped = false;
+                    else if (c == '\\') escaped = true;
+                    else if (c == '"') inString = false;
+                } else if (c == '"') {
+                    inString = true;
+                } else if (c == '{' || c == '[') {
+                    depth++;
+                } else if ((c == '}' || c == ']') && --depth == 0) {
+                    String text = held ? waiting + piece.substring(from, i + 1) : piece.substring(from, i + 1);
+                    held = false;
+                    waiting.setLength(0);
+                    out.append(payload(text));
+                    from = i + 1;
+                }
+            }
+            if (depth > 0) waiting.append(piece, from, piece.length());
+            else out.append(piece, from, piece.length());
+            String result = out.toString();
+            return result.equals(piece) ? piece : result;
+        }
+
+        /** What still waits for a payload to finish, as it came, or null when nothing does. */
+        @Nullable
+        String end() {
+            reading = false;
+            String rest = waiting.toString();
+            waiting.setLength(0);
+            return rest.isEmpty() ? null : rest;
+        }
+
+        /** [text], one payload, with each listing's place followed by when it was listed. */
+        private String payload(String text) {
+            MarketplaceSearchAds.Value root;
+            try {
+                root = MarketplaceSearchAds.Parser.whole(text);
+            } catch (Exception unreadable) {
+                Logger.printDebug(() -> "Listing date: a payload didn't read (" + unreadable.getClass().getSimpleName()
+                        + "), passed on as it came");
+                return text;
+            }
+            List<MarketplaceSearchAds.Value> listings = new ArrayList<>();
+            collect(text, root, listings);
+            vehicles(text, root, null, vehicles);
+            String category = null;
+            for (MarketplaceSearchAds.Value listing : listings) {
+                Long seconds = seconds(text, listing.member(text, CREATION_TIME));
+                String id = string(text, listing.member(text, ID));
+                if (id == null) continue;
+                if (seconds != null) times.put(id, seconds);
+                MarketplaceSearchAds.Value price = listing.member(text, LISTING_PRICE);
+                String amount = price == null || price.kind != '{' ? null : string(text, price.member(text, AMOUNT));
+                if (amount != null && digits(amount)) prices.put(id, amount);
+                String title = MarketplaceSearchSyntax.title(text, listing);
+                if (title != null) titles.put(id, title);
+                if (category == null) category = string(text, listing.member(text, CATEGORY));
+            }
+            for (Map.Entry<String, String> price : prices.entrySet()) {
+                String title = titles.get(price.getKey());
+                if (title == null) continue;
+                if (vehicles.contains(price.getKey())) {
+                    unpriced(title);
+                    continue;
+                }
+                Long seconds = times.get(price.getKey());
+                String label = seconds == null ? null : label(seconds, now);
+                if (label != null) priced(title, price.getValue(), label);
+            }
+            int untimed = 0, unwritten = 0, dated = 0;
+            for (MarketplaceSearchAds.Value listing : listings) {
+                Long seconds = seconds(text, listing.member(text, CREATION_TIME));
+                if (seconds == null) {
+                    String id = string(text, listing.member(text, ID));
+                    if (id != null) seconds = times.get(id);
+                }
+                if (seconds == null) {
+                    untimed++;
+                    continue;
+                }
+                MarketplaceSearchAds.Value place = listing.member(text, LOCATION_TEXT);
+                MarketplaceSearchAds.Value line = place == null || place.kind != '{' ? null : place.member(text, TEXT);
+                String label = label(seconds, now);
+                if (line == null || line.kind != '"' || label == null) {
+                    unwritten++;
+                    continue;
+                }
+                String was = text.substring(line.start + 1, line.end - 1);
+                line.replace('"' + (was.isEmpty() ? "" : was + DOT) + escape(label) + '"');
+                dated++;
+            }
+            if (!listings.isEmpty()) {
+                int noTime = untimed, noLine = unwritten, wrote = dated;
+                String kind = category == null ? "no category" : "category " + category;
+                int cars = vehicles.size();
+                Logger.printDebug(() -> "Listing date: dated " + wrote + " place lines in a payload, "
+                        + noTime + " with no time, " + noLine + " with no line or a time out of range, "
+                        + kind + ", " + cars + " vehicles");
+            }
+            if (!root.changed) return text;
+            StringBuilder out = new StringBuilder(text.length() + 64);
+            root.write(text, out);
+            return out.toString();
+        }
+    }
+
+    /** Every object under [value] with a location_text object, found through objects and lists. */
+    private static void collect(String s, MarketplaceSearchAds.Value value, List<MarketplaceSearchAds.Value> into) {
+        if (value.kind == '{') {
+            MarketplaceSearchAds.Value place = value.member(s, LOCATION_TEXT);
+            if (place != null && place.kind == '{') into.add(value);
+        } else if (value.kind != '[') {
+            return;
+        }
+        for (MarketplaceSearchAds.Value child : value.items) collect(s, child, into);
+    }
+
+    /**
+     * Adds to [into] the id of each listing under [value] that fills a {@link #VEHICLE} field, on its
+     * own object or one inside it. [owner] is the id of the object [value] sits in.
+     */
+    private static void vehicles(String s, MarketplaceSearchAds.Value value, @Nullable String owner, Set<String> into) {
+        if (value.kind == '{') {
+            String id = string(s, value.member(s, ID));
+            if (id != null) owner = id;
+            for (int i = 0; i < value.items.size(); i++) {
+                MarketplaceSearchAds.Value item = value.items.get(i);
+                if (owner != null && s.startsWith(VEHICLE, value.names.get(i)[0]) && filled(s, item)) into.add(owner);
+                vehicles(s, item, owner, into);
+            }
+        } else if (value.kind == '[') {
+            for (MarketplaceSearchAds.Value item : value.items) vehicles(s, item, owner, into);
+        }
+    }
+
+    /**
+     * Whether [value] says anything: not null, false or empty text, and a list or object only when
+     * something in it does. Every listing carries vehicle_odometer_data as {unit:null,value:null}.
+     */
+    private static boolean filled(String s, MarketplaceSearchAds.Value value) {
+        if (value.kind == '{' || value.kind == '[') {
+            for (MarketplaceSearchAds.Value item : value.items) if (filled(s, item)) return true;
+            return false;
+        }
+        if (value.kind == '"') return value.end - value.start > 2;
+        return !s.startsWith("null", value.start) && !s.startsWith("false", value.start);
+    }
+
+    /** A listing's time in seconds from [value], a whole number, or null when it isn't a plausible one. */
+    @Nullable
+    private static Long seconds(String s, @Nullable MarketplaceSearchAds.Value value) {
+        if (value == null || value.kind != '0') return null;
+        try {
+            return Long.parseLong(s.substring(value.start, value.end));
+        } catch (NumberFormatException notWhole) {
+            return null;
+        }
+    }
+
+    /** The text of [value] when it's a string written without escapes, else null. */
+    @Nullable
+    private static String string(String s, @Nullable MarketplaceSearchAds.Value value) {
+        if (value == null || value.kind != '"') return null;
+        String text = s.substring(value.start + 1, value.end - 1);
+        return text.indexOf('\\') >= 0 ? null : text;
+    }
+
+    /**
+     * "Listed 3 weeks ago (Oct 12, 2026)" for a listing put up at [seconds], seen at [nowMillis], in
+     * Facebook's language. Null for a time that can't be a listing's.
+     */
+    @Nullable
+    static String label(long seconds, long nowMillis) {
+        long nowSeconds = nowMillis / 1000;
+        if (seconds < EARLIEST_SECONDS || seconds > nowSeconds + SLACK_SECONDS) return null;
+        Locale locale = L10n.locale();
+        String date = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(new Date(seconds * 1000));
+        return L10n.f("Listed %1$s (%2$s)", ago(Math.max(0, nowSeconds - seconds), locale), date);
+    }
+
+    /**
+     * "3 weeks ago" for an age of [age] seconds, in the largest whole unit it reaches. A reel's post
+     * date reads the same way ({@link app.morphe.extension.facebook.reels.ReelDeclutter#postDateText}).
+     */
+    public static String ago(long age, Locale locale) {
+        RelativeDateTimeFormatter format = RelativeDateTimeFormatter.getInstance(locale);
+        long minutes = age / 60;
+        long hours = minutes / 60;
+        long days = hours / 24;
+        if (hours < 1) return format.format(Math.max(1, minutes), RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.MINUTES);
+        if (days < 1) return format.format(hours, RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.HOURS);
+        if (days < 7) return format.format(days, RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.DAYS);
+        if (days < 30) return format.format(days / 7, RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.WEEKS);
+        if (days < 365) return format.format(days / 30, RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.MONTHS);
+        return format.format(days / 365, RelativeDateTimeFormatter.Direction.LAST,
+                RelativeDateTimeFormatter.RelativeUnit.YEARS);
+    }
+
+    /** A listing's price as its page's answer gives it, and the line that goes under the price. */
+    static final class Priced {
+        final String amount;
+        final String label;
+
+        Priced(String amount, String label) {
+            this.amount = amount;
+            this.label = label;
+        }
+    }
+
+    /** Remembers the listing called [title], priced [amount], for the line under its price. */
+    static void priced(String title, String amount, String label) {
+        synchronized (PRICED) {
+            PRICED.remove(title);
+            PRICED.put(title, new Priced(amount, label));
+            if (PRICED.size() > MAX_PRICED) PRICED.remove(PRICED.keySet().iterator().next());
+            anyPriced = true;
+        }
+    }
+
+    /** Forgets the listing called [title], which turned out to be a vehicle. */
+    static void unpriced(String title) {
+        synchronized (PRICED) {
+            Priced gone = PRICED.remove(title);
+            if (gone != null && titled == gone) titled = null;
+        }
+    }
+
+    /**
+     * Each text React builds, from its text builder's returns (#303). Facebook's JavaScript writes a
+     * listing's title, then its price right under it. When a listing whose page answered lately had
+     * its title built, the next few texts are looked at for its price, and that one gets the date on
+     * a line of its own under it. React measures and draws what this returns, so the page makes room
+     * for the line. Anything else, or the date switched off, comes back as it was.
+     */
+    public static Spannable priceLine(@Nullable Spannable text) {
+        if (!anyPriced || text == null) return text;
+        try {
+            int length = text.length();
+            String shown = length == 0 || length > MAX_TEXT_CHARS ? null : text.toString();
+            Priced line;
+            synchronized (PRICED) {
+                Priced named = shown == null ? null : PRICED.get(shown);
+                if (named != null) {
+                    titled = named;
+                    since = 0;
+                    return text;
+                }
+                if (titled == null) return text;
+                if (++since > MAX_BETWEEN) {
+                    titled = null;
+                    return text;
+                }
+                if (shown == null || length > MAX_PRICE_CHARS || !pricedAs(shown, titled.amount)) return text;
+                line = titled;
+                titled = null;
+            }
+            if (!MarketplaceAdFilter.listingDate()) return text;
+            HookStatus.bound(FamilyNames.SPONSORED_MARKETPLACE, MarketplaceAdFilter.PRICE_LINE);
+            Logger.printDebug(() -> "Listing date: put the date on a line under the listing's price");
+            return withLine(text, line.label);
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.SPONSORED_MARKETPLACE, "listing date under the price", failure);
+            return text;
+        }
+    }
+
+    /**
+     * Whether [shown] is the price [amount] (amount_with_offset): the same digits, or those with the
+     * cents the price leaves off. A text with more letters than a currency has isn't a price.
+     */
+    static boolean pricedAs(String shown, String amount) {
+        StringBuilder digits = new StringBuilder();
+        int letters = 0;
+        for (int i = 0; i < shown.length(); i++) {
+            char c = shown.charAt(i);
+            if (c >= '0' && c <= '9') digits.append(c);
+            else if (c == '\n' || (Character.isLetter(c) && ++letters > MAX_PRICE_LETTERS)) return false;
+        }
+        if (digits.length() == 0) return false;
+        String number = digits.toString();
+        return amount.equals(number) || amount.equals(number + "00") || amount.equals(number + "000");
+    }
+
+    /** Whether [text] is a whole number of up to 18 digits. */
+    private static boolean digits(String text) {
+        if (text.isEmpty() || text.length() > 18) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
+    /**
+     * [price] with [label] on a line under it: smaller than the price and in its colour, faded. The
+     * price's own styles end where the price does.
+     */
+    static Spannable withLine(Spannable price, String label) {
+        int end = price.length();
+        SpannableStringBuilder out = new SpannableStringBuilder(price);
+        out.append('\n').append(label);
+        int total = out.length();
+        for (Object span : out.getSpans(0, total, Object.class)) {
+            if (out.getSpanEnd(span) > end) out.setSpan(span, out.getSpanStart(span), end, out.getSpanFlags(span));
+        }
+        int size = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LINE_SP,
+                Resources.getSystem().getDisplayMetrics()));
+        Integer colour = null;
+        for (AbsoluteSizeSpan each : price.getSpans(0, end, AbsoluteSizeSpan.class)) {
+            if (!each.getDip() && each.getSize() > 0) size = Math.min(size, each.getSize());
+        }
+        for (ForegroundColorSpan each : price.getSpans(0, end, ForegroundColorSpan.class)) {
+            colour = each.getForegroundColor();
+        }
+        out.setSpan(new AbsoluteSizeSpan(size), end + 1, total, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new LineColour(colour), end + 1, total, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return out;
+    }
+
+    /** The date line's colour: the price's as the theme paints it, or the text's own, faded. */
+    static final class LineColour extends CharacterStyle implements UpdateAppearance {
+        @Nullable
+        final Integer price;
+
+        LineColour(@Nullable Integer price) {
+            this.price = price;
+        }
+
+        @Override
+        public void updateDrawState(TextPaint paint) {
+            int colour = price == null ? paint.getColor() : ReactColours.text(price);
+            int alpha = Math.round(Color.alpha(colour) * LINE_ALPHA);
+            paint.setColor((colour & 0x00FFFFFF) | (alpha << 24));
+        }
+    }
+
+    /** Forgets every listing, for tests. */
+    static void forgetPricesForTests() {
+        synchronized (PRICED) {
+            PRICED.clear();
+            anyPriced = false;
+            titled = null;
+            since = 0;
+        }
+    }
+
+    /** [text] as the inside of a JSON string. */
+    static String escape(String text) {
+        StringBuilder out = new StringBuilder(text.length() + 8);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' || c == '\\') out.append('\\').append(c);
+            else if (c < 0x20) out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+            else out.append(c);
+        }
+        return out.toString();
+    }
+}

@@ -1,6 +1,8 @@
 /*
- * Adapted from:
- * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/InputTextPreference.java
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.settings.preference;
 
@@ -330,7 +332,7 @@ public class NumberInputPreference extends EditTextPreference {
 
     /** What the field says under it when nothing in it can be read. */
     protected String unreadableMessage() {
-        return L10n.t(getContext(), "Enter a number.");
+        return L10n.t(getContext(), "Enter a number");
     }
 
     /** The keyboard the field asks for. Called from the constructor, so it reads no fields. */

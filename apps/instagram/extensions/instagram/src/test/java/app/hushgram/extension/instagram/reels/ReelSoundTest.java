@@ -41,13 +41,14 @@ public class ReelSoundTest {
     @Rule public final SettingsContextRule settings = new SettingsContextRule();
 
     /** Stands in for Instagram's ClipsViewerSource, whose constant names its build keeps. */
-    enum Source { FEED_TIMELINE, FEED_TIMELINE_POST_TAP, CLIPS_TAB, FEED_CONTEXTUAL_PROFILE, DIRECT_THREAD }
+    enum Source { FEED_TIMELINE, FEED_TIMELINE_POST_TAP, CLIPS_TAB, CLIPS_TAB_HOMECOMING, FEED_CONTEXTUAL_PROFILE, DIRECT_THREAD }
 
     private AudioManager audio;
 
     @Before
     public void clean() {
         Settings.START_REELS_WITH_SOUND.resetToDefault();
+        Settings.START_REELS_MUTED.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         HookStatus.clear();
@@ -60,6 +61,7 @@ public class ReelSoundTest {
     @After
     public void restore() {
         Settings.START_REELS_WITH_SOUND.resetToDefault();
+        Settings.START_REELS_MUTED.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         HookStatus.clear();
@@ -83,19 +85,20 @@ public class ReelSoundTest {
         assertFalse(report, report.contains(ReelSound.STARTED));
     }
 
-    /** On, a reel opened from a post on Home starts with sound; the Reels tab, profiles and chats keep Instagram's own. */
+    /** On, a reel opened from a post on Home or the Reels tab starts with sound; profiles and chats keep Instagram's own. */
     @Test
-    public void onlyAReelOpenedFromHomeStartsWithSound() {
+    public void onlyAReelOpenedFromHomeOrTheReelsTabStartsWithSound() {
         Settings.START_REELS_WITH_SOUND.save(true);
         assertEquals(1, ReelSound.wanted());
         assertEquals(1, ReelSound.startWithSound(new Object(), Source.FEED_TIMELINE));
         assertEquals(1, ReelSound.startWithSound(new Object(), Source.FEED_TIMELINE_POST_TAP));
-        assertEquals("the Reels tab", 0, ReelSound.startWithSound(new Object(), Source.CLIPS_TAB));
+        assertEquals("the Reels tab", 1, ReelSound.startWithSound(new Object(), Source.CLIPS_TAB));
+        assertEquals("the Reels tab on a return", 1, ReelSound.startWithSound(new Object(), Source.CLIPS_TAB_HOMECOMING));
         assertEquals("a profile", 0, ReelSound.startWithSound(new Object(), Source.FEED_CONTEXTUAL_PROFILE));
         assertEquals("a chat", 0, ReelSound.startWithSound(new Object(), Source.DIRECT_THREAD));
         assertEquals("not a source", 0, ReelSound.startWithSound(new Object(), "FEED_TIMELINE"));
         assertEquals("no source", 0, ReelSound.startWithSound(new Object(), null));
-        assertTrue(report(), report().contains(ReelSound.STARTED + " 2"));
+        assertTrue(report(), report().contains(ReelSound.STARTED + " 4"));
     }
 
     /** A silent or vibrating phone, or a media volume of zero, keeps Instagram's own choice. */
@@ -182,5 +185,95 @@ public class ReelSoundTest {
         assertEquals(0, ReelSound.pausing(null));
         assertEquals(0, ReelSound.paused(null, 1));
         assertEquals(0, ReelSound.resuming(null));
+    }
+
+    /** Start reels muted: any source starts muted, the state to set is off, and nothing is put back. */
+    @Test
+    public void mutedStartsEveryReelSilentFromAnySource() {
+        assertFalse(Settings.START_REELS_MUTED.get());
+        Settings.START_REELS_MUTED.save(true);
+        assertEquals("muted alone asks the viewer", 1, ReelSound.wanted());
+        for (Source source : Source.values()) {
+            Object viewer = new Object();
+            assertEquals(source.name(), 1, ReelSound.startWithSound(viewer, source));
+            assertEquals(source.name() + ": set the state to off", 0, ReelSound.opened(viewer, 1));
+            assertEquals("never put back", 0, ReelSound.pausing(viewer));
+            assertEquals(0, ReelSound.resuming(viewer));
+        }
+        assertTrue(report(), report().contains(ReelSound.STARTED_MUTED + " 6"));
+    }
+
+    @Test
+    public void mutedWinsOverSoundAndTheRingerDoesNotMatter() {
+        Settings.START_REELS_WITH_SOUND.save(true);
+        Settings.START_REELS_MUTED.save(true);
+        audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+        Object viewer = new Object();
+        assertEquals(1, ReelSound.startWithSound(viewer, Source.FEED_TIMELINE));
+        assertEquals(0, ReelSound.opened(viewer, 0));
+        assertEquals(0, ReelSound.pausing(viewer));
+    }
+
+    @Test
+    public void soundStillSetsOnAndMutedOffAndPausedIsInstagrams() {
+        Settings.START_REELS_WITH_SOUND.save(true);
+        Object viewer = new Object();
+        assertEquals(1, ReelSound.startWithSound(viewer, Source.FEED_TIMELINE));
+        assertEquals("sound: set the state to on", 1, ReelSound.opened(viewer, 0));
+        assertEquals(1, ReelSound.pausing(viewer));
+        Settings.START_REELS_MUTED.save(true);
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertEquals("paused is Instagram's own", 0, ReelSound.wanted());
+        assertEquals(0, ReelSound.startWithSound(new Object(), Source.FEED_TIMELINE));
+    }
+
+    /**
+     * A reel opened from a link as Instagram starts was set muted just before Instagram, coming to
+     * the front for the first time, cleared the sound to its defaults and played it with sound (#342).
+     * With Start reels muted on, only a clear of a muted state is skipped.
+     */
+    @Test
+    public void mutedKeepsAMutedStateThroughInstagramsClear() {
+        Settings.START_REELS_MUTED.save(true);
+        assertEquals("muted, cleared: kept", 0, ReelSound.letsReset(Boolean.FALSE, null));
+        assertEquals("muted, turned on: kept", 0, ReelSound.letsReset(Boolean.FALSE, Boolean.TRUE));
+        assertEquals("muted, set muted: Instagram's own", 1, ReelSound.letsReset(Boolean.FALSE, Boolean.FALSE));
+        assertEquals("on, cleared: Instagram's own", 1, ReelSound.letsReset(Boolean.TRUE, null));
+        assertEquals("nothing set yet: Instagram's own", 1, ReelSound.letsReset(null, null));
+        assertTrue(report(), report().contains(ReelSound.KEPT_MUTED + " 2"));
+    }
+
+    /** Instagram turning the sound on by itself is held back while Start reels muted is on; an off goes through. */
+    @Test
+    public void mutedHoldsBackInstagramsOwnTurnOn() {
+        Settings.START_REELS_MUTED.save(true);
+        assertEquals(0, ReelSound.letsSoundOn(1));
+        assertEquals("any non-zero is on", 0, ReelSound.letsSoundOn(2));
+        assertEquals("off goes through", 1, ReelSound.letsSoundOn(0));
+        assertTrue(report(), report().contains(ReelSound.HELD_OFF + " 2"));
+    }
+
+    /** Off, Start reels with sound alone, paused and before the settings are read, Instagram changes its sound as it does. */
+    @Test
+    public void offSoundOnlyPausedAndUnreadyLeaveInstagramsChangesAlone() {
+        assertEquals(1, ReelSound.letsReset(Boolean.FALSE, null));
+        assertEquals(1, ReelSound.letsSoundOn(1));
+        Settings.START_REELS_WITH_SOUND.save(true);
+        assertEquals(1, ReelSound.letsReset(Boolean.FALSE, null));
+        assertEquals(1, ReelSound.letsSoundOn(1));
+        Settings.START_REELS_MUTED.save(true);
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertEquals("paused", 1, ReelSound.letsReset(Boolean.FALSE, null));
+        assertEquals("paused", 1, ReelSound.letsSoundOn(1));
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> {
+            assertEquals("no context", 1, ReelSound.letsReset(Boolean.FALSE, null));
+            assertEquals("no context", 1, ReelSound.letsSoundOn(1));
+        });
+        assertFalse(report(), report().contains(ReelSound.KEPT_MUTED));
+        assertFalse(report(), report().contains(ReelSound.HELD_OFF));
     }
 }

@@ -29,7 +29,9 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 import app.hushgram.extension.instagram.settings.FamilyNames;
@@ -429,6 +431,36 @@ public class ProfileSuggestionsTest {
         assertEquals("off", 1, ProfileSuggestions.followList(1));
     }
 
+    /**
+     * The follow requests screen's suggested people go only with the follow list switch: on, the request
+     * asks the server to leave them out and the hook counts it; off, paused or unready, the screen's own
+     * flag stands, and a flag already set stays set (#441).
+     */
+    @Test
+    public void theFollowRequestsSuggestionsGoOnlyWithTheFollowListSwitch() {
+        assertFalse("off to start", ProfileSuggestions.excludeRequestSuggestions(0));
+
+        Settings.HIDE_FOLLOW_LIST_SUGGESTIONS.save(true);
+        assertTrue(ProfileSuggestions.excludeRequestSuggestions(0));
+        assertTrue("a flag already set stays set", ProfileSuggestions.excludeRequestSuggestions(1));
+        String report = FeedFilterCounters.report().toString();
+        assertTrue(report, report.contains(ProfileSuggestions.FOLLOW_REQUESTS));
+        assertTrue(report, report.contains("1 removed"));
+
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertFalse("paused", ProfileSuggestions.excludeRequestSuggestions(0));
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> assertFalse("unready", ProfileSuggestions.excludeRequestSuggestions(0)));
+
+        Settings.HIDE_FOLLOW_LIST_SUGGESTIONS.save(false);
+        assertFalse("off", ProfileSuggestions.excludeRequestSuggestions(0));
+        assertFalse("a throwing switch keeps the flag", ProfileSuggestions.excludeRequestSuggestions(0, THROWS));
+        String missing = HookStatus.missing(FamilyNames.PROFILE_SUGGESTIONS).toString();
+        assertTrue(missing, missing.contains("'" + ProfileSuggestions.FOLLOW_REQUESTS + "'"));
+    }
+
     /** A follow list switch that throws leaves the list's answer and says which hook threw. */
     @Test
     public void aThrowingFollowListSwitchFailsOpenAndIsReported() {
@@ -802,5 +834,120 @@ public class ProfileSuggestionsTest {
         assertSame(header, ProfileSuggestions.featuredHeader(header, THROWS));
         String missing = HookStatus.missing(FamilyNames.PROFILE_SUGGESTIONS).toString();
         assertTrue(missing, missing.contains("'" + ProfileSuggestions.FEATURED + "'"));
+    }
+
+    /**
+     * #259: with Hide Featured in notifications on, a Threads row that is Instagram nudging you toward
+     * Threads ("posted a thread you might like") leaves the list, even in a section with no Featured
+     * header. A Threads reply, like or follow, and every other row, stay. Its own switch only.
+     */
+    @Test
+    public void aThreadsNudgeGoesWithTheFeaturedSwitch() {
+        assertTrue(ProfileSuggestions.isFeaturedNudge("ig_text_app_new_post_from_following"));
+        assertTrue(ProfileSuggestions.isFeaturedNudge("ig_text_app_thread_you_may_enjoy"));
+        assertFalse(ProfileSuggestions.isFeaturedNudge("ig_text_app_reply"));
+        assertFalse(ProfileSuggestions.isFeaturedNudge("ig_text_app_like_milestone"));
+        assertFalse(ProfileSuggestions.isFeaturedNudge("ig_text_app_new_follower"));
+        assertFalse(ProfileSuggestions.isFeaturedNudge("comment"));
+        assertFalse(ProfileSuggestions.isFeaturedNudge(null));
+
+        Object nudge = new Object();
+        Object reply = new Object();
+        Settings.HIDE_NOTIFICATION_SUGGESTIONS.save(true);
+        ProfileSuggestions.notificationParsed(nudge, "ig_text_app_thread_you_may_enjoy");
+        assertSame("the suggestions switch alone", nudge, ProfileSuggestions.keepNotification(nudge));
+
+        Settings.HIDE_NOTIFICATION_FEATURED.save(true);
+        ProfileSuggestions.notificationParsed(nudge, "ig_text_app_thread_you_may_enjoy");
+        assertNull(ProfileSuggestions.keepNotification(nudge));
+        ProfileSuggestions.notificationParsed(reply, "ig_text_app_reply");
+        assertSame(reply, ProfileSuggestions.keepNotification(reply));
+
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        ProfileSuggestions.notificationParsed(nudge, "ig_text_app_thread_you_may_enjoy");
+        assertSame("paused", nudge, ProfileSuggestions.keepNotification(nudge));
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        Settings.HIDE_NOTIFICATION_FEATURED.save(false);
+        ProfileSuggestions.notificationParsed(nudge, "ig_text_app_thread_you_may_enjoy");
+        assertSame("off", nudge, ProfileSuggestions.keepNotification(nudge));
+    }
+
+    /** #259: the list builder skips a row tagged priority_stories only while the Featured switch is on. */
+    @Test
+    public void theBuilderSkipsFeaturedRowsOnlyWithTheFeaturedSwitch() {
+        assertFalse("off", ProfileSuggestions.skipsFeaturedRow("priority_stories"));
+        Settings.HIDE_NOTIFICATION_FEATURED.save(true);
+        assertTrue(ProfileSuggestions.skipsFeaturedRow("priority_stories"));
+        assertFalse(ProfileSuggestions.skipsFeaturedRow("new_stories"));
+        assertFalse(ProfileSuggestions.skipsFeaturedRow("old_stories"));
+        assertFalse(ProfileSuggestions.skipsFeaturedRow(null));
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertFalse("paused", ProfileSuggestions.skipsFeaturedRow("priority_stories"));
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> assertFalse("unready", ProfileSuggestions.skipsFeaturedRow("priority_stories")));
+        assertFalse("a switch that throws", ProfileSuggestions.skipsFeaturedRow("priority_stories", THROWS));
+    }
+
+    /**
+     * #189: the counts with no one's action behind them go only while Keep Featured off the heart's dot
+     * is on and nothing anyone did is counted. Any activity keeps them, as do off, paused, unready and a
+     * switch that throws. Counts the server didn't send stay out of the map, and the rest stay as they came.
+     */
+    @Test
+    public void theHeartsDotGoesOnlyWhenNothingButFeaturedIsBehindIt() {
+        assertEquals("off", 1, afterFeatured("activity_feed_dot_badge", 1).get("activity_feed_dot_badge").intValue());
+        Settings.HIDE_FEATURED_DOT.save(true);
+        for (String key : Arrays.asList("activity_feed_dot_badge", "new_posts", "promotional", "fundraiser",
+                "shopping_notification", "campaign_notification")) {
+            assertEquals(key, 0, afterFeatured(key, 1).get(key).intValue());
+        }
+        for (String key : Arrays.asList("likes", "comments", "comment_likes", "relationships", "requests", "usertags",
+                "story_mentions", "media_to_approve", "branded_content")) {
+            Map<String, Integer> kept = afterFeatured("activity_feed_dot_badge", 3, key, 7);
+            assertEquals(key + " keeps the dot", 3, kept.get("activity_feed_dot_badge").intValue());
+            assertEquals(key + " keeps its own count", 7, kept.get(key).intValue());
+        }
+        Map<String, Integer> quiet = afterFeatured("activity_feed_dot_badge", 2, "di", 4);
+        assertEquals("no one's action", 0, quiet.get("activity_feed_dot_badge").intValue());
+        assertEquals("a count that isn't the heart's", 4, quiet.get("di").intValue());
+        assertFalse("a count the server didn't send", quiet.containsKey("new_posts"));
+        assertEquals("no dot", 0, afterFeatured("activity_feed_dot_badge", 0, "likes", 0).get("activity_feed_dot_badge").intValue());
+        String report = FeedFilterCounters.report().toString();
+        assertTrue(report, report.contains(ProfileSuggestions.FEATURED_DOT + " 7"));
+
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertEquals("paused", 1, afterFeatured("activity_feed_dot_badge", 1).get("activity_feed_dot_badge").intValue());
+        BaseSettings.PAUSED.save(false);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() ->
+                assertEquals("unready", 1, afterFeatured("activity_feed_dot_badge", 1).get("activity_feed_dot_badge").intValue()));
+        Map<String, Integer> kept = new LinkedHashMap<>();
+        kept.put("activity_feed_dot_badge", 1);
+        ProfileSuggestions.featuredCounts(kept, THROWS);
+        assertEquals("a switch that throws", 1, kept.get("activity_feed_dot_badge").intValue());
+        String missing = HookStatus.missing(FamilyNames.PROFILE_SUGGESTIONS).toString();
+        assertTrue(missing, missing.contains("'" + ProfileSuggestions.FEATURED_DOT + "'"));
+    }
+
+    /** A map the hook can't read leaves the app's own map alone and throws nothing: a null, and one that refuses every write. */
+    @Test
+    public void aBadgeMapTheHookCantUseGoesBackAsItCame() {
+        Settings.HIDE_FEATURED_DOT.save(true);
+        ProfileSuggestions.featuredCounts(null);
+        Map<String, Integer> locked = Collections.unmodifiableMap(new LinkedHashMap<>(Collections.singletonMap("new_posts", 1)));
+        ProfileSuggestions.featuredCounts(locked);
+        assertEquals(1, locked.get("new_posts").intValue());
+    }
+
+    private static Map<String, Integer> afterFeatured(Object... namesAndCounts) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (int at = 0; at < namesAndCounts.length; at += 2) counts.put((String) namesAndCounts[at], (Integer) namesAndCounts[at + 1]);
+        ProfileSuggestions.featuredCounts(counts);
+        return counts;
     }
 }

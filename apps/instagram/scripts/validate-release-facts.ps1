@@ -315,10 +315,12 @@ $descriptionTargetVersion = $targetVersion
 if ($hasIndex) {
 $bundleVersion = [string]$bundle.version
 $publishedFacts = Get-DescriptionFacts -Text ([string]$bundle.description) -Source 'The patches-bundle.json description'
+# Either fact the description names is enough. It has named no count since 0.0.9, so a retarget
+# held at the published version read as this release's own index and was refused.
 $publishedFactsDifferAtSameVersion = $AllowPublishedIndexLag -and
     $bundleVersion -eq $releaseVersion -and
-    $null -ne $publishedFacts.PatchCount -and $null -ne $publishedFacts.TargetVersion -and
-    ($publishedFacts.PatchCount -ne $patchCount -or $publishedFacts.TargetVersion -ne $targetVersion)
+    (($null -ne $publishedFacts.PatchCount -and $publishedFacts.PatchCount -ne $patchCount) -or
+        ($null -ne $publishedFacts.TargetVersion -and $publishedFacts.TargetVersion -ne $targetVersion))
 $indexLagsSource = $bundleVersion -ne $releaseVersion -or $publishedFactsDifferAtSameVersion
 if ($indexLagsSource) {
     if (-not $AllowPublishedIndexLag) {
@@ -343,6 +345,25 @@ if ($indexLagsSource) {
 }
 $publishedVersion = if ($indexLagsSource) { $bundleVersion } else { $releaseVersion }
 Require-Match -Text ([string]$bundle.download_url) -Pattern "/v$([regex]::Escape($publishedVersion))/patches-$([regex]::Escape($publishedVersion))\.mpp$" -Description 'patches-bundle.json download URL'
+
+# Morphe Manager 2.3 pins the first key a source signs with, and reads it from the index's
+# public_key. Once morphe-signing.pub is committed, the index of the release it signs carries
+# exactly that key. An index still on an earlier, unsigned release may lack it, but no index
+# names a key while the bundles are unsigned.
+$signingPublicPath = Join-Path $rootPath 'morphe-signing.pub'
+$indexKey = [string]$bundle.public_key
+if (Test-Path -LiteralPath $signingPublicPath -PathType Leaf) {
+    $committedKey = ([IO.File]::ReadAllText($signingPublicPath)).Trim()
+    if (-not $indexLagsSource -and $indexKey -cne $committedKey) {
+        throw ("patches-bundle.json public_key must be the key in morphe-signing.pub, since Morphe Manager " +
+            "pins the key it first sees. Write it into the index with the release.")
+    }
+    if ($indexKey -and $indexKey -cne $committedKey) {
+        throw 'patches-bundle.json public_key is not the key in morphe-signing.pub.'
+    }
+} elseif ($indexKey) {
+    throw 'patches-bundle.json names a public_key, but no morphe-signing.pub is committed, so its bundles are unsigned.'
+}
 
 # Matching the pattern only proves the index spells the version right. Reaching the address is
 # what catches an index pointed at a tag nobody published, which is how the bundle went missing
@@ -380,6 +401,12 @@ Require-Match -Text $readme -Pattern "\b$patchCount patches\b" -Description 'REA
 # release_notes.py writes: "## [X.Y.Z](compare link) (date)", or "## X.Y.Z (date)" for a first release.
 # The patch count and the Instagram build live in the GitHub description and the README, and a
 # description that names them anyway has to name them right.
+# Only an index a release of this version wrote is held to the new layout, the published one at this
+# version included. An index left on an older version is history and stands as it is.
+if (-not $indexLagsSource -or $publishedFactsDifferAtSameVersion) {
+    Require-Match -Text ([string]$bundle.description) -Pattern "\A\s*##\s+(?:\[$([regex]::Escape($publishedVersion))\]\(|$([regex]::Escape($publishedVersion))\s+\()" `
+            -Description 'published bundle description version heading'
+}
 if ($indexLagsSource) {
     $descriptionVersion = "v$publishedVersion"
     $taggedFacts = if ($null -eq $publishedFacts.PatchCount -or $null -eq $publishedFacts.TargetVersion) {
@@ -394,10 +421,6 @@ if ($indexLagsSource) {
     if ($null -ne $publishedFacts.TargetVersion) { $descriptionTargetVersion = $publishedFacts.TargetVersion }
     elseif ($taggedFacts) { $descriptionTargetVersion = $taggedFacts.TargetVersion }
 } else {
-    # Only an index this release wrote is held to the new layout. While it lags, the old
-    # description is history and stands as it is.
-    Require-Match -Text ([string]$bundle.description) -Pattern "\A\s*##\s+(?:\[$([regex]::Escape($publishedVersion))\]\(|$([regex]::Escape($publishedVersion))\s+\()" `
-            -Description 'published bundle description version heading'
     if ($null -ne $publishedFacts.PatchCount -and $publishedFacts.PatchCount -ne $patchCount) {
         throw 'bundle description patch count does not match the generated release facts.'
     }
@@ -1080,7 +1103,7 @@ function Test-ChangelogHere {
                     "give it a ""### HushGram v$releaseVersion"" section under ""## Unreleased"", or its dated heading.")
             }
             Write-Host ("[release] the CHANGELOG describes $releaseVersion under Unreleased. Its release gives it " +
-                """## $releaseVersion (YYYY-MM-DD)"" with every bullet scoped ""* **Instagram:** """)
+                """## $releaseVersion (YYYY-MM-DD)"" with each bullet on one line")
             continue
         }
         $arguments = @{ Current = $current; ExpectedVersion = $version }
@@ -1094,7 +1117,7 @@ function Test-ChangelogHere {
         $manager = Test-ChangelogManagerEntry -Current $current -ExpectedVersion $version
         if (-not $manager.Valid) { throw "Morphe Manager cannot show this release: $($manager.Reason)" }
         Write-Host ("[release] Morphe Manager can read the $version entry: dated " +
-            "$($manager.Date), $($manager.Bullets) bullets scoped Instagram")
+            "$($manager.Date), $($manager.Bullets) bullets for Instagram")
     }
     if ($null -ne $previous -and $described.Count -gt 0) {
         # What the last tag described still has to be here, whichever branch ran above.
@@ -1203,6 +1226,9 @@ function Test-ReleaseReceiptHere {
         -WorkingPath (Join-Path $PSScriptRoot 'manifest-delta-allowlist.txt')
     if ($resolvedAllowlist.Note) { Write-Host "[release] $($resolvedAllowlist.Note)" }
     $approvedDelta = @($resolvedAllowlist.Entries)
+    # And the coverage census it reviewed: a retarget replaces the old build's entry.
+    $resolvedCoverage = Resolve-ReceiptCoveragePolicy -Root $rootPath -Commit $receiptCommit
+    if ($resolvedCoverage.Note) { Write-Host "[release] $($resolvedCoverage.Note)" }
     $receiptTarget = Get-PatchTarget -PatchList $resolvedList.PatchList
     # From schema 2 a receipt names the release SBOM, and which schema is read at the receipt's own
     # commit, so a release cut before there was an SBOM is read as it was written.
@@ -1246,7 +1272,7 @@ function Test-ReleaseReceiptHere {
         -ExpectedManagerFloor $expectedToolchain.ManagerFloor `
         -ExpectedPackageName $receiptTarget.PackageName -ExpectedPackageVersions $receiptTarget.PackageVersions `
         -ExpectedPackageVersionCodes $receiptTarget.PackageVersionCodes `
-        -BundlePath $BundleForComparison -ApprovedManifestDelta $approvedDelta `
+        -BundlePath $BundleForComparison -ApprovedManifestDelta $approvedDelta -CoveragePolicy $resolvedCoverage.Policy `
         -ActualCommitTimestamp $actualEpoch -ExpectedCommit $expectedCommit `
         -ExpectedSchemaVersion $schema.Version -SbomPath $sbomForComparison
     if (-not $receiptCheck.Valid) {

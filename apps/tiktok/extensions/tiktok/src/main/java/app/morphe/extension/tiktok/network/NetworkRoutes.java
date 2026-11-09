@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.network;
 
@@ -16,7 +18,7 @@ import java.util.List;
  *
  * <p>Four routes behave differently and a reader can't tell them apart from outside: TikTok's
  * own API stack and the JVM's default proxy selector follow the proxy, the native player opens
- * its own sockets, and Buwin's saves and short-link lookups deliberately connect direct to an
+ * its own sockets, and Hushfeed's saves and short-link lookups deliberately connect direct to an
  * address they checked first. The proxy's host, port and sign-in are never written here.
  */
 public final class NetworkRoutes implements LogBufferManager.ReportSection {
@@ -51,7 +53,8 @@ public final class NetworkRoutes implements LogBufferManager.ReportSection {
                 + " never the proxy selector");
         lines.add("short_link_expansion: direct, same checks, "
                 + (Settings.EXPAND_SHORT_SHARE_LINKS.get() ? "switch on" : "switch off"));
-        lines.add("proxy_sign_in: Java connections only, never TikTok's native stack");
+        lines.add("proxy_sign_in: " + (active == null || !active.hasCredentials()
+                ? "none" : "through a relay on this phone, for TikTok's own stack and Java connections"));
         return lines;
     }
 }

@@ -20,6 +20,7 @@ import android.preference.Preference;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.view.ContextThemeWrapper;
 import android.view.View;
@@ -40,24 +41,39 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 import app.morphe.extension.facebook.coexist.FamilySignatureTrust;
 import app.morphe.extension.facebook.comments.CommentOrder;
+import app.morphe.extension.facebook.reels.BurnInMode;
+import app.morphe.extension.facebook.reels.BurnInWait;
+import app.morphe.extension.facebook.reels.ReelDateStyle;
+import app.morphe.extension.facebook.reels.ReelsOrder;
 import app.morphe.extension.facebook.download.DownloadQuality;
 import app.morphe.extension.facebook.download.FileNameTemplate;
 import app.morphe.extension.facebook.download.SaveControl;
 import app.morphe.extension.facebook.download.SaveFolder;
+import app.morphe.extension.facebook.download.SaveStorage;
 import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
+import app.morphe.extension.facebook.feed.FeedTypeNames;
 import app.morphe.extension.facebook.feed.PostSources;
 import app.morphe.extension.facebook.feed.PostWords;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
 import app.morphe.extension.facebook.feed.TopicPacks;
+import app.morphe.extension.facebook.feed.TranslateLanguages;
 import app.morphe.extension.facebook.feed.SeenPosts;
 import app.morphe.extension.facebook.media.PlaybackQuality;
+import app.morphe.extension.facebook.media.RecentlyWatched;
 import app.morphe.extension.facebook.media.SurfaceQuality;
 import app.morphe.extension.facebook.misc.AppLock;
+import app.morphe.extension.facebook.misc.BreakTimer;
 import app.morphe.extension.facebook.misc.HeaderText;
+import app.morphe.extension.facebook.misc.IconDensity;
+import app.morphe.extension.facebook.misc.LogoEmoji;
+import app.morphe.extension.facebook.profile.LocalProfileCounts;
+import app.morphe.extension.facebook.stories.StoriesTrayCircles;
+import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.menu.MenuTiles;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
 import app.morphe.extension.facebook.misc.TextSize;
@@ -65,21 +81,34 @@ import app.morphe.extension.facebook.theme.AccentColor;
 import app.morphe.extension.facebook.theme.AmoledBackground;
 import app.morphe.extension.facebook.theme.AmoledLightBackground;
 import app.morphe.extension.facebook.theme.AmoledTheme;
+import app.morphe.extension.facebook.theme.MarkColors;
+import app.morphe.extension.facebook.theme.MarkColors.Mark;
 import app.morphe.extension.facebook.navigation.HiddenTabs;
 import app.morphe.extension.facebook.navigation.FeedsSubtab;
 import app.morphe.extension.facebook.navigation.StartTab;
 import app.morphe.extension.facebook.navigation.MarketplaceOnly;
+import app.morphe.extension.facebook.navigation.TabBarScrollAway;
 import app.morphe.extension.facebook.notifications.QuietHour;
 import app.morphe.extension.facebook.settings.SettingsRows.Heading;
 import app.morphe.extension.facebook.settings.SettingsRows.Row;
 import app.morphe.extension.facebook.settings.SettingsRows.SaveRow;
+import app.morphe.extension.facebook.settings.SettingsRows.Subheading;
 import app.morphe.extension.facebook.settings.SettingsRows.Toggle;
 import app.morphe.extension.facebook.settings.ValueRows.CommentOrderRow;
+import app.morphe.extension.facebook.settings.ValueRows.ReelsOrderRow;
 import app.morphe.extension.facebook.settings.ValueRows.LockAfterRow;
 import app.morphe.extension.facebook.settings.ValueRows.SeenKeepRow;
+import app.morphe.extension.facebook.settings.ValueRows.BreakRow;
+import app.morphe.extension.facebook.settings.ValueRows.PauseLengthRow;
+import app.morphe.extension.facebook.settings.ValueRows.WatchedKeepRow;
+import app.morphe.extension.facebook.settings.ValueRows.BurnInGuardRow;
+import app.morphe.extension.facebook.settings.ValueRows.BurnInWaitRow;
+import app.morphe.extension.facebook.settings.ValueRows.ReelDateStyleRow;
 import app.morphe.extension.facebook.settings.ValueRows.AccentRow;
 import app.morphe.extension.facebook.settings.ValueRows.BackgroundRow;
+import app.morphe.extension.facebook.settings.ValueRows.CountRow;
 import app.morphe.extension.facebook.settings.ValueRows.HeaderTextRow;
+import app.morphe.extension.facebook.settings.ValueRows.MarkColorRow;
 import app.morphe.extension.facebook.settings.ValueRows.ReactionCeilingRow;
 import app.morphe.extension.facebook.settings.ValueRows.TextSizeRow;
 import app.morphe.extension.facebook.settings.ValueRows.DownloadActionRow;
@@ -90,12 +119,14 @@ import app.morphe.extension.facebook.settings.ValueRows.HomeFeedRow;
 import app.morphe.extension.facebook.settings.ValueRows.PlaybackQualityRow;
 import app.morphe.extension.facebook.settings.ValueRows.QuietHourRow;
 import app.morphe.extension.facebook.settings.ValueRows.QualityRow;
+import app.morphe.extension.facebook.settings.ValueRows.SaveStorageRow;
 import app.morphe.extension.facebook.settings.ValueRows.SaveToRow;
 import app.morphe.extension.facebook.settings.ValueRows.SendAppRow;
 import app.morphe.extension.facebook.settings.ValueRows.StartTabRow;
 import app.morphe.extension.facebook.settings.ValueRows.SubfolderRow;
 import app.morphe.extension.facebook.settings.ValueRows.SurfaceQualityRow;
 import app.morphe.extension.facebook.settings.ValueRows.SourcesRow;
+import app.morphe.extension.facebook.settings.ValueRows.TranslateToRow;
 import app.morphe.extension.facebook.settings.ValueRows.WordsRow;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.Logger;
@@ -136,6 +167,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     static final String SUPPORTED_LINKS = "action_supported_links";
     /** The key of the overview row explaining a missing re-signed build fix. */
     static final String MISSING_RESTORE_TRUST = "action_missing_restore_trust";
+    /** The key of the overview row saying which download has sharp icons for this screen (#365). */
+    static final String SOFT_ICONS = "action_soft_icons";
     /** The key of the row naming the default patches this build lacks. It stores nothing either. */
     static final String MISSING_DEFAULTS = "action_missing_default_patches";
     /** How many of the missing patches that row names before it counts the rest. */
@@ -207,6 +240,9 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     void showRequestedSetting() {
         String key = SettingsEntry.takeRequestedSetting();
         Preference target = key == null ? null : findPreference(key);
+        // The tab bar switches have no rows of their own: each pair is one choice row.
+        TabBarChoices.Pair pair = TabBarChoices.Pair.forKey(key);
+        if (target == null && pair != null) target = findPreference(pair.rowKey);
         if (target != null) jumpTo(target);
     }
 
@@ -228,6 +264,12 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
             // You error page drew its dark message on black.
             ScreenColors colors = ScreenColors.forScreen(getContext());
             list.setBackgroundColor((colors == null ? ScreenColors.black() : colors).background);
+            // Room under the last row, which scrolls through it, so the row clears the gesture bar.
+            int room = Math.round(24 * getResources().getDisplayMetrics().density);
+            list.setClipToPadding(false);
+            list.setPaddingRelative(list.getPaddingStart(), list.getPaddingTop(), list.getPaddingEnd(), room);
+            // The header over the list slides up under the bar as the rows scroll.
+            if (getParentFragment() instanceof SettingsDialog) ((SettingsDialog) getParentFragment()).followList(list);
         }
     }
 
@@ -323,6 +365,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         Preference startsOff = StartsOffNote.row(context, build);
         if (startsOff != null) screen.addPreference(startsOff);
         screen.addPreference(jumpRow(context));
+        // It sits among the section rows, which all lead with a mark.
+        screen.addPreference(mark(FavoriteSwitchesScreen.row(this, context), SettingsIcons.SWITCHES));
 
         // The sections in the order they come on the page, each in its category page's class.
         FeedPages.opening(this, screen, context, build);
@@ -330,7 +374,6 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         FeedPages.stories(this, screen, context, build);
         VideoPages.reels(this, screen, context, build);
         FeedPages.comments(this, screen, context, build);
-        FeedPages.writing(this, screen, context, build);
         VideoPages.playback(this, screen, context, build);
         downloads = VideoPages.downloads(screen, context, build);
         AppPages.chats(this, screen, context, build);
@@ -341,14 +384,18 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         AppPages.links(this, screen, context, build);
         AppPages.privacy(this, screen, context, build);
         HushfacebookPages.updates(this, screen, context, build);
+        HushfacebookPages.tabs(this, screen, context, build);
         HushfacebookPages.appearance(this, screen, context, build);
         HushfacebookPages.patched(this, screen, context, build);
         HushfacebookPages.pause(this, screen, context, build);
         HushfacebookPages.about(this, screen, context, build);
+        dropEmptySubheadings(screen);
 
         // The overview shows these under the card by key. Last in the model, they move no other row.
         Preference restore = missingRestoreTrustRow(context, build);
         if (restore != null) screen.addPreference(restore);
+        Preference soft = softIconsRow(context);
+        if (soft != null) screen.addPreference(soft);
         Preference lacking = missingDefaultsRow(context, build);
         if (lacking != null) screen.addPreference(lacking);
     }
@@ -580,6 +627,21 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
+    /**
+     * Facebook patched from a download without images for this screen draws its bitmap icons
+     * enlarged and soft (#365). Shown while that holds, on a phone the 64-bit download fits.
+     */
+    @Nullable
+    static Preference softIconsRow(Context context) {
+        if (!IconDensity.patchSharper(context)) return null;
+        Preference row = info(context, L10n.t("Icons look soft on this screen"),
+                L10n.t("The Facebook you patched has no images made for this screen, so some icons are enlarged. "
+                        + "Patch Facebook again from the (arm64-v8a) (120-640dpi) bundle on APKMirror, which has "
+                        + "images for every screen."));
+        row.setKey(SOFT_ICONS);
+        return row;
+    }
+
     void resumeFromOverview() {
         Context context = getContext();
         if (context == null || statusCard == null) return;
@@ -808,7 +870,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     int applyQuickSetup(Map<BooleanSetting, Boolean> values) {
         PreferenceScreen screen = getPreferenceScreen();
         if (screen == null) return 0;
-        int changed = QuickSetups.apply(screen, values);
+        // The tab bar's switches have no rows of their own, so their choice rows take them.
+        int changed = QuickSetups.apply(screen, values) + TabBarChoices.apply(this, values);
         Utils.showToastLong(L10n.quantity(changed, "Changed %1$d setting", "Changed %1$d settings", changed));
         return changed;
     }
@@ -818,7 +881,21 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         super.updateUIAvailability();
         showMarketplaceSettings();
         showSaveFolder();
+        noteSeeThroughRestart();
         if (refreshWaysIn != null) refreshWaysIn.run();
+    }
+
+    /**
+     * See-through bars shows right away, except on a kept tab bar, whose layout Facebook builds as
+     * the main screen starts (#250). That change waits for a restart, and the restart row says so
+     * under the switch's own key, the way a restart-gated switch does; put back, it owes nothing.
+     * Asked after every change on the page, since the switch itself isn't restart-gated.
+     */
+    private void noteSeeThroughRestart() {
+        String key = Settings.TRANSLUCENT_BARS.key;
+        boolean changed = TabBarScrollAway.seeThroughRestartOwed()
+                ? restartPending.add(key) : restartPending.remove(key);
+        if (changed) onRestartPendingChanged();
     }
 
     @Override
@@ -828,7 +905,25 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         showSaveFolder();
         showShareItemsSummary();
         showMenuTilesSummary();
+        showFeedTypesSummary();
+        for (TabBarChoices.Pair pair : TabBarChoices.Pair.values()) {
+            if (getPreferenceScreen() != null) TabBarChoices.showSaved(findPreference(pair.rowKey), pair);
+        }
+        if (getPreferenceScreen() != null) TabOrderRow.showSaved(findPreference(TabOrderRow.ROW));
         if (refreshWaysIn != null) refreshWaysIn.run();
+    }
+
+    /**
+     * Switches a choice row saved together: each that waits for a restart says so, the way a
+     * flipped switch does, and the restart message shows once for the lot.
+     */
+    void savedTogether(Map<Setting<?>, Object> before) {
+        boolean pending = false;
+        for (Map.Entry<Setting<?>, Object> change : before.entrySet()) {
+            pending |= noteRestartPending(change.getKey(), change.getValue());
+        }
+        updateUIAvailability();
+        if (pending && isAdded()) showRestartDialog(getContext());
     }
 
     /** No setting is behind the Menu tiles row's key, so its summary is redone here after an import. */
@@ -836,6 +931,15 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         if (getPreferenceScreen() == null) return;
         Preference row = findPreference(AppPages.MENU_TILES_ROW);
         if (row != null) row.setSummary(AppPages.menuTilesSummary(MenuTiles.hidden()));
+    }
+
+    /** No setting is behind the Feed types row's key, so its summary is redone here after an import. */
+    private void showFeedTypesSummary() {
+        if (getPreferenceScreen() == null) return;
+        Preference row = findPreference(FeedPages.FEED_TYPES_ROW);
+        if (row != null) {
+            row.setSummary(FeedPages.feedTypesSummary(FeedTypeNames.hidden()));
+        }
     }
 
     /** No setting is behind the share sheet row's key, so its summary is redone here after an import. */
@@ -1054,6 +1158,30 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return category;
     }
 
+    /**
+     * A small heading in [section] over the rows added after it. One left with no row under it,
+     * when this build lacks every patch those rows need, is taken off by {@link #dropEmptySubheadings}.
+     */
+    static void subheading(PreferenceCategory section, String title) {
+        Subheading heading = new Subheading(section.getContext());
+        heading.setTitle(title);
+        section.addPreference(heading);
+    }
+
+    /** Takes off each subheading with no row under it before the next subheading or the section's end. */
+    static void dropEmptySubheadings(PreferenceScreen screen) {
+        for (int i = 0; i < screen.getPreferenceCount(); i++) {
+            if (!(screen.getPreference(i) instanceof PreferenceCategory)) continue;
+            PreferenceCategory section = (PreferenceCategory) screen.getPreference(i);
+            for (int row = section.getPreferenceCount() - 1; row >= 0; row--) {
+                Preference item = section.getPreference(row);
+                boolean empty = row + 1 == section.getPreferenceCount()
+                        || section.getPreference(row + 1) instanceof Subheading;
+                if (item instanceof Subheading && empty) section.removePreference(item);
+            }
+        }
+    }
+
     static Toggle toggle(Context context, BooleanSetting setting, String summary) {
         return toggle(context, setting, SwitchLabels.title(setting), summary);
     }
@@ -1215,6 +1343,28 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
+    /** The language Translate posts translates to. The first choice goes by the phone's language. */
+    static TranslateToRow translateToRow(Context context) {
+        TranslateToRow row = new TranslateToRow(context);
+        row.setKey(Settings.TRANSLATE_TO.key);
+        row.setTitle(L10n.t("Translate to"));
+        row.setDialogTitle(L10n.t("Translate to"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        List<String> codes = TranslateLanguages.codes();
+        CharSequence[] entries = new CharSequence[codes.size() + 1];
+        CharSequence[] values = new CharSequence[codes.size() + 1];
+        entries[0] = L10n.t("The phone's language");
+        values[0] = "";
+        for (int i = 0; i < codes.size(); i++) {
+            entries[i + 1] = TranslateLanguages.name(codes.get(i));
+            values[i + 1] = codes.get(i);
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.TRANSLATE_TO.savedValue());
+        return row;
+    }
+
     /** What the list, its summary and an import's preview call [subtab]: the filter's name in Facebook. */
     static String feedsSubtabLabel(FeedsSubtab subtab) {
         switch (subtab) {
@@ -1328,6 +1478,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
                 return L10n.t("Newest");
             case ALL_COMMENTS:
                 return L10n.t("All comments");
+            case OLDEST:
+                return L10n.t("Oldest");
             default:
                 return L10n.t("Facebook's choice");
         }
@@ -1342,8 +1494,61 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         if (order == CommentOrder.FACEBOOK) {
             return L10n.t("Comments open in the order Facebook picks, which is usually Most relevant.");
         }
+        if (order == CommentOrder.OLDEST) {
+            // Facebook's own menu names this order All comments, so the summary says which it means.
+            return L10n.t("Comments open oldest first, on every post. Facebook's sort menu then shows All comments.");
+        }
         return L10n.f("A post's comments open with %1$s picked in their sort menu, where the post offers it.",
                 commentOrderLabel(order));
+    }
+
+    /**
+     * What Sort loaded reels sorts by (#134). Like the comment order row, its values are the
+     * setting's own names and its summary says what the choice does. Newest is the default, so any
+     * other pick turns the switch on.
+     */
+    static ReelsOrderRow reelsOrderRow(Context context) {
+        ReelsOrderRow row = new ReelsOrderRow(context);
+        row.setKey(Settings.REELS_ORDER.key);
+        row.setTitle(L10n.t("Reels order"));
+        row.setDialogTitle(L10n.t("Reels order"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        ReelsOrder[] orders = ReelsOrder.values();
+        CharSequence[] entries = new CharSequence[orders.length];
+        CharSequence[] values = new CharSequence[orders.length];
+        for (int i = 0; i < orders.length; i++) {
+            entries[i] = reelsOrderLabel(orders[i]);
+            values[i] = orders[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.REELS_ORDER.savedValue().name());
+        pickTurnsOn(row, Settings.REELS_ORDER, Settings.NEWEST_REELS_FIRST);
+        return row;
+    }
+
+    /** What the list and its summary call [order]. */
+    static String reelsOrderLabel(ReelsOrder order) {
+        switch (order) {
+            case MOST_LIKED:
+                return L10n.t("Most liked");
+            default:
+                return L10n.t("Newest");
+        }
+    }
+
+    /**
+     * What the Reels tab does with [order], for the row's summary. Only loaded reels move, and a
+     * reel whose count Facebook didn't send keeps its place, so the summary says so rather than
+     * promise a sort of all of Facebook.
+     */
+    static String reelsOrderSummary(ReelsOrder order) {
+        switch (order) {
+            case MOST_LIKED:
+                return L10n.t("Of the reels Facebook has loaded, the ones with the most reactions play first.");
+            default:
+                return L10n.t("Of the reels Facebook has loaded, the newest posted play first.");
+        }
     }
 
     /**
@@ -1426,6 +1631,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
                 return L10n.t("3 days");
             case THIRTY_DAYS:
                 return L10n.t("30 days");
+            case NINETY_DAYS:
+                return L10n.t("90 days");
             default:
                 return L10n.t("7 days");
         }
@@ -1434,6 +1641,281 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     /** What the choice does, for the row's summary. */
     static String seenKeepSummary(SeenPosts.Keep keep) {
         return L10n.f("A post you've scrolled past stays out of the feed for %1$s.", seenKeepLabel(keep));
+    }
+
+    /**
+     * How long the opening pause counts down. Like the lock row, its values are the setting's own
+     * names and its summary says what the choice does.
+     */
+    static PauseLengthRow pauseLengthRow(Context context) {
+        PauseLengthRow row = new PauseLengthRow(context);
+        row.setKey(Settings.OPENING_PAUSE_LENGTH.key);
+        row.setTitle(L10n.t("Pause length"));
+        row.setDialogTitle(L10n.t("Pause length"));
+        // Android's own Cancel follows the activity's language, as the other lists' did.
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        OpeningPause.Length[] choices = OpeningPause.Length.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = pauseLengthLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.OPENING_PAUSE_LENGTH.savedValue().name());
+        return row;
+    }
+
+    /** What the list and the sentences about it call [length]. */
+    static String pauseLengthLabel(OpeningPause.Length length) {
+        return length == OpeningPause.Length.TEN_SECONDS ? L10n.t("10 seconds") : L10n.t("5 seconds");
+    }
+
+    /** What the choice does, for the row's summary. */
+    static String pauseLengthSummary(OpeningPause.Length length) {
+        return L10n.f("Open now works after %1$s.", pauseLengthLabel(length));
+    }
+
+    /** How long Take breaks lets browsing go. Its values are the setting's own names. */
+    static BreakRow breakAfterRow(Context context) {
+        BreakRow row = new BreakRow(context, value -> breakAfterSummary(breakAfter(value)));
+        row.setKey(Settings.BREAK_AFTER.key);
+        row.setTitle(L10n.t("Break after"));
+        row.setDialogTitle(L10n.t("Break after"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        BreakTimer.Use[] choices = BreakTimer.Use.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = minutesLabel(choices[i].minutes);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.BREAK_AFTER.savedValue().name());
+        return row;
+    }
+
+    /** How long a Take breaks break lasts. Its values are the setting's own names. */
+    static BreakRow breakLengthRow(Context context) {
+        BreakRow row = new BreakRow(context, value -> breakLengthSummary(breakLength(value)));
+        row.setKey(Settings.BREAK_LENGTH.key);
+        row.setTitle(L10n.t("Break length"));
+        row.setDialogTitle(L10n.t("Break length"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        BreakTimer.Length[] choices = BreakTimer.Length.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = minutesLabel(choices[i].minutes);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.BREAK_LENGTH.savedValue().name());
+        return row;
+    }
+
+    private static BreakTimer.Use breakAfter(@Nullable String name) {
+        for (BreakTimer.Use use : BreakTimer.Use.values()) {
+            if (use.name().equals(name)) return use;
+        }
+        return BreakTimer.Use.THIRTY_MINUTES;
+    }
+
+    private static BreakTimer.Length breakLength(@Nullable String name) {
+        for (BreakTimer.Length length : BreakTimer.Length.values()) {
+            if (length.name().equals(name)) return length;
+        }
+        return BreakTimer.Length.FIVE_MINUTES;
+    }
+
+    /** What the break lists and the sentences about them call [minutes]. */
+    static String minutesLabel(int minutes) {
+        switch (minutes) {
+            case 1:
+                return L10n.t("1 minute");
+            case 5:
+                return L10n.t("5 minutes");
+            case 10:
+                return L10n.t("10 minutes");
+            case 15:
+                return L10n.t("15 minutes");
+            case 30:
+                return L10n.t("30 minutes");
+            case 45:
+                return L10n.t("45 minutes");
+            default:
+                return L10n.t("1 hour");
+        }
+    }
+
+    /** What the use time does, for its row's summary. */
+    static String breakAfterSummary(BreakTimer.Use use) {
+        return L10n.f("A break starts after %1$s of Home, Feeds, Video and Reels.", minutesLabel(use.minutes));
+    }
+
+    /** What the break length does, for its row's summary. */
+    static String breakLengthSummary(BreakTimer.Length length) {
+        return L10n.f("Home, Feeds, Video and Reels stay covered for %1$s.", minutesLabel(length.minutes));
+    }
+
+    /**
+     * How long a Recently watched entry stays. Like the seen posts row, its values are the
+     * setting's own names and its summary says what the choice does.
+     */
+    static WatchedKeepRow watchedKeepRow(Context context) {
+        WatchedKeepRow row = new WatchedKeepRow(context);
+        row.setKey(Settings.RECENTLY_WATCHED_KEEP.key);
+        row.setTitle(L10n.t("Keep watched entries for"));
+        row.setDialogTitle(L10n.t("Keep watched entries for"));
+        // Android's own Cancel follows the activity's language, as the other lists' did.
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        RecentlyWatched.Keep[] choices = RecentlyWatched.Keep.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = watchedKeepLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.RECENTLY_WATCHED_KEEP.savedValue().name());
+        return row;
+    }
+
+    /** What the list and the sentences about it call [keep]. */
+    static String watchedKeepLabel(RecentlyWatched.Keep keep) {
+        switch (keep) {
+            case SEVEN_DAYS:
+                return L10n.t("7 days");
+            case THIRTY_DAYS:
+                return L10n.t("30 days");
+            default:
+                return L10n.t("Until you clear it");
+        }
+    }
+
+    /** What the choice does, for the row's summary. */
+    static String watchedKeepSummary(RecentlyWatched.Keep keep) {
+        if (keep == RecentlyWatched.Keep.UNTIL_CLEARED) {
+            return L10n.t("Reels, videos and stories stay on the list until you clear it.");
+        }
+        return L10n.f("Reels, videos and stories leave the list %1$s after you watch them.", watchedKeepLabel(keep));
+    }
+
+    /**
+     * Burn-in guard on the Reels screen (#288). Like the watched entries row, its values are the
+     * setting's own names and its summary says what the choice does.
+     */
+    static BurnInGuardRow burnInGuardRow(Context context) {
+        BurnInGuardRow row = new BurnInGuardRow(context);
+        row.setKey(Settings.BURN_IN_GUARD.key);
+        row.setTitle(L10n.t("Burn-in guard"));
+        row.setDialogTitle(L10n.t("Burn-in guard"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        BurnInMode[] choices = BurnInMode.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = burnInLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.BURN_IN_GUARD.savedValue().name());
+        return row;
+    }
+
+    /** What the list and the sentences about it call [mode]. */
+    static String burnInLabel(BurnInMode mode) {
+        switch (mode) {
+            case DIM:
+                return L10n.t("Dim when idle");
+            case DIM_AND_SHIFT:
+                return L10n.t("Dim when idle and shift");
+            default:
+                return L10n.t("Off");
+        }
+    }
+
+    /** What the choice does, for the row's summary. */
+    static String burnInSummary(BurnInMode mode) {
+        switch (mode) {
+            case DIM:
+                return L10n.t("On the Reels screen, the buttons, caption and bars fade when you leave them alone. "
+                        + "Touching one of them brings them back.");
+            case DIM_AND_SHIFT:
+                return L10n.t("On the Reels screen, the buttons, caption and bars fade when you leave them alone, and "
+                        + "the screen moves a step every 2 minutes. Touching one of them brings them back.");
+            default:
+                return L10n.t("Off. It can fade a reel's buttons while the screen sits untouched, so they don't burn "
+                        + "into an OLED screen.");
+        }
+    }
+
+    /** How long the Reels screen goes untouched before Burn-in guard dims it (#288). */
+    static BurnInWaitRow burnInWaitRow(Context context) {
+        BurnInWaitRow row = new BurnInWaitRow(context);
+        row.setKey(Settings.BURN_IN_WAIT.key);
+        row.setTitle(L10n.t("Dim after"));
+        row.setDialogTitle(L10n.t("Dim after"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        BurnInWait[] choices = BurnInWait.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = burnInWaitLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.BURN_IN_WAIT.savedValue().name());
+        return row;
+    }
+
+    /** What the list and the sentences about it call [wait]. */
+    static String burnInWaitLabel(BurnInWait wait) {
+        if (wait == BurnInWait.AT_ONCE) return L10n.t("At once");
+        return L10n.f("After %1$d seconds", (int) (wait.millis / 1000));
+    }
+
+    /** What the choice does, for the row's summary. */
+    static String burnInWaitSummary(BurnInWait wait) {
+        return L10n.f("%1$s. Tapping the video and double-tapping it to like don't count as a touch, so the buttons "
+                + "stay faded.", burnInWaitLabel(wait));
+    }
+
+    /** How a reel's post date reads (#357), right under the switch that shows it. */
+    static ReelDateStyleRow reelDateStyleRow(Context context) {
+        ReelDateStyleRow row = new ReelDateStyleRow(context);
+        row.setKey(Settings.REEL_POST_DATE_STYLE.key);
+        row.setTitle(L10n.t("Show the post date as"));
+        row.setDialogTitle(L10n.t("Show the post date as"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        ReelDateStyle[] choices = ReelDateStyle.values();
+        CharSequence[] entries = new CharSequence[choices.length];
+        CharSequence[] values = new CharSequence[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            entries[i] = reelDateStyleLabel(choices[i]);
+            values[i] = choices[i].name();
+        }
+        row.setEntries(entries);
+        row.setEntryValues(values);
+        row.setValue(Settings.REEL_POST_DATE_STYLE.savedValue().name());
+        return row;
+    }
+
+    /** What the list calls [style]. */
+    static String reelDateStyleLabel(ReelDateStyle style) {
+        return style == ReelDateStyle.DATE ? L10n.t("The date") : L10n.t("How long ago");
+    }
+
+    /** The row's summary: how a three-week-old reel reads with [style], in the app's language. */
+    static String reelDateStyleSummary(ReelDateStyle style) {
+        return L10n.f("Like \"%1$s\". A change shows from the next reel.",
+                style.example(System.currentTimeMillis(), L10n.locale(), TimeZone.getDefault()));
     }
 
     /**
@@ -1521,7 +2003,12 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
      * are the setting's own names and its summary says what the choice does.
      */
     static AccentRow accentRow(Context context, boolean materialYou) {
+        return accentRow(null, context, materialYou);
+    }
+
+    static AccentRow accentRow(@Nullable HushfacebookPreferenceFragment page, Context context, boolean materialYou) {
         AccentRow row = new AccentRow(context, materialYou);
+        if (page != null) row.customEditor = () -> AccentCustomEditor.show(page, context);
         row.setKey(Settings.ACCENT_COLOR.key);
         row.setTitle(L10n.t("Accent color"));
         row.setDialogTitle(L10n.t("Accent color"));
@@ -1531,7 +2018,7 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         CharSequence[] entries = new CharSequence[choices.length];
         CharSequence[] values = new CharSequence[choices.length];
         for (int i = 0; i < choices.length; i++) {
-            entries[i] = accentLabel(choices[i]);
+            entries[i] = choices[i] == AccentColor.Preset.CUSTOM ? L10n.t("Custom color") : accentLabel(choices[i], materialYou);
             values[i] = choices[i].name();
         }
         row.setEntries(entries);
@@ -1540,8 +2027,8 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
-    /** What the list and the sentences about it call [accent]. */
-    static String accentLabel(AccentColor.Preset accent) {
+    /** What the list and the sentences about it call [accent]: Facebook blue is the wallpaper's under Material You. */
+    static String accentLabel(AccentColor.Preset accent, boolean materialYou) {
         switch (accent) {
             case TEAL:
                 return L10n.t("Teal");
@@ -1559,19 +2046,38 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
                 return L10n.t("Indigo");
             case AMBER:
                 return L10n.t("Amber");
+            case CUSTOM: {
+                String saved = AccentColor.customStored(Settings.ACCENT_CUSTOM.savedValue());
+                return saved == null ? L10n.t("Custom color") : L10n.isolate(saved);
+            }
             default:
-                return L10n.t("Facebook blue");
+                return materialYou ? L10n.t("Wallpaper accent") : L10n.t("Facebook blue");
         }
     }
 
-    /** What a choice does, for the row's summary. */
-    static String accentSummary(AccentColor.Preset accent) {
+    /**
+     * What a choice does, for the row's summary. With the Material You theme in the build the pick
+     * stands in for the wallpaper's accent, and Facebook blue leaves the wallpaper's (#272).
+     */
+    static String accentSummary(AccentColor.Preset accent, boolean materialYou) {
+        String base = accentSummaryBase(accent, materialYou);
+        return accent == AccentColor.Preset.CUSTOM ? base + " " + L10n.t("Pick Custom color again to change it.") : base;
+    }
+
+    private static String accentSummaryBase(AccentColor.Preset accent, boolean materialYou) {
+        if (materialYou) {
+            if (accent == AccentColor.Preset.FACEBOOK) {
+                return L10n.t("Material You uses your wallpaper's accent. Pick a color to use it instead.");
+            }
+            return L10n.f("Material You uses %1$s in place of your wallpaper's accent. Restart Facebook to see the change.",
+                    accentLabel(accent, true));
+        }
         if (accent == AccentColor.Preset.FACEBOOK) {
             return L10n.t("Links, buttons, switches and the selected tab keep Facebook's blue.");
         }
         return L10n.f("Links, buttons, switches and the selected tab use %1$s instead of Facebook's blue. Restart Facebook "
-                + "to see the change. If the Material You theme is added, it takes over.",
-                accentLabel(accent));
+                + "to see the change.",
+                accentLabel(accent, false));
     }
 
     /**
@@ -1662,6 +2168,109 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
+    /** The setting a Badge and logo colors row keeps its code in. */
+    static StringSetting markColorSetting(Mark mark) {
+        switch (mark) {
+            case LOGO: return Settings.LOGO_COLOR;
+            case TAB: return Settings.TAB_COLOR;
+            default: return Settings.BADGE_COLOR;
+        }
+    }
+
+    /**
+     * Badge and logo colors (#263): a color code the count badges on the tabs take, the Facebook
+     * logo at the top of Home, or the selected tab (#297), by [mark]. What's saved is the code in
+     * capitals, blank for Facebook's own.
+     */
+    MarkColorRow markColorRow(Context context, Mark mark) {
+        StringSetting setting = markColorSetting(mark);
+        MarkColorRow row = new MarkColorRow(context, mark);
+        row.setKey(setting.key);
+        String title = mark == Mark.LOGO ? L10n.t("Logo color")
+                : mark == Mark.TAB ? L10n.t("Selected tab color") : L10n.t("Badge color");
+        row.setTitle(title);
+        row.setDialogTitle(title);
+        row.setDialogMessage(mark == Mark.LOGO
+                ? L10n.t("A color code (#RRGGBB) for the Facebook logo at the top of Home, like #2ECC71. Leave it "
+                        + "blank for Facebook's blue.")
+                : mark == Mark.TAB
+                ? L10n.t("A color code (#RRGGBB) for the selected tab's icon and the line over it in the tab bar, like "
+                        + "#2ECC71. Leave it blank for Facebook's own.")
+                : L10n.t("A color code (#RRGGBB) for the count badges on the tabs, like #2ECC71. Leave it blank for "
+                        + "Facebook's red."));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setHint("#2ECC71");
+        row.setText(setting.savedValue());
+        row.refused = why -> show(new AlertDialog.Builder(row.getContext())
+                .setTitle(title)
+                .setMessage(why)
+                .setPositiveButton(L10n.t("OK"), null));
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            String raw = typed == null ? "" : typed.toString();
+            String clean = MarkColors.stored(raw);
+            if (clean == null) return false;
+            if (clean.equals(raw)) return true;
+            // Keeps the code as it's saved in place of what was typed, as the Background color row does.
+            ((MarkColorRow) preference).setText(clean);
+            return false;
+        });
+        return row;
+    }
+
+    /** What a Badge and logo colors row says for [text], the code typed there. One it refuses keeps Facebook's own. */
+    static String markColorSummary(Mark mark, String text) {
+        String stored = MarkColors.stored(text);
+        if (stored == null || stored.isEmpty()) {
+            switch (mark) {
+                case LOGO: return L10n.t("The Facebook logo keeps its blue. Type a color code to change it.");
+                case TAB: return L10n.t("The selected tab keeps Facebook's color. Type a color code to change it.");
+                default: return L10n.t("Badges keep Facebook's red. Type a color code to change it.");
+            }
+        }
+        switch (mark) {
+            case LOGO:
+                return L10n.f("The Facebook logo at the top of Home is %1$s. Restart Facebook to see the change.",
+                        L10n.isolate(stored));
+            case TAB:
+                return L10n.f("The selected tab in the tab bar is %1$s. Restart Facebook to see the change.",
+                        L10n.isolate(stored));
+            default:
+                return L10n.f("Count badges on the tabs are %1$s. Restart Facebook to see the change.", L10n.isolate(stored));
+        }
+    }
+
+    /**
+     * The emoji after the Facebook logo (#360): one emoji, or a few characters, drawn right after the
+     * wordmark at the top of Home in its own colors. What's saved is what {@link LogoEmoji} shows.
+     */
+    static HeaderTextRow logoEmojiRow(Context context) {
+        HeaderTextRow row = new HeaderTextRow(context, HushfacebookPreferenceFragment::logoEmojiSummary);
+        row.setKey(Settings.LOGO_EMOJI.key);
+        String title = L10n.t("Emoji after the logo");
+        row.setTitle(title);
+        row.setDialogTitle(title);
+        row.setDialogMessage(L10n.t("An emoji drawn right after the Facebook logo at the top of Home, in its own "
+                + "colors. Leave it blank for none."));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setHint(new String(Character.toChars(0x1F383)));
+        row.setText(Settings.LOGO_EMOJI.savedValue());
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            String raw = typed == null ? "" : typed.toString();
+            String clean = LogoEmoji.clean(raw);
+            if (clean.equals(raw)) return true;
+            // Keeps the emoji as the header shows it in place of what was typed, as the header text row does.
+            ((HeaderTextRow) preference).setText(clean);
+            return false;
+        });
+        return row;
+    }
+
     /**
      * Home header text (#230): your own words at the top of Home in place of Facebook's logo, read
      * as Facebook builds the header. What's saved is the text {@link HeaderText} shows: one line,
@@ -1694,6 +2303,98 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         return row;
     }
 
+    /** The setting a Local profile counts row keeps its digits in. */
+    static StringSetting countSetting(LocalProfileCounts.Count count) {
+        switch (count) {
+            case FOLLOWERS: return Settings.LOCAL_FOLLOWERS;
+            case FOLLOWING: return Settings.LOCAL_FOLLOWING;
+            default: return Settings.LOCAL_FRIENDS;
+        }
+    }
+
+    /**
+     * Local profile counts (#280): the number your own profile shows for [count] on this phone. What's
+     * saved is its digits, without leading zeros, blank for Facebook's own.
+     */
+    static CountRow countRow(Context context, LocalProfileCounts.Count count) {
+        StringSetting setting = countSetting(count);
+        CountRow row = new CountRow(context, count);
+        row.setKey(setting.key);
+        String title = count == LocalProfileCounts.Count.FOLLOWERS ? L10n.t("Followers shown")
+                : count == LocalProfileCounts.Count.FOLLOWING ? L10n.t("Following shown") : L10n.t("Friends shown");
+        row.setTitle(title);
+        row.setDialogTitle(title);
+        row.setDialogMessage(L10n.t("Digits only, up to 10. Your own profile shows this number on this phone. Leave it "
+                + "blank for Facebook's real one."));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(LocalProfileCounts.MAX_DIGITS)});
+        field.setHint("1234");
+        row.setText(setting.savedValue());
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            String raw = typed == null ? "" : typed.toString().trim();
+            String clean = LocalProfileCounts.clean(raw);
+            if (clean.equals(raw)) return true;
+            // Keeps the digits as they're saved in place of what was typed, as the header text row does.
+            ((CountRow) preference).setText(clean);
+            return false;
+        });
+        return row;
+    }
+
+    /** What a Local profile counts row says for [text], the digits typed there. */
+    static String countSummary(LocalProfileCounts.Count count, String text) {
+        String digits = LocalProfileCounts.clean(text);
+        if (digits.isEmpty()) return L10n.t("Facebook's real number shows. Type digits to show your own.");
+        return L10n.f("Your profile shows %1$s on this phone.", L10n.isolate(LocalProfileCounts.formatted(digits)));
+    }
+
+    /**
+     * Round stories tray (#260): how wide each round picture is, in dp. What's saved is digits only,
+     * blank for the default size.
+     */
+    static ValueRows.SizeRow sizeRow(Context context) {
+        StringSetting setting = Settings.STORIES_TRAY_SIZE;
+        ValueRows.SizeRow row = new ValueRows.SizeRow(context);
+        row.setKey(setting.key);
+        row.setTitle(L10n.t("Round picture size"));
+        row.setDialogTitle(L10n.t("Round picture size"));
+        row.setDialogMessage(L10n.f("Width in dp, from %1$s to %2$s. Leave it blank for %3$s.",
+                StoriesTrayCircles.MIN_DP, StoriesTrayCircles.MAX_DP, StoriesTrayCircles.DEFAULT_DP));
+        row.setPositiveButtonText(L10n.t("Save"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        EditText field = row.getEditText();
+        keepEditorInDialog(field, false);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(3)});
+        field.setHint(String.valueOf(StoriesTrayCircles.DEFAULT_DP));
+        row.setText(setting.savedValue());
+        row.setOnPreferenceChangeListener((preference, typed) -> {
+            String raw = typed == null ? "" : typed.toString().trim();
+            String clean = LocalProfileCounts.clean(raw);
+            if (clean.equals(raw)) return true;
+            ((ValueRows.SizeRow) preference).setText(clean);
+            return false;
+        });
+        return row;
+    }
+
+    /** What the Round picture size row says for [text], the digits typed there. */
+    static String sizeSummary(String text) {
+        return L10n.f("Round pictures are %1$s dp wide.", StoriesTrayCircles.diameterDp(text));
+    }
+
+    /** What the Emoji after the logo row says for [text], the emoji typed there. */
+    static String logoEmojiSummary(String text) {
+        String shown = LogoEmoji.clean(text);
+        if (shown.isEmpty()) return L10n.t("No emoji after the logo. Type one to show it there.");
+        return L10n.f("The top of Home shows %1$s after the logo. Restart Facebook to see the change.",
+                L10n.isolate(shown));
+    }
+
     /** What the Home header text row says for [text], the words typed there. */
     static String headerTextSummary(String text) {
         String shown = HeaderText.clean(text);
@@ -1717,8 +2418,10 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
     static PlaybackQualityRow playbackQualityRow(Context context) {
         PlaybackQualityRow row = new PlaybackQualityRow(context);
         row.setKey(Settings.PLAYBACK_QUALITY.key);
-        row.setTitle(L10n.t("Playback quality"));
-        row.setDialogTitle(L10n.t("Playback quality"));
+        // Under the Video quality heading, beside Reels and Stories quality: the one they default to.
+        row.setTitle(L10n.t("Default quality"));
+        row.setDialogTitle(L10n.t("Default quality"));
+        SettingsRows.alias(row, L10n.t("Playback quality"));
         // Android's own Cancel follows the activity's language, as the other lists' did.
         row.setNegativeButtonText(L10n.t("Cancel"));
         PlaybackQuality[] qualities = PlaybackQuality.values();
@@ -1753,7 +2456,7 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         CharSequence[] values = new CharSequence[choices.length];
         for (int i = 0; i < choices.length; i++) {
             PlaybackQuality quality = choices[i].quality;
-            entries[i] = quality == null ? L10n.t("Same as Playback quality") : playbackQualityLabel(quality);
+            entries[i] = quality == null ? L10n.t("Same as default") : playbackQualityLabel(quality);
             values[i] = choices[i].name();
         }
         row.setEntries(entries);
@@ -1765,16 +2468,16 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
 
     /**
      * What the Reels ([reels]) or Stories quality row says [choice] does. Both kinds say how the
-     * choice relates to Playback quality, which a bare label left unclear (#90).
+     * choice relates to Default quality, which a bare label left unclear (#90).
      */
     static String surfaceQualitySummary(SurfaceQuality choice, boolean reels) {
         if (choice.quality != null) {
             String label = playbackQualityLabel(choice.quality);
-            return reels ? L10n.f("%1$s for reels, whatever Playback quality is set to.", label)
-                    : L10n.f("%1$s for video stories, whatever Playback quality is set to.", label);
+            return reels ? L10n.f("%1$s for reels, whatever Default quality is set to.", label)
+                    : L10n.f("%1$s for video stories, whatever Default quality is set to.", label);
         }
-        return reels ? L10n.t("Reels follow the Playback quality row.")
-                : L10n.t("Video stories follow the Playback quality row.");
+        return reels ? L10n.t("Reels follow the Default quality row.")
+                : L10n.t("Video stories follow the Default quality row.");
     }
 
     /** What the list calls [quality]: Auto, as Facebook's own quality menu calls it, and a ceiling by its label. */
@@ -1856,18 +2559,36 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
             ((DownloadActionRow) listPreference).showSummary();
         } else if (listPreference instanceof SaveToRow) {
             ((SaveToRow) listPreference).showSummary();
+        } else if (listPreference instanceof SaveStorageRow) {
+            ((SaveStorageRow) listPreference).showSummary();
         } else if (listPreference instanceof StartTabRow) {
             ((StartTabRow) listPreference).showSummary();
         } else if (listPreference instanceof FeedsSubtabRow) {
             ((FeedsSubtabRow) listPreference).showSummary();
+        } else if (listPreference instanceof TranslateToRow) {
+            ((TranslateToRow) listPreference).showSummary();
         } else if (listPreference instanceof HomeFeedRow) {
             ((HomeFeedRow) listPreference).showSummary();
         } else if (listPreference instanceof CommentOrderRow) {
             ((CommentOrderRow) listPreference).showSummary();
+        } else if (listPreference instanceof ReelsOrderRow) {
+            ((ReelsOrderRow) listPreference).showSummary();
         } else if (listPreference instanceof LockAfterRow) {
             ((LockAfterRow) listPreference).showSummary();
         } else if (listPreference instanceof SeenKeepRow) {
             ((SeenKeepRow) listPreference).showSummary();
+        } else if (listPreference instanceof PauseLengthRow) {
+            ((PauseLengthRow) listPreference).showSummary();
+        } else if (listPreference instanceof WatchedKeepRow) {
+            ((WatchedKeepRow) listPreference).showSummary();
+        } else if (listPreference instanceof BurnInGuardRow) {
+            ((BurnInGuardRow) listPreference).showSummary();
+        } else if (listPreference instanceof BurnInWaitRow) {
+            ((BurnInWaitRow) listPreference).showSummary();
+        } else if (listPreference instanceof ReelDateStyleRow) {
+            ((ReelDateStyleRow) listPreference).showSummary();
+        } else if (listPreference instanceof BreakRow) {
+            ((BreakRow) listPreference).showSummary();
         } else if (listPreference instanceof TextSizeRow) {
             ((TextSizeRow) listPreference).showSummary();
         } else if (listPreference instanceof AccentRow) {
@@ -1986,6 +2707,59 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
                 SaveTo.DOWNLOAD.name()});
         row.setValue(Settings.SAVE_TO.savedValue().name());
         return row;
+    }
+
+    /** {@link #saveStorageRow(Context, List)} with the cards in the phone now. */
+    static SaveStorageRow saveStorageRow(Context context) {
+        return saveStorageRow(context, SaveStorage.cards(context));
+    }
+
+    /**
+     * The storage saves go to (#274): the phone's, or one of [cards]. A card picked before and out
+     * of the phone now stays in the list, so the row still shows the choice, and saves go to the
+     * phone's storage until it's back. The cards' names come from Android, so they're isolated
+     * like a folder name.
+     */
+    static SaveStorageRow saveStorageRow(Context context, List<SaveStorage.Card> cards) {
+        SaveStorageRow row = new SaveStorageRow(context);
+        row.setKey(Settings.SAVE_STORAGE.key);
+        row.setTitle(L10n.t("Save on"));
+        row.setDialogTitle(L10n.t("Save on"));
+        row.setNegativeButtonText(L10n.t("Cancel"));
+        String picked = Settings.SAVE_STORAGE.savedValue();
+        List<CharSequence> entries = new ArrayList<>();
+        List<CharSequence> values = new ArrayList<>();
+        entries.add(L10n.t("Phone storage"));
+        values.add("");
+        for (SaveStorage.Card card : cards) {
+            entries.add(L10n.isolate(card.label));
+            values.add(card.volume);
+        }
+        if (!picked.isEmpty() && SaveStorage.pick(picked, cards) == null) {
+            entries.add(L10n.t("SD card that isn't in the phone"));
+            values.add(picked);
+        }
+        row.setEntries(entries.toArray(new CharSequence[0]));
+        row.setEntryValues(values.toArray(new CharSequence[0]));
+        row.setValue(picked);
+        return row;
+    }
+
+    /**
+     * What the Save on row says for [volume], the list's [label] for it, and whether the list offers
+     * a card at all ([choices]).
+     */
+    static String saveStorageSummary(String volume, String label, boolean choices) {
+        if (volume == null || volume.isEmpty() || label == null) {
+            return choices ? L10n.t("Videos and photos are saved on the phone's storage.")
+                    : L10n.t("Videos and photos are saved on the phone's storage. Put in an SD card to save on it instead.");
+        }
+        if (label.equals(L10n.t("SD card that isn't in the phone"))) {
+            return L10n.t("The SD card you picked isn't in the phone, so videos and photos are saved on the phone's "
+                    + "storage until it's back.");
+        }
+        return L10n.f("Videos and photos are saved on %1$s, in the same folders. Saves you already have stay where "
+                + "they are.", label);
     }
 
     /** What the Save to row says for [to]. */
@@ -2350,6 +3124,37 @@ public final class HushfacebookPreferenceFragment extends AbstractPreferenceFrag
         String why = wordsRefusal(size);
         return count + " " + (why != null ? why
                 : L10n.f("Both lists together fill %1$d%% of the room they share.", size.percent()));
+    }
+
+    /**
+     * What a word list's dialog says about its sample: what the lists as typed would do with a post
+     * that says it, or how to use the field when it's [empty] or there's no result yet.
+     */
+    static String wordsPreviewLine(@Nullable PostWords.PreviewResult result, boolean empty) {
+        if (result != null && result.verdict == PostWords.Preview.NOTHING_TO_HIDE) {
+            return L10n.t("The hide list is empty, so no post would be hidden.");
+        }
+        if (result == null || empty) {
+            return L10n.t("Type or paste a post's text to see what these lists would do with it. It isn't saved.");
+        }
+        String line;
+        switch (result.verdict) {
+            case HIDDEN:
+                line = L10n.t("A post with this text would be hidden.");
+                break;
+            case KEPT:
+                line = L10n.t("A post with this text would stay, because the keep list matches it.");
+                break;
+            case TOO_SLOW:
+                line = L10n.t("A post with this text would stay, because the patterns took too long on it.");
+                break;
+            default:
+                line = L10n.t("A post with this text would stay. Nothing on either list matches it.");
+        }
+        if (result.cut) {
+            line += " " + L10n.f("Only the first %1$d characters were checked.", PostWords.PREVIEW_MAX_CODE_POINTS);
+        }
+        return line;
     }
 
     /** What the topic pack list calls [pack]. */

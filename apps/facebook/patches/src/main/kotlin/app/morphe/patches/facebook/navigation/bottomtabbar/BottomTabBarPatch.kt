@@ -58,7 +58,9 @@ internal const val OVERRIDE = "$BOTTOM_TAB_BAR->override(I)I"
  *
  * See-through bars, one more switch off by default, needs no hook: the extension finds both bars
  * by their kept classes as the main screen draws (TranslucentBars.java, started from the settings
- * entry's onApplicationCreate while this patch is in). Hide the status bar works the same way, and
+ * entry's onApplicationCreate while this patch is in). Its frost can't blur a video on its own
+ * SurfaceView, so while it's on, Turn off HDR brightness's player hook, when that patch is in too,
+ * puts feed videos on their TextureView (#250, TextureVideo.kt). Hide the status bar works the same way, and
  * one hook closes the strip Facebook draws behind the bar once it's gone (see StatusBarStrip.kt).
  */
 @Suppress("unused")
@@ -66,13 +68,15 @@ val bottomTabBarPatch = bytecodePatch(
     // The README table check reads this literal; PATCH carries the same text for the messages.
     name = "Tab bar at the bottom",
     description = "Moves Facebook's tab bar to the bottom of the screen on accounts that have it at the top, " +
-        "where it's easier to reach. A second switch puts it at the top instead, as older Facebook had it. Another " +
-        "lets it slide away as you scroll, and two more keep the tab bar or the top bar on screen instead. One gives " +
+        "where it's easier to reach. `Tab bar position` can also put it at the top, as older Facebook had it, or " +
+        "leave it where Facebook puts it. `Tab bar while scrolling` lets it slide away as you scroll or keeps it on " +
+        "screen, and another switch keeps the top bar on screen. One gives " +
         "tablets and unfolded phones the phone layout so the bar can move there too, and one makes the top bar and " +
         "the tab bar see-through. Another hides the phone's status bar on the main screen until you swipe down " +
         "from the top. Three more take the Messenger button, its unread count or the Facebook logo out " +
-        "of the top bar. Starts off. Turn it on in " +
-        "Hushfacebook settings > Appearance, then restart Facebook.",
+        "of the top bar. Starts off. Pick it in " +
+        "Hushfacebook settings > Tabs and navigation, then restart Facebook. The see-through and status bar " +
+        "switches sit under Appearance.",
 ) {
     category("Navigation")
     // The other switches: Facebook's own scroll-away for both bars, in TabBarScrollAwayPatch.kt.

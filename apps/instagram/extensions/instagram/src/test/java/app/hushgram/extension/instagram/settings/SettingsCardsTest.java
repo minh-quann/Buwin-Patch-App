@@ -59,11 +59,13 @@ public class SettingsCardsTest {
     private HushgramPreferenceFragment page;
 
     @Before public void prepare() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         BaseSettings.SAFE_MODE.save(false);
         Settings.SIGN_IN_NOTICE_HIDDEN.save(true);
+        // The classic charcoal cards and category lines; BlackSettingsPageTest covers the black ones.
+        Settings.SETTINGS_BLACK_LOOK.save(false);
     }
 
     @After public void close() throws Exception {
@@ -71,6 +73,7 @@ public class SettingsCardsTest {
         Utils.awaitBackgroundTasksForTests();
         PatchFamily.inBuildForTests = null;
         ScreenColors.shown = null;
+        Settings.SETTINGS_BLACK_LOOK.resetToDefault();
         Settings.CATEGORY_PAGES.resetToDefault();
         Settings.SIGN_IN_NOTICE_HIDDEN.resetToDefault();
         RuntimeEnvironment.setFontScale(1f);
@@ -214,8 +217,8 @@ public class SettingsCardsTest {
         open(false, EnumSet.of(PatchFamily.FOLLOWING_FEED));
         Preference first = page.findPreference(Settings.START_ON_FOLLOWING.key);
         Preference middle = page.findPreference(Settings.ONLY_FOLLOWING.key);
-        Preference last = page.findPreference(Settings.LOGO_ON_FOLLOWING.key);
-        assertSame("one section holds all three", first.getParent(), last.getParent());
+        Preference last = page.findPreference(Settings.FOLLOWING_MIX.key);
+        assertSame("one section holds them all", first.getParent(), last.getParent());
         assertTrue(ScreenColors.opensCard(first));
         assertFalse(ScreenColors.closesCard(first));
         assertFalse(ScreenColors.opensCard(middle));
@@ -347,6 +350,14 @@ public class SettingsCardsTest {
                 SettingsIcons.forKey(Settings.BLOCK_STORY_AUTO_ADVANCE.key, fallback));
         assertSame(fallback, SettingsIcons.forKey(Settings.HIDE_SUGGESTED_POSTS.key, fallback));
         assertSame(fallback, SettingsIcons.forKey(null, fallback));
+    }
+
+    @Test public void aHistoryRowWearsTheClockAndClearingOneKeepsTheBin() {
+        String fallback = SettingsIcons.FEED;
+        assertSame(SettingsIcons.UPDATES, SettingsIcons.forKey(Settings.VIEWING_HISTORY.key, fallback));
+        assertSame(SettingsIcons.DELETE, SettingsIcons.forKey(HushgramPreferenceFragment.CLEAR_VIEWING_HISTORY, fallback));
+        assertSame("an earlier word still wins", SettingsIcons.DOWNLOADS,
+                SettingsIcons.forKey(HushgramPreferenceFragment.CLEAR_DOWNLOAD_HISTORY, fallback));
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)

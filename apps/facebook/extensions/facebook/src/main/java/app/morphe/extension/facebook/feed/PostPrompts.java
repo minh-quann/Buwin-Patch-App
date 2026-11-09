@@ -111,6 +111,63 @@ public final class PostPrompts {
         }
     }
 
+    private static volatile boolean joinLogged;
+
+    /** Counted under the patch's name each time a header is built without its Join button. */
+    static final String JOIN_HIDDEN = "Join button kept out";
+
+    /**
+     * The hook, first thing in the group header helper that appends the dot and the Join button
+     * after a group's name (#356). True makes it return before appending either, so the header is
+     * the one Facebook draws for a post with no such button. False, which is the answer while the
+     * switch is off, paused, before the settings are ready or when anything here fails, lets
+     * Facebook append them.
+     */
+    public static boolean hideJoinButton() {
+        try {
+            HookStatus.invoked(FAMILY);
+            if (!Utils.settingsReady() || !Settings.HIDE_POST_JOIN_BUTTON.get()) return false;
+            HookStatus.bound(FAMILY, "join button");
+            HookStatus.counted(FAMILY, JOIN_HIDDEN);
+            if (!joinLogged) {
+                joinLogged = true;
+                Logger.printDebug(() -> "Post prompts: a post header's Join button was kept out");
+            }
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "join button", failure);
+            return false;
+        }
+    }
+
+    private static volatile boolean joinBarLogged;
+
+    /** Counted under the patch's name each time a group's video is drawn without its Join group bar. */
+    static final String JOIN_BAR_HIDDEN = "Join group bar kept out";
+
+    /**
+     * The hook, first thing in the provider of the Join group bar under a group's video (#356).
+     * True makes it answer null, which is its own answer for a video with no group, so the video
+     * gets no footer. False, which is the answer while the switch is off, paused, before the
+     * settings are ready or when anything here fails, lets Facebook build the bar.
+     */
+    public static boolean hideVideoJoinBar() {
+        try {
+            HookStatus.invoked(FAMILY);
+            if (!Utils.settingsReady() || !Settings.HIDE_POST_JOIN_BUTTON.get()) return false;
+            HookStatus.bound(FAMILY, "join group bar");
+            HookStatus.counted(FAMILY, JOIN_BAR_HIDDEN);
+            if (!joinBarLogged) {
+                joinBarLogged = true;
+                Logger.printDebug(() -> "Post prompts: a video's Join group bar was kept out");
+            }
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "join group bar", failure);
+            return false;
+        }
+    }
+
     /**
      * The hook, at the start of the builder that turns a post's reaction, comment or share count
      * into the text on its button. True makes the builder answer the empty text it gives a count of
@@ -144,6 +201,30 @@ public final class PostPrompts {
     private static volatile boolean reactionsLogged;
 
     private static volatile boolean commentReactionsLogged;
+
+    /**
+     * Whether the reaction faces this thread is about to build belong to a comment. The lambda that
+     * asks FDSInlineReactions' factory for its Drawable reads the component first, and on 585 no
+     * register still holds the component once the Drawable comes back, so its flag waits here for
+     * the length of that one call.
+     */
+    private static final ThreadLocal<Boolean> pendingCommentFaces = new ThreadLocal<>();
+
+    /** The hook, right before the lambda reads the component, handed the component's flag. */
+    public static void stashCommentFaces(boolean comment) {
+        pendingCommentFaces.set(comment);
+    }
+
+    /**
+     * The hook, right after the factory hands the lambda its Drawable: the flag {@link
+     * #stashCommentFaces} left on this thread, which it clears, or false when there is none.
+     */
+    public static boolean takeCommentFaces() {
+        Boolean comment = pendingCommentFaces.get();
+        if (comment == null) return false;
+        pendingCommentFaces.set(null);
+        return comment;
+    }
 
     /** Counted under the patch's name each time the count beside a post's reaction faces is left out. */
     static final String COUNT_HIDDEN = "Reaction count kept out";

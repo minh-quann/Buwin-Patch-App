@@ -1,6 +1,8 @@
 /*
- * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
- * https://github.com/icysymmetra/tiktok-patches-for-morphe
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -228,6 +230,14 @@ public final class DownloadFilenameFormatter {
 
     static String formatOriginalPhotoName(Object aweme, int index, String extension) {
         return formatSourceName(aweme, index, extension, true);
+    }
+
+    /**
+     * One photo post's details file: the post's own name without a photo number, so it sorts just
+     * ahead of {@code <post>_1.jpg} and stays the same however many of the photos a save took.
+     */
+    static String formatPhotoDetailsName(Object aweme, String extension) {
+        return formatSourceName(aweme, 1, extension, false);
     }
 
     static String formatSelectedVideoName(Object aweme) {

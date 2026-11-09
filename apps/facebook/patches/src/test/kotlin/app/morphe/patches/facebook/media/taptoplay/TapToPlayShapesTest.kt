@@ -11,6 +11,12 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.misc.extension.SETTINGS_STATUS
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
+import app.morphe.patches.facebook.media.reelspeed.PLAYER_ORIGIN
+import app.morphe.patches.facebook.media.resume.GROOT_RELEASE
+import app.morphe.patches.facebook.media.resume.GROOT_SAFE_SEEK
+import app.morphe.patches.facebook.media.resume.VIDEO_PLAYER_PARAMS
+import app.morphe.patches.facebook.reels.hold.ATTACH_VIEW_LOG
+import app.morphe.patches.facebook.reels.hold.VIEW_GROUP
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -23,6 +29,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -44,6 +51,7 @@ class TapToPlayShapesTest {
     private val trigger = "Lfixture/Trigger;"
     private val setting = "Lfixture/Autoplay;"
     private val player = "Lfixture/Player;"
+    private val playingFace = "Lfixture/Playing;"
     private val controller = "Lfixture/Controller;"
     private val checker = "Lfixture/Checker;"
     private val session = "Lcom/facebook/auth/usersession/FbUserSession;"
@@ -119,11 +127,101 @@ class TapToPlayShapesTest {
         return-void
     """
 
-    private fun enumNaming(type: String, names: List<String>) = classDef(
-        type, "Ljava/lang/Enum;",
-        method(type, "<clinit>", emptyList(), "V",
-            names.joinToString("\n") { "const-string v0, \"$it\"" } + "\nreturn-void", registers = 1, static = true),
+    private fun enumNaming(type: String, names: List<String>, seekable: Boolean = true): ClassDef {
+        val user = type == trigger && "BY_USER" in names
+        val seeker = user && seekable
+        val body = names.joinToString("\n") { "const-string v0, \"$it\"" } + if (user) """
+
+            new-instance v0, $type
+            const-string v1, "BY_USER"
+            const/4 v2, 0x0
+            invoke-direct {v0, v1, v2}, $type-><init>(Ljava/lang/String;I)V
+            sput-object v0, $type->user:$type
+            sput-object v0, $type->alias:$type
+            ${if (seeker) """
+                new-instance v0, $type
+                const-string v1, "BY_INITIAL_FRAME_PERFECT_SEEK"
+                const/4 v2, 0x1
+                invoke-direct {v0, v1, v2}, $type-><init>(Ljava/lang/String;I)V
+                sput-object v0, $type->seeker:$type
+            """ else ""}
+            return-void
+        """ else "\nreturn-void"
+        // Like 584, the constant is also stored in a plain static alias that isn't an enum entry.
+        val fields = if (user) listOf(
+            ImmutableField(type, "user", type,
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.ENUM.value, null, null, null),
+            ImmutableField(type, "alias", type,
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.FINAL.value, null, null, null),
+        ) + (if (seeker) listOf(ImmutableField(type, "seeker", type,
+            AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.ENUM.value, null, null, null)) else emptyList())
+        else emptyList()
+        return ImmutableClassDef(type, AccessFlags.PUBLIC.value, "Ljava/lang/Enum;", null, null, null, fields,
+            listOf(ImmutableMethod.of(method(type, "<clinit>", emptyList(), "V", body, registers = 3, static = true))))
+    }
+
+    private fun inlinePlayer(base: ClassDef): ClassDef {
+        val field = ImmutableField(player, "container", VIEW_GROUP, AccessFlags.PUBLIC.value, null, null, null)
+        val extra = listOf(
+            method(player, "isPlaying", emptyList(), "Z", "const/4 v0, 0x0\nreturn v0"),
+            method(player, "position", emptyList(), "I", "const/4 v0, 0x0\nreturn v0"),
+            method(player, "length", emptyList(), "I", "const/4 v0, 0x0\nreturn v0"),
+            method(player, "remaining", emptyList(), "J", """
+                invoke-virtual {p0}, $player->length()I
+                move-result v0
+                invoke-virtual {p0}, $player->params()$VIDEO_PLAYER_PARAMS
+                move-result-object v1
+                iget v2, v1, $VIDEO_PLAYER_PARAMS->videoDurationMs:I
+                invoke-virtual {p0}, $player->position()I
+                move-result v1
+                sub-int/2addr v0, v1
+                int-to-long v0, v0
+                return-wide v0
+            """),
+            method(player, "safeSeek", listOf(trigger, player, "I", "Z"), "V", holding(GROOT_SAFE_SEEK), static = true),
+            method(player, "seekWith", listOf(trigger, "I", "Z"), "V", """
+                invoke-static {p1, p0, p2, p3}, $player->safeSeek($trigger${player}IZ)V
+                return-void
+            """),
+            method(player, "seekTo", listOf(trigger, "I"), "V", """
+                const/4 v0, 0x0
+                invoke-virtual {p0, p1, p2, v0}, $player->seekWith(${trigger}IZ)V
+                return-void
+            """),
+            method(player, "params", emptyList(), VIDEO_PLAYER_PARAMS, "const/4 v0, 0x0\nreturn-object v0"),
+            method(player, "origin", emptyList(), PLAYER_ORIGIN, "const/4 v0, 0x0\nreturn-object v0"),
+            method(player, "release", listOf(trigger, "Ljava/lang/String;"), "V", holding(GROOT_RELEASE)),
+            method(player, "attach", listOf(VIEW_GROUP, "Ljava/lang/String;", player), "V", """
+                const-string v0, "$ATTACH_VIEW_LOG"
+                iput-object p0, p2, $player->container:$VIEW_GROUP
+                return-void
+            """, registers = 6, static = true),
+        )
+        return ImmutableClassDef(player, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", listOf(playingFace), null, null,
+            listOf(field), (base.methods.toList() + extra).map(ImmutableMethod::of))
+    }
+
+    /** The interface declaring isPlaying(), whose one int method names the player's position reader. */
+    private fun playingInterface(): ClassDef = ImmutableClassDef(
+        playingFace, AccessFlags.PUBLIC.value or AccessFlags.INTERFACE.value or AccessFlags.ABSTRACT.value,
+        "Ljava/lang/Object;", null, null, null, null,
+        listOf("isPlaying" to "Z", "position" to "I").map { (name, returns) ->
+            ImmutableMethod(playingFace, name, emptyList<ImmutableMethodParameter>(), returns,
+                AccessFlags.PUBLIC.value or AccessFlags.ABSTRACT.value, null, null, null)
+        },
     )
+
+    private fun inlineParams(): ClassDef {
+        val fields = (INLINE_FLAGS.keys.associateWith { "Z" } + ("videoId" to "Ljava/lang/String;") + ("videoDurationMs" to "I"))
+        val dump = fields.entries.joinToString("\n") { (name, type) -> """
+            const-string v0, "$name"
+            ${when (type) { "Z" -> "iget-boolean"; "I" -> "iget"; else -> "iget-object" }} v1, p0, $VIDEO_PLAYER_PARAMS->$name:$type
+            invoke-static {v0, v1}, Lfixture/Reporter;->report(Ljava/lang/String;$type)V
+        """ } + "\nreturn-void"
+        return ImmutableClassDef(VIDEO_PLAYER_PARAMS, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, null,
+            fields.map { (name, type) -> ImmutableField(VIDEO_PLAYER_PARAMS, name, type, AccessFlags.PUBLIC.value, null, null, null) },
+            listOf(ImmutableMethod.of(method(VIDEO_PLAYER_PARAMS, "dump", emptyList(), "V", dump))))
+    }
 
     private fun play(owner: String = player, registers: Int = 20) =
         method(owner, "play", listOf(trigger), "V", holding(GROOT_PLAY), registers)
@@ -218,8 +316,9 @@ class TapToPlayShapesTest {
         componentClass: ClassDef = controlComponent(),
         controlsClass: ClassDef = classDef(controls, "Ljava/lang/Object;", reelCheck()),
     ) = PatchContexts.of(
-        listOf(grootPlayer, triggerEnum, legacy(), checkerClass, enumNaming(setting, SETTING_NAMES), activityClass,
-            componentClass, controlsClass, ExtensionDex.classDef(SETTINGS_STATUS)) + playbackClasses(),
+        listOf(inlinePlayer(grootPlayer), playingInterface(), inlineParams(), triggerEnum, legacy(), checkerClass,
+            enumNaming(setting, SETTING_NAMES), activityClass, componentClass, controlsClass,
+            ExtensionDex.classDef(FEED_CONTROLS), ExtensionDex.classDef(SETTINGS_STATUS)) + playbackClasses(),
     )
 
     private val Instruction.call: MethodReference?
@@ -239,6 +338,73 @@ class TapToPlayShapesTest {
         assertThrows(PatchException::class.java) { PatchContexts.of(playbackClasses(compare = "if-eq")).hookReelPlayback() }
         assertThrows(PatchException::class.java) { PatchContexts.of(playbackClasses(resetValue = 1)).hookReelPlayback() }
         assertThrows(PatchException::class.java) { PatchContexts.of(emptyList()).hookReelPlayback() }
+    }
+
+    @Test
+    fun `inline controls call public native play and outer pause and read each media exclusion`() {
+        val context = build()
+        tapToPlayPatch.execute(context)
+        val bridge = context.mutableClassDefBy(FEED_CONTROLS)
+        val command = bridge.methods.single { it.name == "commandPlayer" }.implementation!!.instructions.toList()
+        assertEquals(listOf("play", "pause"), command.mapNotNull { it.call }.filter { it.definingClass == player }.map { it.name })
+        val triggerReads = command.filter { it.opcode == Opcode.SGET_OBJECT }
+        assertEquals(2, triggerReads.size)
+        assertTrue(triggerReads.all { (it as ReferenceInstruction).reference.toString() == "$trigger->user:$trigger" })
+        INLINE_FLAGS.forEach { (name, stub) ->
+            val code = bridge.methods.single { it.name == stub }.implementation!!.instructions.toList()
+            val read = (code[1] as ReferenceInstruction).reference as FieldReference
+            assertEquals(Opcode.IGET_BOOLEAN, code[1].opcode)
+            assertEquals(name, read.name)
+            assertEquals(VIDEO_PLAYER_PARAMS, read.definingClass)
+        }
+        assertEquals(INLINE_ATTACHED, patched(context, player, "attach").implementation!!.instructions.toList()[2].call.toString())
+        assertEquals(INLINE_RELEASED, patched(context, player, "release").implementation!!.instructions.first().call.toString())
+        // The seek bar seeks as Facebook's own bar does, and reads the position and length the resume patch reads.
+        val seek = bridge.methods.single { it.name == "seekPlayer" }.implementation!!.instructions.toList()
+        assertEquals("$player->seekTo(${trigger}I)V", seek.firstNotNullOf { it.call }.toString())
+        assertEquals(listOf(0, 1, 2), seek.first { it.call != null }.registers())
+        assertEquals("$trigger->seeker:$trigger", seek.single { it.opcode == Opcode.SGET_OBJECT }
+            .let { (it as ReferenceInstruction).reference.toString() })
+        listOf("playerPosition" to "position", "playerLength" to "length").forEach { (stub, reader) ->
+            val code = bridge.methods.single { it.name == stub }.implementation!!.instructions
+            assertEquals("$player->$reader()I", code.firstNotNullOf { it.call }.toString())
+        }
+        val length = bridge.methods.single { it.name == "paramsLength" }.implementation!!.instructions.toList()
+        assertEquals(Opcode.IGET, length[1].opcode)
+        assertEquals("$VIDEO_PLAYER_PARAMS->videoDurationMs:I", (length[1] as ReferenceInstruction).reference.toString())
+    }
+
+    @Test
+    fun `inline controls refuse missing media facts and ambiguous attachments before editing stubs`() {
+        val missing = build()
+        missing.mutableClassDefBy(VIDEO_PLAYER_PARAMS).fields.removeAll { it.name == "isAudioOnly" }
+        val play = missing.classDefBy(player).methods.single { it.name == "play" }
+        assertTrue(assertThrows(PatchException::class.java) { missing.installFeedVideoControls(play) }
+            .message.orEmpty().contains("isAudioOnly"))
+        fun refusalWithout(context: app.morphe.patcher.patch.BytecodePatchContext) = assertThrows(PatchException::class.java) {
+            context.installFeedVideoControls(context.classDefBy(player).methods.single { it.name == "play" })
+        }.message.orEmpty()
+        val noSeekTrigger = build(triggerEnum = enumNaming(trigger, TRIGGER_NAMES, seekable = false))
+        assertTrue(refusalWithout(noSeekTrigger).contains("BY_INITIAL_FRAME_PERFECT_SEEK"))
+        val noSeek = build()
+        noSeek.mutableClassDefBy(player).methods.removeAll { it.name == "seekTo" }
+        assertTrue(refusalWithout(noSeek).contains("native seek"))
+        val noLength = build()
+        noLength.mutableClassDefBy(player).methods.removeAll { it.name == "remaining" }
+        assertTrue(refusalWithout(noLength).contains("remaining time reader"))
+        assertTrue(noSeek.mutableClassDefBy(FEED_CONTROLS).methods.single { it.name == "seekPlayer" }
+            .implementation!!.instructions.none { it.call?.definingClass == player })
+        assertTrue(missing.mutableClassDefBy(FEED_CONTROLS).methods.single { it.name == "commandPlayer" }
+            .implementation!!.instructions.none { it.call?.definingClass == player })
+        val ambiguous = build()
+        ambiguous.mutableClassDefBy(player).methods.add(method(player, "attachAgain", listOf(VIEW_GROUP, player), "V", """
+            const-string v0, "$ATTACH_VIEW_LOG"
+            iput-object p0, p1, $player->container:$VIEW_GROUP
+            return-void
+        """, registers = 4, static = true))
+        assertTrue(assertThrows(PatchException::class.java) {
+            ambiguous.installFeedVideoControls(ambiguous.classDefBy(player).methods.single { it.name == "play" })
+        }.message.orEmpty().contains("found 2"))
     }
 
     @Test

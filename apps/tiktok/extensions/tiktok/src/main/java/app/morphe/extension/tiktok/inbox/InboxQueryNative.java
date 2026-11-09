@@ -67,7 +67,7 @@ final class InboxQueryNative {
         }
         return Reflect.readField(owner.state.get(), "LJFF") instanceof Lock
                 && Reflect.readField(owner.state.get(), "LJ") instanceof List
-                && Reflect.readField(owner.adapter.get(), "LLLII") != null
+                && Reflect.readField(owner.adapter.get(), InboxQueryOwners.ADAPTER_DIFF) != null
                 && Reflect.method(owner.fragment.get().getClass(), "hushLoadedInboxIndicesEnabled") != null;
     }
 
@@ -115,12 +115,12 @@ final class InboxQueryNative {
 
     static void resetForTests() { threw = false; fault = null; }
 
-    /** A seam for tests: lets one throw come from Buwin's own part of a native delegate. */
+    /** A seam for tests: lets one throw come from Hushfeed's own part of a native delegate. */
     interface Fault { void at(String hook); }
     static volatile Fault fault;
 
     /**
-     * Ends the search after Buwin's own code threw inside a delegate TikTok's frames call. The
+     * Ends the search after Hushfeed's own code threw inside a delegate TikTok's frames call. The
      * owner is not needed: every open list is handed back to TikTok. Reporting must never throw
      * into the native frame either, or the guard would only move the crash.
      */
@@ -251,7 +251,7 @@ final class InboxQueryNative {
 
     /**
      * Both the list and native visible pair belong to the accepted aggregate, not a queued diff.
-     * Buwin decides inside the guard what the native helper should receive; the helper call
+     * Hushfeed decides inside the guard what the native helper should receive; the helper call
      * itself runs outside it, so a throw from TikTok's own replaced call keeps its identity.
      */
     static void indexed(Object closure, Object helper, List<?> original, Object pair) {
@@ -332,7 +332,7 @@ final class InboxQueryNative {
             for (InboxQueryOwners.Owner owner : InboxQueryOwners.snapshot()) {
                 View list = owner.list.get();
                 if (owner.current() && list != null && list.getParent() == spring
-                        && Reflect.invoke(owner.fragment.get(), "bY") == spring
+                        && Reflect.invoke(owner.fragment.get(), InboxQueryOwners.FRAGMENT_SPRING) == spring
                         && owner.query.phase() != LoadedInboxQuery.Phase.IDLE) return false;
             }
             return true;

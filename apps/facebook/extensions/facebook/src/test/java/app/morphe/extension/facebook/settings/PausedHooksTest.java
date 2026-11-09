@@ -13,8 +13,13 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.text.Spannable;
+import android.text.SpannableString;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -63,10 +68,13 @@ import app.morphe.extension.facebook.chats.ReadReceipts;
 import app.morphe.extension.facebook.chats.TypingIndicator;
 import app.morphe.extension.facebook.download.ClipboardLinkForTests;
 import app.morphe.extension.facebook.download.CommentGifForTests;
+import app.morphe.extension.facebook.download.CommentVideoForTests;
 import app.morphe.extension.facebook.download.MediaDownload;
 import app.morphe.extension.facebook.download.PhotoMenuItemForTests;
 import app.morphe.extension.facebook.download.PhotoSave;
 import app.morphe.extension.facebook.download.PlayerSourcesForTests;
+import app.morphe.extension.facebook.download.PostActionButtonsForTests;
+import app.morphe.extension.facebook.download.ReelCaptionForTests;
 import app.morphe.extension.facebook.download.ReelDownload;
 import app.morphe.extension.facebook.download.SaveRulesForTests;
 import app.morphe.extension.facebook.download.StoryPhoto;
@@ -76,11 +84,17 @@ import app.morphe.extension.facebook.feed.AutoTranslationForTests;
 import app.morphe.extension.facebook.feed.FeedFilter;
 import app.morphe.extension.facebook.feed.FindFriendsCard;
 import app.morphe.extension.facebook.feed.SeenPostsForTests;
+import app.morphe.extension.facebook.feed.SuggestedGroupsCard;
 import app.morphe.extension.facebook.feed.FeedsHeader;
 import app.morphe.extension.facebook.feed.FollowingHome;
 import app.morphe.extension.facebook.feed.GroupPosts;
+import app.morphe.extension.facebook.feed.HomeBack;
+import app.morphe.extension.facebook.feed.PhotoCarousel;
 import app.morphe.extension.facebook.feed.ReturnRefresh;
 import app.morphe.extension.facebook.feed.FeedGuardForTests;
+import app.morphe.extension.facebook.feed.FullPostText;
+import app.morphe.extension.facebook.feed.PostTranslation;
+import app.morphe.extension.facebook.feed.PostTranslationForTests;
 import app.morphe.extension.facebook.feed.MetaAiQuestions;
 import app.morphe.extension.facebook.feed.NotificationFooter;
 import app.morphe.extension.facebook.feed.PostDates;
@@ -89,14 +103,18 @@ import app.morphe.extension.facebook.feed.ProfileSuggestionsForTests;
 import app.morphe.extension.facebook.feed.RelatedPosts;
 import app.morphe.extension.facebook.misc.AppLockForTests;
 import app.morphe.extension.facebook.feed.TypedFeedUnit;
+import app.morphe.extension.facebook.feed.WhoSharedForTests;
 import app.morphe.extension.facebook.font.OwnFont;
 import app.morphe.extension.facebook.comments.DefaultCommentOrderForTests;
+import app.morphe.extension.facebook.comments.CommentBlock;
 import app.morphe.extension.facebook.comments.CommentSheetOptions;
 import app.morphe.extension.facebook.comments.FullHeightComments;
 import app.morphe.extension.facebook.comments.MetaAiSummaries;
+import app.morphe.extension.facebook.comments.ReactorBlock;
 import app.morphe.extension.facebook.composer.TagSuggestionsForTests;
 import app.morphe.extension.facebook.media.HdrBrightnessForTests;
 import app.morphe.extension.facebook.media.PictureInPictureForTests;
+import app.morphe.extension.facebook.media.CenteredFullscreenForTests;
 import app.morphe.extension.facebook.media.FeedSound;
 import app.morphe.extension.facebook.media.FrameStepForTests;
 import app.morphe.extension.facebook.media.PinchZoomForTests;
@@ -104,6 +122,7 @@ import app.morphe.extension.facebook.media.ProgressBar;
 import app.morphe.extension.facebook.media.QualityChoiceForTests;
 import app.morphe.extension.facebook.media.SkipSilence;
 import app.morphe.extension.facebook.media.ReelSpeedForTests;
+import app.morphe.extension.facebook.media.ReplaySpeed;
 import app.morphe.extension.facebook.media.RecentlyWatchedForTests;
 import app.morphe.extension.facebook.media.ResumePlaybackForTests;
 import app.morphe.extension.facebook.media.TapToPlay;
@@ -128,8 +147,10 @@ import app.morphe.extension.facebook.navigation.BottomTabBar;
 import app.morphe.extension.facebook.navigation.TopBarButtons;
 import app.morphe.extension.facebook.navigation.TabBarScrollAway;
 import app.morphe.extension.facebook.navigation.TranslucentBarsForTests;
+import app.morphe.extension.facebook.navigation.RoundedTabBarForTests;
 import app.morphe.extension.facebook.navigation.MarketplaceOnlyForTests;
 import app.morphe.extension.facebook.navigation.MarketplaceSellerProfileForTests;
+import app.morphe.extension.facebook.navigation.ListingGapForTests;
 import app.morphe.extension.facebook.navigation.HiddenTabsForTests;
 import app.morphe.extension.facebook.navigation.ReelsTabForTests;
 import app.morphe.extension.facebook.navigation.TabBadgesForTests;
@@ -145,6 +166,7 @@ import app.morphe.extension.facebook.reels.ReelHold;
 import app.morphe.extension.facebook.reels.ReelHoldForTests;
 import app.morphe.extension.facebook.reels.FeedVideoAlone;
 import app.morphe.extension.facebook.reels.FeedVideoAloneForTests;
+import app.morphe.extension.facebook.reels.FollowedReelsForTests;
 import app.morphe.extension.facebook.reels.ReelCleanMode;
 import app.morphe.extension.facebook.reels.ReelDeclutter;
 import app.morphe.extension.facebook.reels.ReelLoopForTests;
@@ -155,7 +177,11 @@ import app.morphe.extension.facebook.reels.SeenStateSendForTests;
 import app.morphe.extension.facebook.reels.TapShowsControls;
 import app.morphe.extension.facebook.search.MetaAiSearchForTests;
 import app.morphe.extension.facebook.search.PreSearchSectionsForTests;
+import app.morphe.extension.facebook.search.SearchDateRange;
+import app.morphe.extension.facebook.search.SearchDateRangeForTests;
+import app.morphe.extension.facebook.search.SearchDateRangeTest;
 import app.morphe.extension.facebook.search.SearchHistory;
+import app.morphe.extension.facebook.search.SearchPostsTabForTests;
 import app.morphe.extension.facebook.stories.StoryAdvance;
 import app.morphe.extension.facebook.stories.StorySeenForTests;
 import app.morphe.extension.facebook.stories.StoryMusic;
@@ -250,6 +276,18 @@ public class PausedHooksTest {
         boolean changedFacebook();
     }
 
+    /** A Stories tray probe run with Show only watched stories off, which would take its friend's unwatched story too. */
+    private static Probe allStories(Probe probe) {
+        return () -> {
+            Settings.SHOW_ONLY_WATCHED_STORIES.save(false);
+            try {
+                return probe.changedFacebook();
+            } finally {
+                Settings.SHOW_ONLY_WATCHED_STORIES.save(true);
+            }
+        };
+    }
+
     private static final String AD = AdBase.class.getName();
 
     /** A reel overlay call-to-action kind named like Facebook's storefront card. */
@@ -262,7 +300,7 @@ public class PausedHooksTest {
     private enum ShareItem { SHARE_NOW, SHARE_TO_HATCH, SHARE_TO_THREADS }
 
     /** Stands in for Facebook's icon enum, whose constants the reel sidebar walks one button each. */
-    private enum SidebarIcon { LIKE, BOOKMARK }
+    private enum SidebarIcon { LIKE, BOOKMARK, APP_WHATSAPP }
 
     /** Stands in for FDS's colour token enum: the theme goes by the constant's name. */
     private enum Surface { CARD_BACKGROUND }
@@ -302,6 +340,13 @@ public class PausedHooksTest {
         probes.put(Settings.SAVE_CRASH_FILE, app.morphe.extension.shared.settings.preference.CrashFileForTests::aCrashWritesAFile);
         // Leaving Facebook ends its processes a few seconds later.
         probes.put(Settings.CLOSE_WHEN_LEFT, app.morphe.extension.facebook.misc.CloseWhenLeftForTests::aLeaveCloses);
+        // A start from Facebook's icon puts the countdown cover over its first screen.
+        probes.put(Settings.OPENING_PAUSE, app.morphe.extension.facebook.misc.OpeningPauseForTests::aLaunchCovers);
+        // An hour of feed browsing puts a break over the feed.
+        probes.put(Settings.TAKE_BREAKS, app.morphe.extension.facebook.misc.BreakTimerForTests::aBreakCovers);
+        // The pictures on Facebook's Blocking page go.
+        probes.put(Settings.HIDE_BLOCKED_LIST_PICTURES,
+                app.morphe.extension.facebook.misc.BlockedListPicturesTest::aBlockingPageHides);
         return probes;
     }
 
@@ -381,10 +426,16 @@ public class PausedHooksTest {
                 () -> !NotificationFooter.show(true),
                 // The end of the feed is built without its Find friends card.
                 () -> FindFriendsCard.unit("card") == null,
+                // The Groups tab's suggested groups card lays out as nothing.
+                SuggestedGroupsCard::hide,
                 // The search screen draws its For you section as an empty row.
                 PreSearchSectionsForTests::drawsForYouEmpty,
                 // The socket under a post's buttons gets a no for the Related posts list.
-                () -> RelatedPosts.holds(RelatedPosts.PLUGIN)));
+                () -> RelatedPosts.holds(RelatedPosts.PLUGIN),
+                // So does the comment screen's socket under the comments.
+                () -> RelatedPosts.holds(RelatedPosts.COMMENT_PLUGIN),
+                // A post's request goes without asking for the list.
+                RelatedPosts::keepsOutOfRequest));
         // Each of the feed's two Stories tray adapters, and the composer row's, new to the hook,
         // counts no rows.
         probes.put(PatchFamily.STORIES_TRAY, Arrays.asList(
@@ -423,7 +474,12 @@ public class PausedHooksTest {
                 },
                 ReturnRefresh::holdStalePost,
                 ReturnRefresh::holdTabAutoRefresh,
-                ReturnRefresh::holdTabEntryHotLoad));
+                ReturnRefresh::holdTabEntryHotLoad,
+                () -> {
+                    // A Back on a scrolled Home (#247), past the last one's two seconds so it's a first Back.
+                    SystemClock.sleep(3_000);
+                    return HomeBack.holdScrollToTop();
+                }));
         // A story Facebook's own detection marked as made with AI, one only its creator labelled as AI,
         // and a reel whose GenAI attribution carries the detected flag, at both levels a page of reels
         // enters.
@@ -474,10 +530,28 @@ public class PausedHooksTest {
                 MetaAiQuestions::hidesQuestionsBelowCaption));
         // A post header's yes to rotating its subtitle is answered as a no, so it keeps the one line.
         probes.put(PatchFamily.POST_DATES, Collections.singletonList(() -> !PostDates.cycling(true)));
-        // A post marked for automatic translation reads as one to translate on request, and the
-        // reels footer hears a caption can't be translated by itself, so it asks for nothing.
+        // A post's cut text is answered with null, so Facebook keeps the whole text with no See more,
+        // and a post starts whole, so the first tap folds it. A reel caption starts whole too (#268).
+        probes.put(PatchFamily.FULL_POST_TEXT, Arrays.asList(
+                () -> FullPostText.cut(new SpannableString("x"), "a story") == null,
+                () -> !FullPostText.allowTruncation(true),
+                () -> FullPostText.reelCaptionExpanded(false)));
+        probes.put(PatchFamily.TRANSLATE_POSTS, Collections.singletonList(() -> {
+            PostTranslationForTests.noNetwork();
+            Spannable post = new SpannableString("Una frase en otro idioma");
+            return PostTranslation.shown(PostTranslation.text(post)) != post;
+        }));
+        // A shared post's menu gets the See who shared row below Facebook's.
+        probes.put(PatchFamily.WHO_SHARED, Collections.singletonList(WhoSharedForTests::addsARow));
+        // The swipeable row's no from its feed check is answered as a yes, and a layout the poster
+        // picked answers that it doesn't apply.
+        probes.put(PatchFamily.PHOTO_CAROUSEL, Arrays.asList(() -> PhotoCarousel.carousel(0),
+                () -> PhotoCarousel.skipLayout("com.facebook.feedplugins.attachments.album.PhotoLayoutFramePlugin")));
+        // A post marked for automatic translation reads as one to translate on request, the reels
+        // footer hears a caption can't be translated by itself, so it asks for nothing, and an
+        // auto-translated comment reads as one shown as written.
         probes.put(PatchFamily.AUTO_TRANSLATION, Arrays.asList(AutoTranslationForTests::keepsThePost,
-                AutoTranslationForTests::keepsTheCaption));
+                AutoTranslationForTests::keepsTheCaption, AutoTranslationForTests::keepsTheComment));
         // The Feeds tab's yes to a title row is answered as a no, its filters go to a container
         // that's never on screen, and its posts get no room for them. The room follows what the
         // tab did with its filters, so that probe builds a tab first.
@@ -489,8 +563,12 @@ public class PausedHooksTest {
                     return !FeedsHeader.roomForFilters(true);
                 }));
         probes.put(PatchFamily.SPONSORED_STORIES, Collections.singletonList(FeedFilter::hideSponsoredStories));
-        // A tray of a friend's bucket, a suggested one and one labelled SUGGESTED keeps only the friend's.
-        probes.put(PatchFamily.SUGGESTED_STORIES, Collections.singletonList(SuggestedStoriesForTests::hidesSuggestions));
+        // A tray of a friend's bucket, a suggested one and one labelled SUGGESTED keeps only the friend's,
+        // a Page's bucket leaves it, and so does a bucket you've watched.
+        // With Show only watched stories on, the tray keeps only what you've watched (#340).
+        probes.put(PatchFamily.SUGGESTED_STORIES, Arrays.asList(allStories(SuggestedStoriesForTests::hidesSuggestions),
+                allStories(SuggestedStoriesForTests::hidesPageStories), allStories(SuggestedStoriesForTests::hidesSeenStories),
+                SuggestedStoriesForTests::keepsOnlyWatchedStories));
         probes.put(PatchFamily.STORY_AUTO_ADVANCE, Arrays.asList(StoryAdvance::waitForTap, StoryAdvance::loop));
         // The story viewer's report of the stories you viewed goes out whole, and with Mark as seen
         // on a marked card goes alone and the button follows the card on screen.
@@ -501,6 +579,18 @@ public class PausedHooksTest {
         // A Story video's upload asks for high quality.
         probes.put(PatchFamily.PINCH_TO_ZOOM, Collections.singletonList(PinchZoomForTests::zoomsAPhoto));
         probes.put(PatchFamily.STORY_UPLOAD_HD, Collections.singletonList(() -> "high".equals(StoryUpload.quality("standard"))));
+        // A tile in the stories row comes out round.
+        probes.put(PatchFamily.STORIES_TRAY_CIRCLES,
+                Collections.singletonList(app.morphe.extension.facebook.stories.StoriesTrayCirclesForTests::rounds));
+        // A single tap in a story waits to see whether a second one comes.
+        probes.put(PatchFamily.STORY_TAPS,
+                Collections.singletonList(app.morphe.extension.facebook.stories.StoryTapsForTests::holdsATap));
+        // A story's credit line leaves its credits out, its suggested replies draw nothing and its card
+        // gets a progress bar.
+        probes.put(PatchFamily.STORY_VIEWER_CLEANUP, Arrays.asList(
+                app.morphe.extension.facebook.stories.StoryViewerCleanup::hideCredits,
+                app.morphe.extension.facebook.stories.StoryViewerCleanup::hideReplySuggestions,
+                app.morphe.extension.facebook.stories.StoryProgressBarForTests::drawsABar));
         // A photo's song gets the longer clip.
         probes.put(PatchFamily.STORY_MUSIC_LENGTH, Collections.singletonList(() -> StoryMusic.clipLength(15000) == 30000));
         probes.put(PatchFamily.SPONSORED_REELS, Arrays.asList(
@@ -527,6 +617,14 @@ public class PausedHooksTest {
                 Collections.singletonList(ProfileAdFilterForTests::hidesASponsoredStory));
         // The note bubble over a profile picture is left out of its Bloks children.
         probes.put(PatchFamily.PROFILE_NOTES, Collections.singletonList(ProfileNotesForTests::hidesANote));
+        // Your own profile's count line shows the number you typed.
+        probes.put(PatchFamily.LOCAL_PROFILE_COUNTS,
+                Collections.singletonList(app.morphe.extension.facebook.profile.LocalProfileCountsForTests::swapsAFriendsCount));
+        // A post's row gets Save and loses Like, and a video post's row gets Download.
+        probes.put(PatchFamily.POST_ACTION_BUTTONS, Arrays.asList(
+                PostActionButtonsForTests::addsSave,
+                PostActionButtonsForTests::hidesLike,
+                PostActionButtonsForTests::addsDownload));
         // Marketplace's feed query asks to skip its ads, an ads-only query isn't sent, and a search
         // answer loses its ad.
         probes.put(PatchFamily.SPONSORED_MARKETPLACE, Arrays.asList(
@@ -537,12 +635,13 @@ public class PausedHooksTest {
         probes.put(PatchFamily.GAME_ADS, Collections.singletonList(
                 () -> GameAds.heldPromise("{\"type\":\"loadadasync\",\"content\":{\"promiseID\":\"1\"}}") != null));
         // A reel's product card is answered away, and so are a feed post's product footer, the
-        // comment sheet's floating card and a reel's storefront card.
+        // comment sheet's floating card, a reel's storefront card and a profile's shop banner tag.
         probes.put(PatchFamily.AFFILIATE_LINKS, Arrays.asList(
                 () -> !AffiliateLinks.keepReelCard(true),
                 () -> AffiliateLinks.keepFooter("footer") == null,
                 () -> AffiliateLinks.keepCommentCard(new Object()) == null,
-                () -> AffiliateLinks.keepReelCtas(null, Collections.singletonList(ReelCta.STOREFRONT)) != null));
+                () -> AffiliateLinks.keepReelCtas(null, Collections.singletonList(ReelCta.STOREFRONT)) != null,
+                () -> AffiliateLinks.keepProfileEntry("REELS_VDD") == null));
         // A Remix chip under a reel, the Follow and Following buttons beside its author, both
         // footer queries, a Threads card between reels, and a reel starting outside Clean mode.
         probes.put(PatchFamily.REEL_DECLUTTER, Arrays.asList(
@@ -551,17 +650,30 @@ public class PausedHooksTest {
                 () -> ReelDeclutter.filterChips(Arrays.asList(new TypedFeedUnit("XFBFBShortsSoundtrackTitle"))) != null,
                 // So does the Reels tab's own audio line row.
                 ReelDeclutter::hideAudioLine,
+                // And "Made with Edits" under the caption.
+                ReelDeclutter::hideEditsLabel,
                 // A stalled video's slow connection message.
                 ReelDeclutter::hideSlowConnectionMessage,
+                // The UP NEXT bar's lookup and the videos it hands out (#367), and its room (#375).
+                ReelDeclutter::skipUpNextFetch,
+                ReelDeclutter::hideUpNextVideos,
+                ReelDeclutter::skipUpNextRoom,
                 ReelDeclutter::hideFollowButton,
                 ReelDeclutter::hideFollowingButton,
                 ReelDeclutter::skipHotComment,
                 ReelDeclutter::skipSocialBubbles,
                 ReelMidCardsForTests::dropsAThreadsCard,
+                FollowedReelsForTests::dropsANotFollowedReel,
                 () -> ReelCleanMode.startClean(false),
+                // Its button takes the sticky way, and a reel taken out keeps it (#304).
+                () -> ReelCleanMode.stickyClean(false),
+                () -> ReelCleanMode.cleanButtonState(ReelCleanMode.markLeftClean(new Object[] {Boolean.FALSE})[0]) == Boolean.TRUE,
                 ReelLoopForTests::stopsAReel,
                 // A video whose audio Facebook would pick in Spanish is asked for no language.
                 () -> !"es".equals(OriginalAudio.language("es")),
+                // And a video's dubbed tracks are dropped as its manifest is read (#148).
+                () -> !OriginalAudio.dubbing(true),
+                () -> OriginalAudio.filtering(0) != 0,
                 // The search pill is answered as empty only while the patch runs.
                 ReelDeclutter::hideSearchPill,
                 // So is the prompt over a reel's comments.
@@ -572,10 +684,29 @@ public class PausedHooksTest {
                 () -> !"12".equals(ReelDeclutter.countText("12")),
                 // The sidebar's Save button is skipped only while the patch runs.
                 () -> ReelDeclutter.hideSidebarButton(SidebarIcon.BOOKMARK),
+                // The direct WhatsApp button has its own switch in the same type walk.
+                () -> ReelDeclutter.hideSidebarButton(SidebarIcon.APP_WHATSAPP),
+                // A reel with comments off gets its Comment button only while the patch runs.
+                () -> ReelDeclutter.showsCommentButton(false),
+                // A video author's Subscribe pill stays out of the viewer's row and a shared row's slot (#291).
+                () -> !ReelDeclutter.showAuthorPill(true, true),
+                () -> {
+                    ReelDeclutter.noteAuthorPill(true);
+                    return ReelDeclutter.authorPillSlot(new Object()) == null;
+                },
                 // So is the speaker button under it.
                 () -> !ReelDeclutter.showsSoundButton(true),
                 // And the footer's speaker, when the footer builds it.
                 () -> ReelDeclutter.soundButton(new Object()) == null,
+                // Move the speaker above the three dots hands it from the corner to the side column.
+                () -> {
+                    Object reel = new Object();
+                    Object corner = new Object();
+                    ReelDeclutter.sideColumnComing(reel);
+                    ReelDeclutter.rememberCorner(reel, corner);
+                    return ReelDeclutter.speakerStays(new Object(), reel) == null && corner != null;
+                },
+                () -> ReelDeclutter.speakerLayout(false),
                 // A tile of the feed's Reels row skips its clip and plays to the end.
                 () -> !ReelDeclutter.allowsPreviewClip(true),
                 () -> ReelDeclutter.previewClipEnd(1000) != 1000,
@@ -584,9 +715,10 @@ public class PausedHooksTest {
                     FeedVideoAlone.feedVideoTapped();
                     return FeedVideoAlone.holdsBack(new Object());
                 },
-                // So does a reel's data source as the reels viewer opens from the feed.
+                // So does a reel's data source as the reels viewer opens from the feed. A feed reel's
+                // origin: an ordinary video post's ("newsfeed::feed_story") keeps Facebook's answer (#237).
                 () -> {
-                    FeedVideoAlone.reelsViewerOpening("newsfeed::feed_story");
+                    FeedVideoAlone.reelsViewerOpening("newsfeed::fb_shorts_native_in_feed_unit");
                     return FeedVideoAlone.seedOnly(new Object());
                 },
                 // And that viewer's list shows no loading page after the video.
@@ -598,13 +730,16 @@ public class PausedHooksTest {
         // A Reels rerank that put an older reel first hands the newer one the first slot.
         probes.put(PatchFamily.NEWEST_REELS_FIRST, Collections.singletonList(NewestReelsForTests::putsTheNewestFirst));
         // A double tap on a reel finds no handler and no heart, the reel like helper finds no key and
-        // sends no like from a double tap, and a feed attachment leaves its double tap unhandled.
+        // sends no like from a double tap, a feed attachment leaves its double tap unhandled, and a
+        // photo on Home reports no double tap and sends no like.
         probes.put(PatchFamily.DOUBLE_TAP_LIKE, Arrays.asList(
                 () -> DoubleTapLike.handler(new Object()) == null,
                 () -> DoubleTapLike.heart(new Object()) == null,
                 () -> DoubleTapLike.likeKey("reel") == null,
                 () -> DoubleTapLike.holdBackLike("DOUBLE_TAP"),
-                DoubleTapLike::holdBackTap));
+                DoubleTapLike::holdBackTap,
+                () -> DoubleTapLike.holdBackFeedTap(null),
+                DoubleTapLike::holdBackFeedLike));
         // Facebook's double-tap skip test, read as off, is answered on.
         probes.put(PatchFamily.DOUBLE_TAP_SKIP, Collections.singletonList(() -> DoubleTapSkip.flag(false)));
         // A reel tap gets the controls in place of the pause, they stay up longer, and the unified player hides them.
@@ -636,12 +771,17 @@ public class PausedHooksTest {
                 }),
                 ReelHoldForTests::putsBackTheSpeedBeforeAHold,
                 // With Hold a feed video for 2x on, a finger down starts timing a hold.
-                FeedVideoHoldForTests::startsTiming));
+                FeedVideoHoldForTests::startsTiming,
+                // With Hide the pull down to lock hint on, the 2x pill's hint is drawn as the plain pill.
+                ReelHoldForTests::hidesTheLockHint,
+                // With Hide the 2x popups on, a 2x pill draws nothing.
+                ReelHoldForTests::hidesThePill));
         // A speed picked on a reel is set on the next reel the viewer starts, and one picked on a
-        // feed video on the next feed video.
+        // feed video on the next feed video. A full-screen video that isn't live, and isn't an ad,
+        // gets Playback speed in its gear menu (#238).
         probes.put(PatchFamily.KEEP_REEL_SPEED, Arrays.asList(ReelSpeedForTests::keepsAPickedSpeed,
                 ReelSpeedForTests::keepsAPickedVideoSpeed, ReelSpeedForTests::offersSlowerSpeeds,
-                ReelSpeedForTests::gearOffersSlowerSpeeds));
+                ReelSpeedForTests::gearOffersSlowerSpeeds, () -> ReplaySpeed.offerSpeed(0)));
         // A player's start with no tap before it is held, and Facebook's Autoplay setting reads Off.
         probes.put(PatchFamily.TAP_TO_PLAY, Arrays.asList(
                 () -> {
@@ -652,8 +792,18 @@ public class PausedHooksTest {
                     TapToPlayForTests.forget();
                     return !TapToPlay.allowLegacyStart(new Object(), TapToPlayForTests.Trigger.BY_AUTOPLAY);
                 },
-                () -> TapToPlay.autoplaySetting(TapToPlayForTests.Autoplay.ON) != TapToPlayForTests.Autoplay.ON,
-                () -> TapToPlay.showReelPlayButton(false)));
+                () -> {
+                    // Inline feed video controls keeps the chosen setting, its button needs a player (#239).
+                    Settings.INLINE_FEED_VIDEO_CONTROLS.save(false);
+                    try {
+                        return TapToPlay.autoplaySetting(TapToPlayForTests.Autoplay.ON) != TapToPlayForTests.Autoplay.ON;
+                    } finally {
+                        Settings.INLINE_FEED_VIDEO_CONTROLS.save(true);
+                    }
+                },
+                () -> TapToPlay.showReelPlayButton(false),
+                // A full screen video starts with its details and comments folded away (#242).
+                CenteredFullscreenForTests::centersAVideo));
         // A long video left at 5:00 is saved, and its next start seeks back there.
         // A long video picks up where it was left, and a reel played on and a story viewed go on the
         // Recently watched list (#183).
@@ -700,13 +850,17 @@ public class PausedHooksTest {
                 () -> StoryPhoto.menuTitle(new UnmarkedPhotoStoryCard()) != null,
                 // The recorder runs in every player Facebook builds, not only in stories.
                 PlayerSourcesForTests::recordsAPlayer));
-        // Every reel's sidebar gets the Download button.
-        probes.put(PatchFamily.REEL_DOWNLOAD, Collections.singletonList(ReelDownload::showsButton));
-        // A video post's menu gets Download to phone, and the video recorder keeps a player.
-        // Its copied-link option reads the clipboard as a screen comes to the front.
+        // Every reel's sidebar gets the Download button, a reel on Facebook's older button layout gets
+        // the newer one so it has the button too, and a reel whose caption was seen gets Copy caption.
+        probes.put(PatchFamily.REEL_DOWNLOAD, Arrays.asList(ReelDownload::showsButton,
+                () -> ReelDownload.verticalUfi(false), ReelCaptionForTests::addsTheRow));
+        // A video post's menu gets Download to phone, a video comment's sheet gets Save video, and
+        // the video recorder keeps a player. Its copied-link option reads the clipboard as a screen
+        // comes to the front.
         probes.put(PatchFamily.VIDEO_DOWNLOAD, Arrays.asList(
                 VideoMenuItemForTests::addsAnItem,
                 VideoMenuItemForTests::addsTheOpenItem,
+                CommentVideoForTests::addsARow,
                 PlayerSourcesForTests::recordsAVideoPlayer,
                 ClipboardLinkForTests::readsTheClipboard));
         // Every photo the viewer opens offers Save photo, a photo post's menu gets Save photo, and a
@@ -729,6 +883,8 @@ public class PausedHooksTest {
         probes.put(PatchFamily.SELLER_VIEW_PROFILE, Arrays.asList(
                 MarketplaceSellerProfileForTests::givesSellersViewProfile,
                 MarketplaceSellerProfileForTests::givesSellersViewProfileById));
+        // A listing below the status bar is handed a safe area without the status bar in it.
+        probes.put(PatchFamily.LISTING_GAP, Arrays.asList(ListingGapForTests::trimsAListing));
         // The tab bar builder is told to leave the Reels tab out.
         // Facebook's push of its Reels launcher shortcut is held back too.
         probes.put(PatchFamily.REELS_TAB, Arrays.asList(ReelsTabForTests::hidesTheTab,
@@ -738,8 +894,9 @@ public class PausedHooksTest {
         // The tab bar's count for the Friends tab reads none, and a launcher writer puts 0 on the icon.
         probes.put(PatchFamily.TAB_BADGES, Arrays.asList(TabBadgesForTests::clearsTheFriendsTab,
                 TabBadgesForTests::clearsTheIcon));
-        // The Friends tab comes off the bar.
-        probes.put(PatchFamily.HIDDEN_TABS, Collections.singletonList(HiddenTabsForTests::hidesTheTab));
+        // The Friends tab comes off the bar, and a saved tab order puts Friends before Home.
+        probes.put(PatchFamily.HIDDEN_TABS, Arrays.asList(HiddenTabsForTests::hidesTheTab,
+                HiddenTabsForTests::reordersTheBar));
         // Facebook's own override of where the tab bar goes reads YES, for the bottom, where it read NO.
         // With the bar at the bottom, Facebook's check of whether it slides away answers yes. The top
         // bar's entry is told to move 0 and fade by 0. (A kept bottom bar has its own test: with every
@@ -752,6 +909,7 @@ public class PausedHooksTest {
                 () -> TabBarScrollAway.topBarOffset("app_header_container", -120) == 0,
                 () -> TabBarScrollAway.topBarFade("app_header_container", 1f) == 0f,
                 TranslucentBarsForTests::makesABarSeeThrough,
+                RoundedTabBarForTests::roundsTheBar,
                 () -> {
                     View button = new View(RuntimeEnvironment.getApplication());
                     TopBarButtons.messengerButton(button);
@@ -797,20 +955,55 @@ public class PausedHooksTest {
                 CommentSheetOptions::skipReactionPicker,
                 () -> CommentSheetOptions.openReplyThreads(false),
                 () -> CommentSheetOptions.loadWholeReplyThreads(false),
+                () -> CommentSheetOptions.drawsHideRepliesRow(true, false, null, null),
                 () -> !CommentSheetOptions.viewMoreRepliesTextOnly(true),
                 () -> CommentSheetOptions.holdsBottomContent(CommentSheetOptions.RELATED_GROUPS),
+                () -> CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS),
+                () -> {
+                    // Block button on comments keeps the dislike it redraws (#271).
+                    Settings.COMMENT_BLOCK_BUTTON.save(false);
+                    try {
+                        return CommentSheetOptions.holdsCommentDislike();
+                    } finally {
+                        Settings.COMMENT_BLOCK_BUTTON.save(true);
+                    }
+                },
+                CommentBlock::blockIcon,
+                // A reaction list row drops Facebook's shared friending button for its own (#271).
+                () -> ReactorBlock.sharedButton(new Object()) == null,
                 () -> CommentSheetOptions.hidesComment(new GraphQLComment("https://s.shopee.vn/9zKs")),
                 () -> CommentSheetOptions.hidesComment(new GraphQLComment("Big SPOILER inside")),
                 () -> CommentSheetOptions.incomingTypers(3) == 0,
-                () -> CommentSheetOptions.newCommentsPill("3 new comments").isEmpty()));
+                () -> CommentSheetOptions.newCommentsPill("3 new comments").isEmpty(),
+                CommentSheetOptions::holdsEmojiRow,
+                () -> {
+                    // The line along the top of the comment box is taken off its background (#344).
+                    View box = new View(RuntimeEnvironment.getApplication());
+                    LayerDrawable border = new LayerDrawable(new Drawable[] {
+                            new ColorDrawable(0xFF3E4042), new ColorDrawable(0xFF242526)});
+                    border.setLayerInsetTop(1, 3);
+                    box.setBackground(border);
+                    CommentSheetOptions.flattenCommentBox(box);
+                    return border.getLayerInsetTop(1) == 0;
+                },
+                () -> {
+                    // And off the socket over the box, holding the emoji row (#344).
+                    LayerDrawable border = new LayerDrawable(new Drawable[] {
+                            new ColorDrawable(0xFF3E4042), new ColorDrawable(0xFF242526)});
+                    border.setLayerInsetTop(1, 3);
+                    CommentSheetOptions.flattenSocketLine(border);
+                    return border.getLayerInsetTop(1) == 0;
+                }));
         // A reel's comment sheet asking for two thirds of the screen gets all of it, a split-screen
-        // launcher answers that it didn't open, a full-height sheet fills the screen, and the reel
-        // drawn above the comments is hidden.
+        // launcher answers that it didn't open, a full-height sheet fills the screen, the reel
+        // drawn above the comments is hidden, and a part-height sheet over the Reels tab lets a tap
+        // above it through to the reel.
         probes.put(PatchFamily.FULL_HEIGHT_COMMENTS, Arrays.asList(
                 () -> FullHeightComments.sheetHeight(0.66f) == 1f,
                 FullHeightComments::skipSplitScreen,
                 () -> FullHeightComments.fillsScreen(1f),
-                PausedHooksTest::hidesTheVideoAboveTheComments));
+                PausedHooksTest::hidesTheVideoAboveTheComments,
+                PausedHooksTest::letsATapThroughToTheReel));
         // A word without @ in a post or comment box looks nobody up, and a list of people left open
         // by an earlier @ is closed.
         probes.put(PatchFamily.TAG_SUGGESTIONS, Arrays.asList(
@@ -869,7 +1062,12 @@ public class PausedHooksTest {
         probes.put(PatchFamily.SHARE_SHEET_ITEMS, Arrays.asList(
                 () -> ShareSheetGroups.sendToGroupButton(new Object()) == null,
                 () -> !ShareSheetGroups.offerNewGroup(true),
-                () -> !ShareSheetPeople.addRow(new java.util.ArrayList<>(), new Object())));
+                () -> !ShareSheetPeople.addRow(new java.util.ArrayList<>(), new Object()),
+                () -> {
+                    java.util.ArrayList<Object> children = new java.util.ArrayList<>();
+                    ShareSheetPeople.addRowThen(new Object(), null, children);
+                    return children.isEmpty();
+                }));
         // Search leaves out its Meta AI answer and its prompt modules, and a suggestion set to open
         // Meta AI opens the results.
         probes.put(PatchFamily.META_AI_SEARCH, Arrays.asList(
@@ -882,6 +1080,23 @@ public class PausedHooksTest {
             SearchHistory.keepRecent(recent, "filter", "list");
             return recent.isEmpty();
         }));
+        // The Posted date filter keeps its list of years.
+        probes.put(PatchFamily.SEARCH_DATE_RANGE, Arrays.asList(
+                () -> SearchDateRange.kind(new SearchDateRangeTest.Filter("rp_creation_time"),
+                        SearchDateRangeTest.Kind.MULTI_CHOICE) == SearchDateRangeTest.Kind.DATE_RANGE_PICKER,
+                () -> {
+                    SearchDateRange.kind(new SearchDateRangeTest.Filter("rp_creation_time"),
+                            SearchDateRangeTest.Kind.MULTI_CHOICE);
+                    return !SearchDateRange.bottomSheet(true);
+                },
+                () -> SearchDateRange.callback(new SearchDateRangeTest.Filter("rp_creation_time"),
+                        SearchDateRangeTest.Kind.MULTI_CHOICE, "callback") == null,
+                SearchDateRangeForTests::sendsDays,
+                SearchDateRangeForTests::wrapsThePicker,
+                SearchDateRangeForTests::keepsTheLabel,
+                SearchDateRangeForTests::keepsTheRange));
+        // Search results get a Posts chip after Reels.
+        probes.put(PatchFamily.SEARCH_POSTS_TAB, Collections.singletonList(SearchPostsTabForTests::addsPosts));
         // XAnalytics' upload and uploader resume are skipped, and the Papaya job finishes unrun.
         probes.put(PatchFamily.ANALYTICS_UPLOADS, Arrays.asList(
                 AnalyticsUploads::holdXAnalyticsUpload,
@@ -906,15 +1121,18 @@ public class PausedHooksTest {
                 PictureInPictureForTests::homeFlagAllows, PictureInPictureForTests::offersTheMenuRow,
                 PictureInPictureForTests::offersTheButton));
         // An HDR window comes out in the default colour mode, a headroom as none, the screen
-        // answers as one that shows no HDR, and a manifest loses the HDR twin of an SDR rendition.
+        // answers as one that shows no HDR, a manifest loses the HDR twin of an SDR rendition, and
+        // a player goes from its SurfaceView to its TextureView.
         probes.put(PatchFamily.HDR_BRIGHTNESS, Arrays.asList(
                 HdrBrightnessForTests::keepsAnHdrWindowInTheUsualRange, HdrBrightnessForTests::holdsTheHeadroom,
-                HdrBrightnessForTests::answersTheScreenAsShowingNoHdr, HdrBrightnessForTests::dropsTheHdrRendition));
+                HdrBrightnessForTests::answersTheScreenAsShowingNoHdr, HdrBrightnessForTests::dropsTheHdrRendition,
+                HdrBrightnessForTests::drawsVideosWithTheScreen));
         // A sink's sound starts with its silent parts skipped.
         probes.put(PatchFamily.SKIP_SILENCE, Collections.singletonList(() -> SkipSilence.skipSilence(false)));
-        // A new session starts muted, and a sound-on that isn't the user's keeps the feed muted.
+        // A new session starts muted, a sound-on that isn't the user's keeps the feed muted, and an
+        // opened video's long watch with sound puts the feed's own sound back.
         probes.put(PatchFamily.KEEP_FEED_VIDEOS_MUTED, Arrays.asList(() -> !FeedSound.sessionSound(true),
-                () -> !FeedSound.soundChange(null, true, false)));
+                () -> !FeedSound.soundChange(null, true, false), () -> FeedSound.viewerSoundTime(60_000L) != 60_000L));
         // A reel's bar is kept full size, a full-screen video sets no fade timer, a press off the
         // bar's thumb is held as a tap to seek, the next reel's bar starts over, and a bar still in
         // Facebook's thin look takes the kept look.
@@ -1020,6 +1238,12 @@ public class PausedHooksTest {
         sheet.addView(header);
         FullHeightComments.watchHeader(sheet, 0x7f0a0612, true);
         return header.getVisibility() == View.GONE;
+    }
+
+    /** A part-height comment sheet opened from the Reels tab, surface 20, handed over by Facebook. */
+    private static boolean letsATapThroughToTheReel() {
+        return FullHeightComments.tapThrough(
+                new android.app.Dialog(Robolectric.buildActivity(Activity.class).setup().get()), 20);
     }
 
     /** A press at the far end of a bar whose thumb sits at its start, then a cancel to end it. */

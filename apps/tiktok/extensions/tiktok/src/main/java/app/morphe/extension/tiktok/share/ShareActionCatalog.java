@@ -4,7 +4,6 @@
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
-
 package app.morphe.extension.tiktok.share;
 
 import app.morphe.extension.tiktok.blockauthor.Reflect;

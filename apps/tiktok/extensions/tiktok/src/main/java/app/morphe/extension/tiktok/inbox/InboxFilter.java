@@ -13,6 +13,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,7 +31,9 @@ import app.morphe.extension.tiktok.blockauthor.FeedVisibility;
 import app.morphe.extension.tiktok.navigation.FrontWindow;
 
 import java.lang.ref.WeakReference;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -43,42 +46,43 @@ import java.util.WeakHashMap;
  * content, which keeps recycled views correct: a hidden row that gets reused for
  * something else is shown again on the next pass.
  *
- * Resource ids are TikTok 47.1.4's, the declared target, the same views 47.0.3's live Inbox and
- * precompiled row inflaters were read off. No older build's name is kept as a fallback: TikTok
- * hands the same short names out again on every build, and an older build's name is some
- * other view on this one.
+ * Resource ids are TikTok 47.5.3's, the declared target. 47.4.3's list, rows and header were read
+ * off the S22's live Inbox on 2026-10-20, and 47.5.3's names are the same views found again in its
+ * dex by the classes and layouts that load them. No older build's name is kept as a fallback:
+ * TikTok hands the same short names out again on every build, and an older build's name is some
+ * other view on this one (47.1.4's list was l91, and 47.4.3's l92 was the header).
  * <pre>
- *   opi        bottom navigation, the Inbox tab (looked up by FeedVisibility)
- *   l91        the Inbox RecyclerView
- *   v1m        a system notice row, with its title in brl
- *   w54        the root of a chat row: a single chat, a group chat or the message requests row
+ *   op2        bottom navigation, the Inbox tab (looked up by FeedVisibility)
+ *   l89        the Inbox RecyclerView
+ *   v0g        a system notice row, with its title in br_
+ *   w3x        the root of a chat row: a single chat, a group chat or the message requests row
  *   tv_request_unread_count  the request count, which only the message requests row has
- *   oom        the root of a "Say hi to" row, an account suggested with Follow and a wave
+ *   oo6        the root of a "Say hi to" row, an account suggested with Follow and a wave
  *   user_name  the title of a chat row or a "Say hi to" row
- *   wuh        a title inside the horizontal stories tray
- *   q6c        the suggested accounts section header, holding u4x
- *   u4x        the suggested accounts section title
- *   fyd        remove an account from suggested accounts
- *   fhi        header, add people
- *   kqj        header, search
- *   l93        header, activity status
+ *   wtk        a title inside the horizontal stories tray
+ *   q5n        the suggested accounts section header, holding u4_
+ *   u4_        the suggested accounts section title
+ *   fyu        remove an account from suggested accounts
+ *   fh0        header, add people
+ *   kpy        header, search
+ *   l8a        header, activity status
  * </pre>
  */
 public final class InboxFilter {
-    private static final String[] LIST_IDS = {"47.4.3:l92"};
-    private static final String[] SYSTEM_ROW_IDS = {"47.4.3:uyv"};
-    private static final String[] CHAT_ROW_IDS = {"47.4.3:w24"};
+    private static final String[] LIST_IDS = {"47.7.2:l8h"};
+    private static final String[] SYSTEM_ROW_IDS = {"47.7.2:v3k"};
+    private static final String[] CHAT_ROW_IDS = {"47.7.2:w79"};
     private static final String[] MESSAGE_REQUESTS_IDS = {"tv_request_unread_count"};
-    private static final String[] SAY_HI_ROW_IDS = {"47.4.3:omm"};
-    private static final String[] SYSTEM_ROW_TITLE_IDS = {"47.4.3:brh"};
+    private static final String[] SAY_HI_ROW_IDS = {"47.7.2:ook"};
+    private static final String[] SYSTEM_ROW_TITLE_IDS = {"47.7.2:bss"};
     private static final String[] USER_ROW_TITLE_IDS = {"user_name"};
-    private static final String[] STORIES_TITLE_IDS = {"47.4.3:wrv"};
-    private static final String[] SUGGESTED_HEADER_IDS = {"47.4.3:q4f"};
-    private static final String[] SUGGESTED_TITLE_IDS = {"47.4.3:u2n"};
-    private static final String[] SUGGESTED_REMOVE_IDS = {"47.4.3:fy6"};
-    private static final String[] HEADER_ADD_PEOPLE_IDS = {"47.4.3:fhd"};
-    private static final String[] HEADER_SEARCH_IDS = {"47.4.3:kp7"};
-    private static final String[] HEADER_ACTIVITY_STATUS_IDS = {"47.4.3:l7j"};
+    private static final String[] STORIES_TITLE_IDS = {"47.7.2:wxb"};
+    private static final String[] SUGGESTED_HEADER_IDS = {"47.7.2:q6c"};
+    private static final String[] SUGGESTED_TITLE_IDS = {"47.7.2:u7j"};
+    private static final String[] SUGGESTED_REMOVE_IDS = {"47.7.2:fzw"};
+    private static final String[] HEADER_ADD_PEOPLE_IDS = {"47.7.2:fi4"};
+    private static final String[] HEADER_SEARCH_IDS = {"47.7.2:kqd"};
+    private static final String[] HEADER_ACTIVITY_STATUS_IDS = {"47.7.2:l8j"};
 
     /** One dismissal at a time, so bulk clearing does not hammer TikTok's API. */
     private static final long DISMISS_INTERVAL_MS = 300L;
@@ -126,6 +130,11 @@ public final class InboxFilter {
 
     /** Rows recognised as the stories tray, retained until a recycled row changes shape. */
     private static final WeakHashMap<View, Boolean> STORY_ROWS = new WeakHashMap<>();
+    /** Each row class's answer, since asking a class that isn't the tray throws on every layout. */
+    private static final Map<Class<?>, Boolean> STORIES_TRAY_CLASSES = new HashMap<>();
+
+    /** Header controls a switch hid, the only ones it brings back when turned off. */
+    private static final WeakHashMap<View, Boolean> HIDDEN_HEADER_CONTROLS = new WeakHashMap<>();
 
     /** Native MultiBaseVH binding supplies category identity before localized text is laid out. */
     public static void onRowBound(Object holder, int position, Object model) {
@@ -186,8 +195,8 @@ public final class InboxFilter {
     public static boolean allowLoadedNotificationClick(Object holder) { return InboxQueryNative.click(holder); }
     public static boolean allowLoadedRefresh(Object spring, boolean starting) { return InboxQueryNative.refresh(spring, starting); }
     public static boolean allowLoadedManualRefresh(Object spring) { return InboxQueryNative.refresh(spring, true); }
-    // TikTok's paging frames call these around its own requests. A throw in Buwin's part ends
-    // the search and lets the request go ahead as it would without Buwin.
+    // TikTok's paging frames call these around its own requests. A throw in Hushfeed's part ends
+    // the search and lets the request go ahead as it would without Hushfeed.
     public static boolean allowLoadedRequest(Object target) {
         try { InboxQueryNative.probe("loaded request"); return InboxNativeRequests.allowed(target); }
         catch (Throwable failure) { InboxQueryNative.contain("loaded request", failure); return true; }
@@ -331,12 +340,30 @@ public final class InboxFilter {
     }
 
     private static void applyHeader(Activity activity) {
-        setHidden(findRequired(activity, "add people", HEADER_ADD_PEOPLE_IDS),
+        setHeaderHidden(findRequired(activity, "add people", HEADER_ADD_PEOPLE_IDS),
                 Settings.HIDE_INBOX_ADD_PEOPLE.get());
-        setHidden(findRequired(activity, "search", HEADER_SEARCH_IDS),
+        setHeaderHidden(findRequired(activity, "search", HEADER_SEARCH_IDS),
                 Settings.HIDE_INBOX_SEARCH.get());
-        setHidden(findRequired(activity, "activity status", HEADER_ACTIVITY_STATUS_IDS),
+        setHeaderHidden(findRequired(activity, "activity status", HEADER_ACTIVITY_STATUS_IDS),
                 Settings.HIDE_INBOX_ACTIVITY_STATUS.get());
+    }
+
+    /**
+     * TikTok shows and hides header controls itself, so with a switch off only a control this
+     * hid comes back. Forcing it visible on every pass would undo TikTok's own choice.
+     */
+    private static void setHeaderHidden(View view, boolean hidden) {
+        if (view == null) {
+            return;
+        }
+        if (hidden) {
+            if (view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
+            }
+            HIDDEN_HEADER_CONTROLS.put(view, Boolean.TRUE);
+        } else if (HIDDEN_HEADER_CONTROLS.remove(view) != null && view.getVisibility() == View.GONE) {
+            view.setVisibility(View.VISIBLE);
+        }
     }
 
     /**
@@ -345,7 +372,7 @@ public final class InboxFilter {
      * reuses it for another item.
      */
     private static void applyStoriesOnly(Activity activity, View row) {
-        boolean stories = findWithin(activity, row, STORIES_TITLE_IDS) != null;
+        boolean stories = isStoriesTray(activity, row);
         boolean wasStories = STORY_ROWS.remove(row) != null;
         if (stories) {
             STORY_ROWS.put(row, Boolean.TRUE);
@@ -355,9 +382,36 @@ public final class InboxFilter {
         }
     }
 
+    /**
+     * The tray is the row that holds the horizontal avatar titles. It's its own list inside the
+     * Inbox's list with no id, and on its first pass its cells aren't there yet, so the class is
+     * what recognizes it then: left for a later pass, the rows below it jump up when it goes (#315).
+     */
+    private static boolean isStoriesTray(Activity activity, View row) {
+        return findWithin(activity, row, STORIES_TITLE_IDS) != null || hasStoryHighlights(row.getClass());
+    }
+
+    private static boolean hasStoryHighlights(Class<?> rowClass) {
+        Boolean known = STORIES_TRAY_CLASSES.get(rowClass);
+        if (known != null) {
+            return known;
+        }
+        boolean found = false;
+        // TikTok declares it private, which getMethod can't see.
+        for (Class<?> type = rowClass; type != null && type != View.class && !found; type = type.getSuperclass()) {
+            try {
+                type.getDeclaredMethod("getStoryHighlightCount");
+                found = true;
+            } catch (NoSuchMethodException notHere) {
+                // The next class up may declare it.
+            }
+        }
+        STORIES_TRAY_CLASSES.put(rowClass, found);
+        return found;
+    }
+
     private static boolean shouldHideRow(Activity activity, View row) {
-        // The stories tray is the row that holds the horizontal avatar titles.
-        if (findWithin(activity, row, STORIES_TITLE_IDS) != null) {
+        if (isStoriesTray(activity, row)) {
             return Settings.HIDE_INBOX_STORIES.get();
         }
 
@@ -433,7 +487,7 @@ public final class InboxFilter {
 
     /**
      * The colour TikTok's own header text is using, so this row is readable whatever theme the
-     * app is in. The theme flag is not usable here: it is a cached value the Buwin settings
+     * app is in. The theme flag is not usable here: it is a cached value the Hushfeed settings
      * screen sets, and away from that screen it answers for the system rather than for TikTok's
      * own in-app theme, which would put a dark crimson on a dark sheet. Falls back to the brand
      * accent when the header holds no text of its own to copy.
@@ -671,7 +725,7 @@ public final class InboxFilter {
         } catch (Throwable ex) {
             // Logged first so the reader's outcome is the message left on screen: with
             // debugging on, printException puts the stack trace in a toast of its own.
-            Logger.printException(() -> "Couldn't clear the suggested accounts. Reopen the Inbox and try again.", ex);
+            Logger.printException(() -> "Couldn't clear suggestions. Reopen Inbox to retry.", ex);
             finishRun(failureMessage(dismissed));
         }
     }
@@ -701,7 +755,7 @@ public final class InboxFilter {
     }
 
     private static String failureMessage(int cleared) {
-        if (cleared == 0) return L10n.t("Couldn't clear the suggested accounts. Reopen the Inbox and try again.");
+        if (cleared == 0) return L10n.t("Couldn't clear suggestions. Reopen Inbox to retry.");
         if (cleared == 1) return L10n.t("Stopped after dismissing one suggested account");
         return L10n.f("Stopped after dismissing %1$s suggested accounts", cleared);
     }
@@ -762,6 +816,7 @@ public final class InboxFilter {
                 row.setVisibility(View.GONE);
                 params.height = 0;
                 row.setLayoutParams(params);
+                skipThisFrame(row);
             }
         } else {
             int restored = original != null ? original : ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -771,6 +826,32 @@ public final class InboxFilter {
                 row.setLayoutParams(params);
             }
         }
+    }
+
+    /**
+     * This runs from the layout listener, after the list placed its rows around this one, and the
+     * frame that follows would draw that gap before the next pass closes it, which is the Inbox's
+     * flicker (#315). Android lays out again straight away when a pre-draw listener says no. The
+     * flag makes sure a listener that can't remove itself only says no the once.
+     */
+    private static void skipThisFrame(View row) {
+        if (!row.isAttachedToWindow()) {
+            return;
+        }
+        ViewTreeObserver observer = row.getViewTreeObserver();
+        observer.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            private boolean skipped;
+
+            @Override
+            public boolean onPreDraw() {
+                if (observer.isAlive()) {
+                    observer.removeOnPreDrawListener(this);
+                }
+                boolean draw = skipped;
+                skipped = true;
+                return draw;
+            }
+        });
     }
 
     private static void setHidden(View view, boolean hidden) {

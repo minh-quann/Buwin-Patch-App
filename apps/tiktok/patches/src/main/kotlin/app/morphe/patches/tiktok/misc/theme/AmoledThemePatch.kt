@@ -152,7 +152,7 @@ internal fun renamedPathCollisions(
  * of its own and stays.
  */
 internal val DARK_BACKGROUND_COLORS: Map<String, Set<String>> = linkedMapOf(
-    "47.4.3" to setOf("a42", "a44", "a45", "a47", "a4e"),
+    "47.7.2" to setOf("a2c", "a2e", "a2f", "a2h", "a2p"),
 )
 
 /** This build's background grays, or a refusal: a name carried over from another build is a guess. */
@@ -192,7 +192,7 @@ internal fun declaredVersions(): Set<String> =
  * another surface tier, which is why only a build whose names were read is patched.
  */
 internal val SURFACE_STYLE_ITEMS: Map<String, Set<String>> = linkedMapOf(
-    "47.4.3" to setOf("agm", "c3", "aic", "aii", "bx", "agp"),
+    "47.7.2" to setOf("agp", "c3", "aif", "ail", "ain", "bx", "ags"),
 )
 
 /** This build's surface style items, or a refusal like the palette's. */

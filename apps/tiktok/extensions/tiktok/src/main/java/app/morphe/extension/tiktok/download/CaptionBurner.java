@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -107,7 +109,7 @@ final class CaptionBurner {
 
     private static boolean keep(Throwable failure) {
         Logger.printException(() -> "Could not write the caption on the video, so it's saved without", failure);
-        Utils.showToastLong(L10n.t("Couldn't write the caption on this video. Saving it without."));
+        Utils.showToastLong(L10n.t("Couldn't add the caption. Saving without it."));
         return false;
     }
 
@@ -562,7 +564,7 @@ final class CaptionBurner {
                 GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
                 GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-                thread = new HandlerThread("Buwin-CaptionFrames");
+                thread = new HandlerThread("Hushfeed-CaptionFrames");
                 thread.start();
                 texture = new SurfaceTexture(textureName);
                 texture.setOnFrameAvailableListener(this, new Handler(thread.getLooper()));

@@ -36,7 +36,7 @@ public class FollowingListSettingsTest {
     private HushgramPreferenceFragment page;
 
     @Before public void prepare() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         Settings.MARK_FOLLOWING_LIST.resetToDefault();
         Settings.FOLLOWING_NOT_BACK_FIRST.resetToDefault();
         Settings.SHOW_FRIENDSHIP_STATUS.resetToDefault();
@@ -95,7 +95,7 @@ public class FollowingListSettingsTest {
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         assertTrue(Settings.MARK_FOLLOWING_LIST.get());
-        assertEquals(36, RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion);
+        assertEquals(37, RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion);
     }
     /** Put accounts that don't follow you back first sits right under the mark's switch, starts off and is off while paused. */
     @Test public void orderSwitchStartsOffUnderTheMarkAndHonorsPause() throws Exception {
@@ -171,6 +171,28 @@ public class FollowingListSettingsTest {
         assertEquals("Turn on Show it as a chip to use this choice.", String.valueOf(row.getSummary()));
         assertEquals("keeps what was picked", app.hushgram.extension.instagram.profile.FollowLabelPlace.UNDER_PICTURE,
                 Settings.FOLLOW_LABEL_PLACE.savedValue());
+
+        // The chip on but the label off: the chip row rests too, so the label is the one to turn on.
+        Settings.FRIENDSHIP_STATUS_CHIP.save(true);
+        Settings.SHOW_FRIENDSHIP_STATUS.save(false);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        row.showSummary();
+        assertEquals("Turn on Show if a profile follows you to use this choice.", String.valueOf(row.getSummary()));
+        Settings.SHOW_FRIENDSHIP_STATUS.save(true);
+        row.showSummary();
+        assertTrue("both on, the pick shows again",
+                String.valueOf(row.getSummary()).startsWith("A smaller chip, centered under the profile picture."));
+
+        // Flipping the label's own row redoes the summary with nothing else asked to.
+        SwitchPreference label = (SwitchPreference) page.getPreferenceScreen().findPreference(Settings.SHOW_FRIENDSHIP_STATUS.key);
+        label.setChecked(false);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse(Settings.SHOW_FRIENDSHIP_STATUS.savedValue());
+        assertEquals("Turn on Show if a profile follows you to use this choice.", String.valueOf(row.getSummary()));
+        label.setChecked(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(String.valueOf(row.getSummary()),
+                String.valueOf(row.getSummary()).startsWith("A smaller chip, centered under the profile picture."));
 
         controller.close();
         open(false);

@@ -16,6 +16,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.feed.methodsHolding
+import app.morphe.patches.facebook.layout.theme.branchTargets
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
@@ -26,6 +27,8 @@ import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.ControlFlow
+import app.morphe.util.classDefForEachReferencing
+import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderInstruction
@@ -66,6 +69,9 @@ internal const val SCRUBBER_UPDATE = "UDDScrubberBasePlugin.updateProgress"
 /** The trace name of the scrubber base's light mount, run as it takes each video, a kept literal. */
 internal const val SCRUBBER_LIGHT_MOUNT = "UDDScrubberBasePlugin.onLightMount"
 
+/** The trace name of the scrubber base's load, run as its player gives it a reel, a kept literal. */
+internal const val SCRUBBER_LOAD = "UDDScrubberBasePlugin.onLoad"
+
 /** The surface name both of the scrubber's length checks compare first, a kept literal. */
 internal const val LENGTH_CHECK_SURFACE = "ai_styles_drafts"
 
@@ -74,10 +80,14 @@ internal const val STATUS_HIDDEN = "HIDDEN"
 internal const val STATUS_VISIBLE = "VISIBLE"
 internal const val STATUS_DRAGGING = "DRAGGING"
 
-internal const val FUNCTION1_INVOKE = "Lkotlin/jvm/functions/Function1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;"
+internal const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
+internal const val FUNCTION1_INVOKE = "$FUNCTION1->invoke(Ljava/lang/Object;)Ljava/lang/Object;"
 
-/** How long, in ms, the kept bar waits between moves: about a frame, where Facebook's default is 100. */
-internal const val SMOOTH_FRAME_DELAY_MS = 16
+/** The four looks of a reel's footer (585 `LX/0B73;`). Seeking clears the name, the caption and the buttons. */
+internal const val FOOTER_SHOWN = "SHOW_FOOTER"
+internal const val FOOTER_SEEKING = "SHOW_VIDEO_SETTINGS"
+internal const val FOOTER_HIDDEN = "HIDE_FOOTER"
+internal const val FOOTER_CLEAR = "CLEAR_MODE"
 
 internal const val TEXT_VIEW_SET_TEXT = "Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V"
 
@@ -121,6 +131,7 @@ internal const val HAS_BAR = "$PROGRESS_BAR->hasBar(ZI)Z"
 internal const val REFRESHES_TIME = "$PROGRESS_BAR->refreshesTime(Landroid/view/ViewGroup;Landroid/view/View;)Z"
 internal const val NEXT_REEL = "$PROGRESS_BAR->nextReel(Landroid/view/ViewGroup;Landroid/view/View;)V"
 internal const val SMOOTHS_BAR = "$PROGRESS_BAR->smoothsBar()Z"
+internal const val BAR_WAIT_MS = "$PROGRESS_BAR->barWaitMs()J"
 internal const val LIFTS_FOOTER = "$PROGRESS_BAR->liftsFooter()Z"
 internal const val FOOTER_MADE = "$PROGRESS_BAR->footerMade(Ljava/lang/Object;)V"
 
@@ -137,15 +148,51 @@ internal const val HANDS_OVER =
 internal const val LEFT_ON_LAST_REEL = "$PROGRESS_BAR->leftOnLastReel()V"
 internal const val REGISTRY_ASKS = "$PROGRESS_BAR->registryAsks(ZLjava/lang/Integer;)V"
 internal const val NO_SCRUBBER = "$PROGRESS_BAR->noScrubber()V"
+internal const val MISSES_HAND_OVER = "$PROGRESS_BAR->missesHandOver(" +
+    "Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;" +
+    "Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;I)V"
+
+/** The extension's stub the patch fills with a call of the registry's hand-over. */
+internal const val HAND_OVER_AGAIN_STUB = "handOverAgain"
+
+/** The extension's stub the patch fills with a read of the scrubber's bar info. */
+internal const val HELD_BAR_INFO_STUB = "heldBarInfo"
+
+/** The extension's stub the patch fills with a write of the scrubber's bar info. */
+internal const val SET_BAR_INFO_STUB = "setBarInfo"
 internal const val MOUNTS = "$PROGRESS_BAR->mounts(Landroid/view/ViewGroup;Ljava/lang/Object;)V"
+internal const val LOADS = "$PROGRESS_BAR->loads(Landroid/view/ViewGroup;Ljava/lang/Object;Ljava/lang/String;)V"
+internal const val KEEPS_DEFAULT_HOLDER = "$PROGRESS_BAR->keepsDefaultHolder(Ljava/lang/Object;Ljava/lang/Object;)Z"
+internal const val KEEPS_OVERLAY = "$PROGRESS_BAR->keepsOverlayWhileSeeking()Z"
 
 /** The extension's stub the patch fills with a call to the scrubber base's progress update. */
 internal const val UPDATE_AGAIN_STUB = "updateAgain"
+internal const val BAR_RELEASED = "$PROGRESS_BAR->barReleased(Ljava/lang/Object;Landroid/view/View;)V"
+internal const val SEEK_BAR_LISTENER = "Landroid/widget/SeekBar\$OnSeekBarChangeListener;"
+internal const val ON_STOP_TRACKING = "onStopTrackingTouch(Landroid/widget/SeekBar;)V"
 internal const val LOOK_FOR = "$PROGRESS_BAR->lookFor(Landroid/view/ViewGroup;Ljava/lang/Integer;)Ljava/lang/Integer;"
 internal const val LOOKS_AGAIN = "$PROGRESS_BAR->looksAgain(Landroid/view/ViewGroup;)Z"
 
 /** The trace name of the Reels scrubber registry's hand-over as a new reel shows, a kept literal. */
 internal const val NEW_REELS_UNIT_SHOWN = ".onNewReelsUnitShown"
+
+/** The trace name of the Reels scrubber render's check for a missing video, a kept literal. */
+internal const val SCRUBBER_RENDER = "PersistentScrubberUtils.isAnySFVVideoDataNull"
+internal const val IMMUTABLE_SET = "Lcom/google/common/collect/ImmutableSet;"
+internal const val BORROWS_VIDEO = "$PROGRESS_BAR->borrowsVideo(Ljava/lang/String;)Z"
+
+internal const val LENT = "$PROGRESS_BAR->lent(Ljava/lang/Object;)V"
+internal const val SCRUBBER_KEY = "$PROGRESS_BAR->scrubberKey(Ljava/lang/Object;)Ljava/lang/String;"
+
+/** Litho's component key setter, a kept name. */
+internal const val SET_KEY = "setKey(Ljava/lang/String;)V"
+
+/** The helper the patch adds to the scrubber's render class, which hands the render another player's video. */
+internal const val REEL_VIDEO_HELPER = "hushfacebookReelVideo"
+
+/** The helper the patch adds to the scrubber's render class, which keys a bar drawn on another player's video apart. */
+internal const val REEL_KEY_HELPER = "hushfacebookKeyReel"
+private const val MAP_ENTRY = "Ljava/util/Map\$Entry;"
 internal const val TAKES_TOUCH =
     "Lapp/morphe/extension/facebook/media/TapToSeek;->takesTouch(${SEEK_BAR}Landroid/view/MotionEvent;)Z"
 internal const val VIEW_GROUP = "Landroid/view/ViewGroup;"
@@ -236,7 +283,9 @@ internal const val INVALIDATE = "Landroid/view/View;->invalidate()V"
  * on its caption (#73). So each holder reports itself to the extension as it's made, and its update,
  * handed no event (Facebook's code returns at once for one, and only the helper the patch adds to the
  * holder calls it so), takes HIDDEN to VISIBLE through Facebook's own store, Function1 call and event
- * while the bar is kept. The extension runs that helper on each holder as the switch goes on.
+ * while the bar is kept. The extension runs that helper on each holder as the switch goes on. A press
+ * asks for DRAGGING, which isn't lifted, so with the overlay kept the status stays at VISIBLE through
+ * it and the name and buttons don't drop (#120).
  *
  * Older builds' Reels viewer used a bottom bar plugin, named [REEL_SEEK_BAR_PLUGIN], sizes its SeekBar with two
  * static (SeekBar, plugin) methods (581 `LX/8sg;->A00` and `A01`, still present on every declared
@@ -263,7 +312,8 @@ internal const val INVALIDATE = "Landroid/view/View;->invalidate()V"
  * `LX/87v;->Don`). A controller built with that updater's interface (581 `LX/87w;`) shows the
  * controls on a tap and posts its hide runnable (581 `LX/87x;`), whose `run()` asks the controller
  * to hide them about 3 seconds later. On 583 the updater is folded into the controller, a static
- * method of it (`LX/8Mz;->A00`), and the runnable is `LX/8N0;`. On the S25 (581, 2026-10-08) a stack trace of that hide went
+ * method of it (`LX/8Mz;->A00`), and the runnable is `LX/8N0;`. On 585 the updater is a class of its
+ * own again, no interface (arm64 `LX/09hT;->A00`), that the controller (`LX/09hU;`) takes in its constructor. On the S25 (581, 2026-10-08) a stack trace of that hide went
  * from this `run()` through the controller to the updater, and none of the hooks above ran in that
  * player. So the same hook goes first in this `run()`. A tap still hides the controls, as the tap
  * handler calls the controller's hide itself.
@@ -279,6 +329,19 @@ internal const val INVALIDATE = "Landroid/view/View;->invalidate()V"
  * `LX/9GA;`) the scrubber's listener can post its start of a scrub as a drag starts, so the
  * played drag lifts a moment later, after that start ran (#120).
  *
+ * Opening a reel from the feed, the bar faded in about a second after the reel was playing (#359).
+ * The bar is a Litho component (585 `LX/08NB;`, [reelVideoRead]) whose render looks up the player
+ * for its own origin and the reel's video, and renders nothing while that player has no video data,
+ * which the viewer's hasn't until well after the feed's player has handed the reel over (on the S22,
+ * 1.1 to 1.4 s cold, 0.4 s warm, while the buttons and caption were drawn within 0.3 s). Facebook can
+ * fall back to any player holding the same video, behind two server switches that were off on the
+ * accounts seen, and a bar drawn on another player's data follows that player: the bar drew at once
+ * and then sat at 0:00 and dimmed, as the feed's player had stopped, even after the viewer's own data
+ * came. So while the bar is kept the render takes the video data from the other player, via
+ * [reelVideoHelper], until the viewer's own has it, and the bar drawn on it gets a Litho key of its
+ * own via [reelKeyHelper]: the render on the viewer's data then makes a bar with Facebook's usual
+ * key, which Litho mounts afresh, on the viewer's player.
+ *
  * In the default selection with its switch off: it only acts once the switch is turned on.
  */
 @Suppress("unused")
@@ -288,7 +351,7 @@ val keepProgressBarPatch = bytecodePatch(
     description = "Keeps every reel's progress bar full size and moving smoothly, with the time above it, so you can " +
         "drag it without tapping first. Also keeps a full-screen video's controls on screen until you tap, and " +
         "another switch lets a tap anywhere on the bar jump there. Starts off. Turn it on in Hushfacebook settings > " +
-        "Playback.",
+        "Video and audio.",
     default = true,
 ) {
     category("Playback")
@@ -338,25 +401,53 @@ val keepProgressBarPatch = bytecodePatch(
         handOver.method.freeLocalsAt(PATCH, handOver.at, 3, parameters = true)
         val returns = registryReturns(handOver)
         val another = anotherVideo(progress.base, info.builder.returnType, handOver)
+        val load = scrubberLoad(progress.base, another, returns)
+        load.method.freeLocalsAt(PATCH, load.at, 3)
+        val holderClear = holderClear(progress.base, returns)
+        holderClear.method.freeLocalsAt(PATCH, holderClear.clear, 2, targets = listOf(holderClear.store + 1))
         // Only a mount of the base's own is run virtually, so only then can a class extending it skip it.
         val baseMount = another.mount.definingClass == progress.base.type
         val delay = frameDelay(progress)
+        val video = reelVideoRead(
+            classDefByStrings(SCRUBBER_RENDER, StringComparisonType.EQUALS)
+                .filterNot { it.type.startsWith(EXTENSION_CLASSES) },
+        )
         val selector = lookSelector(progress.base, scrubber)
         val skip = sameLookSkip(selector) { classDefByOrNull(it) }
         val status = seekBarStatus(
             classDefByStrings(STATUS_DRAGGING, StringComparisonType.EQUALS)
                 .filterNot { it.type.startsWith(EXTENSION_CLASSES) },
         )
+        val visibility = footerVisibility(
+            classDefByStrings(FOOTER_SEEKING, StringComparisonType.EQUALS)
+                .filterNot { it.type.startsWith(EXTENSION_CLASSES) },
+        )
         val controllers = mutableListOf<ClassDef>()
         val statusOwners = mutableListOf<ClassDef>()
+        val visibilityOwners = mutableListOf<ClassDef>()
         val checkHolders = mutableListOf<ClassDef>()
         val mountHolders = mutableListOf<ClassDef>()
         val scrubberSubclasses = mutableListOf<ClassDef>()
-        classDefForEach {
-            if (it.type.startsWith(EXTENSION_CLASSES)) return@classDefForEach
+        val barListeners = mutableListOf<ClassDef>()
+        // Each list wants a class naming one of these: the scrubber it extends, the listener it
+        // implements, a field's type, the updater its constructor takes, or a type in the signature
+        // of a method it shares with the scrubber or the base. A folded updater or a signature of
+        // primitives alone names nothing to look for, and then every class is read (#216).
+        val shared = listOfNotNull(lengthChecks?.minimum, lengthChecks?.short, another.mount.takeIf { baseMount })
+            .map { method -> (method.parameterTypes.map(CharSequence::toString) + method.returnType).firstOrNull { it.length > 1 } }
+        val named = listOf(scrubber.type, SEEK_BAR_LISTENER, status.type, FUNCTION1, updater.type) + shared.filterNotNull()
+        val walk: ((ClassDef) -> Unit) -> Unit = if (updater.folded || null in shared) {
+            { visit -> classDefForEach(visit) }
+        } else {
+            { visit -> classDefForEachReferencing(types = named, block = visit) }
+        }
+        walk visit@{
+            if (it.type.startsWith(EXTENSION_CLASSES)) return@visit
             if (it.superclass == scrubber.type) scrubberSubclasses += it
+            if (SEEK_BAR_LISTENER in it.interfaces) barListeners += it
             if (takesUpdater(it, updater)) controllers += it
             if (it.fields.any { field -> field.type == status.type }) statusOwners += it
+            if (it.fields.any { field -> field.type == FUNCTION1 }) visibilityOwners += it
             if (lengthChecks != null && it.type != scrubber.type &&
                 it.methods.any { method -> method.sameAs(lengthChecks.minimum) || method.sameAs(lengthChecks.short) }
             ) {
@@ -368,6 +459,7 @@ val keepProgressBarPatch = bytecodePatch(
         val (hider, hiderRun) = controlsHideRunnable(controllers) { classDefByOrNull(it) }
         val footer = statusHolder(statusOwners, status)
         checkFooterLift(statusOwners.first { it.type == footer.type }, footer)
+        val footerSeek = footerSeek(visibilityOwners, visibility)
         if (classDefByOrNull(PROGRESS_BAR)?.methods?.any(::isLiftFooterStub) != true) {
             refuse("$PROGRESS_BAR has no static boolean $LIFT_FOOTER_STUB(Object)")
         }
@@ -375,6 +467,7 @@ val keepProgressBarPatch = bytecodePatch(
             refuse("$PROGRESS_BAR has no static void $UPDATE_AGAIN_STUB(Object)")
         }
         checkUpdateAgain(progress)
+        checkHandOverAgain(handOver, returns, another) { classDefByOrNull(it) }
         val overrides = if (lengthChecks == null) emptyList() else {
             lengthCheckOverrides(checkHolders, scrubber.type, listOf(lengthChecks.minimum, lengthChecks.short)) {
                 classDefByOrNull(it)?.superclass
@@ -390,6 +483,7 @@ val keepProgressBarPatch = bytecodePatch(
         // The extension takes the bar as a SeekBar, and the verifier holds the class to that.
         if (!extendsType(barType, SEEK_BAR) { classDefByOrNull(it)?.superclass }) refuse("$barType, the scrubber's bar, isn't a SeekBar")
         val touch = barTouch(classDefByOrNull(barType) ?: refuse("$barType, the scrubber's SeekBar, isn't in this APK"))
+        val release = barRelease(barListeners, progress.base.type)
 
         mutableClassDefBy(scrubber.type).methods.single { it.sameAs(scrubber.passive) }
             .activeInstead(scrubber, graph)
@@ -408,6 +502,8 @@ val keepProgressBarPatch = bytecodePatch(
         // The registry's two early returns come ahead of the hook at the id's test, the later one first.
         handOverMethod.notesNoScrubber(returns)
         handOverMethod.notesRegistryAsk(returns)
+        mutableClassDefBy(progress.base.type).methods.single { it.sameAs(load.method) }.reportsLoad(scrubber, load, another)
+        mutableClassDefBy(progress.base.type).methods.single { it.sameAs(holderClear.method) }.keepsNewerHolder(holderClear, load, returns)
         // 584 has no length checks of their own: the bar info hook answers them in the builder.
         if (lengthChecks != null) {
             mutableClassDefBy(scrubber.type).methods.single { it.sameAs(lengthChecks.minimum) }.longEnoughWhileKept()
@@ -426,6 +522,7 @@ val keepProgressBarPatch = bytecodePatch(
             looksAgainFirst(scrubber, dragAt)
         }
         mutableClassDefBy(progress.base.type).methods.single { it.sameAs(delay) }.smoothWhileKept()
+        borrowsReelVideo(video, reelBarReturn(video) { classDefByOrNull(it) })
         // The skip's index is the unpatched selector's, so its hook goes in before the one at the top.
         mutableClassDefBy(progress.base.type).methods.single { it.sameAs(selector) }.apply {
             replacesParkedLook(skip)
@@ -440,10 +537,13 @@ val keepProgressBarPatch = bytecodePatch(
         // The lift on ask jumps to the store staysLifted follows, so staysLifted goes in first.
         mutableClassDefBy(footer.type).methods.single { it.sameAs(footer.update) }.apply {
             staysLifted(footer, status)
+            staysLiftedOnPress(footer, status)
             liftsWhenAsked(footer, status)
         }
         fillFooterLift(footer)
+        mutableClassDefBy(footerSeek.type).methods.single { it.sameAs(footerSeek.method) }.keepsOverlayOnPress(footerSeek, visibility)
         fillUpdateAgain(progress)
+        fillHandOverAgain(handOver, another)
         if (plugin != null && sizes != null) {
             mutableClassDefBy(plugin.type).methods.single { it.sameAs(sizes.shrink) }
                 .fullSizeInstead(plugin.type, sizes.fullSize)
@@ -452,6 +552,7 @@ val keepProgressBarPatch = bytecodePatch(
         mutableClassDefBy(extension.type).methods.single { it.sameAs(hide) }.noTimerWhileKept()
         mutableClassDefBy(hider.type).methods.single { it.sameAs(hiderRun) }.noTimerWhileKept()
         mutableClassDefBy(barType).methods.single { it.sameAs(touch) }.takesTapsToSeek()
+        mutableClassDefBy(release.method.definingClass).methods.single { it.sameAs(release.method) }.reportsBarRelease(release)
         enableStatus("keepProgressBar")
     }
 }
@@ -874,7 +975,15 @@ internal fun reelHandOver(holders: List<ClassDef>, base: String): ReelHandOver {
  * ([noHolder], of [holder]), the reel's own or its default one, which returns at that same
  * `return-void` when there's neither.
  */
-internal class RegistryReturns(val test: Int, val flag: Int, val key: Int, val noHolder: Int, val holder: Int)
+internal class RegistryReturns(
+    val test: Int,
+    val flag: Int,
+    val key: Int,
+    val noHolder: Int,
+    val holder: Int,
+    /** The registry's field with the default holder. */
+    val defaultHolder: String,
+)
 
 /**
  * Finds [RegistryReturns] in [handOver]'s method. Refuses unless the flag is read off the method's
@@ -926,7 +1035,76 @@ internal fun registryReturns(handOver: ReelHandOver): RegistryReturns {
         refuse("$where no longer reads its default scrubber holder right before testing for one")
     }
     if (maxOf(flag, key, holder) > 15) refuse("$where keeps its flag, the reel's key or the holder past v15")
-    return RegistryReturns(test, flag, key, noHolder, holder)
+    return RegistryReturns(test, flag, key, noHolder, holder, (fallback as ReferenceInstruction).reference.toString())
+}
+
+/**
+ * The scrubber base's load ([method], 585 `LX/0AE0;->onLoad`), where the bar info of the reel it takes
+ * has just been stored ([at], in the register [info]), and the base's field with the scrubber's own
+ * holder ([ownHolder]), which the load stores as the registry's default.
+ */
+internal class ScrubberLoad(val method: Method, val at: Int, val info: Int, val ownHolder: String)
+
+/**
+ * Finds the [ScrubberLoad] in [base]. Refuses unless one method holds the load's trace, it stores the
+ * bar info once with no jump onto the next instruction, and it stores the holder it just read off
+ * the base as the registry's default once.
+ */
+internal fun scrubberLoad(base: ClassDef, another: AnotherVideo, returns: RegistryReturns): ScrubberLoad {
+    val method = methodsHolding(base, SCRUBBER_LOAD).filter { !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" }
+        .singleOrNull() ?: refuse("${base.type} has no one method tracing \"$SCRUBBER_LOAD\"")
+    val where = "${method.definingClass}->${method.name}"
+    val code = method.implementation!!.instructions.toList()
+    fun stored(index: Int) = code[index].takeIf { it.opcode == Opcode.IPUT_OBJECT }
+        ?.let { ((it as ReferenceInstruction).reference as FieldReference).toString() }
+    val store = code.indices.singleOrNull { stored(it) == another.info }
+        ?: refuse("$where no longer stores its bar info ${another.info} once")
+    val at = store + 1
+    val flow = ControlFlow.of(method)
+    if (code.indices.any { it != store && at in flow.normal[it] }) refuse("$where has a jump past its store of the bar info")
+    val default = code.indices.singleOrNull { stored(it) == returns.defaultHolder }
+        ?: refuse("$where no longer stores the registry's default holder ${returns.defaultHolder} once")
+    val own = code.getOrNull(default - 1)
+    val field = (own as? ReferenceInstruction)?.reference as? FieldReference
+    if (own?.opcode != Opcode.IGET_OBJECT || field?.definingClass != base.type ||
+        (own as TwoRegisterInstruction).registerA != (code[default] as TwoRegisterInstruction).registerA
+    ) {
+        refuse("$where no longer stores a holder of its own as the registry's default")
+    }
+    return ScrubberLoad(method, at, (code[store] as TwoRegisterInstruction).registerA, field.toString())
+}
+
+/**
+ * Where the scrubber base's unload clears the registry's default holder ([method], 585
+ * `LX/0AE0;->onUnload`): the `const` of null ([clear]), the store right after it ([store]) and the
+ * register holding the registry ([registry]).
+ */
+internal class HolderClear(val method: Method, val clear: Int, val store: Int, val registry: Int)
+
+/**
+ * Finds the [HolderClear] in [base]. Refuses unless exactly one store of the registry's default
+ * holder comes right after loading null into the stored register, and nothing jumps onto the store.
+ */
+internal fun holderClear(base: ClassDef, returns: RegistryReturns): HolderClear {
+    val clears = base.methods.flatMap { method ->
+        val code = method.implementation?.instructions?.toList().orEmpty()
+        code.indices.filter { index ->
+            val store = code[index]
+            val zero = code.getOrNull(index - 1)
+            store.opcode == Opcode.IPUT_OBJECT && zero?.opcode == Opcode.CONST_4 &&
+                ((store as ReferenceInstruction).reference as FieldReference).toString() == returns.defaultHolder &&
+                (zero as OneRegisterInstruction).registerA == (store as TwoRegisterInstruction).registerA &&
+                (zero as NarrowLiteralInstruction).narrowLiteral == 0
+        }.map { method to it }
+    }
+    val (method, store) = clears.singleOrNull()
+        ?: refuse("${base.type} clears the registry's default holder ${returns.defaultHolder} ${clears.size} time(s), expected once")
+    val where = "${method.definingClass}->${method.name}"
+    val flow = ControlFlow.of(method)
+    val code = method.implementation!!.instructions.toList()
+    if (code.indices.any { it != store - 1 && store in flow.normal[it] }) refuse("$where has a jump onto its clear of the default holder")
+    if (store + 1 >= code.size) refuse("$where ends at its clear of the default holder")
+    return HolderClear(method, store - 1, store, (code[store] as TwoRegisterInstruction).registerB)
 }
 
 /**
@@ -956,11 +1134,16 @@ internal fun mountOverridesSkippingBase(
  */
 private fun isLengthCheckShape(parameters: List<String>) = parameters.sorted() == listOf("I", "Z")
 
+// 585 flips the minimum check's compare (arm64 `LX/0AE0;->A1O` jumps to its yes on `if-ge`, where 583 jumped to its no
+// on `if-lt`); the short-reel check keeps its `if-gt` (`A1N`). Which side jumps is Redex's pick, so both are accepted.
+private val MINIMUM_COMPARES = arrayOf(Opcode.IF_LT, Opcode.IF_GE)
+private val SHORT_COMPARES = arrayOf(Opcode.IF_GT, Opcode.IF_LE)
+
 /**
  * The scrubber's instance length checks loading [LENGTH_CHECK_SURFACE] that compare the reel's
  * length, their int parameter, first in an [opcode] against Facebook's minimum.
  */
-private fun lengthChecks(scrubber: ClassDef, opcode: Opcode): List<Method> =
+private fun lengthChecks(scrubber: ClassDef, vararg opcodes: Opcode): List<Method> =
     methodsHolding(scrubber, LENGTH_CHECK_SURFACE).filter {
         !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "Z" &&
             isLengthCheckShape(it.parameterTypes.map(CharSequence::toString))
@@ -969,7 +1152,7 @@ private fun lengthChecks(scrubber: ClassDef, opcode: Opcode): List<Method> =
         // The parameters take the last three registers: this, then the length and the boolean in their order.
         val parameters = check.parameterTypes.map(CharSequence::toString)
         val length = implementation.registerCount - parameters.size + parameters.indexOf("I")
-        implementation.instructions.any { it.opcode == opcode && (it as TwoRegisterInstruction).registerA == length }
+        implementation.instructions.any { it.opcode in opcodes && (it as TwoRegisterInstruction).registerA == length }
     }
 
 /** The scrubber's two length checks, [minimumLengthCheck] and [shortReelCheck]. */
@@ -981,7 +1164,7 @@ internal class LengthChecks(val minimum: Method, val short: Method)
  * LX/7lL;` branch there), and [barInfo] finds their answers in it instead.
  */
 internal fun scrubberLengthChecks(scrubber: ClassDef): LengthChecks? {
-    if (lengthChecks(scrubber, Opcode.IF_LT).isEmpty() && lengthChecks(scrubber, Opcode.IF_GT).isEmpty()) return null
+    if (lengthChecks(scrubber, *MINIMUM_COMPARES).isEmpty() && lengthChecks(scrubber, *SHORT_COMPARES).isEmpty()) return null
     return LengthChecks(minimumLengthCheck(scrubber), shortReelCheck(scrubber))
 }
 
@@ -992,7 +1175,7 @@ internal fun scrubberLengthChecks(scrubber: ClassDef): LengthChecks? {
  * the passive look and no bar at all. Refuses unless there's exactly one such check.
  */
 internal fun minimumLengthCheck(scrubber: ClassDef): Method {
-    val minimum = lengthChecks(scrubber, Opcode.IF_LT)
+    val minimum = lengthChecks(scrubber, *MINIMUM_COMPARES)
     return minimum.singleOrNull()
         ?: refuse("${scrubber.type} has ${minimum.size} length check(s) failing a reel shorter than a minimum, expected one")
 }
@@ -1004,7 +1187,7 @@ internal fun minimumLengthCheck(scrubber: ClassDef): Method {
  * so a short reel's bar showed for a moment and went. Refuses unless there's exactly one.
  */
 internal fun shortReelCheck(scrubber: ClassDef): Method {
-    val short = lengthChecks(scrubber, Opcode.IF_GT)
+    val short = lengthChecks(scrubber, *SHORT_COMPARES)
     return short.singleOrNull()
         ?: refuse("${scrubber.type} has ${short.size} length check(s) passing only a reel at most a minimum long, expected one")
 }
@@ -1285,8 +1468,138 @@ internal fun frameDelay(progress: ProgressUpdate): Method {
         ?: refuse("$call, the wait before the next progress update, isn't declared on ${base.type}")
 }
 
+/**
+ * Where the Reels scrubber's render reads the viewer's video data ([at], the `iget-object` it tests
+ * before drawing, with [own], [registry] and [video] the registers holding there that read's result,
+ * the player registry and the reel's video id), and what Facebook's own look through every player
+ * reads, as smali text: the registry's [sessions] (`class->name()ImmutableSet`), a session key's
+ * class and its video id field (`class->name:type`), and a session's class and its video data field.
+ */
+internal class ReelVideoRead(
+    val method: Method,
+    val at: Int,
+    val own: Int,
+    val registry: Int,
+    val video: Int,
+    val sessions: String,
+    val registryType: String,
+    val keyClass: String,
+    val keyVideo: String,
+    val sessionClass: String,
+    val videoData: String,
+    val dataType: String,
+) {
+    /** The descriptor of [reelVideoHelper] on the render's class. */
+    val helper get() = "${method.definingClass}->$REEL_VIDEO_HELPER($dataType${registryType}Ljava/lang/String;)$dataType"
+}
+
+/**
+ * The Reels scrubber's render (585 `LX/08NB;->render`, loading [SCRUBBER_RENDER]) and, in it, the
+ * read of the viewer's video data it tests before drawing (585 index 171). Facebook's look through
+ * every player, behind two server switches, starts at the method's one `()ImmutableSet` call (the
+ * player registry's sessions, 125) and walks the entries: `getKey()`, cast to the key class, its
+ * String video id compared with the reel's through `String.equals`, then `getValue()`, cast to the
+ * session class, and its video data field read (146). The read taken is the first of that field
+ * after the walk that an `if-nez` of its result tests, with the render's own fallback, an
+ * `iget-object` of the same type into the same register, right after. Refuses unless there's exactly
+ * one such method, nothing jumps between the read and its test, the registry and video id registers
+ * hold there what the walk reads (the same writers reach both), and all three registers fit a plain
+ * `invoke-static`.
+ */
+internal fun reelVideoRead(holders: List<ClassDef>): ReelVideoRead {
+    val found = holders.flatMap { methodsHolding(it, SCRUBBER_RENDER) }.mapNotNull { method ->
+        val code = method.code()
+        fun call(at: Int) = (code[at] as? ReferenceInstruction)?.reference as? MethodReference
+        fun field(at: Int) = (code[at] as? ReferenceInstruction)?.reference as? FieldReference
+        fun cast(at: Int) = ((code[at] as ReferenceInstruction).reference as TypeReference).type
+        fun after(from: Int, test: (Int) -> Boolean) = (from + 1 until code.size).firstOrNull(test)
+        fun calls(at: Int, owner: String, name: String) = call(at)?.let { it.definingClass == owner && it.name == name } == true
+        val scan = code.indices.singleOrNull { at ->
+            code[at].opcode == Opcode.INVOKE_VIRTUAL && call(at)?.let { it.parameterTypes.isEmpty() && it.returnType == IMMUTABLE_SET } == true
+        } ?: return@mapNotNull null
+        val getKey = after(scan) { calls(it, MAP_ENTRY, "getKey") } ?: return@mapNotNull null
+        val keyCast = after(getKey) { code[it].opcode == Opcode.CHECK_CAST } ?: return@mapNotNull null
+        val keyClass = cast(keyCast)
+        val keyRead = after(keyCast) { at ->
+            code[at].opcode == Opcode.IGET_OBJECT && field(at)?.let { it.definingClass == keyClass && it.type == "Ljava/lang/String;" } == true
+        } ?: return@mapNotNull null
+        val equals = after(keyRead) { calls(it, "Ljava/lang/String;", "equals") } ?: return@mapNotNull null
+        val getValue = after(equals) { calls(it, MAP_ENTRY, "getValue") } ?: return@mapNotNull null
+        val sessionCast = after(getValue) { code[it].opcode == Opcode.CHECK_CAST } ?: return@mapNotNull null
+        val sessionClass = cast(sessionCast)
+        val dataRead = after(sessionCast) { code[it].opcode == Opcode.IGET_OBJECT && field(it)?.definingClass == sessionClass }
+            ?: return@mapNotNull null
+        val data = field(dataRead)!!
+        val videoData = "${data.definingClass}->${data.name}:${data.type}"
+        val at = after(dataRead) { at ->
+            val own = (code[at] as? TwoRegisterInstruction)?.registerA
+            val fallback = code.getOrNull(at + 2)
+            code[at].opcode == Opcode.IGET_OBJECT && field(at)?.let { "${it.definingClass}->${it.name}:${it.type}" } == videoData &&
+                code.getOrNull(at + 1)?.opcode == Opcode.IF_NEZ && (code[at + 1] as OneRegisterInstruction).registerA == own &&
+                fallback?.opcode == Opcode.IGET_OBJECT && field(at + 2)?.type == data.type && (fallback as TwoRegisterInstruction).registerA == own
+        } ?: return@mapNotNull null
+        val own = (code[at] as TwoRegisterInstruction).registerA
+        val registry = (code[scan] as FiveRegisterInstruction).registerC
+        val keyVideo = (code[keyRead] as TwoRegisterInstruction).registerA
+        val compared = (code[equals] as FiveRegisterInstruction).let { listOf(it.registerC, it.registerD) }
+        val video = compared.singleOrNull { it != keyVideo }?.takeIf { keyVideo in compared } ?: return@mapNotNull null
+        if (at + 1 in branchTargets(code) || listOf(own, registry, video).any { it > 15 }) return@mapNotNull null
+        if (method.writersReaching(at, registry) != method.writersReaching(scan, registry)) return@mapNotNull null
+        if (method.writersReaching(at, video) != method.writersReaching(equals, video)) return@mapNotNull null
+        val sessions = call(scan)!!
+        ReelVideoRead(
+            method, at, own, registry, video,
+            "${sessions.definingClass}->${sessions.name}()$IMMUTABLE_SET", sessions.definingClass,
+            keyClass, (field(keyRead)!!).let { "${it.definingClass}->${it.name}:${it.type}" },
+            sessionClass, videoData, data.type,
+        )
+    }
+    return found.singleOrNull()
+        ?: refuse("expected one scrubber render loading \"$SCRUBBER_RENDER\" that reads its video data after its look through every player, found ${found.size}")
+}
+
+/**
+ * Where the scrubber's render returns the bar it made ([at], a `return-object` of [register]), the
+ * bar's class, its one field of the render's video data type as `class->name:type`, and the
+ * render's return type, Litho's component, which declares [SET_KEY].
+ */
+internal class ReelBarReturn(val at: Int, val register: Int, val barClass: String, val barData: String, val component: String) {
+    /** The descriptor of [reelKeyHelper] on the render's class. */
+    fun helper(read: ReelVideoRead) = "${read.method.definingClass}->$REEL_KEY_HELPER($barClass)V"
+}
+
+/**
+ * The render's return of the bar it made (585 index 360, `return-object v19` of a
+ * `new-instance LX/0Ayx;` built on the render's video data), the one `return-object` whose register
+ * only a `new-instance` writes. Refuses unless there's exactly one, it comes after the read, the
+ * bar's class has exactly one instance field of the video data's type, and the render's return type
+ * declares Litho's `setKey`.
+ */
+internal fun reelBarReturn(read: ReelVideoRead, classDef: (String) -> ClassDef?): ReelBarReturn {
+    val method = read.method
+    val code = method.code()
+    val component = method.returnType
+    if (classDef(component)?.methods?.any { "${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" == SET_KEY } != true) {
+        refuse("$component, the scrubber render's return type, doesn't declare $SET_KEY")
+    }
+    val found = code.indices.mapNotNull { at ->
+        if (code[at].opcode != Opcode.RETURN_OBJECT) return@mapNotNull null
+        val register = (code[at] as OneRegisterInstruction).registerA
+        val made = method.writersReaching(at, register).singleOrNull() ?: return@mapNotNull null
+        if (code[made].opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
+        val barClass = ((code[made] as ReferenceInstruction).reference as TypeReference).type
+        val data = classDef(barClass)?.fields?.filter { !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == read.dataType }
+            ?.singleOrNull() ?: return@mapNotNull null
+        ReelBarReturn(at, register, barClass, "$barClass->${data.name}:${data.type}", component)
+    }
+    val bar = found.singleOrNull()
+        ?: refuse("expected the scrubber render to return one bar it made with the video data, found ${found.size}")
+    if (bar.at <= read.at + 1) refuse("the scrubber render returns its bar before it reads the video data")
+    return bar
+}
+
 /** The Reels footer's seek bar status enum and its HIDDEN and VISIBLE values, as `class->name:type`. */
-internal class SeekBarStatus(val type: String, val hidden: String, val visible: String)
+internal class SeekBarStatus(val type: String, val hidden: String, val visible: String, val dragging: String)
 
 /**
  * The seek bar status (582 `LX/AGw;`): the one enum of [holders] whose `<clinit>` builds exactly
@@ -1294,25 +1607,73 @@ internal class SeekBarStatus(val type: String, val hidden: String, val visible: 
  * string loaded before the value's `sput-object`. Refuses unless there's exactly one.
  */
 internal fun seekBarStatus(holders: List<ClassDef>): SeekBarStatus {
-    fun values(enum: ClassDef): Map<String, String>? {
-        if (enum.superclass != "Ljava/lang/Enum;") return null
-        val code = enum.methods.singleOrNull { it.name == "<clinit>" }?.implementation?.instructions ?: return null
-        var name: String? = null
-        val values = mutableMapOf<String, String>()
-        for (instruction in code) {
-            val reference = (instruction as? ReferenceInstruction)?.reference
-            if (reference is StringReference) name = reference.string
-            if (instruction.opcode == Opcode.SPUT_OBJECT && reference is FieldReference && reference.type == enum.type) {
-                values[name ?: return null] = reference.toString()
-                name = null
-            }
-        }
-        return values.takeIf { it.keys == setOf(STATUS_HIDDEN, STATUS_VISIBLE, STATUS_DRAGGING) }
-    }
-    val found = holders.distinctBy { it.type }.mapNotNull { enum -> values(enum)?.let { enum.type to it } }
+    val names = setOf(STATUS_HIDDEN, STATUS_VISIBLE, STATUS_DRAGGING)
+    val found = holders.distinctBy { it.type }.mapNotNull { enum -> enumFields(enum)?.takeIf { it.keys == names }?.let { enum.type to it } }
     val (type, values) = found.singleOrNull()
         ?: refuse("expected one enum of $STATUS_HIDDEN, $STATUS_VISIBLE and $STATUS_DRAGGING, found ${found.size}")
-    return SeekBarStatus(type, values.getValue(STATUS_HIDDEN), values.getValue(STATUS_VISIBLE))
+    return SeekBarStatus(type, values.getValue(STATUS_HIDDEN), values.getValue(STATUS_VISIBLE), values.getValue(STATUS_DRAGGING))
+}
+
+/** An enum's fields by value name, each name the last string its `<clinit>` loads before the value's `sput-object`. */
+private fun enumFields(enum: ClassDef): Map<String, String>? {
+    if (enum.superclass != "Ljava/lang/Enum;") return null
+    val code = enum.methods.singleOrNull { it.name == "<clinit>" }?.implementation?.instructions ?: return null
+    var name: String? = null
+    val values = mutableMapOf<String, String>()
+    for (instruction in code) {
+        val reference = (instruction as? ReferenceInstruction)?.reference
+        if (reference is StringReference) name = reference.string
+        if (instruction.opcode == Opcode.SPUT_OBJECT && reference is FieldReference && reference.type == enum.type) {
+            values[name ?: return null] = reference.toString()
+            name = null
+        }
+    }
+    return values
+}
+
+/** A reel footer's looks: [shown], its everyday one, and [seeking], the one a press of the bar asks for. */
+internal class FooterVisibility(val shown: String, val seeking: String)
+
+/**
+ * The footer's looks (585 `LX/0B73;`): the one enum of [holders] building exactly [FOOTER_SHOWN],
+ * [FOOTER_SEEKING], [FOOTER_HIDDEN] and [FOOTER_CLEAR]. Refuses unless there's exactly one.
+ */
+internal fun footerVisibility(holders: List<ClassDef>): FooterVisibility {
+    val names = setOf(FOOTER_SHOWN, FOOTER_SEEKING, FOOTER_HIDDEN, FOOTER_CLEAR)
+    val found = holders.distinctBy { it.type }.mapNotNull { enum -> enumFields(enum)?.takeIf { it.keys == names } }
+    val values = found.singleOrNull()
+        ?: refuse("expected one enum of ${names.joinToString()}, found ${found.size}")
+    return FooterVisibility(values.getValue(FOOTER_SHOWN), values.getValue(FOOTER_SEEKING))
+}
+
+/**
+ * Where a reel's footer answers a press of the bar (585 `LX/0B7A;->A06`): [method] of [type] loads
+ * [FooterVisibility.seeking] into [register] at [at] and the very next instruction hands it to the
+ * footer's [FUNCTION1_INVOKE].
+ */
+internal class FooterSeek(val type: String, val method: Method, val at: Int, val register: Int)
+
+/**
+ * The one such load in [owners], the classes with a [FUNCTION1] field. Nothing may jump onto the load,
+ * or a press could get past a hook in front of it. Refuses unless there's exactly one.
+ */
+internal fun footerSeek(owners: List<ClassDef>, visibility: FooterVisibility): FooterSeek {
+    val found = owners.distinctBy { it.type }.flatMap { owner ->
+        owner.methods.flatMap { method ->
+            val code = method.code()
+            code.indices.filter { at ->
+                val load = code[at]
+                val invoke = code.getOrNull(at + 1)
+                load.opcode == Opcode.SGET_OBJECT && load.reference() == visibility.seeking &&
+                    invoke?.reference() == FUNCTION1_INVOKE &&
+                    (invoke as FiveRegisterInstruction).registerD == (load as OneRegisterInstruction).registerA
+            }.map { at -> FooterSeek(owner.type, method, at, (code[at] as OneRegisterInstruction).registerA) }
+        }
+    }
+    val seek = found.singleOrNull()
+        ?: refuse("expected one method handing ${visibility.seeking} to a Function1, found ${found.size}")
+    if (seek.at in branchTargets(seek.method.code())) refuse("${seek.type}->${seek.method.name} jumps onto its ${visibility.seeking}")
+    return seek
 }
 
 /**
@@ -1462,7 +1823,7 @@ internal fun extensionFadeTimer(holders: List<ClassDef>): Pair<ClassDef, Method>
  * controller taking it last (`LX/8Mz;->A00`), and [type] is that controller. [update] is the call the
  * controller makes to hand the updater a new control state.
  */
-internal class ControlsUpdater(val type: String, val folded: Boolean, val update: String)
+internal class ControlsUpdater(val type: String, val folded: Boolean, val update: String, val virtual: Boolean = false)
 
 /**
  * The landscape player's controls updater, among [holders], whose interfaces are found with
@@ -1478,8 +1839,17 @@ internal fun controlsUpdater(holders: List<ClassDef>, classOf: (String) -> Class
                 listOf(ControlsUpdater(holder.type, true, "${holder.type}->$shape"))
                     .filter { holder.type in update.parameterTypes.map(CharSequence::toString) }
             } else {
-                holder.interfaces.mapNotNull(classOf).filter { face -> face.methods.any { it.sameAs(update) } }
+                val faces = holder.interfaces.mapNotNull(classOf).filter { face -> face.methods.any { it.sameAs(update) } }
                     .map { ControlsUpdater(it.type, false, "${it.type}->$shape") }
+                // 585 (arm64 LX/09hT;->A00, which the controller LX/09hU; is built with) drops the interface: the
+                // updater is a class of its own that the controller's constructor takes. A bridge or synthetic
+                // method is a lambda switch that merely traces the same string, never the updater.
+                val flags = update.accessFlags
+                if (faces.isEmpty() && !AccessFlags.BRIDGE.isSet(flags) && !AccessFlags.SYNTHETIC.isSet(flags)) {
+                    listOf(ControlsUpdater(holder.type, false, "${holder.type}->$shape", virtual = true))
+                } else {
+                    faces
+                }
             }
         }
     }.distinctBy { it.type }
@@ -1718,8 +2088,9 @@ internal fun MutableMethod.notesRegistryAsk(returns: RegistryReturns) {
 
 /**
  * At the registry's test for a scrubber holder ([RegistryReturns.noHolder]): with none, tell the
- * extension, then Facebook's test returns as before. A holder goes straight to Facebook's test.
- * Nothing is borrowed, and only the instruction before reaches the test.
+ * extension, and hand it the method's own arguments so it can run the hand-over again, then Facebook's
+ * test returns as before. A holder goes straight to Facebook's test. Nothing is borrowed, the arguments
+ * are still as Facebook got them ([checkHandOverAgain]), and only the instruction before reaches the test.
  */
 internal fun MutableMethod.notesNoScrubber(returns: RegistryReturns) {
     addInstructionsWithLabels(
@@ -1727,8 +2098,68 @@ internal fun MutableMethod.notesNoScrubber(returns: RegistryReturns) {
         """
             if-nez v${returns.holder}, :facebook
             invoke-static { }, $NO_SCRUBBER
+            invoke-static/range { p0 .. p$HAND_OVER_PARAMETERS }, $MISSES_HAND_OVER
         """,
         ExternalLabel("facebook", getInstruction(returns.noHolder)),
+    )
+}
+
+/**
+ * In the scrubber's load, right after it stores the bar info of the reel it takes ([ScrubberLoad.at]):
+ * hand the extension the scrubber's time label, the scrubber and that reel's id. A views holder that
+ * isn't there goes straight on. The reel's id is read first, as the bar info's register may be one of
+ * the free locals the hook borrows.
+ */
+internal fun MutableMethod.reportsLoad(looks: ScrubberLooks, load: ScrubberLoad, another: AnotherVideo) {
+    val (label, scrubber, reel) = freeLocalsAt(PATCH, load.at, 3)
+    addInstructionsWithLabels(
+        load.at,
+        """
+            iget-object v$reel, v${load.info}, ${another.id}
+            move-object/from16 v$label, p0
+            iget-object v$label, v$label, ${looks.viewsField}
+            if-eqz v$label, :facebook
+            iget-object v$label, v$label, ${looks.labelField}
+            move-object/from16 v$scrubber, p0
+            invoke-static { v$label, v$scrubber, v$reel }, $LOADS
+        """,
+        ExternalLabel("facebook", getInstruction(load.at)),
+    )
+}
+
+/**
+ * With the switch on, a press of the bar hands the footer its everyday look instead of the seek one.
+ * The load's register holds nothing Facebook reads, since the load overwrites it.
+ */
+internal fun MutableMethod.keepsOverlayOnPress(seek: FooterSeek, visibility: FooterVisibility) {
+    val look = seek.register
+    addInstructionsWithLabels(seek.at, """
+            invoke-static { }, $KEEPS_OVERLAY
+            move-result v$look
+            if-eqz v$look, :facebook
+            sget-object v$look, ${visibility.shown}
+            goto :hand
+        """, ExternalLabel("facebook", getInstruction(seek.at)), ExternalLabel("hand", getInstruction(seek.at + 1)))
+}
+
+/**
+ * Ahead of the scrubber's unload clearing the registry's default holder ([HolderClear.clear]): ask the
+ * extension about what the registry holds and the scrubber's own holder. A yes skips Facebook's clear,
+ * so a scrubber unloading late leaves the holder of the one loaded after it.
+ */
+internal fun MutableMethod.keepsNewerHolder(clear: HolderClear, load: ScrubberLoad, returns: RegistryReturns) {
+    val (current, own) = freeLocalsAt(PATCH, clear.clear, 2, targets = listOf(clear.store + 1))
+    addInstructionsWithLabels(
+        clear.clear,
+        """
+            iget-object v$current, v${clear.registry}, ${returns.defaultHolder}
+            move-object/from16 v$own, p0
+            iget-object v$own, v$own, ${load.ownHolder}
+            invoke-static { v$current, v$own }, $KEEPS_DEFAULT_HOLDER
+            move-result v$current
+            if-nez v$current, :kept
+        """,
+        ExternalLabel("kept", getInstruction(clear.store + 1)),
     )
 }
 
@@ -1788,6 +2219,104 @@ internal fun BytecodePatchContext.fillUpdateAgain(progress: ProgressUpdate) {
         """
             check-cast p0, $base
             invoke-static { p0 }, $base->${progress.update.name}($base)V
+        """,
+    )
+}
+
+/** The registry's hand-over takes this many arguments, the reel's key and an int last, after its own instance. */
+internal const val HAND_OVER_PARAMETERS = 9
+
+/** Whether [method] is the extension's [HAND_OVER_AGAIN_STUB]: static, void, on [MISSES_HAND_OVER]'s arguments. */
+internal fun isHandOverAgainStub(method: Method) = method.name == HAND_OVER_AGAIN_STUB &&
+    AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" &&
+    method.parameterTypes.joinToString("") == MISSES_HAND_OVER.substringAfter("(").substringBefore(")")
+
+/** Whether [method] is the extension's [HELD_BAR_INFO_STUB]: static, from an Object to an Object. */
+internal fun isHeldBarInfoStub(method: Method) = method.name == HELD_BAR_INFO_STUB &&
+    AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "Ljava/lang/Object;" &&
+    method.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;")
+
+/** Whether [method] is the extension's [SET_BAR_INFO_STUB]: static, void, on two Objects. */
+internal fun isSetBarInfoStub(method: Method) = method.name == SET_BAR_INFO_STUB &&
+    AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" &&
+    method.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;", "Ljava/lang/Object;")
+
+/**
+ * Refuses unless the extension can run the registry's hand-over again: the method takes the arguments
+ * [MISSES_HAND_OVER] passes on, nothing overwrites one of them ahead of the test for a holder, and the
+ * method, the class, each argument's type that's in this APK, and the scrubber's bar info field with
+ * its type are all reachable from the extension's package.
+ */
+internal fun checkHandOverAgain(
+    handOver: ReelHandOver,
+    returns: RegistryReturns,
+    another: AnotherVideo,
+    classOf: (String) -> ClassDef?,
+) {
+    val method = handOver.method
+    val where = "${method.definingClass}->${method.name}"
+    val types = method.parameterTypes.map(CharSequence::toString)
+    if (types.size != HAND_OVER_PARAMETERS || types[HAND_OVER_PARAMETERS - 2] != "Ljava/lang/Integer;" || types.last() != "I") {
+        refuse("$where no longer takes $HAND_OVER_PARAMETERS arguments ending in the reel's key and an int: $types")
+    }
+    if (!AccessFlags.PUBLIC.isSet(method.accessFlags) || AccessFlags.STATIC.isSet(method.accessFlags)) {
+        refuse("$where isn't a public instance method")
+    }
+    val implementation = method.implementation!!
+    val code = implementation.instructions.toList()
+    val arguments = (implementation.registerCount - HAND_OVER_PARAMETERS - 1) until implementation.registerCount
+    (0 until returns.noHolder).firstOrNull { index -> arguments.any { writes(code[index], it) } }?.let {
+        refuse("$where overwrites an argument at $it, ahead of its test for a scrubber holder")
+    }
+    val infoOwner = another.info.substringBefore("->")
+    val infoName = another.info.substringAfter("->").substringBefore(":")
+    val infoType = another.info.substringAfter(":")
+    (listOf(method.definingClass, infoOwner, infoType) + types).forEach { type ->
+        val found = classOf(type) ?: return@forEach
+        if (!AccessFlags.PUBLIC.isSet(found.accessFlags)) refuse("$type, which the hand-over's stubs name, isn't public")
+    }
+    val info = classOf(infoOwner)?.fields?.singleOrNull { it.name == infoName && it.type == infoType }
+        ?: refuse("$infoOwner has no field ${another.info}")
+    if (!AccessFlags.PUBLIC.isSet(info.accessFlags) || AccessFlags.FINAL.isSet(info.accessFlags)) {
+        refuse("${another.info}, the scrubber's bar info, isn't public and writable")
+    }
+}
+
+/**
+ * Fills [HAND_OVER_AGAIN_STUB] with a call of the registry's hand-over on the arguments it's handed, and
+ * [HELD_BAR_INFO_STUB] and [SET_BAR_INFO_STUB] with the read and write of the scrubber's bar info. d8
+ * gives these stubs no locals of their own, so everything happens in the argument registers.
+ */
+internal fun BytecodePatchContext.fillHandOverAgain(handOver: ReelHandOver, another: AnotherVideo) {
+    val method = handOver.method
+    val types = method.parameterTypes.map(CharSequence::toString)
+    val extension = mutableClassDefBy(PROGRESS_BAR)
+    val again = extension.methods.singleOrNull(::isHandOverAgainStub) ?: refuse("$PROGRESS_BAR has no static void $HAND_OVER_AGAIN_STUB")
+    val casts = (listOf(method.definingClass) + types).withIndex().filter { it.value != "I" }
+        .joinToString("\n") { "check-cast p${it.index}, ${it.value}" }
+    again.addInstructions(
+        0,
+        """
+            $casts
+            invoke-virtual/range { p0 .. p$HAND_OVER_PARAMETERS }, ${method.definingClass}->${method.name}(${types.joinToString("")})V
+        """,
+    )
+    val held = extension.methods.singleOrNull(::isHeldBarInfoStub) ?: refuse("$PROGRESS_BAR has no static Object $HELD_BAR_INFO_STUB")
+    held.addInstructions(
+        0,
+        """
+            check-cast p0, ${another.info.substringBefore("->")}
+            iget-object p0, p0, ${another.info}
+            return-object p0
+        """,
+    )
+    val set = extension.methods.singleOrNull(::isSetBarInfoStub) ?: refuse("$PROGRESS_BAR has no static void $SET_BAR_INFO_STUB")
+    set.addInstructions(
+        0,
+        """
+            check-cast p0, ${another.info.substringBefore("->")}
+            check-cast p1, ${another.info.substringAfter(":")}
+            iput-object p1, p0, ${another.info}
         """,
     )
 }
@@ -1933,8 +2462,9 @@ internal fun MutableMethod.looksAgainFirst(looks: ScrubberLooks, at: Int) {
 
 /**
  * First thing in the wait before the scrubber's next progress update: while the extension keeps
- * the bar, answer [SMOOTH_FRAME_DELAY_MS], so the bar moves about once a frame instead of in steps.
- * Otherwise Facebook's own code runs from its first instruction.
+ * the bar, answer the extension's [BAR_WAIT_MS], so the bar moves in pixel-sized steps instead of
+ * Facebook's 100 ms ones, at most 30 times a second (#364). Otherwise Facebook's own code runs from
+ * its first instruction.
  */
 internal fun MutableMethod.smoothWhileKept() {
     requireLocals(PATCH, 2)
@@ -1944,10 +2474,119 @@ internal fun MutableMethod.smoothWhileKept() {
             invoke-static { }, $SMOOTHS_BAR
             move-result v0
             if-eqz v0, :facebook
-            const-wide/16 v0, $SMOOTH_FRAME_DELAY_MS
+            invoke-static { }, $BAR_WAIT_MS
+            move-result-wide v0
             return-wide v0
         """,
         ExternalLabel("facebook", getInstruction(0)),
+    )
+}
+
+/**
+ * The helper the patch adds to the scrubber's render class, handed the viewer's video data, the
+ * player registry and the reel's video id. It answers the viewer's data when there is some.
+ * Otherwise, while the extension says so ([BORROWS_VIDEO]), it walks the registry's sessions the way
+ * Facebook's own look through every player does and answers the video data of the first session for
+ * the same video that has some, or null when none has. Three locals and the three arguments.
+ */
+internal fun reelVideoHelper(read: ReelVideoRead): MutableMethod = ImmutableMethod(
+    read.method.definingClass,
+    REEL_VIDEO_HELPER,
+    listOf(read.dataType, read.registryType, "Ljava/lang/String;").map { ImmutableMethodParameter(it, null, null) },
+    read.dataType,
+    AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+    null,
+    null,
+    MutableMethodImplementation(6),
+).toMutable().apply {
+    addInstructionsWithLabels(
+        0,
+        """
+            if-nez p0, :own
+            invoke-static { p2 }, $BORROWS_VIDEO
+            move-result v0
+            if-eqz v0, :own
+            invoke-virtual { p1 }, ${read.sessions}
+            move-result-object v0
+            invoke-interface { v0 }, Ljava/util/Collection;->iterator()Ljava/util/Iterator;
+            move-result-object v0
+            :next
+            invoke-interface { v0 }, Ljava/util/Iterator;->hasNext()Z
+            move-result v1
+            if-eqz v1, :own
+            invoke-interface { v0 }, Ljava/util/Iterator;->next()Ljava/lang/Object;
+            move-result-object v1
+            check-cast v1, $MAP_ENTRY
+            invoke-interface { v1 }, $MAP_ENTRY->getKey()Ljava/lang/Object;
+            move-result-object v2
+            check-cast v2, ${read.keyClass}
+            iget-object v2, v2, ${read.keyVideo}
+            invoke-virtual { p2, v2 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+            move-result v2
+            if-eqz v2, :next
+            invoke-interface { v1 }, $MAP_ENTRY->getValue()Ljava/lang/Object;
+            move-result-object v1
+            check-cast v1, ${read.sessionClass}
+            iget-object v1, v1, ${read.videoData}
+            if-eqz v1, :next
+            invoke-static { v1 }, $LENT
+            return-object v1
+            :own
+            return-object p0
+        """,
+    )
+}
+
+/**
+ * The helper the patch adds to the scrubber's render class, handed the bar the render is about to
+ * return. It asks the extension ([SCRUBBER_KEY]) about the bar's video data and, when that was lent
+ * by [reelVideoHelper], gives the bar that key through Litho's own `setKey`. One local and the bar.
+ */
+internal fun reelKeyHelper(read: ReelVideoRead, bar: ReelBarReturn): MutableMethod = ImmutableMethod(
+    read.method.definingClass,
+    REEL_KEY_HELPER,
+    listOf(ImmutableMethodParameter(bar.barClass, null, null)),
+    "V",
+    AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+    null,
+    null,
+    MutableMethodImplementation(2),
+).toMutable().apply {
+    addInstructionsWithLabels(
+        0,
+        """
+            iget-object v0, p0, ${bar.barData}
+            invoke-static { v0 }, $SCRUBBER_KEY
+            move-result-object v0
+            if-eqz v0, :usual
+            invoke-virtual { p0, v0 }, ${bar.component}->$SET_KEY
+            :usual
+            return-void
+        """,
+    )
+}
+
+/**
+ * Adds [reelVideoHelper] and [reelKeyHelper] to the scrubber's render class. In the render, right
+ * after its read of the viewer's video data ([reelVideoRead]), hands that read's result to the first
+ * and keeps its answer, so while the bar is kept and the viewer's player has no video data yet, the
+ * render draws the bar with another player's data for the same reel. Nothing jumps between the read
+ * and its test. Before the render returns the bar it made ([reelBarReturn]), hands the bar to the
+ * second, so a bar drawn on lent data is keyed apart from the one the viewer's own data makes next.
+ * The return is changed first, as it comes after the read.
+ */
+internal fun BytecodePatchContext.borrowsReelVideo(read: ReelVideoRead, bar: ReelBarReturn) {
+    val owner = mutableClassDefBy(read.method.definingClass)
+    if (owner.methods.none { it.name == REEL_VIDEO_HELPER }) owner.methods.add(reelVideoHelper(read))
+    if (owner.methods.none { it.name == REEL_KEY_HELPER }) owner.methods.add(reelKeyHelper(read, bar))
+    val render = owner.methods.single { it.sameAs(read.method) }
+    render.addInstructions(bar.at, "invoke-static/range { v${bar.register} .. v${bar.register} }, ${bar.helper(read)}")
+    render.addInstructions(
+        read.at + 1,
+        """
+            invoke-static { v${read.own}, v${read.registry}, v${read.video} }, ${read.helper}
+            move-result-object v${read.own}
+        """,
     )
 }
 
@@ -2033,12 +2672,7 @@ internal fun MutableMethod.startsLifted(holder: StatusHolder, status: SeekBarSta
  */
 internal fun MutableMethod.staysLifted(holder: StatusHolder, status: SeekBarStatus) {
     val at = holder.store + 1
-    val registers = listOf(holder.new, holder.old, holder.self)
-    // The old status is dead past the store on 582, so liveness alone could hand it out.
-    val live = liveAcrossInjection(at)
-    val free = (0 until minOf(localRegisterCount(), 16)).firstOrNull { it !in live && it !in registers }
-        ?: refuse("$definingClass->$name has no local free after its status store besides $registers")
-    if (registers.any { it > 15 }) refuse("$definingClass->$name keeps the status past v15: $registers")
+    val free = freeAfterStatusStore(holder)
     addInstructionsWithLabels(
         at,
         """
@@ -2054,6 +2688,44 @@ internal fun MutableMethod.staysLifted(holder: StatusHolder, status: SeekBarStat
         """,
         ExternalLabel("facebook", getInstruction(at)),
     )
+}
+
+/**
+ * Right after the status holder's update stores a new status: when a press of the bar takes a footer
+ * from VISIBLE to DRAGGING and the extension keeps the overlay, put VISIBLE back and return, so the
+ * caption stays lifted and the name and buttons don't drop about 35 dp for the press. A footer not at
+ * VISIBLE isn't lifted to begin with, so its press stays Facebook's, or the press would raise it.
+ */
+internal fun MutableMethod.staysLiftedOnPress(holder: StatusHolder, status: SeekBarStatus) {
+    val at = holder.store + 1
+    val free = freeAfterStatusStore(holder)
+    addInstructionsWithLabels(
+        at,
+        """
+            sget-object v$free, ${status.dragging}
+            if-ne v${holder.new}, v$free, :facebook
+            sget-object v$free, ${status.visible}
+            if-ne v${holder.old}, v$free, :facebook
+            invoke-static { }, $KEEPS_OVERLAY
+            move-result v$free
+            if-eqz v$free, :facebook
+            sget-object v${holder.new}, ${status.visible}
+            iput-object v${holder.new}, v${holder.self}, ${holder.field}
+            return-void
+        """,
+        ExternalLabel("facebook", getInstruction(at)),
+    )
+}
+
+/** A local the code right after the status store can borrow, one nothing reads from there on that isn't the status or the holder. */
+private fun MutableMethod.freeAfterStatusStore(holder: StatusHolder): Int {
+    val registers = listOf(holder.new, holder.old, holder.self)
+    // The old status is dead past the store on 582, so liveness alone could hand it out.
+    val live = liveAcrossInjection(holder.store + 1)
+    val free = (0 until minOf(localRegisterCount(), 16)).firstOrNull { it !in live && it !in registers }
+        ?: refuse("$definingClass->$name has no local free after its status store besides $registers")
+    if (registers.any { it > 15 }) refuse("$definingClass->$name keeps the status past v15: $registers")
+    return free
 }
 
 /**
@@ -2245,6 +2917,44 @@ internal fun barTouch(bar: ClassDef): Method =
     bar.methods.singleOrNull {
         "${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" == ON_TOUCH && it.implementation != null
     } ?: refuse("${bar.type} has no $ON_TOUCH of its own")
+
+/** The scrubber's own bar listener's release, and the field it holds the scrubber in. */
+internal class BarRelease(val method: Method, val scrubber: String)
+
+/**
+ * The release of the one [SEEK_BAR_LISTENER] among [listeners] that holds a scrubber base (585
+ * `LX/09RL;`). Refuses unless exactly one does, in one field, with a release of its own.
+ */
+internal fun barRelease(listeners: List<ClassDef>, base: String): BarRelease {
+    val holding = listeners.filter { listener -> listener.fields.any { it.type == base } }
+    val owner = holding.singleOrNull() ?: refuse("${holding.size} seek bar listeners hold a $base, expected one")
+    val field = owner.fields.singleOrNull { it.type == base } ?: refuse("${owner.type} holds a $base in more than one field")
+    val method = owner.methods.singleOrNull {
+        "${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" == ON_STOP_TRACKING && it.implementation != null
+    } ?: refuse("${owner.type} has no $ON_STOP_TRACKING of its own")
+    return BarRelease(method, "${owner.type}->${field.name}:$base")
+}
+
+/**
+ * First in the bar's release: the extension gets the scrubber and the bar. Nothing has run yet, so
+ * they're read from p0 and p1, which can sit past what these instructions name, into free locals.
+ * Refuses when a jump comes back to the start, as the hook would run twice and the locals it writes
+ * may be live there.
+ */
+internal fun MutableMethod.reportsBarRelease(release: BarRelease) {
+    val first = implementation!!.instructions[0] as BuilderInstruction
+    if (first.location.labels.isNotEmpty()) refuse("$definingClass->$name has a jump back to its start")
+    val (scrubber, bar) = freeLocalsAt(PATCH, 0, 2)
+    addInstructions(
+        0,
+        """
+            move-object/from16 v$scrubber, p0
+            iget-object v$scrubber, v$scrubber, ${release.scrubber}
+            move-object/from16 v$bar, p1
+            invoke-static { v$scrubber, v$bar }, $BAR_RELEASED
+        """,
+    )
+}
 
 /**
  * First in the bar's touch handler: the extension sees every touch, and a yes answers true without

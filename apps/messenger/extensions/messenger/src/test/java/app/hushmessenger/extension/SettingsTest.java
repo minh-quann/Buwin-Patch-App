@@ -86,6 +86,23 @@ public class SettingsTest {
         assertTrue(Settings.hideStories());
     }
 
+    /** The recaller's answer: true keeps the unsent message in its notification, and only Keep unsent messages asks for that. */
+    @Test @Config(sdk = {28, 36}) public void theRecallerKeepsTheNotificationOnlyWithKeepUnsentOn() {
+        Settings.activeAt.clear();
+        Settings.preferences.edit().putBoolean("keep_unsent", false).commit();
+        assertFalse(Settings.unsentRecall("mid.1"));
+        assertEquals(0, Settings.lastActive("keep_unsent"));
+        Settings.preferences.edit().putBoolean("keep_unsent", true).commit();
+        assertFalse(Settings.unsentRecall(null));
+        assertFalse(Settings.unsentRecall(""));
+        assertTrue(Settings.unsentRecall("mid.1"));
+        assertTrue(Settings.isKeptUnsent("mid.1"));
+        assertTrue(Settings.lastActive("keep_unsent") > 0);
+        Settings.preferences.edit().putBoolean("paused", true).commit();
+        assertFalse(Settings.unsentRecall("mid.2"));
+        Settings.preferences.edit().putBoolean("paused", false).commit();
+    }
+
     @Test @Config(sdk = {28, 36}) public void legacyUnsendHelpersRetainAndLabelOnlyRecordedMessages() {
         Settings.activeAt.clear();
         Settings.preferences.edit().putBoolean("keep_unsent", true).commit();
@@ -159,8 +176,8 @@ public class SettingsTest {
             assertTrue(choice.isChecked());
             String spoken = choice.getContentDescription().toString();
             assertTrue(spoken.contains("after someone unsends them"));
-            assertTrue(spoken.contains("Encrypted chats aren't supported"));
-            assertTrue(spoken.contains("group chats aren't tested"));
+            assertTrue(spoken.contains("In encrypted chats the message stays in its notification instead"));
+            assertTrue(spoken.contains("Group chats aren't tested"));
             assertTrue(spoken.contains("Your own unsends may be limited"));
             assertEquals("On. No unsent message received yet",
                 ((android.widget.TextView) root.findViewWithTag("active_keep_unsent")).getText().toString());
@@ -515,6 +532,27 @@ public class SettingsTest {
             Settings.systemEmoji = null;
             Settings.systemEmojiMissing = false;
         }
+    }
+
+    @Test public void aHealthyControlsUseMovesOnceASecondAndAFailedOnesEveryTime() {
+        Settings.activeAt.clear();
+        Settings.hookErrors.clear();
+        Settings.preferences.edit().putBoolean("keep_unsent", true).commit();
+        assertTrue(Settings.enabled("keep_unsent"));
+        long used = Settings.lastActive("keep_unsent");
+        assertTrue(used > 0);
+        Settings.activeAt.put("keep_unsent", used - 1);
+        assertTrue(Settings.enabled("keep_unsent"));
+        assertEquals("a use within the second isn't written again", used - 1, Settings.lastActive("keep_unsent"));
+        Settings.activeAt.put("keep_unsent", used - 5000);
+        assertTrue(Settings.enabled("keep_unsent"));
+        assertTrue(Settings.lastActive("keep_unsent") >= used);
+
+        Settings.hookErrors.put("keep_unsent", "java.lang.RuntimeException at Settings.enabled|" + used);
+        Settings.activeAt.put("keep_unsent", used - 1);
+        assertTrue(Settings.enabled("keep_unsent"));
+        assertTrue("after a failure every use counts, so a working draw clears the error", Settings.lastActive("keep_unsent") >= used);
+        Settings.hookErrors.clear();
     }
 
     // #25: a phone's emoji font isn't always NotoColorEmoji.ttf (Samsung ships SamsungColorEmoji.ttf, emoji modules

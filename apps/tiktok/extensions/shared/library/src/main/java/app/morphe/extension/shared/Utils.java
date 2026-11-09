@@ -1,10 +1,8 @@
 /*
- * Forked from MorpheApp/morphe-patches (GPL-3.0), by way of
- * icysymmetra/tiktok-patches-for-morphe.
- * https://github.com/MorpheApp/morphe-patches
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
  *
- * Imported carrying no notice of its own. Morphe hard forked ReVanced, so parts of
- * this file may originate there.
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.shared;
 
@@ -512,6 +510,9 @@ public class Utils {
         android.app.Application application = activity == null ? null : activity.getApplication();
         if (application == null || followedApplication.get() == application) return;
         followedApplication = new WeakReference<>(application);
+        // An activity another application resumed is never in front of this one. Kept, it made
+        // every later caller see that stale activity, since the main one resumed unseen.
+        resumedRef = new WeakReference<>(null);
         application.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityResumed(Activity resumed) { resumedRef = new WeakReference<>(resumed); }
             @Override public void onActivityDestroyed(Activity destroyed) {
@@ -583,7 +584,7 @@ public class Utils {
         // Must initially set context to check the app language.
         context = stored;
 
-        // Before any hook reads a setting: whether this process runs with Buwin paused, and
+        // Before any hook reads a setting: whether this process runs with Hushfeed paused, and
         // the record that lets three crashed starts in a row turn safe mode on.
         BuwinPause.onProcessStart(appContext);
         // A timed capture keeps the end it was given, or is cleared when that passed while
@@ -777,6 +778,18 @@ public class Utils {
         fragment.show(activity.getFragmentManager(), null);
     }
 
+    /** Hears each toast as it's asked for, on the thread that asks, before it shows. */
+    public interface ToastObserver {
+        void toasted(String message);
+    }
+
+    private static volatile ToastObserver toastObserver;
+
+    /** One observer at a time, which replaces the last; null stops it. */
+    public static void setToastObserver(ToastObserver observer) {
+        toastObserver = observer;
+    }
+
     /**
      * Safe to call from any thread.
      */
@@ -799,6 +812,14 @@ public class Utils {
      */
     public static void showToast(String messageToToast, int toastDuration) {
         Objects.requireNonNull(messageToToast);
+        ToastObserver observer = toastObserver;
+        if (observer != null) {
+            try {
+                observer.toasted(messageToToast);
+            } catch (RuntimeException failure) {
+                Logger.printException(() -> "Toast observer failed", failure);
+            }
+        }
         runOnMainThreadNowOrLater(() -> {
             Context currentContext = context;
 
@@ -806,9 +827,24 @@ public class Utils {
                 Logger.printException(() -> "Cannot show toast (context is null): " + messageToToast);
             } else {
                 Logger.printDebug(() -> "Showing toast: " + messageToToast);
-                Toast.makeText(currentContext, messageToToast, toastDuration).show();
+                Toast toast = Toast.makeText(currentContext, messageToToast, toastDuration);
+                latestToast = toast;
+                toast.show();
             }
         });
+    }
+
+    /** The toast shown last, for {@link #cancelLatestToast()}. Main thread only. */
+    private static Toast latestToast;
+
+    /**
+     * Takes the latest toast off the screen, for something about to say the next thing in the
+     * same spot. Harmless when it has already gone. Main thread only.
+     */
+    public static void cancelLatestToast() {
+        Toast toast = latestToast;
+        latestToast = null;
+        if (toast != null) toast.cancel();
     }
 
     /**

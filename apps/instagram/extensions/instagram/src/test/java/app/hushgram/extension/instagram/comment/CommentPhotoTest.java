@@ -53,7 +53,7 @@ public class CommentPhotoTest {
 
     @Before public void enable() {
         context = RuntimeEnvironment.getApplication();
-        context.getApplicationInfo().targetSdkVersion = 36;
+        context.getApplicationInfo().targetSdkVersion = 37;
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         BaseSettings.SAFE_MODE.save(false);
@@ -91,7 +91,7 @@ public class CommentPhotoTest {
         assertEquals(1440, queued.get(0).get(1).width);
         assertEquals(1080, queued.get(0).get(1).height);
         assertThrows(UnsupportedOperationException.class, () -> queued.get(0).clear());
-        assertEquals(36, context.getApplicationInfo().targetSdkVersion);
+        assertEquals(37, context.getApplicationInfo().targetSdkVersion);
     }
 
     @Test public void immutableRepeatedAndChangedMenusKeepStockRowsAndOneOwnedRow() {
@@ -316,6 +316,22 @@ public class CommentPhotoTest {
             assertEquals(gif.name, gif.reads, reads.made);
             assertEquals(gif.name, counted(gif.counts), HookStatus.report());
         }
+    }
+
+    /** #502: a sticker has a name too, so this read answers one where Save's read doesn't, and counts nothing. */
+    @Test public void theNameReadAnswersAnyGifOrStickerTheCommentCarries() {
+        HookStatus.clear();
+        FakeReads sticker = new FakeReads();
+        sticker.gifAnswer = sticker.gif;
+        sticker.stickerAnswer = true;
+        assertSame("the comment's own sticker", sticker.gif, CommentPhoto.gifOrSticker(sticker.comment, sticker));
+        assertFalse("the sticker test isn't Save's to run here", sticker.made.contains("gifSticker"));
+        FakeReads onMedia = new FakeReads();
+        onMedia.mediaGifAnswer = onMedia.gif;
+        assertSame("a media's GIF", onMedia.gif, CommentPhoto.gifOrSticker(onMedia.comment, onMedia));
+        FakeReads none = new FakeReads();
+        assertNull("a comment with neither", CommentPhoto.gifOrSticker(none.comment, none));
+        assertTrue("nothing counted: " + HookStatus.report(), HookStatus.report().isEmpty());
     }
 
     /**

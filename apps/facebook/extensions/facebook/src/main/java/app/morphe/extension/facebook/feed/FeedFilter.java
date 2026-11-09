@@ -221,6 +221,12 @@ public final class FeedFilter {
     /** The kind a post counts under when it was read and no line matched. */
     static final String NO_SOURCE_MATCH = "no line matched";
     /**
+     * The stories Hide posts from Pages read, counted only while its switch is on, with what kind of
+     * author wrote each as the kind: {@value PostSources#PAGE} when every author is a Page, or the
+     * first other author's type, or why nothing was read. Never a name or an id.
+     */
+    static final String PAGES_ROUTE = "Posts from Pages";
+    /**
      * The Stories tray adapters the feed asked for, each call counted with its adapter as the kind,
      * and a skipped one as a removal. The tray is never a feed edge: the feed's adapter list adds it
      * as an adapter of its own, so it never reaches the edge guard.
@@ -471,25 +477,31 @@ public final class FeedFilter {
                         + (suggestedPatched && DISCOVER_UNIT_TYPE.equals(type)
                                 ? " stories=" + unconnectedStories(feedUnit) : "")
                         + (suggestedPatched && groupReaders != null
-                                ? " group=" + GroupPosts.read(feedUnit, groupReaders) : "")
+                                ? " group=" + GroupPosts.describe(feedUnit, groupReaders) : "")
                         + (aiPatched ? " genai=" + flagValue(GenAiLabel.FLAG, feedUnit, aiAccessor)
                                 + " ailabel=" + flagValue(GenAiLabel.SELF_LABEL, feedUnit, aiLabelAccessor) : "")
                         + (ENGAGEMENT_PROMO.equals(categoryName) ? " qp=" + promotionId(feedUnit) : "")
+                        + (wordsPatched ? " author=" + PostSources.authorKind(feedUnit, PostSources.ACTORS) : "")
                         + (id != null ? " id=" + id : "");
             });
             // An edge a prefetch adds before the settings are ready stays: no switch can be read yet.
             if (!Utils.settingsReady()) return false;
 
             String reason = null;
+            // What a hidden edge counts under on the settings tally. Each group of rules below sets
+            // it while nothing has hidden the edge yet, so it ends on the group that did.
+            HiddenTally.Kind kind = HiddenTally.Kind.ADS;
             if (sponsoredPatched && hiddenCategory(category)) {
                 reason = categoryName;
             } else if (sponsoredPatched && Settings.HIDE_SPONSORED_POSTS.get()
                     && MULTI_ADS_TYPE.equals(typeName(feedUnit))) {
                 reason = MULTI_ADS_TYPE;
             }
+            if (reason == null) kind = HiddenTally.Kind.REELS;
             if (reason == null && reelsPatched && Settings.HIDE_FEED_REELS.get()) {
                 reason = isReelsCategory(categoryName) ? categoryName : showcaseReason(feedUnit, showcaseAccessor);
             }
+            if (reason == null) kind = HiddenTally.Kind.SUGGESTED;
             if (reason == null && suggestedPatched) {
                 if (Settings.HIDE_SUGGESTED_POSTS.get()) reason = suggestedUnitName(feedUnit);
                 if (reason == null && ENGAGEMENT_PROMO.equals(categoryName)) {
@@ -512,17 +524,21 @@ public final class FeedFilter {
                         || Settings.HIDE_FEED_FRIEND_REQUESTS.get() || Settings.HIDE_FRIENDS_LOCATIONS.get())) {
                     String type = typeName(feedUnit);
                     reason = suggestedTypeReason(type);
+                    if (cardType(reason)) kind = HiddenTally.Kind.CARDS;
                     if (reason == null && storiesYouMightLike && DISCOVER_UNIT_TYPE.equals(type)) {
                         reason = unconnectedStoriesReason(feedUnit);
                     }
                 }
+                if (reason == null) kind = HiddenTally.Kind.GROUPS;
                 if (reason == null && groupReaders != null && Settings.HIDE_GROUP_POSTS_NOT_JOINED.get()) {
                     reason = groupReason(feedUnit, groupReaders);
                 }
             }
+            if (reason == null) kind = HiddenTally.Kind.STORIES;
             if (reason == null && trayPatched && Settings.HIDE_STORIES_BETWEEN_POSTS.get()) {
                 reason = storiesRowReason(typeName(feedUnit));
             }
+            if (reason == null) kind = HiddenTally.Kind.AI;
             boolean metaAi = aiPatched && Settings.HIDE_META_AI_FEED_UNITS.get();
             if (reason == null && metaAi) {
                 String type = typeName(feedUnit);
@@ -539,11 +555,20 @@ public final class FeedFilter {
             if (reason == null && aiLabelled) {
                 reason = flagReason(GenAiLabel.SELF_LABEL, AI_LABEL_ROUTE, feedUnit, aiLabelAccessor);
             }
+            if (reason == null) kind = HiddenTally.Kind.YOUR_FILTERS;
             if (reason == null && wordsPatched && Settings.HIDE_POSTS_WITH_WORDS.get()) {
-                reason = wordsReason(feedUnit, messageAccessor, attachedAccessor);
+                reason = wordsReason(feedUnit, messageAccessor, attachedAccessor, PostSources.ATTACHMENTS,
+                        PostText.ACTION_LINKS);
             }
             if (reason == null && wordsPatched) {
                 reason = sourcesReason(feedUnit, PostSources.ACTORS, PostSources.ATTACHMENTS, attachedAccessor);
+            }
+            if (reason == null && wordsPatched && Settings.HIDE_PAGE_POSTS.get()) {
+                reason = pagesReason(feedUnit, PostSources.ACTORS);
+            }
+            if (reason == null && wordsPatched && Settings.HIDE_OTHER_LANGUAGES.get()) {
+                reason = languageReason(feedUnit, messageAccessor, attachedAccessor, PostSources.ATTACHMENTS,
+                        PostText.ACTION_LINKS);
             }
             if (reason == null && wordsPatched && typeReaders != null) {
                 reason = typesReason(feedUnit, typeReaders, attachedAccessor);
@@ -554,11 +579,28 @@ public final class FeedFilter {
             if (reason == null && wordsPatched && Settings.HIDE_REPOSTS.get()) {
                 reason = repostReason(feedUnit, attachedAccessor);
             }
+            // Last of the filters: a type picked by name, which also writes the type down for its list.
+            if (reason == null && wordsPatched) reason = FeedTypeNames.reason(typeName(feedUnit));
             // The seen rule goes last so a post another rule would hide is counted under that rule.
-            if (reason == null) reason = SeenPosts.hideReason(feedUnit);
+            if (reason == null) {
+                kind = HiddenTally.Kind.SEEN;
+                reason = SeenPosts.hideReason(feedUnit);
+            }
+            // The first post after a link lands Home on it is that post (#306): the person asked
+            // for it, so whatever rule would hide it stands aside, the ad rules too. Facebook serves
+            // a boosted page post the link opens as a sponsored edge, so holding ads back hid the
+            // linked post and spent the link on the suggested post after it.
+            if (LinkedPost.isPost(feedUnit) && LinkedPost.takeFirst()) {
+                if (reason == null) return false;
+                FeedFilterCounters.sawKind(FEED_ROUTE, LinkedPost.KEPT_KIND);
+                final String setAside = reason;
+                Logger.printDebug(() -> "Feed filter: kept the post a link opened (" + setAside + ")");
+                return false;
+            }
             if (reason == null) return false;
 
             FeedFilterCounters.removed(FEED_ROUTE, 1, reason);
+            HiddenTally.hid(kind);
             // A page this empties can leave Home's scroll fetcher at the end of its list with no
             // reason to ask again, so TailFetch asks for it from now on.
             TailFetch.hidEdge();
@@ -664,6 +706,15 @@ public final class FeedFilter {
         return null;
     }
 
+    /** Whether a reason from {@link #suggestedTypeReason} is a card of your own, not a suggestion. */
+    static boolean cardType(@Nullable String reason) {
+        if (FRIEND_REQUESTS_TYPE.equals(reason) || FRIENDS_LOCATIONS_TYPE.equals(reason)) return true;
+        for (String memory : MEMORIES_TYPES) {
+            if (memory.equals(reason)) return true;
+        }
+        return false;
+    }
+
     /**
      * The "Stories you might like" rule for a unit that answers {@link #DISCOVER_UNIT_TYPE}: its
      * reason when the row's {@link #UNCONNECTED_STORIES_FLAG} reads a definite true, otherwise null,
@@ -763,13 +814,31 @@ public final class FeedFilter {
     }
 
     /**
-     * The word filter: {@link #WORDS_REASON} when the post's own words, or those of the post it
-     * shares, hold a phrase from the hide list and none from the keep list, otherwise null. Every
-     * story it's asked about is counted on its route under which list matched or why nothing was
-     * read, so a kept post always has a reason in the report. With the hide list empty nothing of
-     * the post is read, and a post whose words can't be read is kept.
+     * Hide posts from Pages (#262): {@value PostSources#PAGE} when every author of the post is a
+     * Page, otherwise null. Only the post's own authors count, so a friend's share of a Page's post
+     * stays, and so does a post in a group, which its member wrote. An author whose type can't be
+     * read counts as a person, and a post whose authors can't be read is kept.
      */
-    private static String wordsReason(Object feedUnit, StoryFlag.Accessor message, StoryFlag.Accessor attached) {
+    static String pagesReason(Object feedUnit, StoryFlag.Accessor actors) {
+        FeedFilterCounters.sawList(PAGES_ROUTE, 1);
+        String kind = PostSources.authorKind(feedUnit, actors);
+        FeedFilterCounters.sawKind(PAGES_ROUTE, kind);
+        if (!PostSources.PAGE.equals(kind)) return null;
+        FeedFilterCounters.removed(PAGES_ROUTE, 1, kind);
+        return kind;
+    }
+
+    /**
+     * The word filter: {@link #WORDS_REASON} when the post's own words, or those of the post it
+     * shares, hold a phrase from the hide list and none from the keep list, otherwise null. A post's
+     * words include its link cards' headlines and descriptions, read through [links] and each card's
+     * [actionLinks]. Every story
+     * it's asked about is counted on its route under which list matched or why nothing was read, so
+     * a kept post always has a reason in the report. With the hide list empty nothing of the post is
+     * read, and a post whose words can't be read is kept.
+     */
+    static String wordsReason(Object feedUnit, StoryFlag.Accessor message, StoryFlag.Accessor attached,
+            StoryFlag.Accessor links, StoryFlag.Accessor actionLinks) {
         FeedFilterCounters.sawList(WORDS_ROUTE, 1);
         PostWords.Rules rules = PostWords.rules(Settings.HIDDEN_WORDS.get(), Settings.KEPT_WORDS.get(),
                 Settings.POST_WORDS_WHOLE_WORDS.get());
@@ -777,7 +846,7 @@ public final class FeedFilter {
             FeedFilterCounters.sawKind(WORDS_ROUTE, NO_WORDS);
             return null;
         }
-        PostText.Read read = PostText.read(feedUnit, message, attached);
+        PostText.Read read = PostText.read(feedUnit, message, attached, links, actionLinks);
         if (read.outcome != PostText.Outcome.TEXT) {
             FeedFilterCounters.sawKind(WORDS_ROUTE, read.outcome.reason);
             return null;
@@ -791,10 +860,27 @@ public final class FeedFilter {
     }
 
     /**
+     * Hide posts in other languages: {@link PostLanguages#REASON} when the phone is sure the words the
+     * word filter reads of a post are in languages that aren't kept, otherwise null. Every story it's
+     * asked about is counted on its route under what it decided, or why nothing was read, and a post
+     * whose words can't be read is kept.
+     */
+    static String languageReason(Object feedUnit, StoryFlag.Accessor message, StoryFlag.Accessor attached,
+            StoryFlag.Accessor links, StoryFlag.Accessor actionLinks) {
+        FeedFilterCounters.sawList(PostLanguages.ROUTE, 1);
+        String kind = PostLanguages.storyKind(feedUnit, message, attached, links, actionLinks);
+        FeedFilterCounters.sawKind(PostLanguages.ROUTE, kind);
+        if (!PostLanguages.REASON.equals(kind)) return null;
+        FeedFilterCounters.removed(PostLanguages.ROUTE, 1, kind);
+        return PostLanguages.REASON;
+    }
+
+    /**
      * Hide posts from groups you're not in: the group type and the join state, such as
      * {@code Group:CAN_JOIN}, when the post was posted in a group Facebook would show a Join button
-     * for, otherwise null. Nothing is read while the switch is off, and a post that can't be read
-     * stays. Each post it reads is counted on its route by what the read found.
+     * for, or wraps one a friend commented on or shared ({@code Group:wrapped CAN_JOIN}), otherwise
+     * null. Nothing is read while the switch is off, and a post that can't be read stays. Each post
+     * it reads is counted on its route by what the read found.
      */
     static String groupReason(Object feedUnit, GroupPosts.Readers readers) {
         String kind = GroupPosts.read(feedUnit, readers);

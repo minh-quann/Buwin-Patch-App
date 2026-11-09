@@ -37,7 +37,7 @@ public class ReelBlurBarsSettingsTest {
     private HushgramPreferenceFragment page;
 
     @Before public void prepare() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         Settings.BLUR_REEL_BARS.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
@@ -80,7 +80,8 @@ public class ReelBlurBarsSettingsTest {
         assertEquals("Blur the bars around a reel", row.getTitle().toString());
         assertEquals("A reel that doesn't fill the screen shows a blurred copy of itself above and below it instead "
                 + "of black bars, and the strip under the tab bar and the band behind the clock show the reel blurred too. "
-                + "Open Reels again after a change.",
+                + "The copy shows only where a reel leaves room, as with Show the whole reel on. "
+                + "Open Reels again after a change. Can slow down older phones.",
                 row.getSummary().toString());
         PreferenceGroup reels = row.getParent();
         assertEquals("Reels", reels.getTitle().toString());

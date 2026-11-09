@@ -86,7 +86,7 @@ public class SetupSummaryTest {
     @Test public void analyticsStoresListNamesAndSizesOnly() throws Exception {
         java.io.File data = java.nio.file.Files.createTempDirectory("hush-data").toFile();
         try {
-            assertEquals("none", SettingsActivity.analyticsStores(data));
+            assertEquals("none", SetupSummary.analyticsStores(data));
             java.io.File batches = new java.io.File(data, "files/xanalytics/batches");
             assertTrue(batches.mkdirs());
             java.nio.file.Files.write(new java.io.File(batches, "1.batch").toPath(), new byte[] {1, 2, 3});
@@ -95,10 +95,10 @@ public class SetupSummaryTest {
             // A file named like a store isn't one, and a store's own subfolders aren't listed again.
             java.nio.file.Files.write(new java.io.File(data, "analytics.txt").toPath(), new byte[] {4});
             assertTrue(new java.io.File(data, "app_analytics/analytics_old").mkdirs());
-            assertEquals("app_analytics 0 files 0 bytes, files/xanalytics 1 files 3 bytes", SettingsActivity.analyticsStores(data));
-            assertEquals("unreadable", SettingsActivity.analyticsStores(new java.io.File(data, "missing")));
+            assertEquals("app_analytics 0 files 0 bytes, files/xanalytics 1 files 3 bytes", SetupSummary.analyticsStores(data));
+            assertEquals("unreadable", SetupSummary.analyticsStores(new java.io.File(data, "missing")));
             // Finding the stores opens three folders (the data dir, files and app_light_prefs), so none are left to count with.
-            assertEquals("app_analytics 0+ files 0+ bytes, files/xanalytics 0+ files 0+ bytes", SettingsActivity.analyticsStores(data, 100, 3));
+            assertEquals("app_analytics 0+ files 0+ bytes, files/xanalytics 0+ files 0+ bytes", SetupSummary.analyticsStores(data, 100, 3));
         } finally {
             try (var walk = java.nio.file.Files.walk(data.toPath())) {
                 walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
@@ -180,7 +180,7 @@ public class SetupSummaryTest {
             assertTrue(report.matches("(?s).*hide_read_receipts: installed=true, selected=true, active=true, last_active=\\d+s ago, scope=.*"));
             assertTrue(report.contains("Marking it read yourself or replying marks it read and shows Seen"));
             assertTrue(report.contains("Group chats aren't tested. Messenger's own Read receipts setting under Privacy & safety"));
-            assertTrue(report.contains("Encrypted chats aren't supported and group chats aren't tested."));
+            assertTrue(report.contains("In encrypted chats the message stays in its notification instead. Group chats aren't tested."));
             assertTrue(report.contains("It doesn't add replay or saving."));
             assertTrue(report.contains("Android bubbles need Android 11 or newer, a supported account and notification permission."));
             assertTrue(report.contains("Search and community folders still show them."));
@@ -322,6 +322,70 @@ public class SetupSummaryTest {
         assertTrue(Settings.hookErrorTime(refreshed) >= Settings.hookErrorTime(first));
         Settings.hookErrors.clear();
         assertEquals(Settings.hookErrorTime(refreshed), Settings.hookErrorAt("menu_row"));
+    }
+
+    @Test public void aHookTakingTurnsBetweenTwoFailuresSavesAndLogsEachAtMostOnceAMinute() {
+        java.util.concurrent.atomic.AtomicInteger writes = new java.util.concurrent.atomic.AtomicInteger();
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener counter = (prefs, key) -> {
+            if ("hook_error_menu_row".equals(key)) writes.incrementAndGet();
+        };
+        Settings.preferences.registerOnSharedPreferenceChangeListener(counter);
+        try {
+            for (int i = 0; i < 1000; i++) Settings.hookFailed("menu_row", "Menu row failed",
+                i % 2 == 0 ? new IllegalStateException("first") : new IllegalArgumentException("second"));
+            assertEquals(1, writes.get());
+            assertEquals(2, stacksLogged("Menu row failed"));
+            // A minute on, the next failure is saved and its stack logged again.
+            Settings.hookErrorLogged.replaceAll((failure, at) -> at - 60_001);
+            String saved = Settings.preferences.getString("hook_error_menu_row", "");
+            Settings.preferences.edit().putString("hook_error_menu_row", saved.substring(0, saved.lastIndexOf('|') + 1)
+                + (Settings.hookErrorTime(saved) - 60_001)).commit();
+            writes.set(0);
+            Settings.hookFailed("menu_row", "Menu row failed", new IllegalArgumentException("second"));
+            assertEquals(1, writes.get());
+            assertEquals(3, stacksLogged("Menu row failed"));
+        } finally {
+            Settings.preferences.unregisterOnSharedPreferenceChangeListener(counter);
+        }
+    }
+
+    private static long stacksLogged(String what) {
+        return org.robolectric.shadows.ShadowLog.getLogsForTag("HushMessenger").stream()
+            .filter(log -> what.equals(log.msg) && log.throwable != null).count();
+    }
+
+    @Test public void aFailureAnOlderBuildSavedIsntShownAfterTheUpdate() throws Exception {
+        installedFeatures("avatar_stickers");
+        var app = RuntimeEnvironment.getApplication();
+        Settings.preferences.edit().putBoolean("avatar_stickers", true).commit();
+        Settings.hookFailedPrivately("avatar_stickers", "Failed", new IllegalStateException("private details"));
+        String build = Settings.patchedBuild(app);
+        assertNotNull(build);
+        assertEquals(build, Settings.preferences.getString(Settings.HOOK_ERRORS_BUILD, null));
+        // This build's own failure still shows after a restart.
+        Settings.hookErrors.clear();
+        Settings.activeAt.clear();
+        Settings.initialize(app);
+        try (var screen = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            View root = screen.get().getWindow().getDecorView();
+            assertTrue(((android.widget.TextView) root.findViewWithTag("active_avatar_stickers")).getText().toString().startsWith("Stopped with an error"));
+            assertTrue(copiedSetup(root).contains("\navatar_stickers: java.lang.IllegalStateException at SetupSummaryTest."));
+        }
+        // The same record, saved by the build before an update.
+        Settings.preferences.edit().putString(Settings.HOOK_ERRORS_BUILD, (Settings.installedAt(app) - 1) + "/" + BuildConfig.VERSION_NAME).commit();
+        Settings.initialize(app);
+        assertEquals(0, Settings.hookErrorAt("avatar_stickers"));
+        assertFalse(Settings.lastHookErrors().containsKey("avatar_stickers"));
+        try (var screen = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            View root = screen.get().getWindow().getDecorView();
+            assertFalse(((android.widget.TextView) root.findViewWithTag("active_avatar_stickers")).getText().toString().startsWith("Stopped with an error"));
+            assertFalse(copiedSetup(root).contains("Hook errors:"));
+        }
+        // This build's first failure drops what the older one left and marks the list as its own.
+        Settings.hookFailedPrivately("menu_row", "Failed", new IllegalStateException("private details"));
+        assertNull(Settings.preferences.getString("hook_error_avatar_stickers", null));
+        assertNotNull(Settings.preferences.getString("hook_error_menu_row", null));
+        assertEquals(build, Settings.preferences.getString(Settings.HOOK_ERRORS_BUILD, null));
     }
 
     @Test public void hidingTheDrawerIconDisablesOnlyTheLauncherAlias() throws Exception {

@@ -48,11 +48,30 @@ final class DashManifest {
          */
         final int label;
 
+        /**
+         * Whether the picture is HDR, or 10-bit, which Meta streams only for HDR: PQ or HLG in the
+         * codecs string or the manifest's cicp properties, BT.2020 primaries there, or a 10-bit
+         * profile. An app that plays it as SDR gives it a yellow or green cast (#352).
+         */
+        final boolean hdr;
+
+        /** Frames a second, rounded so 30000/1001 reads as 30, or 0 when the manifest doesn't say. */
+        final int frameRate;
+
         Track(String mime, String codecs, int width, int height, long bandwidth, String url) {
             this(mime, codecs, width, height, bandwidth, url, 0);
         }
 
         Track(String mime, String codecs, int width, int height, long bandwidth, String url, int label) {
+            this(mime, codecs, width, height, bandwidth, url, label, hdrCodecs(codecs));
+        }
+
+        Track(String mime, String codecs, int width, int height, long bandwidth, String url, int label, boolean hdr) {
+            this(mime, codecs, width, height, bandwidth, url, label, hdr, 0);
+        }
+
+        Track(String mime, String codecs, int width, int height, long bandwidth, String url, int label, boolean hdr,
+                int frameRate) {
             this.mime = mime;
             this.codecs = codecs;
             this.width = width;
@@ -60,6 +79,8 @@ final class DashManifest {
             this.bandwidth = bandwidth;
             this.url = url;
             this.label = label;
+            this.hdr = hdr;
+            this.frameRate = frameRate;
         }
 
         boolean isVideo() {
@@ -83,8 +104,56 @@ final class DashManifest {
         @Override
         public String toString() {
             return mime + " " + codecs + " " + width + "x" + height + " " + (bandwidth / 1000) + "kbps"
-                + (label > 0 ? " " + label + "p" : "");
+                + (label > 0 ? " " + label + "p" : "") + (hdr ? " HDR" : "")
+                + (frameRate > 0 ? " " + frameRate + "fps" : "");
         }
+    }
+
+    /**
+     * Whether [codecs] names an HDR picture, or a 10-bit one, which Meta encodes only for HDR: PQ
+     * or HLG (16 or 18) in the transfer field, AV1's eighth and VP9's seventh, 10 or 12 in the bit
+     * depth field, AV1's and VP9's fourth, or H.265's Main 10 profile (2). A file can leave its
+     * colour out of its own boxes, so the manifest's word is taken before a byte is fetched.
+     */
+    static boolean hdrCodecs(String codecs) {
+        String[] fields = codecs.split("\\.");
+        if (codecs.startsWith("av01")) {
+            return (fields.length > 3 && number(fields[3]) > 8) || (fields.length > 7 && pqOrHlg(fields[7]));
+        }
+        if (codecs.startsWith("vp09")) {
+            return (fields.length > 3 && number(fields[3]) > 8) || (fields.length > 6 && pqOrHlg(fields[6]));
+        }
+        if (codecs.startsWith("hvc1") || codecs.startsWith("hev1")) {
+            // The profile may carry a general profile space letter in front, "A2".
+            return fields.length > 1 && fields[1].replaceAll("[a-cA-C]", "").equals("2");
+        }
+        return false;
+    }
+
+    private static boolean pqOrHlg(String transfer) {
+        return transfer.equals("16") || transfer.equals("18");
+    }
+
+    private static final Pattern PROPERTY = Pattern.compile("<(?:Supplemental|Essential)Property\\b([^>]*?)/?>");
+
+    /**
+     * Whether [body], the inside of an adaptation set with its representations taken out, or of one
+     * representation, carries a cicp property that names HDR: TransferCharacteristics 16 (PQ) or 18
+     * (HLG), or ColourPrimaries 9 (BT.2020). Meta writes all three cicp properties on every set,
+     * value 1 for its SDR pictures.
+     */
+    static boolean hdrSignalled(String body) {
+        if (body == null) return false;
+        Matcher properties = PROPERTY.matcher(body);
+        while (properties.find()) {
+            String scheme = attribute(properties.group(1), "schemeIdUri");
+            String value = attribute(properties.group(1), "value");
+            if (scheme == null || value == null) continue;
+            value = value.trim();
+            if (scheme.endsWith(":cicp:TransferCharacteristics") && pqOrHlg(value)) return true;
+            if (scheme.endsWith(":cicp:ColourPrimaries") && value.equals("9")) return true;
+        }
+        return false;
     }
 
     private static final Pattern ADAPTATION_SET =
@@ -139,10 +208,12 @@ final class DashManifest {
             Matcher sets = ADAPTATION_SET.matcher(manifest);
             while (sets.find()) {
                 String setAttributes = sets.group(1);
+                // A set's own colour properties speak for every track in it (#352).
+                boolean setHdr = hdrSignalled(REPRESENTATION.matcher(sets.group(2)).replaceAll(""));
                 Matcher representations = REPRESENTATION.matcher(sets.group(2));
 
                 while (representations.find()) {
-                    Track track = track(setAttributes, representations.group(1), representations.group(2));
+                    Track track = track(setAttributes, setHdr, representations.group(1), representations.group(2));
                     if (track != null) tracks.add(track);
                 }
             }
@@ -159,9 +230,10 @@ final class DashManifest {
      * <p>H.264 and H.265 are always permitted. AV1 is permitted only when [allowAv1] is true: a
      * story often lists only AV1 tracks, but a device with no AV1 decoder cannot play the file. VP9
      * in an MP4 is always permitted. {@code MediaMuxer} refuses it, also on Android 17, so
-     * {@link Mp4Join} writes it, and every Android phone decodes VP9. At the same size, H.264 is
-     * the first choice, because all players can play it, and VP9 the last, the one format no
-     * Android muxer writes.
+     * {@link Mp4Join} writes it, and every Android phone decodes VP9. At the same size, the smoother
+     * picture wins when the manifest gives both frame rates, so a 60fps VP9 beats a 30fps H.264 of
+     * one size (#348). After that H.264 is the first choice, because all players can play it, and
+     * VP9 the last, the one format no Android muxer writes.
      */
     static Track bestVideo(List<Track> tracks, boolean allowAv1) {
         Track best = null;
@@ -179,6 +251,11 @@ final class DashManifest {
 
             if (track.shortSide() != best.shortSide()) {
                 if (track.shortSide() > best.shortSide()) best = track;
+                continue;
+            }
+
+            if (track.frameRate > 0 && best.frameRate > 0 && track.frameRate != best.frameRate) {
+                if (track.frameRate > best.frameRate) best = track;
                 continue;
             }
 
@@ -406,7 +483,7 @@ final class DashManifest {
         return 0;
     }
 
-    private static Track track(String setAttributes, String attributes, String body) {
+    private static Track track(String setAttributes, boolean setHdr, String attributes, String body) {
         if (body == null) return null;
 
         Matcher base = BASE_URL.matcher(body);
@@ -426,16 +503,34 @@ final class DashManifest {
 
         String codecs = attribute(attributes, "codecs");
         if (codecs == null) codecs = attribute(setAttributes, "codecs");
+        codecs = codecs == null ? "" : codecs.toLowerCase(Locale.US);
+        String rate = attribute(attributes, "frameRate");
 
         return new Track(
             mime.toLowerCase(Locale.US),
-            codecs == null ? "" : codecs.toLowerCase(Locale.US),
+            codecs,
             number(attribute(attributes, "width")),
             number(attribute(attributes, "height")),
             number(attribute(attributes, "bandwidth")),
             url,
-            qualityLabel(attribute(attributes, "FBQualityLabel"))
+            qualityLabel(attribute(attributes, "FBQualityLabel")),
+            setHdr || hdrSignalled(body) || hdrCodecs(codecs),
+            frameRate(rate == null ? attribute(setAttributes, "frameRate") : rate)
         );
+    }
+
+    /** A DASH frame rate, {@code 30} or {@code 30000/1001}, rounded to whole frames, or 0 for anything else. */
+    static int frameRate(String text) {
+        if (text == null) return 0;
+        try {
+            int slash = text.indexOf('/');
+            double value = slash < 0
+                ? Double.parseDouble(text.trim())
+                : Double.parseDouble(text.substring(0, slash).trim()) / Double.parseDouble(text.substring(slash + 1).trim());
+            return value > 0 && value < 1000 ? (int) Math.round(value) : 0;
+        } catch (NumberFormatException notARate) {
+            return 0;
+        }
     }
 
     /** The number in a label such as {@code 720p}, or 0 for anything else. */

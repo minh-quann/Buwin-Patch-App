@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -15,6 +16,13 @@ import android.app.Application;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ResolveInfo;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.View;
+
+import java.util.Collections;
 
 import org.junit.After;
 import org.junit.Before;
@@ -53,6 +61,10 @@ public class CommentSheetOptionsTest {
     private static final String RELATED_CONTENT =
             "com.facebook.feedback.comments.plugins.bottomcontent.impl.relatedcontent.RelatedContentPlugin";
 
+    /** Another plugin the socket under a post's buttons asks about, which always stays. */
+    private static final String STORY_CONTEXTUAL_TRAY =
+            "com.facebook.feed.plugins.belowufifooter.impl.storycontextualtray.StoryContextualTrayPlugin";
+
     @Rule public final SettingsContextRule settingsContext = new SettingsContextRule();
 
     @Before
@@ -65,11 +77,18 @@ public class CommentSheetOptionsTest {
         PauseForTests.resume();
         Settings.LIKE_ONLY.resetToDefault();
         Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS.resetToDefault();
+        Settings.HIDE_COMMENT_EMOJI_ROW.resetToDefault();
+        Settings.HIDE_COMMENT_BOX_LINE.resetToDefault();
         Settings.HIDE_VIDEO_COMMENT_COMPOSER.resetToDefault();
         Settings.OPEN_REPLY_THREADS.resetToDefault();
         Settings.LOAD_WHOLE_REPLY_THREADS.resetToDefault();
+        Settings.HIDE_REPLIES_BUTTON.resetToDefault();
         Settings.TAP_ANYWHERE_ON_VIEW_MORE_REPLIES.resetToDefault();
         Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS.resetToDefault();
+        Settings.HIDE_POST_COMMENT_PREVIEWS.resetToDefault();
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.resetToDefault();
+        Settings.HIDE_COMMENT_LIKE_BUTTON.resetToDefault();
+        Settings.COMMENT_BLOCK_BUTTON.resetToDefault();
         HookStatus.clear();
     }
 
@@ -101,6 +120,110 @@ public class CommentSheetOptionsTest {
         assertTrue("the viewer bar kept its GIF and sticker buttons", CommentSheetOptions.holdsViewerButtons());
         assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 2, 1 found, 0 missing. Counted: "
                 + CommentSheetOptions.BUTTON_HIDDEN + " 1", statusLine());
+    }
+
+    @Test
+    public void theEmojiRowGoesOnlyUnderItsOwnSwitch() {
+        Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS.save(true);
+        assertFalse("the button switch dropped the emoji row", CommentSheetOptions.holdsEmojiRow());
+        Settings.HIDE_COMMENT_EMOJI_ROW.save(true);
+        assertTrue("the emoji row stayed", CommentSheetOptions.holdsEmojiRow());
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 2, 1 found, 0 missing. Counted: "
+                + CommentSheetOptions.EMOJI_ROW_HIDDEN + " 1", statusLine());
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertFalse("a paused Hushfacebook dropped the emoji row", CommentSheetOptions.holdsEmojiRow());
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> assertFalse("the emoji row went before the settings were ready",
+                CommentSheetOptions.holdsEmojiRow()));
+    }
+
+    /** Facebook's top border: the line's color filling the box, the box's color over it, 3 px down. */
+    private static LayerDrawable topBorder() {
+        LayerDrawable border = new LayerDrawable(new Drawable[] {
+                new ColorDrawable(0xFF3E4042), new ColorDrawable(0xFF242526)});
+        border.setLayerInsetTop(1, 3);
+        return border;
+    }
+
+    @Test
+    public void theLineOverTheCommentBoxGoesUnderItsOwnSwitchOnThatBoxAlone() {
+        View box = new View(RuntimeEnvironment.getApplication());
+        LayerDrawable border = topBorder();
+        LayerDrawable sibling = (LayerDrawable) border.getConstantState().newDrawable();
+        box.setBackground(border);
+
+        Settings.HIDE_COMMENT_EMOJI_ROW.save(true);
+        CommentSheetOptions.flattenCommentBox(box);
+        assertEquals("the emoji row switch took the line off", 3, border.getLayerInsetTop(1));
+
+        Settings.HIDE_COMMENT_BOX_LINE.save(true);
+        CommentSheetOptions.flattenCommentBox(box);
+        LayerDrawable flat = (LayerDrawable) box.getBackground();
+        assertEquals("the box's layer still starts below the top", 0, flat.getLayerInsetTop(1));
+        assertEquals("the line's layer still draws", 0, flat.getDrawable(0).getAlpha());
+        assertEquals("the box's own color went", 255, flat.getDrawable(1).getAlpha());
+        flat.setBounds(0, 0, 100, 40);
+        assertEquals("laid out, the box's color leaves a strip", new Rect(0, 0, 100, 40), flat.getDrawable(1).getBounds());
+        assertEquals("a box built from the same drawable lost its line", 3, sibling.getLayerInsetTop(1));
+        assertEquals("a box built from the same drawable lost the line's color", 255, sibling.getDrawable(0).getAlpha());
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 2, 1 found, 0 missing. Counted: "
+                + CommentSheetOptions.BOX_LINE_HIDDEN + " 1", statusLine());
+    }
+
+    @Test
+    public void theSocketOverTheBoxLosesTheSameLineUnderTheSameSwitch() {
+        LayerDrawable border = topBorder();
+        assertSame("off, the socket's drawable comes back", border, CommentSheetOptions.flattenSocketLine(border));
+        assertEquals("off, the socket kept its line", 3, border.getLayerInsetTop(1));
+        assertNull(CommentSheetOptions.flattenSocketLine(null));
+
+        Settings.HIDE_COMMENT_BOX_LINE.save(true);
+        LayerDrawable sibling = (LayerDrawable) border.getConstantState().newDrawable();
+        assertSame("on, the same drawable comes back", border, CommentSheetOptions.flattenSocketLine(border));
+        assertEquals("the socket's layer still starts below the top", 0, border.getLayerInsetTop(1));
+        assertEquals("the line's layer still draws", 0, border.getDrawable(0).getAlpha());
+        assertEquals("a box built from the same drawable lost its line", 3, sibling.getLayerInsetTop(1));
+        ColorDrawable plain = new ColorDrawable(0xFF242526);
+        assertSame(plain, CommentSheetOptions.flattenSocketLine(plain));
+        assertEquals("a plain background changed", 255, plain.getAlpha());
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 4, 1 found, 0 missing. Counted: "
+                + CommentSheetOptions.BOX_LINE_HIDDEN + " 1", statusLine());
+
+        LayerDrawable paused = topBorder();
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertSame(paused, CommentSheetOptions.flattenSocketLine(paused));
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> CommentSheetOptions.flattenSocketLine(paused));
+        assertEquals("paused or before the settings, the line went", 3, paused.getLayerInsetTop(1));
+    }
+
+    @Test
+    public void anyOtherBackgroundPausedOrBeforeTheSettingsTheBoxIsLeftAlone() {
+        Settings.HIDE_COMMENT_BOX_LINE.save(true);
+        View plain = new View(RuntimeEnvironment.getApplication());
+        plain.setBackground(new ColorDrawable(0xFF242526));
+        CommentSheetOptions.flattenCommentBox(plain);
+        assertEquals("a plain background changed", 255, plain.getBackground().getAlpha());
+        CommentSheetOptions.flattenCommentBox(new View(RuntimeEnvironment.getApplication()));
+        CommentSheetOptions.flattenCommentBox(null);
+        View even = new View(RuntimeEnvironment.getApplication());
+        LayerDrawable flush = new LayerDrawable(new Drawable[] {
+                new ColorDrawable(0xFF3E4042), new ColorDrawable(0xFF242526)});
+        even.setBackground(flush);
+        CommentSheetOptions.flattenCommentBox(even);
+        assertEquals("layers with no strip at the top lost one", 255, flush.getDrawable(0).getAlpha());
+
+        View box = new View(RuntimeEnvironment.getApplication());
+        LayerDrawable border = topBorder();
+        box.setBackground(border);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        CommentSheetOptions.flattenCommentBox(box);
+        PauseForTests.resume();
+        SettingsContextRule.withoutContext(() -> CommentSheetOptions.flattenCommentBox(box));
+        assertEquals("paused or before the settings, the line went", 3, border.getLayerInsetTop(1));
+        assertEquals("paused or before the settings, the line's color went", 255, border.getDrawable(0).getAlpha());
+        String line = statusLine();
+        assertFalse("a box left alone was counted: " + line, line != null && line.contains("Counted"));
     }
 
     @Test
@@ -209,6 +332,52 @@ public class CommentSheetOptionsTest {
     }
 
     @Test
+    public void onOnlyAThreadTheFlagAloneHoldsOpenGetsAHideRepliesRow() {
+        Settings.HIDE_REPLIES_BUTTON.save(true);
+        assertTrue("a thread a tap opened got no row", CommentSheetOptions.drawsHideRepliesRow(true, false, null, null));
+        assertTrue("no replies written here stopped the row",
+                CommentSheetOptions.drawsHideRepliesRow(true, false, Collections.emptyList(), Boolean.FALSE));
+        assertFalse("a closed thread got a row", CommentSheetOptions.drawsHideRepliesRow(false, false, null, null));
+        assertFalse("a thread that opens itself got a row it can't close",
+                CommentSheetOptions.drawsHideRepliesRow(true, true, null, null));
+        assertFalse("a thread holding a reply written here got a row it can't close",
+                CommentSheetOptions.drawsHideRepliesRow(true, false, Collections.singletonList("reply"), null));
+        assertFalse("a thread its props keep open got a row it can't close",
+                CommentSheetOptions.drawsHideRepliesRow(true, false, null, Boolean.TRUE));
+
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 6, 1 found, 0 missing. Counted: "
+                + CommentSheetOptions.HIDE_ROWS_DRAWN + " 2", statusLine());
+    }
+
+    @Test
+    public void offPausedOrColdAnOpenThreadGetsNoHideRepliesRow() {
+        assertFalse("Hide replies button doesn't start off", Settings.HIDE_REPLIES_BUTTON.get());
+        assertFalse("off, an open thread got a row", CommentSheetOptions.drawsHideRepliesRow(true, false, null, null));
+
+        Settings.HIDE_REPLIES_BUTTON.save(true);
+        for (HushfacebookPause.Reason reason : new HushfacebookPause.Reason[] {
+                HushfacebookPause.Reason.SWITCH, HushfacebookPause.Reason.CRASH_LOOP,
+                HushfacebookPause.Reason.MARKER_FILE}) {
+            PauseForTests.pause(reason);
+            assertFalse("a Hushfacebook paused by " + reason + " drew a row",
+                    CommentSheetOptions.drawsHideRepliesRow(true, false, null, null));
+            PauseForTests.resume();
+        }
+        SettingsContextRule.withoutContext(() -> assertFalse(
+                "a row was drawn before the settings were ready", CommentSheetOptions.drawsHideRepliesRow(true, false, null, null)));
+
+        String line = statusLine();
+        assertFalse("a thread left to Facebook was counted: " + line, line != null && line.contains("Counted"));
+        assertTrue("on again after the pause, an open thread got no row",
+                CommentSheetOptions.drawsHideRepliesRow(true, false, null, null));
+    }
+
+    @Test
+    public void aHideRepliesRowSaysHideReplies() {
+        assertEquals("Hide replies", CommentSheetOptions.hideRepliesWords());
+    }
+
+    @Test
     public void onRelatedGroupsAreHeldUnderCommentsAndCounted() {
         Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS.save(true);
         assertFalse("another plugin under the comments was held", CommentSheetOptions.holdsBottomContent(RELATED_CONTENT));
@@ -243,6 +412,145 @@ public class CommentSheetOptionsTest {
         assertFalse("a plugin left to Facebook was counted: " + line, line != null && line.contains("Counted"));
         assertTrue("on again after the pause, Related groups stayed",
                 CommentSheetOptions.holdsBottomContent(CommentSheetOptions.RELATED_GROUPS));
+    }
+
+    @Test
+    public void onAPostsInlineCommentsAreHeldUnderItsButtonsAndCounted() {
+        Settings.HIDE_POST_COMMENT_PREVIEWS.save(true);
+        assertFalse("the story tray under a post was held", CommentSheetOptions.holdsPostComments(STORY_CONTEXTUAL_TRAY));
+        assertFalse("Meta AI's summary was held by the comments switch", CommentSheetOptions.holdsPostComments(
+                MetaAiSummaries.POST_SUMMARY));
+        assertFalse("a plugin with no name was held", CommentSheetOptions.holdsPostComments(null));
+        assertFalse("Related groups were held under a post's buttons",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.RELATED_GROUPS));
+        assertTrue("the inline comments stayed", CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
+        assertTrue("the dwell time comments stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS_DWELL_TIME));
+        assertTrue("the client ranked comments stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS_CLIENT_RANKING));
+        // The comment box draws the post's pinned comment above itself, so it goes with them (#305).
+        assertTrue("the comment box with its pinned comment stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENT_COMPOSER));
+        assertTrue("the comment box with its lifted comment stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENT_COMPOSER_HOISTED));
+        assertTrue("the anonymous comment box stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENT_COMPOSER_ANONYMOUS));
+        assertFalse("the comments switch held Related groups under the comments",
+                CommentSheetOptions.holdsBottomContent(CommentSheetOptions.RELATED_GROUPS));
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 11, 2 found, 0 missing. Counted: "
+                + CommentSheetOptions.POST_COMMENTS_HIDDEN + " 6", statusLine());
+    }
+
+    @Test
+    public void offPausedOrColdAPostsInlineCommentsAreFacebooks() {
+        assertFalse("Hide comments under posts doesn't start off", Settings.HIDE_POST_COMMENT_PREVIEWS.get());
+        assertFalse("off, the inline comments were held",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
+        assertFalse("off, the comment box was held",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENT_COMPOSER));
+        Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS.save(true);
+        assertFalse("Hide related groups held the inline comments",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
+
+        Settings.HIDE_POST_COMMENT_PREVIEWS.save(true);
+        for (HushfacebookPause.Reason reason : new HushfacebookPause.Reason[] {
+                HushfacebookPause.Reason.SWITCH, HushfacebookPause.Reason.CRASH_LOOP,
+                HushfacebookPause.Reason.MARKER_FILE}) {
+            PauseForTests.pause(reason);
+            assertFalse("a Hushfacebook paused by " + reason + " held the inline comments",
+                    CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS_DWELL_TIME));
+            PauseForTests.resume();
+        }
+        SettingsContextRule.withoutContext(() -> assertFalse("the inline comments were held before the settings were ready",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS)));
+
+        String line = statusLine();
+        assertFalse("a plugin left to Facebook was counted: " + line, line != null && line.contains("Counted"));
+        assertTrue("on again after the pause, the inline comments stayed",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
+    }
+
+    @Test
+    public void onACommentsDislikeIsHeldAndCountedWhileTheOtherSocketsStay() {
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.save(true);
+        assertTrue("the dislike stayed", CommentSheetOptions.holdsCommentDislike());
+        assertTrue("the dislike stayed on the next comment", CommentSheetOptions.holdsCommentDislike());
+        assertFalse("the dislike switch held the inline comments under a post",
+                CommentSheetOptions.holdsPostComments(CommentSheetOptions.INLINE_COMMENTS));
+        assertFalse("the dislike switch held Related groups",
+                CommentSheetOptions.holdsBottomContent(CommentSheetOptions.RELATED_GROUPS));
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 4, 3 found, 0 missing. Counted: "
+                + CommentSheetOptions.DOWNVOTE_HIDDEN + " 2", statusLine());
+    }
+
+    @Test
+    public void theBlockButtonWinsOverHidingTheDislike() {
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.save(true);
+        Settings.COMMENT_BLOCK_BUTTON.save(true);
+        assertFalse("both on, the dislike was held, so there was no Block button", CommentSheetOptions.holdsCommentDislike());
+        Settings.COMMENT_BLOCK_BUTTON.save(false);
+        assertTrue("Block off again, the dislike stayed", CommentSheetOptions.holdsCommentDislike());
+    }
+
+    @Test
+    public void onACommentsLikeIsHeldAndCountedWhileTheDislikeIsLeftAlone() {
+        Settings.HIDE_COMMENT_LIKE_BUTTON.save(true);
+        assertTrue("Like stayed", CommentSheetOptions.holdsCommentLike());
+        assertTrue("Like stayed on the next comment", CommentSheetOptions.holdsCommentLike());
+        assertFalse("the Like switch held the dislike", CommentSheetOptions.holdsCommentDislike());
+        Settings.COMMENT_BLOCK_BUTTON.save(true);
+        assertTrue("the Block button brought Like back", CommentSheetOptions.holdsCommentLike());
+        assertEquals(FamilyNames.COMMENT_SHEET_OPTIONS + ": invoked 4, 2 found, 0 missing. Counted: "
+                + CommentSheetOptions.LIKE_HIDDEN + " 3", statusLine());
+    }
+
+    @Test
+    public void offPausedOrColdACommentsLikeIsFacebooks() {
+        assertFalse("Hide Like on comments doesn't start off", Settings.HIDE_COMMENT_LIKE_BUTTON.get());
+        assertFalse("off, Like was held", CommentSheetOptions.holdsCommentLike());
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.save(true);
+        assertFalse("Hide dislike on comments held Like", CommentSheetOptions.holdsCommentLike());
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.save(false);
+
+        Settings.HIDE_COMMENT_LIKE_BUTTON.save(true);
+        for (HushfacebookPause.Reason reason : new HushfacebookPause.Reason[] {
+                HushfacebookPause.Reason.SWITCH, HushfacebookPause.Reason.CRASH_LOOP,
+                HushfacebookPause.Reason.MARKER_FILE}) {
+            PauseForTests.pause(reason);
+            assertFalse("a Hushfacebook paused by " + reason + " held Like",
+                    CommentSheetOptions.holdsCommentLike());
+            PauseForTests.resume();
+        }
+        SettingsContextRule.withoutContext(() -> assertFalse("Like was held before the settings were ready",
+                CommentSheetOptions.holdsCommentLike()));
+
+        String line = statusLine();
+        assertFalse("a plugin left to Facebook was counted: " + line, line != null && line.contains("Counted"));
+        assertTrue("on again after the pause, Like stayed", CommentSheetOptions.holdsCommentLike());
+    }
+
+    @Test
+    public void offPausedOrColdACommentsDislikeIsFacebooks() {
+        assertFalse("Hide dislike on comments doesn't start off", Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.get());
+        assertFalse("off, the dislike was held", CommentSheetOptions.holdsCommentDislike());
+        Settings.HIDE_POST_COMMENT_PREVIEWS.save(true);
+        assertFalse("Hide comments under posts held the dislike", CommentSheetOptions.holdsCommentDislike());
+
+        Settings.HIDE_COMMENT_DOWNVOTE_BUTTON.save(true);
+        for (HushfacebookPause.Reason reason : new HushfacebookPause.Reason[] {
+                HushfacebookPause.Reason.SWITCH, HushfacebookPause.Reason.CRASH_LOOP,
+                HushfacebookPause.Reason.MARKER_FILE}) {
+            PauseForTests.pause(reason);
+            assertFalse("a Hushfacebook paused by " + reason + " held the dislike",
+                    CommentSheetOptions.holdsCommentDislike());
+            PauseForTests.resume();
+        }
+        SettingsContextRule.withoutContext(() -> assertFalse("the dislike was held before the settings were ready",
+                CommentSheetOptions.holdsCommentDislike()));
+
+        String line = statusLine();
+        assertFalse("a plugin left to Facebook was counted: " + line, line != null && line.contains("Counted"));
+        assertTrue("on again after the pause, the dislike stayed", CommentSheetOptions.holdsCommentDislike());
     }
 
     @Test
@@ -337,9 +645,12 @@ public class CommentSheetOptionsTest {
     public void theSwitchesNeedNoRestartAndTravelWithTheirFamily() {
         for (app.morphe.extension.shared.settings.BooleanSetting setting : new app.morphe.extension.shared.settings.BooleanSetting[] {
                 Settings.LIKE_ONLY, Settings.HIDE_COMMENT_GIF_STICKER_BUTTONS, Settings.OPEN_REPLY_THREADS,
-                Settings.LOAD_WHOLE_REPLY_THREADS, Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS, Settings.HIDE_SHOP_LINK_COMMENTS,
+                Settings.LOAD_WHOLE_REPLY_THREADS, Settings.HIDE_REPLIES_BUTTON,
+                Settings.HIDE_RELATED_GROUPS_UNDER_COMMENTS, Settings.HIDE_SHOP_LINK_COMMENTS,
                 Settings.HIDE_COMMENTS_WITH_WORDS, Settings.HIDE_INCOMING_COMMENT_TYPING, Settings.HIDE_NEW_COMMENTS_PILL,
-                Settings.TAP_ANYWHERE_ON_VIEW_MORE_REPLIES}) {
+                Settings.TAP_ANYWHERE_ON_VIEW_MORE_REPLIES, Settings.HIDE_POST_COMMENT_PREVIEWS,
+                Settings.HIDE_COMMENT_DOWNVOTE_BUTTON, Settings.HIDE_COMMENT_LIKE_BUTTON, Settings.HIDE_COMMENT_EMOJI_ROW,
+                Settings.HIDE_COMMENT_BOX_LINE}) {
             assertFalse(setting.key + " asks for a restart, but each hook reads it again", setting.rebootApp);
             assertNull(setting.key + " asks before it changes", setting.userDialogMessage);
             assertTrue("Pause and the report don't know " + setting.key,

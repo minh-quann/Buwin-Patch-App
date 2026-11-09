@@ -56,7 +56,45 @@ public class AffiliateLinksTest {
     public void restore() {
         PauseForTests.resume();
         Settings.HIDE_AFFILIATE_LINKS.resetToDefault();
+        Settings.HIDE_COMMISSION_LABEL.resetToDefault();
         HookStatus.clear();
+    }
+
+    /** The label has its own switch, off by default, whatever the product cards' switch says (#329). */
+    @Test
+    public void theCommissionLabelGoesOnlyWithItsOwnSwitch() {
+        assertTrue("the label went with its switch off", AffiliateLinks.keepCommissionLabel(1));
+        assertFalse(AffiliateLinks.keepCommissionLabel(0));
+
+        Settings.HIDE_COMMISSION_LABEL.save(true);
+        assertFalse("the label stayed with its switch on", AffiliateLinks.keepCommissionLabel(1));
+        assertFalse(AffiliateLinks.keepCommissionLabel(0));
+
+        Settings.HIDE_AFFILIATE_LINKS.save(false);
+        assertFalse("the cards' switch brought the label back", AffiliateLinks.keepCommissionLabel(1));
+        assertTrue(statusLine(), statusLine().contains(AffiliateLinks.COMMISSION_LABEL));
+    }
+
+    @Test
+    public void pausedTheCommissionLabelStays() {
+        Settings.HIDE_COMMISSION_LABEL.save(true);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertTrue("Pause didn't bring the label back", AffiliateLinks.keepCommissionLabel(1));
+    }
+
+    /** A profile opened from a reel loses the tag that asks for its shop banner, and only while the switch is on (#329). */
+    @Test
+    public void theProfileOpensWithoutItsShopBannerTag() {
+        assertNull("the profile kept its shop banner tag", AffiliateLinks.keepProfileEntry("REELS_VDD"));
+        assertNull(AffiliateLinks.keepProfileEntry(null));
+        assertEquals(FamilyNames.AFFILIATE_LINKS + ": invoked 2, 1 found, 0 missing. Counted: "
+                + AffiliateLinks.PROFILE_BANNER + " 1", statusLine());
+
+        Settings.HIDE_AFFILIATE_LINKS.save(false);
+        assertEquals("the switch off lost the tag", "REELS_VDD", AffiliateLinks.keepProfileEntry("REELS_VDD"));
+        Settings.HIDE_AFFILIATE_LINKS.save(true);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertEquals("Pause lost the tag", "REELS_VDD", AffiliateLinks.keepProfileEntry("REELS_VDD"));
     }
 
     private static String statusLine() {
@@ -107,6 +145,21 @@ public class AffiliateLinksTest {
         Settings.HIDE_AFFILIATE_LINKS.save(false);
         assertTrue("with the switch off, 1 lost Facebook's yes", AffiliateLinks.keepReelCard(1));
         assertFalse(AffiliateLinks.keepReelCard(0));
+    }
+
+    /** 585's floating card plugin answers a boolean, handed over as an int like the reel's. */
+    @Test
+    public void theCommentSheetsCardCheckIsAnsweredNo() {
+        assertFalse("the comment sheet's card handed over as 1 stayed", AffiliateLinks.keepCommentCard(1));
+        assertFalse("a post without a card got one", AffiliateLinks.keepCommentCard(0));
+        assertEquals(FamilyNames.AFFILIATE_LINKS + ": invoked 2, 1 found, 0 missing. Counted: "
+                + AffiliateLinks.COMMENT_CARD + " 1", statusLine());
+        Settings.HIDE_AFFILIATE_LINKS.save(false);
+        assertTrue("with the switch off, 1 lost Facebook's yes", AffiliateLinks.keepCommentCard(1));
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        Settings.HIDE_AFFILIATE_LINKS.save(true);
+        assertTrue("a paused Hushfacebook hid the comment sheet's card", AffiliateLinks.keepCommentCard(true));
+        PauseForTests.resume();
     }
 
     /**

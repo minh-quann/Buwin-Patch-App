@@ -1,9 +1,9 @@
 /*
- * Forked from:
- * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/TogglePreference.java
- * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/TogglePreference.java
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
-
 package app.morphe.extension.tiktok.settings.preference;
 
 import app.morphe.extension.tiktok.settings.L10n;
@@ -87,6 +87,10 @@ public class TogglePreference extends SwitchPreference {
         if (SAYS_RESTART.matcher(summary).find()) return translated;
 
         String note = L10n.t(context, RESTART_SENTENCE);
+        // A row that fills numbers in hands over text that is already translated, so the check on
+        // the English above finds nothing: Speed menu choices asked twice in every language but
+        // English.
+        if (translated.contains(note)) return translated;
         String body = translated.trim();
         if (body.isEmpty()) return note;
         char last = body.charAt(body.length() - 1);

@@ -19,6 +19,7 @@ import android.graphics.Color;
 import android.preference.Preference;
 import android.view.View;
 
+import app.morphe.extension.shared.BackCallbacksForTests;
 import app.morphe.extension.shared.SettingsContextRule;
 
 import org.junit.After;
@@ -82,6 +83,24 @@ public class SettingsDialogTest {
         }
     }
 
+    /** The bar's title, which every page and search show their name in, wears Facebook's gradient. */
+    @Test
+    public void theBarTitleWearsTheGradient() {
+        SettingsDialog dialog = show(controller.get());
+        List<android.widget.TextView> headings = new ArrayList<>();
+        headings(dialog.getDialog().getWindow().getDecorView(), headings);
+        assertFalse("the bar has no title", headings.isEmpty());
+        assertEquals("Hushfacebook", String.valueOf(headings.get(0).getText()));
+        assertTrue(ShimmerTitle.wears(headings.get(0)));
+    }
+
+    private static void headings(View view, List<android.widget.TextView> into) {
+        if (view instanceof android.widget.TextView && view.isAccessibilityHeading()) into.add((android.widget.TextView) view);
+        if (!(view instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) headings(group.getChildAt(i), into);
+    }
+
     @Test
     public void retryRebuildsThePageInsideTheDialog() {
         HushfacebookPreferenceFragment.failNextInitialization = new IllegalStateException("injected");
@@ -116,6 +135,24 @@ public class SettingsDialogTest {
     public void theBackKeyClosesOnlyTheSettings() {
         Activity activity = controller.get();
         show(activity).getDialog().onBackPressed();
+        activity.getFragmentManager().executePendingTransactions();
+        ShadowLooper.idleMainLooper();
+
+        assertNull("the settings stayed open", activity.getFragmentManager().findFragmentByTag(TAG));
+        assertFalse("Back finished the host activity", activity.isFinishing());
+    }
+
+    /**
+     * Facebook 585 targets Android 16, so there Back reaches the settings as the dialog window's
+     * own callback, never as a key. It still closes only the settings.
+     */
+    @Test
+    @Config(sdk = 36)
+    public void backThroughTheWindowsCallbackClosesOnlyTheSettings() throws ReflectiveOperationException {
+        BackCallbacksForTests.on(true);
+        Activity activity = controller.get();
+        SettingsDialog dialog = show(activity);
+        BackCallbacksForTests.top(dialog.getDialog().getWindow().getDecorView()).onBackInvoked();
         activity.getFragmentManager().executePendingTransactions();
         ShadowLooper.idleMainLooper();
 

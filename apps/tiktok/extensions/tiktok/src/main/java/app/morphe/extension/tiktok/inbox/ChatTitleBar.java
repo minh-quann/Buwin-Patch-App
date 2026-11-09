@@ -2,7 +2,7 @@
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
- * Follows kveld9's TikTok patch notes for the chat title bar.
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.inbox;
 

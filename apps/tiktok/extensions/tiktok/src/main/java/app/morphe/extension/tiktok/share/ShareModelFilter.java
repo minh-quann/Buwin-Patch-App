@@ -72,7 +72,7 @@ public final class ShareModelFilter {
         return resolveHidden(hiddenSetting(surface).get(), Settings.SHARE_HIDDEN_ITEMS.get());
     }
 
-    /** The same, from the saved lists: the settings row shows these even while Buwin is paused. */
+    /** The same, from the saved lists: the settings row shows these even while Hushfeed is paused. */
     public static String savedHiddenItems(ShareSurface surface) {
         return resolveHidden(hiddenSetting(surface).savedValue(), Settings.SHARE_HIDDEN_ITEMS.savedValue());
     }

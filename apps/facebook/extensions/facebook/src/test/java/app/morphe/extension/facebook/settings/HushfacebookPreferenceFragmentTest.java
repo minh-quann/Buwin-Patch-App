@@ -24,6 +24,7 @@ import android.widget.TextView;
 
 import app.morphe.extension.facebook.comments.CommentOrder;
 import app.morphe.extension.facebook.download.DownloadQuality;
+import app.morphe.extension.facebook.download.SaveStorage;
 import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
 import app.morphe.extension.facebook.feed.PostWordsForTests;
@@ -59,6 +60,7 @@ import org.robolectric.shadows.ShadowToast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -192,6 +194,13 @@ public class HushfacebookPreferenceFragmentTest {
                 String text = row.getTitle() + " " + row.getSummary();
                 assertFalse("\"" + text + "\" says a paused Facebook is unpatched", UNPATCHED.matcher(text).find());
                 if (row instanceof SwitchPreference && switchKeys.contains(row.getKey())) shown.add(row.getKey());
+                // The tab bar's switches come in pairs, each pair one row of three choices.
+                for (TabBarChoices.Pair pair : TabBarChoices.Pair.values()) {
+                    if (pair.rowKey.equals(row.getKey())) {
+                        shown.add(pair.first.key);
+                        shown.add(pair.second.key);
+                    }
+                }
                 if (HushfacebookPreferenceFragment.STAYS_WHILE_PAUSED.contentEquals(row.getTitle())) stays = row;
             }
             assertEquals("a switch Pause turns off is missing from the screen", switchKeys, shown);
@@ -251,17 +260,17 @@ public class HushfacebookPreferenceFragmentTest {
     }
 
     /**
-     * With Material You theme in the build the Accent color row stays greyed out, even after the
-     * shared page enables every row it syncs from its setting.
+     * With Material You theme in the build the Accent color row still takes taps: its pick stands in
+     * for the wallpaper's accent (#272).
      */
     @Test
-    public void theAccentRowStaysGreyedOutWhenMaterialYouIsInTheBuild() {
+    public void theAccentRowTakesTapsWithMaterialYouInTheBuild() {
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.ACCENT_COLOR, PatchFamily.MATERIAL_YOU_THEME);
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             List<Preference> rows = rowsOf(controller);
             int at = indexOfKey(rows, Settings.ACCENT_COLOR.key);
             assertTrue("no Accent color row with its patch in the build", at >= 0);
-            assertFalse("the row still takes taps", rows.get(at).isEnabled());
+            assertTrue("the row is greyed out", rows.get(at).isEnabled());
         }
 
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.ACCENT_COLOR);
@@ -601,6 +610,72 @@ public class HushfacebookPreferenceFragmentTest {
             assertEquals("DOWNLOAD", to.getValue());
             assertEquals("Videos and photos go to " + L10n.isolate("Download/Clips") + ".", String.valueOf(folder.getSummary()));
         }
+    }
+
+    /** The Save on row (#274) sits right above Save to and starts on the phone's storage. */
+    @Test
+    public void theSaveOnRowSitsAboveSaveTo() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.STORY_DOWNLOAD);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            List<Preference> rows = rowsOf(controller);
+            int onAt = -1;
+            int toAt = -1;
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i) instanceof ValueRows.SaveStorageRow) onAt = i;
+                if (rows.get(i) instanceof ValueRows.SaveToRow) toAt = i;
+            }
+            assertTrue("no Save on row with a download in the build", onAt >= 0);
+            assertEquals("Save on isn't right above Save to", toAt - 1, onAt);
+            ValueRows.SaveStorageRow on = (ValueRows.SaveStorageRow) rows.get(onAt);
+            assertEquals(Settings.SAVE_STORAGE.key, on.getKey());
+            assertEquals("Save on", String.valueOf(on.getTitle()));
+            assertEquals("", on.getValue());
+        }
+    }
+
+    /**
+     * The Save on row lists the phone's storage and each card in the phone, keeps a picked card
+     * that's out of the phone, and says where saves go in each case.
+     */
+    @Test
+    public void theSaveOnRowListsThePhoneAndEachCard() {
+        Context context = RuntimeEnvironment.getApplication();
+        List<SaveStorage.Card> card = Arrays.asList(new SaveStorage.Card("1a2b-3c4d", "SanDisk SD card"));
+
+        ValueRows.SaveStorageRow none = HushfacebookPreferenceFragment.saveStorageRow(context, Collections.emptyList());
+        assertEquals(Arrays.asList("Phone storage"), texts(none.getEntries()));
+        assertEquals(Arrays.asList(""), texts(none.getEntryValues()));
+        assertEquals("Videos and photos are saved on the phone's storage. Put in an SD card to save on it instead.",
+                String.valueOf(none.getSummary()));
+
+        ValueRows.SaveStorageRow phone = HushfacebookPreferenceFragment.saveStorageRow(context, card);
+        assertEquals(Arrays.asList("Phone storage", L10n.isolate("SanDisk SD card")), texts(phone.getEntries()));
+        assertEquals(Arrays.asList("", "1a2b-3c4d"), texts(phone.getEntryValues()));
+        assertEquals("Videos and photos are saved on the phone's storage.", String.valueOf(phone.getSummary()));
+        phone.setValue("1a2b-3c4d");
+        assertEquals("Videos and photos are saved on " + L10n.isolate("SanDisk SD card")
+                + ", in the same folders. Saves you already have stay where they are.", String.valueOf(phone.getSummary()));
+
+        Settings.SAVE_STORAGE.save("1a2b-3c4d");
+        try {
+            ValueRows.SaveStorageRow out = HushfacebookPreferenceFragment.saveStorageRow(context, Collections.emptyList());
+            assertEquals(Arrays.asList("Phone storage", "SD card that isn't in the phone"), texts(out.getEntries()));
+            assertEquals(Arrays.asList("", "1a2b-3c4d"), texts(out.getEntryValues()));
+            assertEquals("1a2b-3c4d", out.getValue());
+            assertEquals("The SD card you picked isn't in the phone, so videos and photos are saved on the phone's "
+                    + "storage until it's back.", String.valueOf(out.getSummary()));
+            assertEquals("Videos and photos are saved on " + L10n.isolate("SanDisk SD card")
+                    + ", in the same folders. Saves you already have stay where they are.",
+                    String.valueOf(HushfacebookPreferenceFragment.saveStorageRow(context, card).getSummary()));
+        } finally {
+            Settings.SAVE_STORAGE.resetToDefault();
+        }
+    }
+
+    private static List<String> texts(CharSequence[] items) {
+        List<String> out = new ArrayList<>();
+        for (CharSequence item : items) out.add(String.valueOf(item));
+        return out;
     }
 
     @Test
@@ -1004,6 +1079,7 @@ public class HushfacebookPreferenceFragmentTest {
             collect(page.getPreferenceScreen(), rows);
             ValueRows.QualityRow quality = null;
             int qualityAt = -1;
+            int onAt = -1;
             int toAt = -1;
             int folderAt = -1;
             for (int i = 0; i < rows.size(); i++) {
@@ -1011,12 +1087,15 @@ public class HushfacebookPreferenceFragmentTest {
                     quality = (ValueRows.QualityRow) rows.get(i);
                     qualityAt = i;
                 }
+                if (rows.get(i) instanceof ValueRows.SaveStorageRow) onAt = i;
                 if (rows.get(i) instanceof ValueRows.SaveToRow) toAt = i;
                 if (rows.get(i) instanceof ValueRows.FolderRow) folderAt = i;
             }
             assertNotNull("no quality row with a download in the build", quality);
-            // Save to (#42) goes between them: the top folder, then the folder under it.
-            assertEquals("the quality row isn't right above Save to", toAt - 1, qualityAt);
+            // Save on (#274) and Save to (#42) go between them: the storage, the top folder, then the
+            // folder under it.
+            assertEquals("the quality row isn't right above Save on", onAt - 1, qualityAt);
+            assertEquals("Save on isn't right above Save to", toAt - 1, onAt);
             assertEquals("Save to isn't right above the folder", folderAt - 1, toAt);
             assertEquals(Settings.DOWNLOAD_QUALITY.key, quality.getKey());
             assertEquals("Download quality", String.valueOf(quality.getTitle()));
@@ -1130,13 +1209,22 @@ public class HushfacebookPreferenceFragmentTest {
             controller.get().getFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
             List<Preference> rows = new ArrayList<>();
             collect(page.getPreferenceScreen(), rows);
-            // Right under the status card and the section jump: the heading, the switch, then the list.
+            // Right under the status card and the section jump: the heading, the opening pause and
+            // its length, Take breaks and its two lists, the switch, then the list.
             assertEquals("Jump to a section", String.valueOf(page.getPreferenceScreen().getPreference(1).getTitle()));
-            assertEquals("Opening Facebook", String.valueOf(page.getPreferenceScreen().getPreference(2).getTitle()));
-            assertEquals(Settings.OPEN_ON_CHOSEN_TAB.key, rows.get(2).getKey());
-            assertEquals("Open on a chosen tab", String.valueOf(rows.get(2).getTitle()));
-            assertTrue(rows.get(3) instanceof ValueRows.StartTabRow);
-            ValueRows.StartTabRow start = (ValueRows.StartTabRow) rows.get(3);
+            assertEquals("Switches that are on", String.valueOf(page.getPreferenceScreen().getPreference(2).getTitle()));
+            assertEquals("Opening Facebook", String.valueOf(page.getPreferenceScreen().getPreference(3).getTitle()));
+            assertEquals(Settings.OPENING_PAUSE.key, rows.get(3).getKey());
+            assertTrue(rows.get(4) instanceof ValueRows.PauseLengthRow);
+            assertFalse("the length works with the pause off", rows.get(4).isEnabled());
+            assertEquals(Settings.TAKE_BREAKS.key, rows.get(5).getKey());
+            assertEquals(Settings.BREAK_AFTER.key, rows.get(6).getKey());
+            assertEquals(Settings.BREAK_LENGTH.key, rows.get(7).getKey());
+            assertFalse("the break lists work with Take breaks off", rows.get(6).isEnabled() || rows.get(7).isEnabled());
+            assertEquals(Settings.OPEN_ON_CHOSEN_TAB.key, rows.get(8).getKey());
+            assertEquals("Open on a chosen tab", String.valueOf(rows.get(8).getTitle()));
+            assertTrue(rows.get(9) instanceof ValueRows.StartTabRow);
+            ValueRows.StartTabRow start = (ValueRows.StartTabRow) rows.get(9);
             assertEquals(Settings.START_TAB.key, start.getKey());
             assertEquals("Tab to open on", String.valueOf(start.getTitle()));
 
@@ -1195,9 +1283,9 @@ public class HushfacebookPreferenceFragmentTest {
             controller.get().getFragmentManager().beginTransaction().add(android.R.id.content, page).commitNow();
             List<Preference> rows = new ArrayList<>();
             collect(page.getPreferenceScreen(), rows);
-            assertTrue(rows.get(3) instanceof ValueRows.StartTabRow);
-            assertTrue(rows.get(4) instanceof ValueRows.FeedsSubtabRow);
-            ValueRows.FeedsSubtabRow subtab = (ValueRows.FeedsSubtabRow) rows.get(4);
+            assertTrue(rows.get(9) instanceof ValueRows.StartTabRow);
+            assertTrue(rows.get(10) instanceof ValueRows.FeedsSubtabRow);
+            ValueRows.FeedsSubtabRow subtab = (ValueRows.FeedsSubtabRow) rows.get(10);
             assertEquals(Settings.FEEDS_SUBTAB.key, subtab.getKey());
             assertEquals("Feeds opens on", String.valueOf(subtab.getTitle()));
 
@@ -1324,7 +1412,7 @@ public class HushfacebookPreferenceFragmentTest {
                 }
             }
             assertNotNull(section);
-            assertEquals("Comments", String.valueOf(section.getTitle()));
+            assertEquals("Comments and writing", String.valueOf(section.getTitle()));
             assertEquals(2, section.getPreferenceCount());
             assertEquals("Default comment order", String.valueOf(rows.get(toggle).getTitle()));
             assertTrue(rows.get(toggle + 1) instanceof ValueRows.CommentOrderRow);
@@ -1335,7 +1423,7 @@ public class HushfacebookPreferenceFragmentTest {
 
             List<String> entries = new ArrayList<>();
             for (CharSequence entry : order.getEntries()) entries.add(String.valueOf(entry));
-            assertEquals(Arrays.asList("Facebook's choice", "Most relevant", "Newest", "All comments"), entries);
+            assertEquals(Arrays.asList("Facebook's choice", "Most relevant", "Newest", "All comments", "Oldest"), entries);
             List<String> values = new ArrayList<>();
             for (CharSequence value : order.getEntryValues()) values.add(String.valueOf(value));
             List<String> names = new ArrayList<>();
@@ -1401,14 +1489,18 @@ public class HushfacebookPreferenceFragmentTest {
                 }
             }
             assertNotNull(section);
-            assertEquals("Playback", String.valueOf(section.getTitle()));
-            assertEquals(4, section.getPreferenceCount());
+            assertEquals("Video and audio", String.valueOf(section.getTitle()));
+            // The quality rows sit under their own heading, which nothing saves.
+            assertEquals(5, section.getPreferenceCount());
+            assertTrue(section.getPreference(0) instanceof SettingsRows.Subheading);
+            assertEquals("Video quality", String.valueOf(section.getPreference(0).getTitle()));
+            assertEquals(Settings.DEFAULT_PLAYBACK_QUALITY.key, section.getPreference(1).getKey());
             assertEquals("Default playback quality", String.valueOf(rows.get(toggle).getTitle()));
             assertTrue(rows.get(toggle + 1) instanceof ValueRows.PlaybackQualityRow);
             ValueRows.PlaybackQualityRow quality =
                     (ValueRows.PlaybackQualityRow) rows.get(toggle + 1);
             assertEquals(Settings.PLAYBACK_QUALITY.key, quality.getKey());
-            assertEquals("Playback quality", String.valueOf(quality.getTitle()));
+            assertEquals("Default quality", String.valueOf(quality.getTitle()));
 
             List<String> entries = new ArrayList<>();
             for (CharSequence entry : quality.getEntries()) entries.add(String.valueOf(entry));
@@ -1446,20 +1538,20 @@ public class HushfacebookPreferenceFragmentTest {
             assertEquals("Stories quality", String.valueOf(stories.getTitle()));
             List<String> own = new ArrayList<>();
             for (CharSequence entry : reels.getEntries()) own.add(String.valueOf(entry));
-            assertEquals(Arrays.asList("Same as Playback quality", "Auto", "Data saver", "Up to " + L10n.isolate("480p"),
+            assertEquals(Arrays.asList("Same as default", "Auto", "Data saver", "Up to " + L10n.isolate("480p"),
                     "Up to " + L10n.isolate("720p"), "Highest"), own);
             assertEquals("SAME", reels.getValue());
-            assertEquals("Reels follow the Playback quality row.", String.valueOf(reels.getSummary()));
-            assertEquals("Video stories follow the Playback quality row.", String.valueOf(stories.getSummary()));
-            // #90: a quality of their own says it's separate from Playback quality, not just its name.
+            assertEquals("Reels follow the Default quality row.", String.valueOf(reels.getSummary()));
+            assertEquals("Video stories follow the Default quality row.", String.valueOf(stories.getSummary()));
+            // #90: a quality of their own says it's separate from Default quality, not just its name.
             reels.setValue("DATA_SAVER");
             ShadowLooper.idleMainLooper();
             assertEquals(SurfaceQuality.DATA_SAVER, Settings.REELS_PLAYBACK_QUALITY.savedValue());
-            assertEquals("Data saver for reels, whatever Playback quality is set to.", String.valueOf(reels.getSummary()));
+            assertEquals("Data saver for reels, whatever Default quality is set to.", String.valueOf(reels.getSummary()));
             assertEquals(SurfaceQuality.SAME, Settings.STORIES_PLAYBACK_QUALITY.savedValue());
             stories.setValue("HIGHEST");
             ShadowLooper.idleMainLooper();
-            assertEquals("Highest for video stories, whatever Playback quality is set to.",
+            assertEquals("Highest for video stories, whatever Default quality is set to.",
                     String.valueOf(stories.getSummary()));
         } finally {
             Settings.PLAYBACK_QUALITY.resetToDefault();
@@ -1516,7 +1608,7 @@ public class HushfacebookPreferenceFragmentTest {
             SwitchPreference qualitySwitch = (SwitchPreference) page.findPreference(Settings.DEFAULT_PLAYBACK_QUALITY.key);
             ListPreference stories = (ListPreference) page.findPreference(Settings.STORIES_PLAYBACK_QUALITY.key);
             pick(stories, "SAME");
-            assertFalse("Same as Playback quality turned the switch on", Settings.DEFAULT_PLAYBACK_QUALITY.savedValue());
+            assertFalse("Same as default turned the switch on", Settings.DEFAULT_PLAYBACK_QUALITY.savedValue());
             pick(stories, "HIGHEST");
             assertEquals(SurfaceQuality.HIGHEST, Settings.STORIES_PLAYBACK_QUALITY.savedValue());
             assertTrue(Settings.DEFAULT_PLAYBACK_QUALITY.savedValue());
@@ -1549,7 +1641,7 @@ public class HushfacebookPreferenceFragmentTest {
      * one switch, which says what goes and what stays. Without the patch there's no such row.
      */
     @Test
-    public void theTagSuggestionRowSitsAloneUnderWriting() {
+    public void theTagSuggestionRowSitsAloneUnderWritingInComments() {
         PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.TAG_SUGGESTIONS, PatchFamily.SPONSORED_POSTS);
         try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
             HushfacebookPreferenceFragment page = new HushfacebookPreferenceFragment();
@@ -1563,9 +1655,11 @@ public class HushfacebookPreferenceFragmentTest {
                 }
             }
             assertNotNull("no Tag suggestions only after @ switch", section);
-            assertEquals("Writing", String.valueOf(section.getTitle()));
-            assertEquals(1, section.getPreferenceCount());
-            Preference toggle = section.getPreference(0);
+            assertEquals("Comments and writing", String.valueOf(section.getTitle()));
+            assertEquals(2, section.getPreferenceCount());
+            assertTrue(section.getPreference(0) instanceof SettingsRows.Subheading);
+            assertEquals("Writing", String.valueOf(section.getPreference(0).getTitle()));
+            Preference toggle = section.getPreference(1);
             assertTrue(toggle instanceof SwitchPreference);
             assertEquals("Tag suggestions only after @", String.valueOf(toggle.getTitle()));
             assertEquals("Type @ before Facebook suggests someone to tag in posts or comments. Your text stays unchanged.",
@@ -1726,8 +1820,12 @@ public class HushfacebookPreferenceFragmentTest {
             int switchAt = indexOfKey(rows, Settings.HIDE_SEEN_POSTS.key);
             assertTrue("no Hide seen posts switch", switchAt >= 0);
             Preference seen = rows.get(switchAt);
-            Preference keep = rows.get(switchAt + 1);
-            Preference forget = rows.get(switchAt + 2);
+            Preference onceMore = rows.get(switchAt + 1);
+            Preference keep = rows.get(switchAt + 2);
+            Preference forget = rows.get(switchAt + 3);
+            assertEquals(Settings.SEEN_POSTS_COME_BACK_ONCE.key, onceMore.getKey());
+            assertEquals("Let each post come back once", String.valueOf(onceMore.getTitle()));
+            assertFalse("Let each post come back once is open with the switch off", onceMore.isEnabled());
             assertEquals(Settings.SEEN_POSTS_KEEP.key, keep.getKey());
             assertEquals("Forget seen posts", String.valueOf(forget.getTitle()));
             assertFalse("the keep time is open with the switch off", keep.isEnabled());
@@ -1745,6 +1843,7 @@ public class HushfacebookPreferenceFragmentTest {
             assertFalse(file.exists());
 
             assertTrue(seen.getOnPreferenceChangeListener().onPreferenceChange(seen, true));
+            assertTrue(onceMore.isEnabled());
             assertTrue(keep.isEnabled());
             assertFalse("the open keep time still says to turn the switch on",
                     String.valueOf(keep.getSummary()).contains("Turn on"));
@@ -1752,6 +1851,7 @@ public class HushfacebookPreferenceFragmentTest {
             SeenPostsForTests.rememberAndWrite("seen with it on");
             assertTrue(file.exists());
             assertTrue(seen.getOnPreferenceChangeListener().onPreferenceChange(seen, false));
+            assertFalse(onceMore.isEnabled());
             assertFalse(keep.isEnabled());
             assertTrue(forget.isEnabled());
             assertEquals("turning the switch off kept the list", 0, SeenPostsForTests.size());
@@ -1866,6 +1966,54 @@ public class HushfacebookPreferenceFragmentTest {
             assertTrue(String.valueOf(noLimit.getSummary()).endsWith("to use this."));
         } finally {
             Settings.RETURN_REFRESH_NO_LIMIT.resetToDefault();
+        }
+    }
+
+    /** #247: Back leaves Home where it is follows No time limit and works with Keep feed position on return off. */
+    @Test
+    public void backLeavesHomeWhereItIsStandsOnItsOwn() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.RETURN_REFRESH);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            List<Preference> rows = rowsOf(controller);
+            int noLimitAt = indexOfKey(rows, Settings.RETURN_REFRESH_NO_LIMIT.key);
+            SwitchPreference back = (SwitchPreference) rows.get(noLimitAt + 1);
+            assertEquals(Settings.BACK_KEEPS_HOME.key, back.getKey());
+            assertEquals("Back leaves Home where it is", String.valueOf(back.getTitle()));
+            assertEquals("Pressing Back on a scrolled Home no longer jumps to the top and reloads the feed. "
+                    + "Press Back again within two seconds to do that.", String.valueOf(back.getSummary()));
+            assertFalse(Settings.BLOCK_RETURN_REFRESH.savedValue());
+            assertTrue("Back leaves Home where it is is greyed out with Keep feed position on return off", back.isEnabled());
+            assertFalse("it starts on", back.isChecked());
+
+            back.setChecked(true);
+            ShadowLooper.idleMainLooper();
+            assertTrue(Settings.BACK_KEEPS_HOME.savedValue());
+            assertFalse("turning it on turned Keep feed position on return on", Settings.BLOCK_RETURN_REFRESH.savedValue());
+        } finally {
+            Settings.BACK_KEEPS_HOME.resetToDefault();
+        }
+    }
+
+    /** #238: Speed on finished live videos follows Slower speeds and starts on. */
+    @Test
+    public void speedOnFinishedLiveVideosFollowsSlowerSpeeds() {
+        PatchFamily.inBuildForTests = EnumSet.of(PatchFamily.KEEP_REEL_SPEED);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            List<Preference> rows = rowsOf(controller);
+            int slowerAt = indexOfKey(rows, Settings.SLOWER_REEL_SPEEDS.key);
+            SwitchPreference replays = (SwitchPreference) rows.get(slowerAt + 1);
+            assertEquals(Settings.SPEED_ON_REPLAYS.key, replays.getKey());
+            assertEquals("Speed on finished live videos", String.valueOf(replays.getTitle()));
+            assertEquals("A live video that has ended gets Playback speed in its gear menu, like other videos. "
+                    + "Videos that are still live, and ads, keep Facebook's menu.", String.valueOf(replays.getSummary()));
+            assertTrue("it starts on", replays.isChecked());
+            assertTrue(replays.isEnabled());
+
+            replays.setChecked(false);
+            ShadowLooper.idleMainLooper();
+            assertFalse(Settings.SPEED_ON_REPLAYS.savedValue());
+        } finally {
+            Settings.SPEED_ON_REPLAYS.resetToDefault();
         }
     }
 

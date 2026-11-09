@@ -40,9 +40,10 @@ import app.morphe.extension.shared.settings.preference.LogBufferManager;
 /**
  * The filter first in the tray data's constructor: a bucket Facebook marks as suggested, by its
  * flag or by its first label, doesn't make it into the tray, and neither do the People you may know
- * and "Find friends from contacts" cards, by their bucket type, each behind its own switch; every
- * other bucket does, in order; and a switch off, a pause, anything it can't read or any failure
- * leaves the tray as Facebook sent it.
+ * and "Find friends from contacts" cards, by their bucket type, each behind its own switch, nor
+ * Pages' stories and stories you've watched when those switches are on; every other bucket does,
+ * in order; and a switch off, a pause, anything it can't read or any failure leaves the tray as
+ * Facebook sent it.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30)
@@ -62,6 +63,9 @@ public class SuggestedStoriesTest {
         Settings.HIDE_PEOPLE_YOU_MAY_KNOW.resetToDefault();
         Settings.HIDE_CONTACT_IMPORT_CARD.resetToDefault();
         Settings.HIDE_STORY_PROMPTS.resetToDefault();
+        Settings.HIDE_PAGE_STORIES.resetToDefault();
+        Settings.HIDE_SEEN_STORIES.resetToDefault();
+        Settings.SHOW_ONLY_WATCHED_STORIES.resetToDefault();
         SuggestedStoriesForTests.peopleYouMayKnowInBuild(null);
         FeedFilterCounters.clear();
         HookStatus.clear();
@@ -575,13 +579,141 @@ public class SuggestedStoriesTest {
     public void switchesNotReadArentCalledOff() {
         assertEquals(" (switches not read)", SuggestedStories.Switches.NONE.offNote());
         assertEquals(" (off: suggested, contact import card)",
-                new SuggestedStories.Switches(false, false, false, false).offNote());
+                new SuggestedStories.Switches(false, false, false, false, false, false, false).offNote());
     }
 
     @Test
     public void theProbesHideTheCards() {
         assertTrue(SuggestedStoriesForTests.hidesPeopleYouMayKnow());
         assertTrue(SuggestedStoriesForTests.hidesContactImportCard());
+        assertFalse("Hide stories from Pages starts off", SuggestedStoriesForTests.hidesPageStories());
+        assertFalse("Hide seen stories starts off", SuggestedStoriesForTests.hidesSeenStories());
+        Settings.HIDE_PAGE_STORIES.save(true);
+        Settings.HIDE_SEEN_STORIES.save(true);
+        assertTrue(SuggestedStoriesForTests.hidesPageStories());
+        assertTrue(SuggestedStoriesForTests.hidesSeenStories());
+        assertFalse("Show only watched stories starts off", SuggestedStoriesForTests.keepsOnlyWatchedStories());
+        Settings.SHOW_ONLY_WATCHED_STORIES.save(true);
+        assertTrue(SuggestedStoriesForTests.keepsOnlyWatchedStories());
+    }
+
+    /**
+     * Issue #313: with Hide stories from Pages on, a Page's bucket leaves the tray, whether its owner
+     * says Page or its type is one a Page's stories come as, and whether or not Facebook suggests it.
+     * A profile-style Page's bucket goes by its type though its owner says User (the S22's tray kept
+     * one, 2026-10-31). A person's stories stay, professional mode included, and so does a bucket with
+     * no owner. Off, the tray is Facebook's.
+     */
+    @Test
+    public void pageStoriesLeaveWithTheirSwitch() {
+        assertFalse("the switch starts off", Settings.HIDE_PAGE_STORIES.get());
+        Bucket friend = new Bucket(false, null).ownedBy("User");
+        Bucket page = new Bucket(false, null).ownedBy(SuggestedStories.PAGE_OWNER);
+        Bucket suggestedPage = new Bucket(true, null).ownedBy(SuggestedStories.PAGE_OWNER);
+        Bucket typed = Bucket.of(Type.PAGE_STORY);
+        Bucket shared = Bucket.of(Type.SHARED_PAGE_STORY);
+        Bucket profilePage = new Bucket(false, null, Type.ADMINED_ADDITIONAL_PROFILE_STORY).ownedBy("User");
+        Bucket profilePlus = new Bucket(false, null, Type.PROFILE_PLUS_STORY).ownedBy("User");
+        Bucket creator = new Bucket(false, null, Type.PROFESSIONAL_STORY).ownedBy("User");
+        Bucket ownerless = new Bucket(false, null);
+        List<Bucket> tray = Arrays.asList(friend, page, suggestedPage, typed, shared, profilePage, profilePlus,
+                creator, ownerless);
+        Settings.HIDE_SUGGESTED_STORIES.save(false);
+        assertSame("off, Facebook's tray", tray, SuggestedStoriesForTests.keptBuckets(tray));
+
+        Settings.HIDE_PAGE_STORIES.save(true);
+        assertEquals(Arrays.asList(friend, creator, ownerless), SuggestedStoriesForTests.keptBuckets(tray));
+        assertTrue(counterLine(), counterLine().contains("Removed: " + SuggestedStories.PAGE_STORY + " 6."));
+        assertTrue(statusLine(), statusLine().endsWith(" 0 missing"));
+    }
+
+    /**
+     * Issue #317: with Hide seen stories on, a bucket you've watched to the end leaves the tray,
+     * a person's or a Page's alike. The Add to story tiles and the cards aren't stories you watch, so
+     * they stay whatever their flag says.
+     */
+    @Test
+    public void watchedStoriesLeaveWithTheirSwitch() {
+        assertFalse("the switch starts off", Settings.HIDE_SEEN_STORIES.get());
+        Bucket fresh = new Bucket(false, null).ownedBy("User");
+        Bucket watched = new Bucket(false, Label.FAMILY).ownedBy("User").watched();
+        Bucket page = new Bucket(false, null).ownedBy(SuggestedStories.PAGE_OWNER).watched();
+        Bucket create = new Bucket(false, null, Type.ADD_TO_STORY).watched();
+        Bucket self = new Bucket(false, null, Type.ADD_TO_STORY_SELF_VIEW).watched();
+        Bucket card = new Bucket(false, null, Type.CONTACT_IMPORTER_STORY).watched();
+        List<Bucket> tray = Arrays.asList(create, self, fresh, watched, page, card);
+        Settings.HIDE_CONTACT_IMPORT_CARD.save(false);
+        assertSame("off, Facebook's tray", tray, SuggestedStoriesForTests.keptBuckets(tray));
+
+        Settings.HIDE_SEEN_STORIES.save(true);
+        assertEquals(Arrays.asList(create, self, fresh, card), SuggestedStoriesForTests.keptBuckets(tray));
+        assertTrue(counterLine(), counterLine().contains("Last reason: " + SuggestedStories.SEEN + "."));
+        assertTrue(counterLine(), counterLine().contains("Removed: " + SuggestedStories.SEEN + " 2."));
+    }
+
+    /**
+     * Issue #340: with Show only watched stories on, the tray keeps only the stories you've watched
+     * to the end, a person's or a Page's, suggested or not, so one can be found again. The Add to
+     * story tiles and the cards stay, and Hide seen stories waits while it's on.
+     */
+    @Test
+    public void onlyWatchedStoriesStayWithTheirSwitch() {
+        assertFalse("the switch starts off", Settings.SHOW_ONLY_WATCHED_STORIES.get());
+        Bucket fresh = new Bucket(false, null).ownedBy("User");
+        Bucket watched = new Bucket(false, Label.FAMILY).ownedBy("User").watched();
+        Bucket page = new Bucket(false, null).ownedBy(SuggestedStories.PAGE_OWNER);
+        Bucket watchedPage = new Bucket(false, null).ownedBy(SuggestedStories.PAGE_OWNER).watched();
+        Bucket suggested = new Bucket(true, null).ownedBy("User");
+        Bucket create = new Bucket(false, null, Type.ADD_TO_STORY);
+        Bucket self = new Bucket(false, null, Type.ADD_TO_STORY_SELF_VIEW);
+        Bucket card = new Bucket(false, null, Type.CONTACT_IMPORTER_STORY);
+        List<Bucket> tray = Arrays.asList(create, self, fresh, watched, page, watchedPage, suggested, card);
+        Settings.HIDE_SUGGESTED_STORIES.save(false);
+        Settings.HIDE_CONTACT_IMPORT_CARD.save(false);
+        assertSame("off, Facebook's tray", tray, SuggestedStoriesForTests.keptBuckets(tray));
+
+        Settings.SHOW_ONLY_WATCHED_STORIES.save(true);
+        Settings.HIDE_SEEN_STORIES.save(true);
+        assertEquals("Hide seen stories didn't wait", Arrays.asList(create, self, watched, watchedPage, card),
+                SuggestedStoriesForTests.keptBuckets(tray));
+        assertTrue(counterLine(), counterLine().contains("Last reason: " + SuggestedStories.UNWATCHED + "."));
+        assertTrue(counterLine(), counterLine().contains("Removed: " + SuggestedStories.UNWATCHED + " 3."));
+
+        // Off again, Hide seen stories takes its turn.
+        Settings.SHOW_ONLY_WATCHED_STORIES.save(false);
+        assertEquals(Arrays.asList(create, self, fresh, page, suggested, card), SuggestedStoriesForTests.keptBuckets(tray));
+    }
+
+    /** A build where the patch couldn't fill the seen stub: with Show only watched stories on, every bucket stays. */
+    @Test
+    public void anUnreadableSeenFlagKeepsTheBucketWithOnlyWatchedOn() {
+        List<Bucket> tray = Arrays.asList(new Bucket(false, null).ownedBy("User"),
+                new Bucket(false, null).ownedBy("User").watched());
+        Settings.SHOW_ONLY_WATCHED_STORIES.save(true);
+        assertSame(tray, SuggestedStories.keptBuckets(tray, typeReadBy(SuggestedStoriesForTests.STAND_IN::type)));
+        assertTrue(statusLine(), statusLine().endsWith(" 1 missing. First missing: method tray bucket#" + SuggestedStories.SEEN_FIELD));
+    }
+
+    /**
+     * A build where the patch couldn't fill the seen or owner stub: with those switches off nothing
+     * asks them, and with them on Hook status names what's missing and every bucket stays.
+     */
+    @Test
+    public void unfilledSeenAndOwnerStubsAreReportedOnlyWhenTheirSwitchIsOn() {
+        List<Bucket> tray = Arrays.asList(new Bucket(false, null).ownedBy("User").watched(),
+                new Bucket(false, null).ownedBy(SuggestedStories.PAGE_OWNER));
+        SuggestedStories.Buckets unfilled = typeReadBy(SuggestedStoriesForTests.STAND_IN::type);
+        assertSame(tray, SuggestedStories.keptBuckets(tray, unfilled));
+        assertTrue(statusLine(), statusLine().endsWith(" 0 missing"));
+
+        // Hook status names the first stub found missing and counts the rest.
+        Settings.HIDE_SEEN_STORIES.save(true);
+        assertSame(tray, SuggestedStories.keptBuckets(tray, unfilled));
+        assertTrue(statusLine(), statusLine().endsWith(" 1 missing. First missing: method tray bucket#" + SuggestedStories.SEEN_FIELD));
+
+        Settings.HIDE_PAGE_STORIES.save(true);
+        assertSame(tray, SuggestedStories.keptBuckets(tray, unfilled));
+        assertTrue(statusLine(), statusLine().endsWith(" 2 missing. First missing: method tray bucket#" + SuggestedStories.SEEN_FIELD));
     }
 
     /**

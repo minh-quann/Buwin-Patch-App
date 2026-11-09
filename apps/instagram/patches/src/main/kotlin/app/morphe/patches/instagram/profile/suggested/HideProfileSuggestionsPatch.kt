@@ -80,7 +80,7 @@ private const val INTEGER = "Ljava/lang/Integer;"
 val hideProfileSuggestionsPatch = bytecodePatch(
     name = "Hide suggested people on profiles",
     description = "Takes Suggested for you and the Discover people button off profiles. Bios, counts and posts stay. " +
-        "More switches take Suggested for you off the follow lists and their Suggested tab, the Complete your profile " +
+        "More switches take Suggested for you off the follow lists, their Suggested tab and the Follow requests screen, the Complete your profile " +
         "cards off your own profile, and People you don't follow back, suggested threads and people, and the " +
         "Featured section off your notifications. Starts off. Turn it on in Buwin settings > Profiles.",
 ) {
@@ -93,19 +93,25 @@ val hideProfileSuggestionsPatch = bytecodePatch(
         val sites = findProfileSuggestions()
         val followList = findFollowListSuggestions()
         val suggestedTab = findSuggestedTabOrWarn()
+        val requestSuggestions = findRequestSuggestionsOrWarn()
         val mutualSuggestions = findMutualSuggestionsOrWarn()
         val completion = findCompletionGate()
         val followBacks = findFollowBacks()
         val followBackSection = findFollowBackSectionOrWarn()
         val notificationSuggestions = findNotificationSuggestionsOrWarn()
         val featured = notificationSuggestions?.let { (_, lists) -> findFeaturedSectionOrWarn(lists) }
+        val featuredRows = findFeaturedRowSkipOrWarn()
+        val badge = findBadgeCountsOrWarn()
         hideProfileSuggestions(sites)
         hideFollowListSuggestions(followList)
         suggestedTab?.let { hideSuggestedTab(it) }
+        requestSuggestions?.let { hideRequestSuggestions(it) }
         mutualSuggestions?.let { hideMutualSuggestions(it) }
         hideCompletionCards(completion)
         hideFollowBacks(followBacks)
         followBackSection?.let { hideFollowBackSection(it) }
+        featuredRows?.let { skipFeaturedRows(it) }
+        badge?.let { keepFeaturedOffTheDot(it) }
         notificationSuggestions?.let { (rows, lists) ->
             noteNotificationRows(rows)
             keepNotificationRows(lists)

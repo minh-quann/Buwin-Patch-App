@@ -46,22 +46,32 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import app.morphe.extension.facebook.comments.CommentOrder;
+import app.morphe.extension.facebook.reels.BurnInMode;
+import app.morphe.extension.facebook.reels.BurnInWait;
+import app.morphe.extension.facebook.reels.ReelDateStyle;
+import app.morphe.extension.facebook.reels.ReelsOrder;
 import app.morphe.extension.facebook.download.DownloadQuality;
 import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
 import app.morphe.extension.facebook.feed.PostSources;
 import app.morphe.extension.facebook.feed.PostWords;
+import app.morphe.extension.facebook.feed.FeedTypeNames;
 import app.morphe.extension.facebook.menu.MenuTiles;
 import app.morphe.extension.facebook.media.PlaybackQuality;
+import app.morphe.extension.facebook.media.RecentlyWatched;
 import app.morphe.extension.facebook.media.SurfaceQuality;
 import app.morphe.extension.facebook.notifications.QuietHour;
 import app.morphe.extension.facebook.misc.AppLock;
+import app.morphe.extension.facebook.misc.BreakTimer;
+import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.feed.ReactionCeiling;
 import app.morphe.extension.facebook.theme.AccentColor;
+import app.morphe.extension.facebook.theme.MarkColors.Mark;
 import app.morphe.extension.facebook.navigation.FeedsSubtab;
 import app.morphe.extension.facebook.navigation.StartTab;
+import app.morphe.extension.facebook.navigation.TabOrder;
 import app.morphe.extension.shared.L10n;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -398,13 +408,36 @@ public class SettingsBackupPreference extends Preference {
             if (snapshot.ceilingChange() != null) parts.add(ceilingSentence(snapshot.ceilingChange()));
             if (snapshot.shareItemsChange() != null) parts.add(shareItemsSentence(snapshot.shareItemsChange()));
             if (snapshot.menuTilesChange() != null) parts.add(menuTilesSentence(snapshot.menuTilesChange()));
+            if (snapshot.feedTypesChange() != null) parts.add(feedTypesSentence(snapshot.feedTypesChange()));
+            if (snapshot.tabOrderChange() != null) parts.add(tabOrderSentence(snapshot.tabOrderChange()));
             if (snapshot.homeFeedChange() != null) parts.add(homeFeedSentence(snapshot.homeFeedChange()));
+            if (snapshot.reelsOrderChange() != null) parts.add(reelsOrderSentence(snapshot.reelsOrderChange()));
+            if (snapshot.burnInChange() != null) parts.add(burnInSentence(snapshot.burnInChange()));
+            if (snapshot.burnInWaitChange() != null) parts.add(burnInWaitSentence(snapshot.burnInWaitChange()));
+            if (snapshot.dateStyleChange() != null) parts.add(dateStyleSentence(snapshot.dateStyleChange()));
             if (snapshot.backgroundChange() != null) parts.add(backgroundSentence(snapshot.backgroundChange()));
             if (snapshot.lightBackgroundChange() != null) parts.add(lightBackgroundSentence(snapshot.lightBackgroundChange()));
+            if (snapshot.badgeChange() != null) parts.add(markColorSentence(Mark.BADGE, snapshot.badgeChange()));
+            if (snapshot.logoChange() != null) parts.add(markColorSentence(Mark.LOGO, snapshot.logoChange()));
+            if (snapshot.tabChange() != null) parts.add(markColorSentence(Mark.TAB, snapshot.tabChange()));
             if (snapshot.headerTextChange() != null) parts.add(headerTextSentence(snapshot.headerTextChange()));
+            if (snapshot.logoEmojiChange() != null) parts.add(logoEmojiSentence(snapshot.logoEmojiChange()));
+            if (snapshot.accentCustomChange() != null) parts.add(accentCustomSentence(snapshot.accentCustomChange()));
             if (snapshot.seenKeep != null && snapshot.changes().containsKey(SettingsBackup.SEEN_KEEP)) {
                 parts.add(L10n.f("Posts you've seen will stay hidden for %1$s.",
                         HushfacebookPreferenceFragment.seenKeepLabel(snapshot.seenKeep)));
+            }
+            if (snapshot.pauseLength != null && snapshot.changes().containsKey(SettingsBackup.PAUSE_LENGTH)) {
+                parts.add(pauseLengthSentence(snapshot.pauseLength));
+            }
+            if (snapshot.breakAfter != null && snapshot.changes().containsKey(SettingsBackup.BREAK_AFTER)) {
+                parts.add(breakAfterSentence(snapshot.breakAfter));
+            }
+            if (snapshot.breakLength != null && snapshot.changes().containsKey(SettingsBackup.BREAK_LENGTH)) {
+                parts.add(breakLengthSentence(snapshot.breakLength));
+            }
+            if (snapshot.watchedKeep != null && snapshot.changes().containsKey(SettingsBackup.WATCHED_KEEP)) {
+                parts.add(watchedKeepSentence(snapshot.watchedKeep));
             }
             message = String.join("\n\n", parts);
         }
@@ -538,9 +571,14 @@ public class SettingsBackupPreference extends Preference {
         return L10n.f("Saved photos will be named %1$s.", L10n.isolate(template));
     }
 
-    /** The sentence that says which tab Facebook opens on after an import. */
+    /**
+     * The sentence that says which tab Facebook opens on after an import. The tab only counts while
+     * its switch is on, which is off unless it's changed, so the sentence names the switch too.
+     */
     static String startTabSentence(StartTab tab) {
-        return L10n.f("Facebook will open on %1$s.", HushfacebookPreferenceFragment.tabLabel(tab));
+        return L10n.f("With %1$s on, Facebook will open on %2$s.",
+                L10n.isolate(SwitchLabels.title(Settings.OPEN_ON_CHOSEN_TAB)),
+                HushfacebookPreferenceFragment.tabLabel(tab));
     }
 
     /** The sentence that says which filter the Feeds tab opens on after an import. */
@@ -556,9 +594,32 @@ public class SettingsBackupPreference extends Preference {
                 HushfacebookPreferenceFragment.feedsSubtabLabel(feed));
     }
 
+    /** The sentence that says what Sort loaded reels sorts by after an import. */
+    static String reelsOrderSentence(ReelsOrder order) {
+        return L10n.f("Reels order will be set to %1$s.", HushfacebookPreferenceFragment.reelsOrderLabel(order));
+    }
+
+    /** The sentence that says what Burn-in guard does after an import (#288). */
+    static String burnInSentence(BurnInMode mode) {
+        return L10n.f("Burn-in guard will be set to %1$s.", HushfacebookPreferenceFragment.burnInLabel(mode));
+    }
+
+    /** The sentence that says how long Burn-in guard waits after an import (#288). */
+    static String burnInWaitSentence(BurnInWait wait) {
+        if (wait == BurnInWait.AT_ONCE) return L10n.t("Burn-in guard will dim the Reels screen as soon as you stop touching it.");
+        return L10n.f("Burn-in guard will dim the Reels screen after %1$d seconds without a touch.", (int) (wait.millis / 1000));
+    }
+
+    /** The sentence that says how a reel's post date reads after an import (#357). */
+    static String dateStyleSentence(ReelDateStyle style) {
+        if (style == ReelDateStyle.DATE) return L10n.t("Reel post dates will show the day they were posted.");
+        return L10n.t("Reel post dates will show how long ago they were posted.");
+    }
+
     /** The sentence that says in what order comments open after an import. */
     static String commentOrderSentence(CommentOrder order) {
         if (order == CommentOrder.FACEBOOK) return L10n.t("Comments will open in the order Facebook picks.");
+        if (order == CommentOrder.OLDEST) return L10n.t("Comments will open oldest first.");
         return L10n.f("Comments will open with %1$s picked in their sort menu.",
                 HushfacebookPreferenceFragment.commentOrderLabel(order));
     }
@@ -566,7 +627,7 @@ public class SettingsBackupPreference extends Preference {
     /** The sentence that says what quality videos play at after an import. */
     static String playbackQualitySentence(PlaybackQuality quality) {
         if (quality == PlaybackQuality.AUTO) return L10n.t("Facebook will pick the quality videos play at.");
-        return L10n.f("Playback quality will be set to %1$s.", HushfacebookPreferenceFragment.playbackQualityLabel(quality));
+        return L10n.f("Default quality will be set to %1$s.", HushfacebookPreferenceFragment.playbackQualityLabel(quality));
     }
 
     /** The sentence that says how long Facebook may be away before the app lock asks, after an import. */
@@ -574,6 +635,32 @@ public class SettingsBackupPreference extends Preference {
         if (after == AppLock.After.IMMEDIATELY) return L10n.t("With Lock Facebook on, it will lock as soon as you leave it.");
         return L10n.f("With Lock Facebook on, it will lock once you've been away for %1$s.",
                 HushfacebookPreferenceFragment.lockAfterLabel(after));
+    }
+
+    /** The sentence that says how long the opening pause counts down, after an import. */
+    static String pauseLengthSentence(OpeningPause.Length length) {
+        return L10n.f("With Opening pause on, Facebook will wait %1$s before it opens.",
+                HushfacebookPreferenceFragment.pauseLengthLabel(length));
+    }
+
+    /** The sentence that says how long browsing goes before a break, after an import. */
+    static String breakAfterSentence(BreakTimer.Use use) {
+        return L10n.f("With Take breaks on, a break will start after %1$s of browsing.",
+                HushfacebookPreferenceFragment.minutesLabel(use.minutes));
+    }
+
+    /** The sentence that says how long a break lasts, after an import. */
+    static String breakLengthSentence(BreakTimer.Length length) {
+        return L10n.f("With Take breaks on, a break will last %1$s.",
+                HushfacebookPreferenceFragment.minutesLabel(length.minutes));
+    }
+
+    /** The sentence that says how long Recently watched keeps an entry, after an import. */
+    static String watchedKeepSentence(RecentlyWatched.Keep keep) {
+        if (keep == RecentlyWatched.Keep.UNTIL_CLEARED) {
+            return L10n.t("Recently watched will keep entries until you clear them.");
+        }
+        return L10n.f("Recently watched will keep entries for %1$s.", HushfacebookPreferenceFragment.watchedKeepLabel(keep));
     }
 
     /** The sentence that says what the feed will do about a post's reaction count after an import. */
@@ -587,7 +674,7 @@ public class SettingsBackupPreference extends Preference {
     static String accentSentence(AccentColor.Preset accent) {
         if (accent == AccentColor.Preset.FACEBOOK) return L10n.t("Facebook will keep its own blue.");
         return L10n.f("If your patched Facebook includes Accent color, Facebook's blue will be %1$s.",
-                HushfacebookPreferenceFragment.accentLabel(accent));
+                HushfacebookPreferenceFragment.accentLabel(accent, false));
     }
 
     /** The sentence that says which color dark mode's backgrounds will take after an import, [background] blank or a code. */
@@ -598,6 +685,26 @@ public class SettingsBackupPreference extends Preference {
         }
         return L10n.f("If your patched Facebook includes the AMOLED black theme, dark mode's backgrounds will be %1$s.",
                 L10n.isolate(background));
+    }
+
+    /** The sentence that says which color the badges, the logo or the selected tab will take after an import, [code] blank or a code. */
+    static String markColorSentence(Mark mark, String code) {
+        if (code.isEmpty()) {
+            switch (mark) {
+                case LOGO: return L10n.t("If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.");
+                case TAB: return L10n.t("If your patched Facebook includes Badge and logo colors, the selected tab will be "
+                        + "Facebook's color.");
+                default: return L10n.t("If your patched Facebook includes Badge and logo colors, badges will be Facebook's red.");
+            }
+        }
+        switch (mark) {
+            case LOGO: return L10n.f("If your patched Facebook includes Badge and logo colors, the logo will be %1$s.",
+                    L10n.isolate(code));
+            case TAB: return L10n.f("If your patched Facebook includes Badge and logo colors, the selected tab will be %1$s.",
+                    L10n.isolate(code));
+            default: return L10n.f("If your patched Facebook includes Badge and logo colors, badges will be %1$s.",
+                    L10n.isolate(code));
+        }
     }
 
     /** The sentence that says which color light mode's backgrounds will take after an import, [background] blank or a code. */
@@ -615,6 +722,22 @@ public class SettingsBackupPreference extends Preference {
         if (text.isEmpty()) return L10n.t("The top of Home will show Facebook's own logo.");
         return L10n.f("If your patched Facebook includes Home header text, the top of Home will say %1$s.",
                 L10n.isolate(text));
+    }
+
+    /** The sentence that says what follows the logo at the top of Home after an import, [emoji] blank or the text. */
+    static String logoEmojiSentence(String emoji) {
+        if (emoji.isEmpty()) return L10n.t("The top of Home will show no emoji after the logo.");
+        return L10n.f("If your patched Facebook includes Emoji after the logo, the top of Home will show %1$s after the logo.",
+                L10n.isolate(emoji));
+    }
+
+    /** The sentence that says which color the Accent color row's Custom choice will use after an import, [code] blank or a code. */
+    static String accentCustomSentence(String code) {
+        if (code.isEmpty()) {
+            return L10n.t("If your patched Facebook includes Accent color, the Custom choice will keep Facebook's blue.");
+        }
+        return L10n.f("If your patched Facebook includes Accent color, the Custom choice will be %1$s.",
+                L10n.isolate(code));
     }
 
     /** The sentence that says how large Facebook's text will be after an import. */
@@ -707,6 +830,23 @@ public class SettingsBackupPreference extends Preference {
         if (tiles == 0) return L10n.t("Your list of Menu tiles to hide will be empty.");
         return L10n.quantity(tiles, "Your list of Menu tiles to hide will hold %1$d tile.",
                 "Your list of Menu tiles to hide will hold %1$d tiles.", tiles);
+    }
+
+    /** The sentence that says how many feed types will be hidden after an import. */
+    static String feedTypesSentence(String list) {
+        int types = FeedTypeNames.count(list);
+        if (types == 0) return L10n.t("Your list of feed types to hide will be empty.");
+        return L10n.quantity(types, "Your list of feed types to hide will hold %1$d type.",
+                "Your list of feed types to hide will hold %1$d types.", types);
+    }
+
+    /** The sentence that says the order the tab bar will have after an import. */
+    static String tabOrderSentence(String order) {
+        List<TabOrder.Tab> tabs = TabOrder.parse(order);
+        if (tabs.isEmpty()) return L10n.t("Your tab bar will keep Facebook's order.");
+        List<String> names = new ArrayList<>();
+        for (TabOrder.Tab tab : tabs) names.add(TabOrderRow.label(tab));
+        return L10n.f("Your tab bar will go in this order: %1$s.", L10n.join(names));
     }
 
     /** A sentence for each setting that isn't a switch an import changes, with no word list among them. */
@@ -921,11 +1061,30 @@ public class SettingsBackupPreference extends Preference {
                     + (snapshot.ceilingChange() == null ? "" : " " + ceilingSentence(snapshot.ceilingChange()))
                     + (snapshot.shareItemsChange() == null ? "" : " " + shareItemsSentence(snapshot.shareItemsChange()))
                     + (snapshot.menuTilesChange() == null ? "" : " " + menuTilesSentence(snapshot.menuTilesChange()))
+                    + (snapshot.feedTypesChange() == null ? "" : " " + feedTypesSentence(snapshot.feedTypesChange()))
+                    + (snapshot.tabOrderChange() == null ? "" : " " + tabOrderSentence(snapshot.tabOrderChange()))
                     + (snapshot.homeFeedChange() == null ? "" : " " + homeFeedSentence(snapshot.homeFeedChange()))
+                    + (snapshot.reelsOrderChange() == null ? "" : " " + reelsOrderSentence(snapshot.reelsOrderChange()))
+                    + (snapshot.burnInChange() == null ? "" : " " + burnInSentence(snapshot.burnInChange()))
+                    + (snapshot.burnInWaitChange() == null ? "" : " " + burnInWaitSentence(snapshot.burnInWaitChange()))
+                    + (snapshot.dateStyleChange() == null ? "" : " " + dateStyleSentence(snapshot.dateStyleChange()))
                     + (snapshot.backgroundChange() == null ? "" : " " + backgroundSentence(snapshot.backgroundChange()))
                     + (snapshot.lightBackgroundChange() == null ? "" : " " + lightBackgroundSentence(snapshot.lightBackgroundChange()))
-                    + (snapshot.headerTextChange() == null ? "" : " " + headerTextSentence(snapshot.headerTextChange()));
-            accepted = Utils.runOnBackgroundThread(() -> {
+                    + (snapshot.badgeChange() == null ? "" : " " + markColorSentence(Mark.BADGE, snapshot.badgeChange()))
+                    + (snapshot.logoChange() == null ? "" : " " + markColorSentence(Mark.LOGO, snapshot.logoChange()))
+                    + (snapshot.tabChange() == null ? "" : " " + markColorSentence(Mark.TAB, snapshot.tabChange()))
+                    + (snapshot.headerTextChange() == null ? "" : " " + headerTextSentence(snapshot.headerTextChange()))
+                    + (snapshot.logoEmojiChange() == null ? "" : " " + logoEmojiSentence(snapshot.logoEmojiChange()))
+                    + (snapshot.accentCustomChange() == null ? "" : " " + accentCustomSentence(snapshot.accentCustomChange()))
+                    + (snapshot.pauseLength == null || !snapshot.changes().containsKey(SettingsBackup.PAUSE_LENGTH) ? ""
+                            : " " + pauseLengthSentence(snapshot.pauseLength))
+                    + (snapshot.breakAfter == null || !snapshot.changes().containsKey(SettingsBackup.BREAK_AFTER) ? ""
+                            : " " + breakAfterSentence(snapshot.breakAfter))
+                    + (snapshot.breakLength == null || !snapshot.changes().containsKey(SettingsBackup.BREAK_LENGTH) ? ""
+                            : " " + breakLengthSentence(snapshot.breakLength))
+                    + (snapshot.watchedKeep == null || !snapshot.changes().containsKey(SettingsBackup.WATCHED_KEEP) ? ""
+                            : " " + watchedKeepSentence(snapshot.watchedKeep));
+            accepted =Utils.runOnBackgroundThread(() -> {
                 try {
                     SettingsBackup.apply(snapshot);
                     Utils.showToastLong(done);

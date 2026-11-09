@@ -254,7 +254,7 @@ group = "app.morphe"
 patches {
     about {
         name = "Buwin"
-        description = "Buwin patches for TikTok 47.4.3, built for Morphe. Fewer accidental taps, less noise, more control over the feed, inbox, comments and downloads."
+        description = "Buwin patches for TikTok 47.7.2, built for Morphe. Fewer accidental taps, less noise, more control over the feed, inbox, comments and downloads."
         source = "https://github.com/minh-quann/buwin-tiktok-patches"
         author = "Buwin"
         contact = "https://github.com/minh-quann/buwin-tiktok-patches/issues"

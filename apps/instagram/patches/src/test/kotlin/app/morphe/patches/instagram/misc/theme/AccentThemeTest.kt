@@ -22,9 +22,14 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import app.morphe.patches.instagram.misc.settings.MERGED_LOGO_BAR
+import app.morphe.patches.instagram.reels.tab.MAIN_FEED_ACTION_BAR
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -268,12 +273,217 @@ class AccentThemeTest {
         assertTrue(again.message, again.message!!.contains("already have a hushgram_accent_red_badge"))
     }
 
+    /** With Instagram's icon attribute declared, each color gets a light and a dark icon color at its link shades and a style for each (#8). */
+    @Test
+    fun theIconStylesPointTheIconAttributeAtEachLinkShade() {
+        val uses = setOf(AccentUse("igds_color_link", AccentRole.LINK_ON_DARK, 0xff))
+        val attrs = parse("<resources><attr name=\"$ICON_ATTRIBUTE\" format=\"reference|color\" /></resources>")
+        val colors = parse("<resources />")
+        val colorsV31 = parse("<resources />")
+        val styles = parse("<resources />")
+
+        addAccentResources(uses, attrs, colors, styles)
+        addWallpaperResources(uses, attrs, colors, colorsV31, styles)
+
+        val values = colors.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("#ffa07cfd", values["hushgram_accent_purple_icon_dark"])
+        assertEquals("#ff5806e0", values["hushgram_accent_purple_icon_light"])
+        assertEquals("#ff00727c", values[iconColor("TEAL", IconTheme.LIGHT)])
+        assertEquals("#ffd0bcff", values[iconColor(WALLPAPER, IconTheme.DARK)])
+        val system = colorsV31.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("@android:color/system_accent1_200", system[iconColor(WALLPAPER, IconTheme.DARK)])
+        assertEquals("@android:color/system_accent1_600", system[iconColor(WALLPAPER, IconTheme.LIGHT)])
+        val icons = styles.elements("style").filter { it.getAttribute("name").startsWith("HushGramAccentIcons_") }
+            .associate { style -> style.getAttribute("name") to style.elements("item").map { it.getAttribute("name") to it.textContent } }
+        assertEquals(
+            (ACCENT_PALETTES.map { it.name } + WALLPAPER).flatMap { palette -> IconTheme.entries.map { iconStyle(palette, it) } },
+            icons.keys.toList(),
+        )
+        assertEquals(listOf(ICON_ATTRIBUTE to "@color/hushgram_accent_orange_icon_dark"), icons["HushGramAccentIcons_ORANGE_dark"])
+        assertEquals(listOf(ICON_ATTRIBUTE to "@color/hushgram_accent_wallpaper_icon_light"), icons["HushGramAccentIcons_WALLPAPER_light"])
+
+        val taken = parse("<resources><color name=\"hushgram_accent_red_icon_light\">#ff000000</color></resources>")
+        val fresh = parse("<resources><attr name=\"$ICON_ATTRIBUTE\" format=\"reference|color\" /></resources>")
+        val again = assertThrows(PatchException::class.java) { addAccentResources(uses, fresh, taken, parse("<resources />")) }
+        assertTrue(again.message, again.message!!.contains("already have a hushgram_accent_red_icon_light"))
+    }
+
+    /** With Instagram's gradient attributes declared, each color gets its ring shades and a style pointing the gradient at them, light to deep (#187). */
+    @Test
+    fun theRingStylesPointTheGradientAtEachColor() {
+        val uses = setOf(AccentUse("igds_color_link", AccentRole.LINK_ON_DARK, 0xff))
+        val gradient = listOf(
+            "igds_color_gradient_yellow", "igds_color_gradient_orange", "igds_color_gradient_red",
+            "igds_color_gradient_pink", "igds_color_gradient_purple",
+        )
+        val attrs = declaring(gradient)
+        val colors = parse("<resources />")
+        val colorsV31 = parse("<resources />")
+        val styles = parse("<resources />")
+
+        addAccentResources(uses, attrs, colors, styles)
+        addWallpaperResources(uses, attrs, colors, colorsV31, styles)
+
+        val values = colors.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("#ffa07cfd", values["hushgram_accent_purple_ring_link_on_dark"])
+        assertEquals("#ff7638fa", values["hushgram_accent_purple_ring_fill"])
+        assertEquals("#ff6430d5", values["hushgram_accent_purple_ring_pressed"])
+        val rings = styleItems(styles, "HushGramAccentRings_")
+        assertEquals((ACCENT_PALETTES.map { it.name } + WALLPAPER).map { ringStyle(it) }, rings.keys.toList())
+        assertEquals(
+            listOf(
+                "igds_color_gradient_yellow" to "@color/hushgram_accent_purple_ring_link_on_dark",
+                "igds_color_gradient_orange" to "@color/hushgram_accent_purple_ring_link_on_dark",
+                "igds_color_gradient_red" to "@color/hushgram_accent_purple_ring_fill",
+                "igds_color_gradient_pink" to "@color/hushgram_accent_purple_ring_fill",
+                "igds_color_gradient_purple" to "@color/hushgram_accent_purple_ring_pressed",
+            ),
+            rings["HushGramAccentRings_PURPLE"],
+        )
+        val system = colorsV31.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("@android:color/system_accent1_500", system[ringColor(WALLPAPER, AccentRole.FILL)])
+        assertEquals("@android:color/system_accent1_200", system[ringColor(WALLPAPER, AccentRole.LINK_ON_DARK)])
+
+        val oneOfThem = parse("<resources />")
+        addAccentResources(uses, declaring(listOf("igds_color_gradient_red")), parse("<resources />"), oneOfThem)
+        assertEquals(
+            "only what the build declares",
+            listOf("igds_color_gradient_red" to "@color/hushgram_accent_teal_ring_fill"),
+            styleItems(oneOfThem, "HushGramAccentRings_")["HushGramAccentRings_TEAL"],
+        )
+
+        val none = parse("<resources />")
+        addAccentResources(uses, parse("<resources />"), parse("<resources />"), none)
+        assertTrue("no ring styles without the gradient", styleItems(none, "HushGramAccentRings_").isEmpty())
+
+        val taken = parse("<resources><color name=\"hushgram_accent_red_ring_fill\">#ff000000</color></resources>")
+        val again = assertThrows(PatchException::class.java) { addAccentResources(uses, declaring(gradient), taken, parse("<resources />")) }
+        assertTrue(again.message, again.message!!.contains("already have a hushgram_accent_red_ring_fill"))
+    }
+
+    /** With Instagram's background attribute declared, each color gets a dark and a light shade for each step and a style for each theme (#187). */
+    @Test
+    fun theBackgroundStylesPaintEachSurfaceInAShadeOfEachColor() {
+        val uses = setOf(AccentUse("igds_color_link", AccentRole.LINK_ON_DARK, 0xff))
+        val attrs = declaring(listOf("igds_color_primary_background", "igds_color_elevated_background", "igds_color_secondary_background"))
+        val colors = parse("<resources />")
+        val colorsV31 = parse("<resources />")
+        val styles = parse("<resources />")
+
+        addAccentResources(uses, attrs, colors, styles)
+        addWallpaperResources(uses, attrs, colors, colorsV31, styles)
+
+        val values = colors.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("#ff090414", values["hushgram_accent_purple_background_dark_base"])
+        assertEquals("#ff110823", values["hushgram_accent_purple_background_dark_raised"])
+        assertEquals("#ff180b32", values["hushgram_accent_purple_background_dark_top"])
+        assertEquals("#fffaf7ff", values["hushgram_accent_purple_background_light_base"])
+        assertEquals("#fff4efff", values["hushgram_accent_purple_background_light_raised"])
+        assertEquals("#ffefe7fe", values["hushgram_accent_purple_background_light_top"])
+        val backgrounds = styleItems(styles, "HushGramAccentBackgrounds_")
+        assertEquals(
+            (ACCENT_PALETTES.map { it.name } + WALLPAPER).flatMap { palette -> IconTheme.entries.map { backgroundStyle(palette, it) } },
+            backgrounds.keys.toList(),
+        )
+        assertEquals(
+            listOf(
+                "igds_color_primary_background" to "@color/hushgram_accent_purple_background_dark_base",
+                "igds_color_elevated_background" to "@color/hushgram_accent_purple_background_dark_raised",
+                "igds_color_secondary_background" to "@color/hushgram_accent_purple_background_dark_top",
+            ),
+            backgrounds["HushGramAccentBackgrounds_PURPLE_dark"],
+        )
+        val system = colorsV31.elements("color").associate { it.getAttribute("name") to it.textContent }
+        assertEquals("@android:color/system_neutral2_900", system["hushgram_accent_wallpaper_background_dark_base"])
+        assertEquals("@android:color/system_neutral2_10", system["hushgram_accent_wallpaper_background_light_base"])
+        assertEquals("@android:color/system_neutral2_700", system["hushgram_accent_wallpaper_background_dark_top"])
+        assertEquals("@android:color/system_neutral2_100", system["hushgram_accent_wallpaper_background_light_top"])
+
+        val noPrimary = parse("<resources />")
+        addAccentResources(uses, declaring(listOf("igds_color_elevated_background")), parse("<resources />"), noPrimary)
+        assertTrue("a theme that can't say what its screens are gets none", styleItems(noPrimary, "HushGramAccentBackgrounds_").isEmpty())
+
+        val taken = parse("<resources><color name=\"hushgram_accent_red_background_light_top\">#ff000000</color></resources>")
+        val fresh = declaring(listOf("igds_color_primary_background", "igds_color_secondary_background"))
+        val again = assertThrows(PatchException::class.java) { addAccentResources(uses, fresh, taken, parse("<resources />")) }
+        assertTrue(again.message, again.message!!.contains("already have a hushgram_accent_red_background_light_top"))
+    }
+
+    /** Text stays Instagram's color, so every color's backgrounds have to leave that text easy to read on them (#187). */
+    @Test
+    fun instagramsTextStaysReadableOnEveryBackground() {
+        for (palette in ACCENT_PALETTES) {
+            val fill = palette.shades.getValue(AccentRole.FILL)
+            for (step in BackgroundStep.entries) {
+                val dark = contrast(0xf5f5f5, backgroundShade(fill, IconTheme.DARK, step))
+                assertTrue("${palette.name} $step on a dark theme: $dark", dark >= 7.0)
+                val light = contrast(0x0c1014, backgroundShade(fill, IconTheme.LIGHT, step))
+                assertTrue("${palette.name} $step on a light theme: $light", light >= 7.0)
+            }
+        }
+    }
+
+    private fun declaring(attributes: List<String>) =
+        parse("<resources>" + attributes.joinToString("") { "<attr name=\"$it\" format=\"reference|color\" />" } + "</resources>")
+
+    private fun styleItems(styles: org.w3c.dom.Document, prefix: String): Map<String, List<Pair<String, String>>> =
+        styles.elements("style").filter { it.getAttribute("name").startsWith(prefix) }
+            .associate { style -> style.getAttribute("name") to style.elements("item").map { it.getAttribute("name") to it.textContent } }
+
+    /** The contrast ratio of two colors, as WCAG works it out. */
+    private fun contrast(first: Int, second: Int): Double {
+        fun luminance(rgb: Int): Double {
+            fun channel(value: Int): Double = (value / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+            return 0.2126 * channel((rgb shr 16) and 0xff) + 0.7152 * channel((rgb shr 8) and 0xff) + 0.0722 * channel(rgb and 0xff)
+        }
+        val (high, low) = listOf(luminance(first), luminance(second)).sortedDescending()
+        return (high + 0.05) / (low + 0.05)
+    }
+
+    /**
+     * Instagram's light and dark themes give the glyph attributes colors of their own rather than the
+     * icon attribute, so the icon styles set each one declared to the same shade (#8). Without the icon
+     * attribute there are no icon styles at all, glyphs or not.
+     */
+    @Test
+    fun theIconStylesAlsoSetEachDeclaredGlyphAttribute() {
+        val uses = setOf(AccentUse("igds_color_link", AccentRole.LINK_ON_DARK, 0xff))
+        val declared = (listOf(ICON_ATTRIBUTE, "glyphColorSecondary") + GLYPH_ATTRIBUTES.drop(1))
+            .joinToString("") { "<attr name=\"$it\" format=\"reference|color\" />" }
+        val attrs = parse("<resources>$declared</resources>")
+        val colors = parse("<resources />")
+        val styles = parse("<resources />")
+
+        addAccentResources(uses, attrs, colors, styles)
+        addWallpaperResources(uses, attrs, colors, parse("<resources />"), styles)
+
+        val icons = styles.elements("style").filter { it.getAttribute("name").startsWith("HushGramAccentIcons_") }
+            .associate { style -> style.getAttribute("name") to style.elements("item").map { it.getAttribute("name") to it.textContent } }
+        assertEquals(
+            listOf(ICON_ATTRIBUTE, "glyphColorSecondaryActive", "feedSaveActiveColor").map { it to "@color/hushgram_accent_purple_icon_light" },
+            icons[iconStyle("PURPLE", IconTheme.LIGHT)],
+        )
+        assertEquals(
+            listOf(ICON_ATTRIBUTE, "glyphColorSecondaryActive", "feedSaveActiveColor").map { it to "@color/hushgram_accent_wallpaper_icon_dark" },
+            icons[iconStyle(WALLPAPER, IconTheme.DARK)],
+        )
+        assertTrue("the unselected tabs' gray stays", icons.values.flatten().none { it.first == "glyphColorSecondary" })
+        assertTrue("the like heart's red stays", icons.values.flatten().none { it.first == BADGE_ATTRIBUTE })
+
+        val glyphsOnly = parse("<resources>${GLYPH_ATTRIBUTES.joinToString("") { "<attr name=\"$it\" />" }}</resources>")
+        val bare = parse("<resources />")
+        addAccentResources(uses, glyphsOnly, parse("<resources />"), bare)
+        assertTrue(bare.elements("style").none { it.getAttribute("name").startsWith("HushGramAccentIcons_") })
+    }
+
     @Test
     fun theHookAndTheStubAreInTheExtension() {
         val declared = app.morphe.ExtensionDex.classDef(ACCENT_THEME).methods
             .filter { AccessFlags.PUBLIC.isSet(it.accessFlags) && AccessFlags.STATIC.isSet(it.accessFlags) }
             .associateBy { "${it.definingClass}->${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" }
         assertTrue("$APPLY_THEME is not in the extension: ${declared.keys}", APPLY_THEME in declared)
+        assertTrue("$HEADER_ICONS is not in the extension: ${declared.keys}", HEADER_ICONS in declared)
+        assertTrue("$HEADER_ICON is not in the extension: ${declared.keys}", HEADER_ICON in declared)
         val stub = declared[ATTRIBUTES_STUB]
         assertTrue("$ATTRIBUTES_STUB is not in the extension: ${declared.keys}", stub != null)
         assertTrue("the stub has a register to write into", stub!!.implementation!!.registerCount >= 1)
@@ -356,6 +566,168 @@ class AccentThemeTest {
     }
 
     /**
+     * Home's newer header hands the color it reads for its heart and Create buttons to the extension
+     * right before keeping it, and only that color, whether the one over media comes from a helper or
+     * from getColor too (#8). No header, the icons' color kept twice or a jump onto the store leave it
+     * as it is, and an extension without the hook refuses.
+     */
+    @Test
+    fun homesHeaderHandsTheColorOfItsIconsToTheExtension() {
+        for ((case, header) in listOf("over media from a helper" to header(), "over media from getColor" to header(overMediaRead = true))) {
+            val context = PatchContexts.of(listOf(header, extension()))
+            context.tintHeaderIcons()
+            val code = context.mutableClassDefBy(MERGED_LOGO_BAR).methods.single { it.name == "<init>" }.code()
+            val hooks = code.withIndex().filter { (it.value as? ReferenceInstruction)?.reference?.toString() == HEADER_ICONS }
+            assertEquals("$case: one hook", 1, hooks.size)
+            val at = hooks.single().index
+            assertEquals(
+                case,
+                listOf(Opcode.INVOKE_VIRTUAL, Opcode.MOVE_RESULT, Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IPUT),
+                code.subList(at - 2, at + 3).map { it.opcode },
+            )
+            val hook = code[at] as FiveRegisterInstruction
+            assertEquals("$case: the hook takes the Context and the color", listOf(2, 0), listOf(hook.registerC, hook.registerD))
+            assertEquals("$case: the icons' field", "$MERGED_LOGO_BAR->A0W:I", (code[at + 2] as ReferenceInstruction).reference.toString())
+        }
+
+        // 454's outlined read: the static the constructor asks calls getColor on the Context it's handed.
+        val outlined = PatchContexts.of(listOf(header(outlined = true), iconColors(), extension()))
+        outlined.tintHeaderIcons()
+        val outlinedCode = outlined.mutableClassDefBy(MERGED_LOGO_BAR).methods.single { it.name == "<init>" }.code()
+        val outlinedAt = outlinedCode.indexOfFirst { (it as? ReferenceInstruction)?.reference?.toString() == HEADER_ICONS }
+        assertEquals(
+            "outlined read",
+            listOf(Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.INVOKE_STATIC, Opcode.MOVE_RESULT, Opcode.IPUT),
+            outlinedCode.subList(outlinedAt - 2, outlinedAt + 3).map { it.opcode },
+        )
+        val outlinedHook = outlinedCode[outlinedAt] as FiveRegisterInstruction
+        assertEquals("outlined read: the Context it handed on and the color", listOf(2, 0), listOf(outlinedHook.registerC, outlinedHook.registerD))
+
+        for ((case, classes) in listOf(
+            "the icons' color kept twice" to listOf(header(stored = 2), extension()),
+            "a jump onto the store" to listOf(header(jumpOnto = true), extension()),
+            "a static answering the resource, not its color" to listOf(header(outlined = true), iconColors(getColor = false), extension()),
+            "a static the patch can't read" to listOf(header(outlined = true), extension()),
+        )) {
+            val untouched = PatchContexts.of(classes)
+            untouched.tintHeaderIcons()
+            val init = untouched.mutableClassDefBy(MERGED_LOGO_BAR).methods.single { it.name == "<init>" }.code()
+            assertTrue("$case: no hook", init.none { (it as? ReferenceInstruction)?.reference?.toString() == HEADER_ICONS })
+        }
+        PatchContexts.of(listOf(extension())).tintHeaderIcons()
+        val failure = assertThrows(PatchException::class.java) { PatchContexts.of(listOf(header(), extension(headerIcons = false))).tintHeaderIcons() }
+        assertTrue("no hook in the extension: ${failure.message}", failure.message!!.startsWith("Accent color"))
+    }
+
+    /**
+     * Every build of Instagram: the header's constructor hands the color it gets from Context.getColor
+     * to the extension right before it keeps it in the field the heart is tinted from (#8).
+     */
+    @Test
+    fun everyBuildHandsHomesHeaderIconColorToTheExtension() {
+        for ((code, bundle) in builds()) {
+            val bar = FixtureDex.classes(bundle, setOf(MERGED_LOGO_BAR)).getValue(MERGED_LOGO_BAR)
+            // Some 454 builds outline the getColor into a static the constructor asks
+            // (`LX/0BPb;->A03` on 386014704), so the classes its statics live in come along.
+            val asked = bar.methods.filter { it.name == "<init>" }.flatMapTo(HashSet()) { method ->
+                method.code().filter { it.opcode == Opcode.INVOKE_STATIC }
+                    .map { ((it as ReferenceInstruction).reference as MethodReference).definingClass }
+            } - MERGED_LOGO_BAR
+            val helpers = FixtureDex.classes(bundle, asked).values
+            val context = PatchContexts.of(listOf(bar) + helpers + extension())
+            context.tintHeaderIcons()
+            val hooked = context.mutableClassDefBy(MERGED_LOGO_BAR).methods.filter { it.name == "<init>" }.flatMap { method ->
+                val body = method.code()
+                body.indices.filter { (body[it] as? ReferenceInstruction)?.reference?.toString() == HEADER_ICONS }.map { body to it }
+            }
+            assertEquals("$code: one hook", 1, hooked.size)
+            val (body, at) = hooked.single()
+            val hook = body[at] as FiveRegisterInstruction
+            val read = body[at - 2] as FiveRegisterInstruction
+            val readCall = (read as ReferenceInstruction).reference as MethodReference
+            val getColor = if (read.opcode == Opcode.INVOKE_STATIC) {
+                // The outlined read: its body calls Context.getColor on the Context it was handed.
+                val outlined = helpers.single { it.type == readCall.definingClass }.methods.single {
+                    it.name == readCall.name && it.parameterTypes.map(Any::toString) == listOf(CONTEXT)
+                }
+                val own = outlined.implementation!!.registerCount - 1
+                outlined.code().singleOrNull { (it as? ReferenceInstruction)?.reference?.toString() == "$CONTEXT->getColor(I)I" }
+                    ?.takeIf { (it as FiveRegisterInstruction).registerC == own }
+            } else {
+                read.takeIf { readCall.toString() == "$CONTEXT->getColor(I)I" }
+            }
+            assertTrue("$code: Context.getColor before it, or in the static it asks: $readCall", getColor != null)
+            assertEquals("$code: the color's own Context", read.registerC, hook.registerC)
+            assertEquals("$code: the color read", Opcode.MOVE_RESULT, body[at - 1].opcode)
+            assertEquals("$code: the hook's answer", listOf(Opcode.MOVE_RESULT, Opcode.IPUT), listOf(body[at + 1].opcode, body[at + 2].opcode))
+            assertEquals("$code: written back", hook.registerD, (body[at + 1] as OneRegisterInstruction).registerA)
+            assertEquals("$code: and kept", hook.registerD, (body[at + 2] as TwoRegisterInstruction).registerA)
+            val field = (body[at + 2] as ReferenceInstruction).reference.toString()
+            assertTrue(
+                "$code: some method tints with $field",
+                bar.methods.any { method -> method.code().any { it.opcode == Opcode.IGET && (it as ReferenceInstruction).reference.toString() == field } },
+            )
+        }
+    }
+
+    /**
+     * Home's older header hands each icon it builds from a Context and a resource to the extension
+     * right after it's made, with the Context it took (#8). A non-drawable built the same way stays as
+     * it is, no header leaves it alone, and an extension without the hook refuses.
+     */
+    @Test
+    fun homesOlderHeaderHandsEachIconItBuildsToTheExtension() {
+        val context = PatchContexts.of(listOf(olderHeader(), icon(), icon(NOT_AN_ICON, "Ljava/lang/Object;"), extension()))
+        context.tintHeaderIcons()
+        for (name in listOf("A07", "A08")) {
+            val code = context.mutableClassDefBy(MAIN_FEED_ACTION_BAR).methods.single { it.name == name }.code()
+            val hooks = code.indices.filter { (code[it] as? ReferenceInstruction)?.reference?.toString() == HEADER_ICON }
+            assertEquals("$name: one hook", 1, hooks.size)
+            val at = hooks.single()
+            val made = code[at - 1] as FiveRegisterInstruction
+            assertEquals("$name: right after the icon is made", "$ICON-><init>(${CONTEXT}I)V", (made as ReferenceInstruction).reference.toString())
+            val hook = code[at] as FiveRegisterInstruction
+            assertEquals("$name: the Context and the icon", listOf(made.registerD, made.registerC), listOf(hook.registerC, hook.registerD))
+        }
+
+        PatchContexts.of(listOf(extension(headerIcon = false))).tintHeaderIcons()
+        val failure = assertThrows(PatchException::class.java) {
+            PatchContexts.of(listOf(olderHeader(), icon(), extension(headerIcon = false))).tintHeaderIcons()
+        }
+        assertTrue("no hook in the extension: ${failure.message}", failure.message!!.startsWith("Accent color"))
+    }
+
+    /**
+     * Every build of Instagram: Home's older header hands its heart and its plain buttons to the
+     * extension right after it builds each one from a Context and a resource (#8).
+     */
+    @Test
+    fun everyBuildHandsHomesOlderHeaderIconsToTheExtension() {
+        for ((code, bundle) in builds()) {
+            val bar = FixtureDex.classes(bundle, setOf(MAIN_FEED_ACTION_BAR)).getValue(MAIN_FEED_ACTION_BAR)
+            val made = bar.methods.flatMap { it.code() }.mapNotNull { call ->
+                ((call as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf { it.name == "<init>" && it.parameterTypes.map(Any::toString) == listOf(CONTEXT, "I") }?.definingClass
+            }.toSet()
+            val built = FixtureDex.classes(bundle, made)
+            val context = PatchContexts.of(listOf(bar, extension()) + built.values)
+            context.tintHeaderIcons()
+            val hooked = context.mutableClassDefBy(MAIN_FEED_ACTION_BAR).methods.flatMap { method ->
+                val body = method.code()
+                body.indices.filter { (body[it] as? ReferenceInstruction)?.reference?.toString() == HEADER_ICON }.map { method.name to (body to it) }
+            }
+            assertEquals("$code: the heart and the plain buttons", listOf("A07", "A08"), hooked.map { it.first }.sorted())
+            for ((name, site) in hooked) {
+                val (body, at) = site
+                val init = body[at - 1] as FiveRegisterInstruction
+                val type = ((init as ReferenceInstruction).reference as MethodReference).definingClass
+                assertEquals("$code $name: a drawable", "Landroid/graphics/drawable/Drawable;", built.getValue(type).superclass)
+                val hook = body[at] as FiveRegisterInstruction
+                assertEquals("$code $name: the Context and the icon", listOf(init.registerD, init.registerC), listOf(hook.registerC, hook.registerD))
+            }
+        }
+    }
+
+    /**
      * The declared build decoded and encoded as Manager does: the link and primary button attributes
      * are among the uses, every resource keeps its number, and the patched build gains just the added
      * names, which read back as written.
@@ -406,10 +778,48 @@ class AccentThemeTest {
                 // Material You's palette survives the encode, its colors naming the system palette on Android 12.
                 assertTrue("$code: the wallpaper palette", "style/$WALLPAPER_PALETTE_STYLE" in added)
                 assertTrue("$code: the wallpaper badge", "style/$WALLPAPER_BADGE_STYLE" in added)
+                // Instagram declares its icon attribute, so every color gets its icon styles (#8).
+                assertTrue("$code: the dark icons", "style/${iconStyle("PURPLE", IconTheme.DARK)}" in added)
+                assertTrue("$code: the light icons", "style/${iconStyle("PURPLE", IconTheme.LIGHT)}" in added)
+                assertTrue("$code: the wallpaper icons", "style/${iconStyle(WALLPAPER, IconTheme.DARK)}" in added)
+                // It declares the glyph attributes too, so the icon styles reach the heart, the action bars and the post buttons.
+                // The encode puts a style's items in attribute number order.
+                val icons = parse(File(res, "values/styles.xml").readText()).elements("style")
+                    .single { it.getAttribute("name") == iconStyle("PURPLE", IconTheme.DARK) }
+                assertEquals(
+                    "$code: the dark icons' attributes",
+                    (listOf(ICON_ATTRIBUTE) + GLYPH_ATTRIBUTES).map { it to "@color/hushgram_accent_purple_icon_dark" }.toSet(),
+                    icons.elements("item").map { it.getAttribute("name") to it.textContent.trim() }.toSet(),
+                )
                 val system = parse(File(res, "values-v31/colors.xml").readText()).elements("color")
                     .associate { it.getAttribute("name") to it.textContent.trim() }
                 assertEquals("$code: the wallpaper's fill", "@android:color/system_accent1_500", system["hushgram_accent_wallpaper_fill_ff"])
                 assertEquals("$code: the wallpaper's dark link", "@android:color/system_accent1_200", system["hushgram_accent_wallpaper_link_on_dark_ff"])
+                assertEquals("$code: the wallpaper's dark icons", "@android:color/system_accent1_200", system[iconColor(WALLPAPER, IconTheme.DARK)])
+                // It declares the story gradient and the backgrounds, so every color gets those styles (#187).
+                assertTrue("$code: the wallpaper rings", "style/${ringStyle(WALLPAPER)}" in added)
+                assertTrue("$code: the light backgrounds", "style/${backgroundStyle("PURPLE", IconTheme.LIGHT)}" in added)
+                assertTrue("$code: the wallpaper's backgrounds", "style/${backgroundStyle(WALLPAPER, IconTheme.DARK)}" in added)
+                val written = parse(File(res, "values/styles.xml").readText()).elements("style")
+                fun items(name: String) = written.single { it.getAttribute("name") == name }.elements("item")
+                    .map { it.getAttribute("name") to it.textContent.trim() }.toSet()
+                assertEquals(
+                    "$code: the rings' attributes",
+                    setOf(
+                        "igds_color_gradient_yellow" to "@color/hushgram_accent_purple_ring_link_on_dark",
+                        "igds_color_gradient_orange" to "@color/hushgram_accent_purple_ring_link_on_dark",
+                        "igds_color_gradient_red" to "@color/hushgram_accent_purple_ring_fill",
+                        "igds_color_gradient_pink" to "@color/hushgram_accent_purple_ring_fill",
+                        "igds_color_gradient_purple" to "@color/hushgram_accent_purple_ring_pressed",
+                    ),
+                    items(ringStyle("PURPLE")),
+                )
+                assertEquals(
+                    "$code: every background it was meant to reach",
+                    BACKGROUND_ATTRIBUTES.map { (attribute, step) -> attribute to "@color/${backgroundColor("PURPLE", IconTheme.DARK, step)}" }.toSet(),
+                    items(backgroundStyle("PURPLE", IconTheme.DARK)),
+                )
+                assertEquals("$code: the wallpaper's background", "@android:color/system_neutral2_900", system[backgroundColor(WALLPAPER, IconTheme.DARK, BackgroundStep.BASE)])
             }
         } finally {
             work.deleteRecursively()
@@ -537,14 +947,123 @@ class AccentThemeTest {
             return classOf(type, method(type, "A01", listOf(CONTEXT), 3, body, static = true))
         }
 
-        /** AccentTheme's hook, and the attribute stub as javac and D8 leave `return null`. */
-        fun extension(stub: Boolean = true): ClassDef = classOf(
+        /** AccentTheme's hooks, and the attribute stub as javac and D8 leave `return null`. */
+        fun extension(stub: Boolean = true, headerIcons: Boolean = true, headerIcon: Boolean = true): ClassDef = classOf(
             ACCENT_THEME,
             *listOfNotNull(
                 method(ACCENT_THEME, "apply", listOf(CONTEXT), 0, "return-void", static = true),
                 if (stub) method(ACCENT_THEME, "attributes", emptyList(), 1, "const/4 v0, 0x0\nreturn-object v0", static = true, returns = "Ljava/lang/String;") else null,
+                if (headerIcons) method(ACCENT_THEME, "headerIcons", listOf(CONTEXT, "I"), 0, "return p1", static = true, returns = "I") else null,
+                if (headerIcon) method(ACCENT_THEME, "headerIcon", listOf(CONTEXT, DRAWABLE), 0, "return-void", static = true) else null,
             ).toTypedArray(),
         )
+
+        const val DRAWABLE = "Landroid/graphics/drawable/Drawable;"
+        const val ICON = "Lfixture/HeaderIcon;"
+        const val NOT_AN_ICON = "Lfixture/HeaderState;"
+
+        /** Instagram's header icon, a drawable built from a Context and a resource, or [type] built the same way. */
+        fun icon(type: String = ICON, superclass: String = DRAWABLE): ClassDef = classOf(
+            type,
+            method(type, "<init>", listOf(CONTEXT, "I"), 0, "invoke-direct { p0 }, $superclass-><init>()V\nreturn-void", static = false),
+            superclass = superclass,
+        )
+
+        /**
+         * Home's older header: its heart built in A07, and in A08 a state built from the same Context and
+         * resource, then either the Create button's layers or a plain button's icon, which jumps back to
+         * the one setImageDrawable.
+         */
+        fun olderHeader(): ClassDef {
+            val heart = """
+                invoke-virtual { p1 }, Landroid/view/View;->getContext()$CONTEXT
+                move-result-object v1
+                new-instance v0, $ICON
+                invoke-direct { v0, v1, p2 }, $ICON-><init>(${CONTEXT}I)V
+                invoke-virtual { p1, v0 }, Landroid/widget/ImageView;->setImageDrawable($DRAWABLE)V
+                return-void
+            """.trimIndent()
+            val buttons = """
+                new-instance v1, $NOT_AN_ICON
+                invoke-direct { v1, p1, p3 }, $NOT_AN_ICON-><init>(${CONTEXT}I)V
+                if-eqz p3, :icon
+                invoke-static { p1 }, Lfixture/Layers;->A00($CONTEXT)Landroid/graphics/drawable/LayerDrawable;
+                move-result-object v0
+                :set
+                invoke-virtual { p2, v0 }, Landroid/widget/ImageView;->setImageDrawable($DRAWABLE)V
+                return-void
+                :icon
+                new-instance v0, $ICON
+                invoke-direct { v0, p1, p3 }, $ICON-><init>(${CONTEXT}I)V
+                goto :set
+            """.trimIndent()
+            return classOf(
+                MAIN_FEED_ACTION_BAR,
+                method(MAIN_FEED_ACTION_BAR, "A07", listOf("Landroid/widget/ImageView;", "I"), 2, heart, static = false),
+                method(MAIN_FEED_ACTION_BAR, "A08", listOf(CONTEXT, "Landroid/widget/ImageView;", "I"), 2, buttons, static = false),
+            )
+        }
+
+        /**
+         * Home's newer header: its constructor keeps the icons' color from Context.getColor, [stored]
+         * times, and the color over media from a helper, or from getColor too with [overMediaRead] as
+         * 32-bit builds do. Its tint reads the color over media on the fall through of its test of the
+         * state and the icons' color where that test lands, then goes back to one setColorFilter.
+         */
+        fun header(stored: Int = 1, overMediaRead: Boolean = false, jumpOnto: Boolean = false, outlined: Boolean = false): ClassDef {
+            val init = buildString {
+                appendLine("invoke-direct { p0 }, Ljava/lang/Object;-><init>()V")
+                if (jumpOnto) appendLine("if-eqz p2, :store")
+                repeat(stored) {
+                    if (outlined) {
+                        appendLine("invoke-static { p1 }, $ICON_COLORS->A03($CONTEXT)I")
+                    } else {
+                        appendLine("const v0, 0x7f060001")
+                        appendLine("invoke-virtual { p1, v0 }, $CONTEXT->getColor(I)I")
+                    }
+                    appendLine("move-result v0")
+                    if (it == 0) appendLine(":store")
+                    appendLine("iput v0, p0, $MERGED_LOGO_BAR->A0W:I")
+                }
+                if (overMediaRead) {
+                    appendLine("const v0, 0x7f060002")
+                    appendLine("invoke-virtual { p1, v0 }, $CONTEXT->getColor(I)I")
+                } else {
+                    appendLine("invoke-static { p1 }, Lfixture/Colors;->A0X($CONTEXT)I")
+                }
+                appendLine("move-result v0")
+                appendLine("iput v0, p0, $MERGED_LOGO_BAR->A0X:I")
+                appendLine("return-void")
+            }
+            val tint = """
+                if-eqz p2, :icons
+                iget v0, p0, $MERGED_LOGO_BAR->A0X:I
+                :tint
+                invoke-virtual { p1, v0 }, Landroid/widget/ImageView;->setColorFilter(I)V
+                return-void
+                :icons
+                iget v0, p0, $MERGED_LOGO_BAR->A0W:I
+                goto :tint
+            """.trimIndent()
+            return classOf(
+                MERGED_LOGO_BAR,
+                method(MERGED_LOGO_BAR, "<init>", listOf(CONTEXT, "Landroid/util/AttributeSet;", "I"), 1, init, static = false),
+                method(MERGED_LOGO_BAR, "A07", listOf("Landroid/widget/ImageView;", "I"), 1, tint, static = false),
+            )
+        }
+
+        const val ICON_COLORS = "Lfixture/IconColors;"
+
+        /**
+         * The static 454 outlines the header's color read into (`LX/0BPb;->A03` on 386014704): it asks
+         * another static for the resource on its Context and answers Context.getColor of it, or with
+         * [getColor] false the resource itself.
+         */
+        fun iconColors(getColor: Boolean = true): ClassDef {
+            val read = if (getColor) "invoke-virtual { p0, v0 }, $CONTEXT->getColor(I)I\nmove-result v0\n" else ""
+            val body = "invoke-static { p0 }, $ICON_COLORS->A0T($CONTEXT)I\nmove-result v0\n${read}return v0"
+            return classOf(ICON_COLORS, method(ICON_COLORS, "A03", listOf(CONTEXT), 1, body, static = true, returns = "I"))
+        }
 
         fun method(type: String, name: String, parameters: List<String>, locals: Int, body: String, static: Boolean, returns: String = "V"): Method {
             val registers = locals + parameters.size + if (static) 0 else 1
@@ -559,8 +1078,8 @@ class AccentThemeTest {
             )
         }
 
-        fun classOf(type: String, vararg methods: Method): ClassDef = ImmutableClassDef(
-            type, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, null, null, methods.toList(),
+        fun classOf(type: String, vararg methods: Method, superclass: String = "Ljava/lang/Object;"): ClassDef = ImmutableClassDef(
+            type, AccessFlags.PUBLIC.value, superclass, null, null, null, null, methods.toList(),
         )
     }
 }

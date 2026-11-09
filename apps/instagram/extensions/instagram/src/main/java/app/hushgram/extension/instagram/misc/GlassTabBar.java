@@ -55,9 +55,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import app.hushgram.extension.instagram.feed.AmbientLight;
 import app.hushgram.extension.instagram.reels.FullScreenBars;
 import app.hushgram.extension.instagram.reels.ReelBlurBars;
 import app.hushgram.extension.instagram.settings.FamilyNames;
@@ -223,6 +225,33 @@ public final class GlassTabBar {
             if (tab.getId() == reelsTab && tab.isSelected()) return true;
         }
         return false;
+    }
+
+    /**
+     * Whether the Reels viewers run behind the pill: Run Reels behind the tab bar ([behind], #372), or a
+     * Reels auto-hide ([hide], {@link GlassReelsHide}) that slides the pill away. A slot kept under the
+     * reel while the pill was away was a black band (#335), and a reel given the slot back each time the
+     * pill slid off grew and shrank with it, the video jumping on every slide (#466, #467). Behind the
+     * pill the reel keeps one size and only its caption, buttons and seek bar keep clear of the slot.
+     */
+    static boolean reelsRunBehind(boolean behind, @Nullable GlassReelsHide hide) {
+        return behind || (hide != null && hide != GlassReelsHide.NEVER);
+    }
+
+    /**
+     * The bottom margin a Reels viewer gets: the pill's [slot] while the slot is kept ([keep]), unless the
+     * reel is to run behind the pill ([behind], #372), when it gets none and the viewer fills the screen.
+     */
+    static int reelsViewerMargin(boolean keep, boolean behind, int slot) {
+        return keep && !behind ? slot : 0;
+    }
+
+    /**
+     * How far a reel's caption, buttons and seek bar are raised so nothing touchable sits under the pill
+     * when the reel runs behind it: the slot, while the slot is kept. Otherwise 0 (#372).
+     */
+    static int reelsBandLift(boolean keep, boolean behind, int slot) {
+        return keep && behind ? Math.max(0, slot) : 0;
     }
 
     private static int liftReels(View view, View bar, int id, int wanted, java.util.Map<View, Integer> given,
@@ -440,7 +469,7 @@ public final class GlassTabBar {
      * drawn a second time, into the glass, has its picture moved there (#136): the video dropped to the
      * bottom of the screen, under the bar, and left black where it played.
      */
-    static boolean surfacePaths(ViewGroup parent, int count, java.util.Set<View> into) {
+    public static boolean surfacePaths(ViewGroup parent, int count, java.util.Set<View> into) {
         into.clear();
         boolean found = false;
         for (int i = 0; i < count; i++) found |= findSurfaces(parent.getChildAt(i), into, 0);
@@ -505,7 +534,7 @@ public final class GlassTabBar {
      * place is cleared, the way the SurfaceView clears its hole in the window, and the pill shows the video
      * through its tint. Before, the backgrounds round the video drew there, black on a feed post (#144).
      */
-    static void drawLeavingOutSurfaces(Canvas canvas, View view, java.util.Set<View> paths, int depth) {
+    public static void drawLeavingOutSurfaces(Canvas canvas, View view, java.util.Set<View> paths, int depth) {
         drawLeavingOutSurfaces(canvas, view, paths, java.util.Collections.emptySet(), null, depth);
     }
 
@@ -582,6 +611,29 @@ public final class GlassTabBar {
     }
 
     /**
+     * The story viewer under [root] that {@link #storyOnTop shows on top}, or null. Every viewer in the
+     * tree is looked at, not just the first one with the id, since Instagram can keep an old viewer there,
+     * hidden, ahead of the one that shows (#450).
+     */
+    @Nullable
+    static View storyShownOnTop(View root) {
+        int id = id(root.getContext(), STORY_ROOT);
+        if (id == 0) return null;
+        ArrayDeque<View> todo = new ArrayDeque<>();
+        todo.add(root);
+        while (!todo.isEmpty()) {
+            View view = todo.poll();
+            if (view.getVisibility() != View.VISIBLE) continue;
+            if (view.getId() == id && storyOnTop(view)) return view;
+            if (view instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) view;
+                for (int i = 0, n = group.getChildCount(); i < n; i++) todo.add(group.getChildAt(i));
+            }
+        }
+        return null;
+    }
+
+    /**
      * Proportions of the floating tab bar on the iPhone: the pill is about 90% of the screen's width
      * (5% left clear each side, so it floats without touching the edges), with its tabs 7dp in from its
      * ends. It's as tall as the bar Instagram laid out, less a gap above and under. A wide screen keeps
@@ -597,7 +649,11 @@ public final class GlassTabBar {
      * and the bottom of that height.
      */
     static final int FIT_GAP_DP = 1;
-    static final int BLUR_DP = 18;
+    /**
+     * Where the glass's blur slider starts (#391). Light enough that a post's thin white icons under the
+     * pill still read as soft shapes. The 18 dp it started on before smeared them into a flat tint (#289).
+     */
+    public static final int BLUR_DP = 8;
     /** The selected tab's capsule sits 4dp in from the pill's top and bottom and stands 4dp past its slot. */
     static final int HIGHLIGHT_INSET_DP = 4;
     static final int HIGHLIGHT_GROW_DP = 4;
@@ -624,13 +680,19 @@ public final class GlassTabBar {
      * at 90, and each recording makes the GPU render the blur layer again for that frame: on a phone at 90 Hz
      * recording every frame doubled the GPU's busy time.
      */
-    static final long RECORD_EVERY_MS = 33;
+    public static final long RECORD_EVERY_MS = 33;
     /** Blur recordings that may fail in a row before the blur rests ({@link BlurTries}, #262). */
     static final int BLUR_TRIES = 3;
     /** How long the blur rests on the plain tint after {@link #BLUR_TRIES} failed recordings in a row. */
     static final long BLUR_REST_MS = 2000;
     /** How long the capsule takes to slide to a new tab. */
     static final long SLIDE_MS = 280;
+    /** How long the liquid look's bubble springs to a new tab before it rests there (#289). Never under {@link #SLIDE_MS}. */
+    static final long SPRING_MS = 600;
+    /** How fast the bubble's spring swings, in radians a second: one swing in 0.4 s, about what iOS springs use. */
+    static final double SPRING_SPEED = 2 * Math.PI / 0.4;
+    /** How much of each swing the spring loses. This much carries the bubble about 7 percent past its tab. */
+    static final double SPRING_DAMPING = 0.65;
     /** How long a missing shadow or content view stays unsearched before the parent is walked for it again. */
     static final long RESEARCH_MS = 500;
     /**
@@ -953,6 +1015,17 @@ public final class GlassTabBar {
      */
     static volatile StripPainter strip = ReelBlurBars::drawStrip;
 
+    /** Paints over the bar's own colour round a docked pill. */
+    interface BarPainter {
+        void paint(Canvas canvas, View bar);
+    }
+
+    /**
+     * What a docked pill shows over its bar's colour on Reels with no strip: the reel's ambient light
+     * running on from its bottom edge ({@link AmbientLight#drawUnderPill}, #487). Swapped in tests.
+     */
+    static volatile BarPainter glow = AmbientLight::drawUnderPill;
+
     /** The room a floating pill makes under itself for the navigation bar: the height Instagram was answered 0 for. */
     static int navRoom(boolean floating) {
         return floating ? navTaken : 0;
@@ -1007,7 +1080,7 @@ public final class GlassTabBar {
     }
 
     /** Whether a colour is dark enough that a lighter tint reads against it. */
-    static boolean isDark(int color) {
+    public static boolean isDark(int color) {
         double luminance = 0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color);
         return luminance < 128;
     }
@@ -1026,13 +1099,12 @@ public final class GlassTabBar {
      * solid and a dark one is lifted a little so the pill still shows against the bar.
      */
     static int tint(int base, boolean blurred) {
-        return tint(base, blurred, GlassOpacity.STANDARD);
+        return tint(base, blurred, 1f);
     }
 
-    /** {@link #tint(int, boolean)} with the strength of the fill scaled by the opacity step chosen. */
-    static int tint(int base, boolean blurred, GlassOpacity opacity) {
+    /** {@link #tint(int, boolean)} with the strength of the fill scaled by [scale], the opacity slider's share. */
+    public static int tint(int base, boolean blurred, float scale) {
         boolean dark = isDark(base);
-        float scale = opacity == null ? 1f : opacity.scale;
         if (blurred) return (base & 0x00ffffff) | (scaledAlpha(dark ? 0x70 : 0xa6, scale) << 24);
         int solid = dark ? blend(base, Color.WHITE, 0.10f) : base;
         return (solid & 0x00ffffff) | (scaledAlpha(0xe6, scale) << 24);
@@ -1040,6 +1112,11 @@ public final class GlassTabBar {
 
     static int scaledAlpha(int alpha, float scale) {
         return Math.max(0, Math.min(255, Math.round(alpha * scale)));
+    }
+
+    /** The opacity slider as a share of the standard tint, read as the pill draws so a move shows at once (#391). */
+    public static float opacityScale() {
+        return Settings.GLASS_TAB_BAR_OPACITY.get() / 100f;
     }
 
     /** The shortest a compact pill is drawn, so the icons, the capsule round the selected one and badges fit. */
@@ -1262,11 +1339,8 @@ public final class GlassTabBar {
         private final ViewGroup bar;
         private final float density;
         private final boolean blurWanted;
-        /** How strongly the glass blurs what's behind it (#289). */
-        private final GlassBlur blurStrength;
         private final boolean haptics;
         private final HapticStyle hapticStyle;
-        private final GlassOpacity opacity;
         private final GlassHeight height;
         /** How round the pill and its highlight are, outside the liquid look (#144). */
         private final GlassCorners corners;
@@ -1335,6 +1409,8 @@ public final class GlassTabBar {
         private int reelsWanted = -1;
         private final ReelsGlassHeader reelsHeader = new ReelsGlassHeader();
         private Boolean statusFilled;
+        /** How far the last look raised each reel's caption, buttons and seek bar for a reel run behind the pill (#372). */
+        private int reelsBandLift;
         /** Every Reels viewer the last look met. */
         private final java.util.Set<View> viewers = java.util.Collections.newSetFromMap(new WeakHashMap<>());
         /** The views raised over a reel to clear the pill (#221), each with the translation it was given. */
@@ -1370,6 +1446,8 @@ public final class GlassTabBar {
         private final Rect reelsRect = new Rect();
         /** The liquid look (#65): a round pill and highlight, Search in a circle of its own, and the compact row on a scroll. */
         private final boolean liquid;
+        /** Whether the liquid pill's rim bends what's behind it (#369). */
+        private final boolean refract;
         /** How far the liquid bar has shrunk to its compact row: 0 is the whole bar, 1 the tab you're on and Search. */
         private float compact;
         @Nullable private ValueAnimator compacting;
@@ -1393,13 +1471,12 @@ public final class GlassTabBar {
             this.floating = Settings.GLASS_TAB_BAR_FLOAT.get();
             this.haptics = Settings.GLASS_TAB_BAR_HAPTICS.get();
             this.hapticStyle = Settings.GLASS_TAB_BAR_HAPTIC_STYLE.get();
-            this.opacity = Settings.GLASS_TAB_BAR_OPACITY.get();
             this.height = Settings.GLASS_TAB_BAR_HEIGHT.get();
             this.corners = Settings.GLASS_TAB_BAR_CORNERS.get();
-            this.blurStrength = Settings.GLASS_TAB_BAR_BLUR_STRENGTH.get();
             this.lift = liftPx(Settings.GLASS_TAB_BAR_LIFT.get(), floating, density);
             this.room = lift;
             this.liquid = Settings.GLASS_TAB_BAR_LIQUID.get();
+            this.refract = liquid && Settings.GLASS_TAB_BAR_REFRACT.get();
             boolean hideOnScroll = Settings.GLASS_FEED_SCROLL.get() == GlassFeedScroll.HIDE;
             // The liquid look shrinks the bar as a list scrolls down, unless a scroll is to take it away altogether
             // or the pill is to keep its full size (#256).
@@ -1694,14 +1771,17 @@ public final class GlassTabBar {
         boolean overAStory() {
             View root = bar.getRootView();
             View story = storyRoot.get();
-            if (story == null || story.getRootView() != root) {
-                long now = SystemClock.uptimeMillis();
-                if (story == null && now - storyLookedAt < SHEET_LOOK_MS) return false;
-                storyLookedAt = now;
-                story = find(root, STORY_ROOT);
-                storyRoot = new WeakReference<>(story);
-            }
-            return storyOnTop(story);
+            boolean here = story != null && story.getRootView() == root;
+            if (here && storyOnTop(story)) return true;
+            // A viewer that left the window is looked for again at once. One still here but not on top
+            // may be an old one Instagram kept, hidden, while a new one shows (#450), so that's looked
+            // past as often as a missing one is.
+            long now = SystemClock.uptimeMillis();
+            if ((story == null || here) && now - storyLookedAt < SHEET_LOOK_MS) return false;
+            storyLookedAt = now;
+            View shown = storyShownOnTop(root);
+            if (shown != null || !here) storyRoot = new WeakReference<>(shown);
+            return shown != null;
         }
 
         /**
@@ -1911,15 +1991,21 @@ public final class GlassTabBar {
          * {@link #REELS_LOOK_MS}, and at once when the margin they want changes, so a viewer is never left
          * a frame at a size Instagram's own layout just gave it. Where Instagram hides the bar outside the
          * Reels tab, as over a reel opened from a feed post, the viewers get Instagram's 0 back
-         * ({@link #reelsKeepTheSlot}, #347).
+         * ({@link #reelsKeepTheSlot}, #347). With a Reels auto-hide the reel runs behind the pill, so it
+         * neither leaves a band while the pill is away nor moves as it slides ({@link #reelsRunBehind}).
          */
         private void keepReelsAboveTheSlot(View holder, long now) {
             if (originalBarHeight <= 0) return;
-            int wanted = reelsKeepTheSlot(bar, id(holder.getContext(), REELS_TAB))
-                    ? reelsMargin(barHeightPx(height, originalBarHeight, density) + lift) : 0;
-            if (wanted == reelsWanted && now - reelsLookedAt < REELS_LOOK_MS) return;
+            boolean keep = reelsKeepTheSlot(bar, id(holder.getContext(), REELS_TAB));
+            int slot = reelsMargin(barHeightPx(height, originalBarHeight, density) + lift);
+            boolean behind = reelsRunBehind(Settings.GLASS_TAB_BAR_REELS_BEHIND.get(),
+                    Settings.GLASS_TAB_BAR_REELS_HIDE.get());
+            int wanted = reelsViewerMargin(keep, behind, slot);
+            int bandLift = reelsBandLift(keep, behind, slot);
+            if (wanted == reelsWanted && bandLift == reelsBandLift && now - reelsLookedAt < REELS_LOOK_MS) return;
             reelsLookedAt = now;
             reelsWanted = wanted;
+            reelsBandLift = bandLift;
             viewers.clear();
             if (reelsAboveTheBar(holder, bar, id(holder.getContext(), REELS_ROOT), wanted, lifted, viewers) > 0) {
                 reelsMoved = true;
@@ -1954,6 +2040,7 @@ public final class GlassTabBar {
                 reelAnchors(viewer, info, scrubber, footers, anchors, footerViews, 0);
                 int footer = 0;
                 for (View view : footerViews) footer += overlapFooter(view);
+                footer += reelsBandLift;
                 for (View anchor : anchors) {
                     View band = bands.get(anchor);
                     if (band == null || !holds(band, anchor)) {
@@ -2298,6 +2385,8 @@ public final class GlassTabBar {
             private float nodeLeft, nodeTop;
             private int nodeWidth = -1;
             private int nodeHeight = -1;
+            /** The blur slider's dp the node's effect was made for (#391). */
+            private int nodeBlurDp = -1;
             private boolean drawingBackdrop;
             private float sheenTop = Float.NaN;
             private float sheenBottom = Float.NaN;
@@ -2310,6 +2399,8 @@ public final class GlassTabBar {
             /** Whether the blurred backdrop was drawn into the pill this frame, which the bubble's lens needs. */
             private boolean blurShown;
             @Nullable private GlassLens lens;
+            /** The rims of the liquid pill and of Search's circle (#369), a render node each, as both draw in one frame. */
+            @Nullable private GlassLens rimLens, circleRim;
             private final Paint bubbleSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint bubbleRim = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Matrix bubbleMatrix = new Matrix();
@@ -2360,7 +2451,7 @@ public final class GlassTabBar {
                 // Light glass has nothing under it to stand out against, so it gets a soft shadow.
                 if (!dark) shadow(canvas, rect, radius);
                 boolean blurred = blurWanted && !tries.resting(SystemClock.uptimeMillis()) && drawBackdrop(canvas);
-                fill.setColor(tint(base, blurred, opacity));
+                fill.setColor(tint(base, blurred, opacityScale()));
                 canvas.drawRoundRect(rect, radius, radius, fill);
 
                 keepSheen(dark);
@@ -2402,7 +2493,8 @@ public final class GlassTabBar {
                     canvas.restoreToCount(saved);
                 }
                 blurShown = blurred;
-                fill.setColor(tint(base, blurred, opacity));
+                if (blurred && refract) paintRims(canvas, apart);
+                fill.setColor(tint(base, blurred, opacityScale()));
                 canvas.drawPath(shapes, fill);
                 keepSheen(dark);
                 canvas.drawPath(shapes, sheen);
@@ -2426,8 +2518,8 @@ public final class GlassTabBar {
 
             /**
              * What shows round the pill: over Instagram's bar, the reel blurred while Blur the bars around
-             * a reel has one ({@link #strip}, #258) or else the bar's own colour, and nothing round a
-             * floating pill.
+             * a reel has one ({@link #strip}, #258) or else the bar's own colour with a reel's ambient light
+             * over it ({@link #glow}, #487), and nothing round a floating pill.
              */
             private void underlay(@NonNull Canvas canvas) {
                 // The content stops above the bar, so something has to fill round the pill. A floating
@@ -2435,6 +2527,7 @@ public final class GlassTabBar {
                 if (!floating && !strip.paint(canvas, 0, 0, bar.getWidth(), bar.getHeight())) {
                     fill.setColor(base);
                     canvas.drawRect(0, 0, bar.getWidth(), bar.getHeight(), fill);
+                    glow.paint(canvas, bar);
                 }
             }
 
@@ -2464,8 +2557,9 @@ public final class GlassTabBar {
              * The lighter capsule behind the selected tab, kept inside [within] with corners of [corner] and drawn
              * at [share] of its strength. When the tab changes it slides to the new one over {@link #SLIDE_MS},
              * eased out, timed by the frame clock rather than by counting frames, so a dropped frame doesn't make
-             * it jump and it takes as long at 120 Hz as at 60. Below full strength, on the way to the liquid look's
-             * compact row, it stays on the tab as the tab moves.
+             * it jump and it takes as long at 120 Hz as at 60. The liquid look's bubble springs there instead, over
+             * {@link #SPRING_MS}, a little past the tab and back, and never out of the pill. Below full strength,
+             * on the way to the liquid look's compact row, it stays on the tab as the tab moves.
              */
             private void drawCapsule(Canvas canvas, RectF within, float corner, float share) {
                 View selected = selectedTab();
@@ -2481,13 +2575,13 @@ public final class GlassTabBar {
                     float width = targetRight - targetLeft;
                     fromLeft = nowLeft = toLeft = followLeft(dragX, width, rect.left + inset, rect.right - inset);
                     fromRight = nowRight = toRight = toLeft + width;
-                    slideStart = now - SLIDE_MS;
+                    slideStart = now - SPRING_MS;
                     tickedThisSlide = false;
                     bubbleNow = bubbleFrom = 1f + BUBBLE_SWELL;
                 } else if (Float.isNaN(fromLeft) || share < 1f) {
                     fromLeft = nowLeft = toLeft = targetLeft;
                     fromRight = nowRight = toRight = targetRight;
-                    slideStart = now - SLIDE_MS;
+                    slideStart = now - SPRING_MS;
                     bubbleNow = bubbleFrom = 1f;
                 } else if (Math.abs(targetLeft - toLeft) > 0.5f || Math.abs(targetRight - toRight) > 0.5f) {
                     tickedThisSlide = false;
@@ -2498,13 +2592,20 @@ public final class GlassTabBar {
                     slideStart = slideStartAt(now);
                     bubbleFrom = bubbleNow;
                 }
-                float progress = slideProgress(now - slideStart);
                 boolean bubble = liquidNow() && share > 0f;
-                if (Float.isNaN(dragX)) bubbleNow = bubble ? bubbleScale(now - slideStart, bubbleFrom) : 1f;
+                long elapsed = now - slideStart;
+                float progress = bubble ? springProgress(elapsed) : slideProgress(elapsed);
+                if (Float.isNaN(dragX)) bubbleNow = bubble ? bubbleScale(elapsed, bubbleFrom) : 1f;
                 else if (!bubble) bubbleNow = bubbleFrom = 1f;
                 nowLeft = fromLeft + (toLeft - fromLeft) * progress;
                 nowRight = fromRight + (toRight - fromRight) * progress;
-                capsule.set(nowLeft, within.top + inset, nowRight, within.bottom - inset);
+                if (progress > 1f) {
+                    // Past the tab, on the spring's way back: the bubble squashes against the pill's end rather than leave it.
+                    capsule.set(Math.max(nowLeft, within.left + inset), within.top + inset,
+                            Math.min(nowRight, within.right - inset), within.bottom - inset);
+                } else {
+                    capsule.set(nowLeft, within.top + inset, nowRight, within.bottom - inset);
+                }
                 tick((nowLeft + nowRight) / 2f);
                 int color = highlight(base);
                 if (share < 1f) color = (color & 0x00ffffff) | (scaledAlpha(Color.alpha(color), Math.max(0f, share)) << 24);
@@ -2518,7 +2619,7 @@ public final class GlassTabBar {
                 fill.setColor(color);
                 if (share > 0f) canvas.drawRoundRect(capsule, corner, corner, fill);
                 if (bubble) paintBubble(canvas, corner, share);
-                if (progress < 1f) invalidateSelf();
+                if (elapsed < (bubble ? SPRING_MS : SLIDE_MS)) invalidateSelf();
             }
 
             /**
@@ -2533,9 +2634,33 @@ public final class GlassTabBar {
                     lens = made;
                 }
                 if (made.paint(canvas, node, nodeLeft, nodeTop, DOWNSAMPLE, bar.getWidth(), bar.getHeight(), capsule, corner)) {
-                    fill.setColor(tint(base, true, opacity));
+                    fill.setColor(tint(base, true, opacityScale()));
                     canvas.drawRoundRect(capsule, corner, corner, fill);
                 }
+            }
+
+            /**
+             * Bend light at the edges (#369): on Android 13 and newer, over the blurred backdrop already in the
+             * pill, the band at the rim of the pill, and of Search's circle when it stands [apart], mirrored the
+             * way the edge of glass bends what's behind it. The pill's tint goes over it with the rest.
+             */
+            private void paintRims(Canvas canvas, boolean apart) {
+                if (!GlassLens.supported()) return;
+                GlassLens pillRim = rimLens;
+                if (pillRim == null) {
+                    pillRim = new GlassLens(true);
+                    rimLens = pillRim;
+                }
+                pillRim.paint(canvas, node, nodeLeft, nodeTop, DOWNSAMPLE, bar.getWidth(), bar.getHeight(), shrunk,
+                        shrunk.height() / 2f);
+                if (!apart) return;
+                GlassLens searchRim = circleRim;
+                if (searchRim == null) {
+                    searchRim = new GlassLens(true);
+                    circleRim = searchRim;
+                }
+                searchRim.paint(canvas, node, nodeLeft, nodeTop, DOWNSAMPLE, bar.getWidth(), bar.getHeight(), circle,
+                        circle.height() / 2f);
             }
 
             /**
@@ -2646,6 +2771,8 @@ public final class GlassTabBar {
                 recorded = false;
                 if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) backdrop.discardDisplayList();
                 if (lens != null) lens.discard();
+                if (rimLens != null) rimLens.discard();
+                if (circleRim != null) circleRim.discard();
                 leftOut.clear();
                 surfaces.clear();
                 skipped.clear();
@@ -2767,7 +2894,9 @@ public final class GlassTabBar {
                 drawingBackdrop = true;
                 try {
                     float scale = 1f / DOWNSAMPLE;
-                    float pad = GlassBlur.radiusPx(blurStrength, density);
+                    // The blur slider is read each recording, so a move shows on the next frame (#391).
+                    int blurDp = Settings.GLASS_TAB_BAR_BLUR_RADIUS.get();
+                    float pad = GlassBlur.radiusPx(blurDp, density);
                     float radius = cornerPx(corners, false, area.height(), density);
                     float wide = area.width() + 2 * pad;
                     float tall = area.height() + 2 * pad;
@@ -2777,16 +2906,22 @@ public final class GlassTabBar {
                     if (backdrop == null) {
                         backdrop = new RenderNode("hushgram-glass");
                         backdrop.setClipToOutline(true);
-                        float blur = GlassBlur.effectRadius(blurStrength, density, scale);
+                        node = backdrop;
+                        nodeBlurDp = -1;
+                    }
+                    boolean newBlur = blurDp != nodeBlurDp;
+                    if (newBlur) {
+                        float blur = GlassBlur.effectRadius(blurDp, density, scale);
                         ColorMatrix saturate = new ColorMatrix();
                         saturate.setSaturation(1.5f);
                         ColorFilter colour = new ColorMatrixColorFilter(saturate);
                         backdrop.setRenderEffect(RenderEffect.createChainEffect(
                                 RenderEffect.createColorFilterEffect(colour),
                                 RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)));
-                        node = backdrop;
+                        nodeBlurDp = blurDp;
                     }
-                    if (width != nodeWidth || height != nodeHeight) {
+                    // The outline sits the blur's reach inside the node, so a new radius moves it too.
+                    if (newBlur || width != nodeWidth || height != nodeHeight) {
                         backdrop.setPosition(0, 0, width, height);
                         Outline outline = new Outline();
                         float inner = pad * scale;
@@ -2863,12 +2998,12 @@ public final class GlassTabBar {
      * frame, and then tries again. Before, one failure turned the blur off for as long as the bar lived.
      * Main thread.
      */
-    static final class BlurTries {
+    public static final class BlurTries {
         private int failedInARow;
         private long restUntil = Long.MIN_VALUE;
 
         /** Whether the blur rests at [now], drawing the plain tint and recording nothing. */
-        boolean resting(long now) {
+        public boolean resting(long now) {
             return now < restUntil;
         }
 
@@ -2877,7 +3012,7 @@ public final class GlassTabBar {
         }
 
         /** A recording failed at [now]. Says whether that was one too many in a row and the blur rests. */
-        boolean failed(long now) {
+        public boolean failed(long now) {
             if (++failedInARow < BLUR_TRIES) return false;
             failedInARow = 0;
             restUntil = now + BLUR_REST_MS;
@@ -2885,7 +3020,7 @@ public final class GlassTabBar {
         }
 
         /** A recording worked, so the count of failures starts over. */
-        void worked() {
+        public void worked() {
             failedInARow = 0;
         }
     }
@@ -2911,6 +3046,20 @@ public final class GlassTabBar {
         float t = elapsed / (float) SLIDE_MS;
         float rest = 1f - t;
         return 1f - rest * rest * rest;
+    }
+
+    /**
+     * How far the liquid look's bubble has got through a spring that started [elapsed] ms ago (#289): a damped
+     * spring's way from 0 to 1, going a little over 1 and coming back, and exactly 1 once {@link #SPRING_MS}
+     * has passed, by when it's close enough that the last step doesn't show.
+     */
+    static float springProgress(long elapsed) {
+        if (elapsed >= SPRING_MS) return 1f;
+        if (elapsed <= 0) return 0f;
+        double t = elapsed / 1000d;
+        double fade = SPRING_DAMPING * SPRING_SPEED;
+        double swing = SPRING_SPEED * Math.sqrt(1d - SPRING_DAMPING * SPRING_DAMPING);
+        return (float) (1d - Math.exp(-fade * t) * (Math.cos(swing * t) + fade / swing * Math.sin(swing * t)));
     }
 
     /** How much larger the liquid look's bubble is while it moves between tabs, and under a finger (#289). */
@@ -2939,12 +3088,12 @@ public final class GlassTabBar {
     }
 
     /**
-     * When a slide that begins now counts as having started: now, or {@link #SLIDE_MS} ago when the
+     * When a slide that begins now counts as having started: now, or {@link #SPRING_MS} ago when the
      * phone's animations are off (Remove animations under accessibility, or an animator scale of 0),
      * so the capsule lands on the new tab in one frame instead of sliding there.
      */
     static long slideStartAt(long now) {
-        return animationsOn() ? now : now - SLIDE_MS;
+        return animationsOn() ? now : now - SPRING_MS;
     }
 
     @Nullable static Boolean animationsOnForTests;

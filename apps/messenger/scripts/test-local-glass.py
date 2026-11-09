@@ -93,10 +93,11 @@ def main():
     sources = list(sources_root.rglob('*.java'))
     classes = work / 'classes'
     classes.mkdir(exist_ok=True)
-    compile_cp = os.pathsep.join(map(str, [android, extension, *libraries, *tests]))
+    stubs = ROOT / 'extensions/messenger/build/local-extension/messenger-stubs.jar'
+    compile_cp = os.pathsep.join(map(str, [android, extension, stubs, *libraries, *tests]))
     run(['javac', '-encoding', 'UTF-8', '-source', '17', '-target', '17', '-cp', compile_cp,
          '-d', classes, *sources])
-    cp = os.pathsep.join(map(str, [classes, extension, *libraries, *tests, *android_all]))
+    cp = os.pathsep.join(map(str, [classes, extension, stubs, *libraries, *tests, *android_all]))
     sdk_jars = work / 'sdk-jars'
     sdk_jars.mkdir(exist_ok=True)
     for jar in (Path.home() / '.m2/repository/org/robolectric/android-all-instrumented').glob('*/*.jar'):

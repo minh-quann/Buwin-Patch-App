@@ -235,7 +235,7 @@ $removalEntries = @(
     'permission-removed com.google.android.gms.permission.AD_ID')
 $removedPermissions = @($removalEntries | ForEach-Object { $_ -replace '^permission-removed ', '' })
 $raisedVersionCode = '2147483647'
-$iconAliasEntries = @('hushgram', 'dark', 'light', 'plum' | ForEach-Object {
+$iconAliasEntries = @('hushgram', 'dark', 'light', 'plum', 'sketch', 'gradient', 'retro', 'pink' | ForEach-Object {
     "exported-added activity-alias:com.instagram.android.activity.MainTabActivity.hushgram_$_" })
 $approvedEntries = @($removalEntries) + "version-code $raisedVersionCode" + $iconAliasEntries + 'min-sdk 28'
 Assert-True ((@($checkedInAllowlist | Sort-Object -CaseSensitive) -join "`n") -ceq
@@ -921,8 +921,8 @@ try {
     $coverageTarget.source.versionName = $reviewedName
     $coverageTarget.source.versionCode = $reviewedCode
     $coverageTarget.patches = @([pscustomobject]@{ name = 'Sanitize sharing links'; applied = $true; reason = $null })
-    $coverageTarget.coverage = @([pscustomobject]@{ family = 'sanitizeSharingLinks'; matched = 6; expected = 6
-        targets = @('permalink parser', 'story link parser', 'clipboard copies', 'share sheets', 'direct shares',
+    $coverageTarget.coverage = @([pscustomobject]@{ family = 'sanitizeSharingLinks'; matched = 5; expected = 5
+        targets = @('permalink parser', 'clipboard copies', 'share sheets', 'direct shares',
             'in-app browser menu'); missing = @() })
     $receiptArguments = @{ ExpectedVersion = '9.9.9'; ExpectedPatchNames = @('Sanitize sharing links')
         ExpectedPatcherVersion = '1.12.0'; ExpectedManagerFloor = '1.29.0'; ExpectedPackageName = 'com.instagram.android'
@@ -930,7 +930,7 @@ try {
         BundlePath = $bundle }
     $certified = Test-ReleaseReceipt -Receipt $coverageReceipt @receiptArguments
     Assert-True $certified.Valid "The reviewed coverage receipt failed: $($certified.Reason)"
-    $coverageTarget.coverage[0].matched = 5; $coverageTarget.coverage[0].missing = @('share sheets')
+    $coverageTarget.coverage[0].matched = 4; $coverageTarget.coverage[0].missing = @('share sheets')
     $lost = Test-ReleaseReceipt -Receipt $coverageReceipt @receiptArguments
     Assert-True (-not $lost.Valid -and $lost.Reason -like '*Required*share sheets*') 'A receipt hid missing required coverage.'
     $coverageTarget.coverage[0].matched = 7
@@ -1279,6 +1279,57 @@ Set-Content -LiteralPath $Result -Value $lines
         $factsSource -match '-ApprovedManifestDelta \$approvedDelta' -and
         $factsSource -notmatch 'Read-ManifestDeltaAllowlist') `
         'validate-release-facts.ps1 no longer holds the receipt to the allowlist its own commit carried.'
+
+    # The coverage census, the same way. A retarget replaces the old build's entry, and the shipped
+    # receipt for that build read as uncertified on every push after it. A commit with no census,
+    # or no commit, gets the working one, the first with a note, and a census at the commit that
+    # isn't strict JSON says where it is.
+    $censusFile = Join-Path $toolchainRoot 'scripts/patch-coverage-expectations.json'
+    function Save-FixtureCensus([string]$Text) {
+        [System.IO.File]::WriteAllText($censusFile, $Text, (New-Object System.Text.UTF8Encoding($false)))
+        Invoke-FixtureGit -Root $toolchainRoot -Arguments @('add', '-A') | Out-Null
+        Invoke-FixtureGit -Root $toolchainRoot -Arguments @('commit', '-m', 'census', '--quiet') | Out-Null
+        return "$(Invoke-FixtureGit -Root $toolchainRoot -Arguments @('rev-parse', 'HEAD') | Select-Object -First 1)".Trim()
+    }
+    function Get-FixtureCensus([string]$Build) {
+        return ('{"schemaVersion": 1, "fixtures": [{"package": "com.example", "versionName": "' + $Build +
+            '", "versionCode": "1", "families": [{"family": "sanitizeSharingLinks", "patch": "Sanitize sharing links", ' +
+            '"targets": ["alpha"], "optional": []}]}]}' + "`n")
+    }
+    $censusReleased = Save-FixtureCensus (Get-FixtureCensus '1.0.0')
+    $censusNow = Save-FixtureCensus (Get-FixtureCensus '1.0.1')
+    $atCensusRelease = Resolve-ReceiptCoveragePolicy -Root $toolchainRoot -Commit $censusReleased
+    Assert-True ([string]@($atCensusRelease.Policy.fixtures)[0].versionName -eq '1.0.0' -and
+        $atCensusRelease.Note -like "*coverage census at its own commit $($censusReleased.Substring(0, 8))*") `
+        "The receipt was not held to the coverage census its own commit carried: $($atCensusRelease.Note)"
+    $atCensusHead = Resolve-ReceiptCoveragePolicy -Root $toolchainRoot -Commit $censusNow
+    Assert-True ([string]@($atCensusHead.Policy.fixtures)[0].versionName -eq '1.0.1' -and $null -eq $atCensusHead.Note) `
+        "A census the working tree still holds as committed reported a difference: $($atCensusHead.Note)"
+    # The verdict reads the census that comes back: the receipt's own build is certified against the
+    # census its commit carried, and the working one, which reviews only the newer build, can't.
+    $censusArguments = @{ Names = @('Sanitize sharing links'); Package = 'com.example'; VersionName = '1.0.0'; VersionCode = '1'
+        Coverage = @([pscustomobject]@{ family = 'sanitizeSharingLinks'; matched = 1; expected = 1; targets = @('alpha'); missing = @() }) }
+    $atReleaseVerdict = Test-TargetCoverage @censusArguments -Policy $atCensusRelease.Policy
+    Assert-True ($atReleaseVerdict.Valid -and $atReleaseVerdict.Reviewed) `
+        "The census at the receipt's commit did not certify the build it reviewed: $($atReleaseVerdict.Reason)"
+    $atHeadVerdict = Test-TargetCoverage @censusArguments -Policy $atCensusHead.Policy
+    Assert-True ($atHeadVerdict.Valid -and -not $atHeadVerdict.Reviewed) `
+        "The working census certified a build only the receipt's own census reviewed: $($atHeadVerdict.Reason)"
+    $atNoCensus = Resolve-ReceiptCoveragePolicy -Root $toolchainRoot -Commit $releaseCommitSha
+    Assert-True ($null -eq $atNoCensus.Policy -and $atNoCensus.Note -like '*has no reviewed coverage census*') `
+        "A commit with no census did not fall back to the working one, saying so: $($atNoCensus.Note)"
+    $noCommitCensus = Resolve-ReceiptCoveragePolicy -Root $toolchainRoot -Commit ''
+    Assert-True ($null -eq $noCommitCensus.Policy -and $null -eq $noCommitCensus.Note) `
+        'A receipt naming no commit was not held quietly to the working census.'
+    $brokenCensus = Save-FixtureCensus '{"schemaVersion": 1, "schemaVersion": 1}'
+    Assert-Throws { Resolve-ReceiptCoveragePolicy -Root $toolchainRoot -Commit $brokenCensus } `
+        "*coverage census at $($brokenCensus.Substring(0, 8)) is not strict JSON*" `
+        'A census at the receipt''s commit that reads two ways was read without complaint.'
+    $receiptSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-receipt.ps1') -Raw
+    Assert-True ($factsSource -match '\$resolvedCoverage = Resolve-ReceiptCoveragePolicy -Root \$rootPath -Commit \$receiptCommit' -and
+        $factsSource -match '-CoveragePolicy \$resolvedCoverage\.Policy' -and
+        $receiptSource -match '-VersionCode \$target\.source\.versionCode `\s+-Policy \$CoveragePolicy') `
+        'validate-release-facts.ps1 no longer holds the receipt to the coverage census its own commit carried.'
 
     # The receipt schema, read the same way: out of scripts/release-receipt.ps1 at the receipt's
     # commit. A release cut before the SBOM is held to schema 1 and says so, one cut since to this
@@ -2257,10 +2308,11 @@ Write-Host '[release-tooling] changelog history contracts passed'
 
 # --- Test-ChangelogManagerEntry --------------------------------------------------------------
 #
-# Morphe Manager skips a heading with no date and flags an app only for bullets scoped to it. In
+# Morphe Manager skips a heading with no date and keeps a bullet's lines one at a time. In
 # Hushfacebook every heading from 0.23.0 to 0.40.0 was bare and Manager's list stopped at 0.22.0,
 # while the history check above passed them all. Each refusal below is the readable entry with one
-# thing taken away.
+# thing taken away. Since 2026-11-04 a bullet carries no "**Instagram:**" label: Manager 2.2.0 and
+# later show a single-app source's whole changelog, and HushGram's floor is 2.3.0.
 
 $readable = @"
 ## Unreleased
@@ -2273,19 +2325,19 @@ A sentence about the release.
 
 ### Settings
 
-* **Instagram:** one change.
-* **Instagram:** another change.
+* one change.
+* another change.
 
 ### On the video
 
-* **Instagram:** a third.
+* a third.
 
 ## 0.41.0
 
 * an older entry, frozen as it shipped
 "@
 $entry = Test-ChangelogManagerEntry -Current $readable -ExpectedVersion '0.42.0'
-Assert-True $entry.Valid "A dated entry with scoped bullets was refused: $($entry.Reason)"
+Assert-True $entry.Valid "A dated entry with one-line bullets was refused: $($entry.Reason)"
 Assert-True ($entry.Date -eq '2026-09-20' -and $entry.Bullets -eq 3) `
     "The readable entry was misread: date $($entry.Date), $($entry.Bullets) bullets"
 $crlf = Test-ChangelogManagerEntry -Current ($readable -replace "`r?`n", "`r`n") -ExpectedVersion '0.42.0'
@@ -2296,10 +2348,12 @@ $undated = Test-ChangelogManagerEntry -Current ($readable -replace '## 0\.42\.0 
 Assert-True (-not $undated.Valid) 'An undated heading, which Manager skips, was accepted.'
 Assert-True ($undated.Reason -like '*no date*') "The undated heading was refused for the wrong reason: $($undated.Reason)"
 
-$unscoped = Test-ChangelogManagerEntry -Current ($readable -replace '\* \*\*Instagram:\*\* another', '* another') `
-    -ExpectedVersion '0.42.0'
-Assert-True (-not $unscoped.Valid) 'A bullet Manager does not scope to Instagram was accepted.'
-Assert-True ($unscoped.Reason -like 'Line 12 *') "The unscoped bullet was refused for the wrong reason: $($unscoped.Reason)"
+# A bullet may still open with a topic, or with the "**Instagram:**" label written before
+# 2026-11-04. Both are Instagram changes.
+$labeled = Test-ChangelogManagerEntry -Current ($readable -replace '\* another', '* **Instagram:** another' `
+        -replace '\* a third', '* **Glass tab bar:** a third') -ExpectedVersion '0.42.0'
+Assert-True ($labeled.Valid -and $labeled.Bullets -eq 3) `
+    "A topic or leftover Instagram label was refused or not counted: $($labeled.Reason), $($labeled.Bullets) bullets"
 
 $wrapped = Test-ChangelogManagerEntry -Current ($readable -replace 'one change\.', "one`n  change.") `
     -ExpectedVersion '0.42.0'
@@ -2307,24 +2361,19 @@ Assert-True (-not $wrapped.Valid) 'A wrapped bullet, whose second line Manager d
 Assert-True ($wrapped.Reason -like '*continues the bullet*') "The wrapped bullet was refused for the wrong reason: $($wrapped.Reason)"
 
 $noBullets = Test-ChangelogManagerEntry -Current "## 0.42.0 (2026-09-20)`n`nOnly prose.`n" -ExpectedVersion '0.42.0'
-Assert-True (-not $noBullets.Valid) 'An entry with no scoped bullet, which gets no update badge, was accepted.'
+Assert-True (-not $noBullets.Valid -and $noBullets.Reason -like '*no Instagram change*') `
+    "An entry with no bullet, which shows no update, was not refused for that: $($noBullets.Reason)"
 
-# Hushfacebook's scope is the one a copied bullet would carry.
-$otherScope = Test-ChangelogManagerEntry -Current ($readable -replace '\*\*Instagram:\*\* a third', '**Facebook:** a third') `
-    -ExpectedVersion '0.42.0'
-Assert-True (-not $otherScope.Valid) 'A bullet scoped to another app was accepted.'
-
-# A development-only change is written "* **Tooling:** ...". Manager shows a line only to the app
-# it's scoped to, so it shows these to nobody, which is what they're for: allowed, and not counted
-# as Instagram changes.
-$withTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* \*\*Instagram:\*\* a third\.)',
+# A development-only change is written "* **Tooling:** ...": allowed, and not counted as an
+# Instagram change.
+$withTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* a third\.)',
     "`$1`n* **Tooling:** a development-only change.") -ExpectedVersion '0.42.0'
 Assert-True ($withTooling.Valid -and $withTooling.Bullets -eq 3) `
     "A Tooling bullet in the released entry was refused or counted: $($withTooling.Reason), $($withTooling.Bullets) bullets"
 $toolingOnly = Test-ChangelogManagerEntry -Current "## 0.42.0 (2026-09-20)`n`n* **Tooling:** only this.`n" -ExpectedVersion '0.42.0'
-Assert-True (-not $toolingOnly.Valid -and $toolingOnly.Reason -like '*no "* **Instagram:** " bullet*') `
-    "An entry with Tooling bullets alone, which gets no update badge, was not refused for that: $($toolingOnly.Reason)"
-$wrappedTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* \*\*Instagram:\*\* a third\.)',
+Assert-True (-not $toolingOnly.Valid -and $toolingOnly.Reason -like '*no Instagram change*') `
+    "An entry with Tooling bullets alone, which shows no update, was not refused for that: $($toolingOnly.Reason)"
+$wrappedTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* a third\.)',
     "`$1`n* **Tooling:** a development-only`n  change.") -ExpectedVersion '0.42.0'
 Assert-True ($wrappedTooling.Reason -like '*continues the bullet*') `
     "A wrapped Tooling bullet was not held to one line like the others: $($wrappedTooling.Reason)"
@@ -2386,7 +2435,7 @@ function ConvertTo-PreReleaseText([string]$Relative, [string]$Text) {
     if ($Relative -eq 'CHANGELOG.md') {
         $version = [regex]::Escape($preReleaseVersion)
         if ($Text -match "(?ms)^##\s+Unreleased\b(?:(?!^##\s).)*?^###\s+HushGram\s+v$version\s*$") { return $Text }
-        # The version's dated section, bullets unscoped again, as the section Unreleased held. Any
+        # The version's dated section under Unreleased again, any leftover Instagram label off. Any
         # heading Test-ChangelogManagerEntry takes: "## 0.1.0 (date)", a v, a link, a word before.
         $dated = [regex]::Match($Text, ("(?ms)^##\s+(?:\S+\s+)?(?:\[v?$version\]\([^)]*\)|v?$version)\s+" +
                 '\(\d{4}-\d{2}-\d{2}\)[^\r\n]*(?<body>.*?)(?=^##\s|\z)'))
@@ -2548,15 +2597,15 @@ try {
             Edit = { param($text) $text -replace '(?m)^(\s*manager-floor\s*=\s*)"[^"]+"', '${1}"1.99.0"' } },
         @{ File = 'CHANGELOG.md'; Case = 'no section for the version being built'; Pattern = "*does not describe $versionHere, the version this checkout builds*"
             Edit = { param($text) $text -replace ('(?m)^###\s+HushGram\s+v' + [regex]::Escape($versionHere) + '\s*$'), '### HushGram v9.9.9' } },
-        # The checkout may already scope its Unreleased bullets, so the case unscopes the first one
-        # itself rather than relying on the section's wording.
-        @{ File = 'CHANGELOG.md'; Case = 'a dated heading Manager can''t scope'; Pattern = "*Morphe Manager cannot show this release: Line * is a $versionHere bullet*"
+        # The checkout's bullets are each on one line, so the case wraps the first one itself rather
+        # than relying on the section's wording.
+        @{ File = 'CHANGELOG.md'; Case = 'a dated heading over a wrapped bullet'; Pattern = "*Morphe Manager cannot show this release: Line * continues the bullet*"
             Edit = { param($text)
                 $dated = $text -replace ('(?ms)^## Unreleased\s+###\s+HushGram\s+v' + [regex]::Escape($versionHere) + '\s*$'),
                     "## $versionHere (2026-09-30)"
-                # The section may already be dated, and its bullets may all be scoped to a patch.
+                # The section may already be dated.
                 $at = $dated.IndexOf("## $versionHere (")
-                ([regex]'(?m)^\* \*\*(?:Instagram|Tooling)(?: - [^*\r\n]+)?:\*\* ').Replace($dated, '* ', 1, [Math]::Max(0, $at)) } },
+                ([regex]'(?m)^(\* \S+) ').Replace($dated, "`$1`n  ", 1, [Math]::Max(0, $at)) } },
         @{ File = $bugFormRelative; Case = 'a bug form naming another HushGram version'; Pattern = '*bug report form version placeholder*'
             Edit = { param($text) $text -replace '(placeholder:\s*HushGram )\S+', '${1}0.0.1' } },
         @{ File = $bugFormRelative; Case = 'a bug form naming another Instagram build'; Pattern = '*bug report form version placeholder*'
@@ -2568,14 +2617,14 @@ try {
     foreach ($case in $noIndexCases) {
         Assert-FactRefused -Name $case.File -Edit $case.Edit -Pattern $case.Pattern -Case "$($case.Case), before the first release" -Lenient
     }
-    # And the CHANGELOG as a release gives it: a dated heading with Instagram-scoped bullets is read
-    # the way Manager reads it, Tooling bullets allowed and not counted.
+    # And the CHANGELOG as a release gives it: a dated heading with unlabeled bullets is read the
+    # way Manager reads it, Tooling bullets allowed and not counted.
     Set-FactsFile 'CHANGELOG.md' {
-        param($text) "# Changelog`n`n## $versionHere (2026-09-30)`n`n* **Instagram:** One change.`n* **Tooling:** A release check.`n`n## 0.0.1 (2026-09-20)`n`n* **Instagram:** The first set.`n"
+        param($text) "# Changelog`n`n## $versionHere (2026-09-30)`n`n* One change.`n* **Tooling:** A release check.`n`n## 0.0.1 (2026-09-20)`n`n* The first set.`n"
     }
     try {
         $said = Invoke-Facts
-        Assert-True ($said -like "*Morphe Manager can read the $versionHere entry: dated 2026-09-30, 1 bullets scoped Instagram*") `
+        Assert-True ($said -like "*Morphe Manager can read the $versionHere entry: dated 2026-09-30, 1 bullets for Instagram*") `
             "A dated CHANGELOG entry was not read the way Manager reads it: $said"
     } finally {
         Reset-FactsFile 'CHANGELOG.md'
@@ -2688,7 +2737,7 @@ param([string]$Root, [switch]$SkipDescriptionTestCount, [switch]$SkipTestResults
     $indexDocument = [ordered]@{
         created_at = '2026-09-30T12:00:00'
         description = ("## [$versionHere](https://github.com/$slugHere/compare/v0.0.1...v$versionHere) (2026-09-30)`n`n" +
-            "### Features`n`n* **Instagram:** Every change, one line each.`n`n" +
+            "### Features`n`n* Every change, one line each.`n`n" +
             "### Validation`n`nValidation: $runtimeQuoted runtime tests passed locally. All $patchQuoted patch tests passed too.")
         download_url = "https://github.com/$slugHere/releases/download/v$versionHere/patches-$versionHere.mpp"
         signature_download_url = ''
@@ -2703,8 +2752,8 @@ param([string]$Root, [switch]$SkipDescriptionTestCount, [switch]$SkipTestResults
         "The latest release is [v$versionHere]($releaseUrl), with $countHere patches. Add it to Morphe Manager with [this link]($addSource), and it offers all $countHere patches.")
     Set-Content -LiteralPath (Join-Path $factsRoot 'README.md') -Encoding UTF8 -NoNewline -Value $releasedReadme
     Set-Content -LiteralPath (Join-Path $factsRoot 'CHANGELOG.md') -Encoding UTF8 -NoNewline -Value (
-        "# Changelog`n`n## $versionHere (2026-09-30)`n`n* **Instagram:** Every change, one line each.`n`n" +
-        "## 0.0.1 (2026-09-20)`n`n* **Instagram:** An earlier release.`n")
+        "# Changelog`n`n## $versionHere (2026-09-30)`n`n* Every change, one line each.`n`n" +
+        "## 0.0.1 (2026-09-20)`n`n* An earlier release.`n")
     Save-FactsBaseline
 
     $said = Invoke-Facts
@@ -2865,6 +2914,41 @@ param([string]$Root, [switch]$SkipDescriptionTestCount, [switch]$SkipTestResults
         Remove-Item -LiteralPath $heldFile -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $factsGit) { Remove-Item -LiteralPath $factsGit -Recurse -Force }
         Reset-FactsFile 'README.md'
+    }
+
+    # A retarget held at the published version: the index description names the build it shipped
+    # for and no count. The lenient check the hook runs takes that as the published facts, and a
+    # release writing its own index can't.
+    Set-FactsFile 'patches-bundle.json' { param($text) $text.Replace('Validation: ', 'Built for Instagram 448.0.0.1.1. Validation: ') }
+    try {
+        $said = Invoke-LenientFacts
+        Assert-True ($said -like "*source $versionHere has an unreleased catalog while the working index remains on its published facts*") `
+            "The lenient check refused a held retarget whose index names only the published build: $said"
+        Assert-Throws { Invoke-Facts } '*bundle description target version*' `
+            'The strict check accepted an index naming a build the source no longer targets.'
+        # That index is still the one this version's release wrote, so it keeps the version heading.
+        Set-FactsFile 'patches-bundle.json' { param($text) $text -replace '## \[[^\]]+\]', '## [0.0.1]' }
+        Assert-Throws { Invoke-LenientFacts } '*bundle description version heading*' `
+            'The lenient check took a held retarget whose index opens on another version.'
+    } finally {
+        Reset-FactsFile 'patches-bundle.json'
+    }
+
+    # A patch removed on main while the version waits at the published one: an index that still names
+    # the release's own count, one more than the source has, is the published one, and only the
+    # lenient check takes it.
+    Set-FactsFile 'patches-bundle.json' { param($text) $text.Replace('Validation: ', "It has $($countHere + 1) patches. Validation: ") }
+    try {
+        $said = Invoke-LenientFacts
+        Assert-True ($said -like "*source $versionHere has an unreleased catalog while the working index remains on its published facts*") `
+            "The lenient check refused an index naming only the published count: $said"
+        Assert-Throws { Invoke-Facts } '*bundle description patch count*' `
+            'The strict check accepted an index counting patches the source no longer has.'
+        Set-FactsFile 'patches-bundle.json' { param($text) $text -replace '## \[[^\]]+\]', '## [0.0.1]' }
+        Assert-Throws { Invoke-LenientFacts } '*bundle description version heading*' `
+            'The lenient check took an index naming only the published count under another version heading.'
+    } finally {
+        Reset-FactsFile 'patches-bundle.json'
     }
 
     # A dead link: the address has every right shape and names a release nobody published. GitHub
@@ -3302,6 +3386,20 @@ try {
     Assert-True (-not $stepless.Valid -and $stepless.Reason -match 'step') "A result with no step list passed: $($stepless.Reason)"
     Assert-True (-not (Test-StepReport @($passed, [pscustomobject]@{ step = 'REBUILDING'; success = $false })).Valid) `
         'A result whose rebuild step failed passed.'
+    # A catalog, report or record that reads two ways proves neither, so the legacy readers take strict JSON only.
+    $slash = [string][char]92
+    foreach ($loose in @('{"success":false,"success":true}', '{"a":[{"b":1},{"b":1,"b":2}]}', '{"Name":1,"name":2}',
+        ('{"a":1,"' + $slash + 'u0061":2}'), '[{"a":1}]', '{"a":1} {"a":2}', ('{"a":1 // note' + "`n" + '}'), '{"a":/* note */1}',
+        "{'a':1}", '{a:1}', '{"a":1,}', '{"a":tru}', '', '{"a":[1,]}', '{"a":[,1]}', '{"a":[1,,2]}', '{"a":,"b":1}', '{"a":}')) {
+        $refused = $null
+        try { [void](ConvertFrom-PatchJson $loose) } catch { $refused = $_.Exception.Message }
+        Assert-True ($refused -like 'The JSON *') "Loose or ambiguous JSON was read, or refused by another parser: $loose ($refused)"
+    }
+    $strict = ConvertFrom-PatchJson ('{"success":true,"stepResults":[{"step":"PATCHING","success":true},{"step":"WRITING","success":false}],' +
+        '"name":"' + $slash + 'u00e9 ' + $slash + '"q' + $slash + '"","empty":{},"list":[],"nest":[[],[{}],[1,[2]]],"size":-1.5e2,"none":null}')
+    Assert-True ($strict.success -eq $true -and $strict.stepResults.Count -eq 2 -and $strict.stepResults[1].step -ceq 'WRITING' -and
+        $strict.stepResults[1].success -eq $false -and $strict.name -ceq ([string][char]0xe9 + ' "q"') -and $strict.size -eq -150 -and
+        $null -eq $strict.none -and $strict.nest.Count -eq 3 -and $strict.nest[2][1][0] -eq 2) 'A strict document did not read unchanged.'
     # And another build of the declared version, as APKMirror lists several arm64 builds of one
     # Instagram release: the declared name at a code the catalog doesn't pin. Only its base
     # manifest, since the builder has to refuse it before anything is merged or patched.
@@ -3791,7 +3889,7 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $releaseRepo 'patches-bundle.json'), ([ordered]@{
             created_at = '2026-09-30T12:00:00'
             description = ("## [$releaseVersionHere](https://github.com/$slugHere/compare/v0.0.1...v$releaseVersionHere) (2026-09-30)`n`n" +
-                "### Features`n`n* **Instagram:** Every change, one line each.`n`n" +
+                "### Features`n`n* Every change, one line each.`n`n" +
                 "### Validation`n`nValidation: 5 runtime tests passed locally. All 7 patch tests passed too.")
             download_url = "https://github.com/$slugHere/releases/download/v$releaseVersionHere/patches-$releaseVersionHere.mpp"
             signature_download_url = ''
@@ -3809,7 +3907,7 @@ try {
     $releaseChangelogPath = Join-Path $releaseRepo 'CHANGELOG.md'
     $releasedBefore = [regex]::Match((Get-Content -LiteralPath $releaseChangelogPath -Raw), '(?ms)^##\s+(?!Unreleased\b).*\z')
     Set-Content -LiteralPath $releaseChangelogPath -Encoding UTF8 -NoNewline -Value (
-        "# Changelog`n`n## $releaseVersionHere (2026-09-30)`n`n* **Instagram:** Every change, one line each.`n" +
+        "# Changelog`n`n## $releaseVersionHere (2026-09-30)`n`n* Every change, one line each.`n" +
         $(if ($releasedBefore.Success) { "`n" + $releasedBefore.Value } else { '' }))
     Invoke-FixtureGit -Root $releaseRepo -Arguments @('add', '-A') | Out-Null
     Invoke-FixtureGit -Root $releaseRepo -Arguments @('commit', '-m', 'index', '--quiet') | Out-Null

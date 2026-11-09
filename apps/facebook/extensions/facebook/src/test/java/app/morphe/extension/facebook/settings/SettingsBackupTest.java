@@ -79,6 +79,7 @@ import app.morphe.extension.facebook.download.SaveFolder;
 import app.morphe.extension.facebook.download.SaveTo;
 import app.morphe.extension.facebook.download.SendLink;
 import app.morphe.extension.facebook.comments.CommentOrder;
+import app.morphe.extension.facebook.reels.ReelsOrder;
 import app.morphe.extension.facebook.feed.PostSources;
 import app.morphe.extension.facebook.feed.PostWords;
 import app.morphe.extension.facebook.feed.PostWordsTest;
@@ -86,9 +87,13 @@ import app.morphe.extension.facebook.feed.WordsCorpus;
 import app.morphe.extension.facebook.media.PlaybackQuality;
 import app.morphe.extension.facebook.media.SurfaceQuality;
 import app.morphe.extension.facebook.misc.AppLock;
+import app.morphe.extension.facebook.misc.BreakTimer;
+import app.morphe.extension.facebook.media.RecentlyWatched;
+import app.morphe.extension.facebook.misc.OpeningPause;
 import app.morphe.extension.facebook.misc.ShareSheetItems;
 import app.morphe.extension.facebook.misc.TextSize;
 import app.morphe.extension.facebook.theme.AccentColor;
+import app.morphe.extension.facebook.theme.MarkColors.Mark;
 import app.morphe.extension.facebook.navigation.FeedsSubtab;
 import app.morphe.extension.facebook.navigation.StartTab;
 import app.morphe.extension.shared.L10n;
@@ -102,6 +107,7 @@ import app.morphe.extension.shared.settings.FailingStore;
 import app.morphe.extension.shared.settings.HushfacebookPause;
 import app.morphe.extension.shared.settings.PauseForTests;
 import app.morphe.extension.shared.settings.Setting;
+import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
 import app.morphe.extension.shared.settings.preference.LogBufferManager;
 import app.morphe.extension.shared.settings.preference.ReopenSettingsAfterRestart;
@@ -143,9 +149,26 @@ public class SettingsBackupTest {
         out.put("hushfacebook_font_source",
                 "it names the font file Use the system font draws in, whose copy only this install holds. A settings "
                         + "file can't carry the font itself, and the name alone would point at nothing on another phone.");
+        out.put("hushfacebook_translate_to",
+                "it's a language pick for the person on this phone, and left empty it follows the phone's own language.");
+        out.put("hushfacebook_translate_leave_alone",
+                "it lists the languages the person on this phone reads, which belongs to them, not to a settings file.");
+        out.put("hushfacebook_kept_languages",
+                "it lists the languages the person on this phone reads, and left empty it follows the phone's own "
+                        + "language, like Languages to leave alone.");
         out.put("hushfacebook_header_picture",
                 "it names the picture at the top of Home, whose shrunk copy only this install holds. A settings file "
                         + "can't carry the picture itself, and the name alone would point at nothing on another phone.");
+        out.put("hushfacebook_stories_tray_size",
+                "it is a width in dp picked for this phone's screen, which reads differently on another phone.");
+        for (String count : new String[] {"friends", "followers", "following"}) {
+            out.put("hushfacebook_local_" + count,
+                    "it's a number typed for your own profile on this phone, for fun. It stays here and isn't "
+                            + "something to share in a settings file.");
+        }
+        out.put("hushfacebook_save_storage",
+                "it names the SD card saves go to by the volume name Android gave that card in this phone, which "
+                        + "points at nothing on another phone.");
         out.put("hushfacebook_seen_share_items",
                 "it records the share items this install's Facebook offered, which the hook writes, not a choice.");
         out.put("hushfacebook_seen_menu_tiles",
@@ -187,6 +210,7 @@ public class SettingsBackupTest {
         ShadowLooper.idleMainLooper();
         for (BooleanSetting setting : SettingsBackup.ALLOWLIST) setting.resetToDefault();
         Settings.SAVE_FOLDER.resetToDefault();
+        Settings.SAVE_STORAGE.resetToDefault();
         Settings.DOWNLOAD_QUALITY.resetToDefault();
         Settings.FILENAME_TEMPLATE.resetToDefault();
         Settings.PHOTO_FILENAME_TEMPLATE.resetToDefault();
@@ -197,9 +221,17 @@ public class SettingsBackupTest {
         Settings.PLAYBACK_QUALITY.resetToDefault();
         Settings.REELS_PLAYBACK_QUALITY.resetToDefault();
         Settings.STORIES_PLAYBACK_QUALITY.resetToDefault();
+        Settings.REELS_ORDER.resetToDefault();
+        Settings.BURN_IN_GUARD.resetToDefault();
+        Settings.BURN_IN_WAIT.resetToDefault();
+        Settings.REEL_POST_DATE_STYLE.resetToDefault();
+        Settings.RECENTLY_WATCHED_KEEP.resetToDefault();
         Settings.QUIET_HOURS_FROM.resetToDefault();
         Settings.QUIET_HOURS_UNTIL.resetToDefault();
         Settings.APP_LOCK_AFTER.resetToDefault();
+        Settings.OPENING_PAUSE_LENGTH.resetToDefault();
+        Settings.BREAK_AFTER.resetToDefault();
+        Settings.BREAK_LENGTH.resetToDefault();
         Settings.TEXT_SIZE.resetToDefault();
         Settings.ACCENT_COLOR.resetToDefault();
         Settings.VIDEO_SUBFOLDER.resetToDefault();
@@ -212,9 +244,15 @@ public class SettingsBackupTest {
         Settings.HIDDEN_SOURCES.resetToDefault();
         Settings.HIDDEN_SHARE_ITEMS.resetToDefault();
         Settings.HIDDEN_MENU_TILES.resetToDefault();
+        Settings.HIDDEN_FEED_TYPES.resetToDefault();
         Settings.AMOLED_BACKGROUND.resetToDefault();
         Settings.AMOLED_LIGHT_BACKGROUND.resetToDefault();
+        Settings.BADGE_COLOR.resetToDefault();
+        Settings.LOGO_COLOR.resetToDefault();
+        Settings.TAB_COLOR.resetToDefault();
         Settings.HEADER_TEXT.resetToDefault();
+        Settings.ACCENT_CUSTOM.resetToDefault();
+        Settings.LOGO_EMOJI.resetToDefault();
         Settings.SEEN_MENU_TILES.resetToDefault();
         Settings.SEEN_SHARE_ITEMS.resetToDefault();
         BaseSettings.PAUSED.resetToDefault();
@@ -259,18 +297,20 @@ public class SettingsBackupTest {
         for (Setting<?> setting : SettingsBackup.VALUES) {
             assertFalse(setting.key + " is carried and kept out at once", VALUES_STAY_OUT.containsKey(setting.key));
         }
-        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.SEEN_POSTS_KEEP, Settings.SAVE_TO,
+        assertEquals(Arrays.<Setting<?>>asList(Settings.HIDDEN_WORDS, Settings.KEPT_WORDS, Settings.HIDDEN_SOURCES, Settings.HIDDEN_FEED_TYPES, Settings.HIDE_POSTS_OVER_REACTIONS, Settings.BURN_IN_GUARD, Settings.BURN_IN_WAIT, Settings.REEL_POST_DATE_STYLE, Settings.REELS_ORDER, Settings.RECENTLY_WATCHED_KEEP, Settings.HIDDEN_SHARE_ITEMS, Settings.HIDDEN_MENU_TILES, Settings.HOME_FEED, Settings.TAB_ORDER, Settings.AMOLED_BACKGROUND, Settings.AMOLED_LIGHT_BACKGROUND, Settings.HEADER_TEXT, Settings.SEEN_POSTS_KEEP, Settings.SAVE_TO,
                 Settings.SAVE_FOLDER, Settings.VIDEO_SUBFOLDER, Settings.PHOTO_SUBFOLDER, Settings.DOWNLOAD_QUALITY,
                 Settings.FILENAME_TEMPLATE, Settings.PHOTO_FILENAME_TEMPLATE, Settings.DOWNLOAD_ACTION, Settings.SEND_TO_APP,
                 Settings.START_TAB, Settings.FEEDS_SUBTAB, Settings.COMMENT_ORDER, Settings.PLAYBACK_QUALITY,
                 Settings.REELS_PLAYBACK_QUALITY, Settings.STORIES_PLAYBACK_QUALITY, Settings.QUIET_HOURS_FROM,
-                Settings.QUIET_HOURS_UNTIL, Settings.APP_LOCK_AFTER, Settings.TEXT_SIZE, Settings.ACCENT_COLOR), SettingsBackup.VALUES);
+                Settings.QUIET_HOURS_UNTIL, Settings.APP_LOCK_AFTER, Settings.OPENING_PAUSE_LENGTH, Settings.BREAK_AFTER,
+                Settings.BREAK_LENGTH, Settings.TEXT_SIZE, Settings.ACCENT_COLOR, Settings.ACCENT_CUSTOM, Settings.LOGO_EMOJI, Settings.BADGE_COLOR, Settings.LOGO_COLOR, Settings.TAB_COLOR), SettingsBackup.VALUES);
         assertEquals(Settings.SAVE_TO, SettingsBackup.TO);
         assertEquals(Settings.HIDDEN_WORDS, SettingsBackup.HIDDEN);
         assertEquals(Settings.KEPT_WORDS, SettingsBackup.KEPT);
         assertEquals(Settings.HIDDEN_SOURCES, SettingsBackup.SOURCES);
         assertEquals(Settings.HIDDEN_SHARE_ITEMS, SettingsBackup.SHARE_ITEMS);
         assertEquals(Settings.HIDDEN_MENU_TILES, SettingsBackup.MENU_TILES);
+        assertEquals(Settings.HIDDEN_FEED_TYPES, SettingsBackup.FEED_TYPES);
         assertEquals(Settings.SAVE_FOLDER, SettingsBackup.FOLDER);
         assertEquals(Settings.DOWNLOAD_QUALITY, SettingsBackup.QUALITY);
         assertEquals(Settings.FILENAME_TEMPLATE, SettingsBackup.FILE_NAME);
@@ -278,12 +318,17 @@ public class SettingsBackupTest {
         assertEquals(Settings.START_TAB, SettingsBackup.START);
         assertEquals(Settings.FEEDS_SUBTAB, SettingsBackup.SUBTAB);
         assertEquals(Settings.HOME_FEED, SettingsBackup.HOME_FEED);
+        assertEquals(Settings.TAB_ORDER, SettingsBackup.TAB_ORDER);
         assertEquals(Settings.AMOLED_BACKGROUND, SettingsBackup.BACKGROUND);
         assertEquals(Settings.AMOLED_LIGHT_BACKGROUND, SettingsBackup.LIGHT_BACKGROUND);
         assertEquals(Settings.COMMENT_ORDER, SettingsBackup.ORDER);
         assertEquals(Settings.PLAYBACK_QUALITY, SettingsBackup.PLAYBACK);
         assertEquals(Settings.REELS_PLAYBACK_QUALITY, SettingsBackup.REELS_QUALITY);
         assertEquals(Settings.STORIES_PLAYBACK_QUALITY, SettingsBackup.STORIES_QUALITY);
+        assertEquals(Settings.REELS_ORDER, SettingsBackup.REELS_ORDER);
+        assertEquals(Settings.BURN_IN_GUARD, SettingsBackup.BURN_IN);
+        assertEquals(Settings.BURN_IN_WAIT, SettingsBackup.BURN_IN_WAIT);
+        assertEquals(Settings.REEL_POST_DATE_STYLE, SettingsBackup.DATE_STYLE);
         assertEquals(Settings.QUIET_HOURS_FROM, SettingsBackup.QUIET_FROM);
         assertEquals(Settings.QUIET_HOURS_UNTIL, SettingsBackup.QUIET_UNTIL);
         assertEquals(Settings.TEXT_SIZE, SettingsBackup.TEXT_SIZE);
@@ -779,6 +824,7 @@ public class SettingsBackupTest {
         Settings.SAVE_FOLDER.save("Clips");
         String file = SettingsBackup.create();
         Settings.SAVE_FOLDER.resetToDefault();
+        Settings.SAVE_STORAGE.resetToDefault();
 
         SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
         assertEquals("Clips", snapshot.folder);
@@ -1002,6 +1048,64 @@ public class SettingsBackupTest {
     }
 
     /**
+     * The feed types to hide go out and come back as their row stores them, a type this build has
+     * never been handed included. A file can clear the list, an older file leaves it alone, and a
+     * list the row would store differently refuses the whole file, an ordinary post's type with it.
+     */
+    @Test
+    public void feedTypePicksRoundTripWithTypesThisBuildHasntSeen() throws Exception {
+        String picks = "FriendsLocationsFeedUnit,GroupsYouShouldJoinFeedUnit,SomeNewerFeedUnit";
+        Settings.HIDDEN_FEED_TYPES.save(picks);
+        String file = SettingsBackup.create();
+        JSONObject written = new JSONObject(file).getJSONObject("settings");
+        assertEquals(picks, written.get(SettingsBackup.FEED_TYPES.key));
+        Settings.HIDDEN_FEED_TYPES.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals(picks, snapshot.feedTypesChange());
+        assertEquals(1, SettingsBackup.apply(snapshot));
+        assertEquals(picks, Settings.HIDDEN_FEED_TYPES.savedValue());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("Your list of feed types to hide will hold 3 types.",
+                SettingsBackupPreference.feedTypesSentence(snapshot.feedTypes));
+        assertEquals("Your list of feed types to hide will hold 1 type.",
+                SettingsBackupPreference.feedTypesSentence("FriendsLocationsFeedUnit"));
+        assertEquals("Your list of feed types to hide will be empty.", SettingsBackupPreference.feedTypesSentence(""));
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{" FriendsLocationsFeedUnit", "FriendsLocationsFeedUnit,",
+                "FriendsLocationsFeedUnit,FriendsLocationsFeedUnit", "Story", "Feed-Unit", "1FeedUnit", 5, true,
+                JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.FEED_TYPES.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the list " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject emptied = new JSONObject(file);
+        emptied.getJSONObject("settings").put(SettingsBackup.FEED_TYPES.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(emptied.toString())));
+        assertEquals("", Settings.HIDDEN_FEED_TYPES.savedValue());
+
+        Settings.HIDDEN_FEED_TYPES.save("FriendsLocationsFeedUnit");
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(SettingsBackup.FEED_TYPES.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("FriendsLocationsFeedUnit", Settings.HIDDEN_FEED_TYPES.savedValue());
+
+        Bundle state = snapshot.toBundle();
+        assertEquals(picks, SettingsBackup.Snapshot.fromBundle(state).feedTypes);
+        state.putString("hidden_feed_types", "Story");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).feedTypes);
+    }
+
+    /**
      * AMOLED's Background color (#214) goes out and comes back as its row keeps it. A file can set
      * it back to blank, an older file leaves it alone, and a color the row would refuse or keep
      * differently refuses the whole file.
@@ -1138,6 +1242,62 @@ public class SettingsBackupTest {
     }
 
     /**
+     * Badge and logo colors (#263) and the Selected tab color (#297) go out and come back as their
+     * rows keep them, and a code written any other way refuses the whole file.
+     */
+    @Test
+    public void badgeLogoAndTabColorsRoundTripAsTheirRowsKeepThem() throws Exception {
+        Settings.BADGE_COLOR.save("#2ECC71");
+        Settings.LOGO_COLOR.save(" ff00aa ");
+        Settings.TAB_COLOR.save("#e91e63");
+        String file = SettingsBackup.create();
+        JSONObject settings = new JSONObject(file).getJSONObject("settings");
+        assertEquals("#2ECC71", settings.get(SettingsBackup.BADGE.key));
+        assertEquals("#FF00AA", settings.get(SettingsBackup.LOGO.key));
+        assertEquals("#E91E63", settings.get(SettingsBackup.TAB.key));
+        Settings.BADGE_COLOR.resetToDefault();
+        Settings.LOGO_COLOR.resetToDefault();
+        Settings.TAB_COLOR.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals("#2ECC71", snapshot.badgeChange());
+        assertEquals("#FF00AA", snapshot.logoChange());
+        assertEquals("#E91E63", snapshot.tabChange());
+        assertEquals(3, SettingsBackup.apply(snapshot));
+        assertEquals("#2ECC71", Settings.BADGE_COLOR.savedValue());
+        assertEquals("#FF00AA", Settings.LOGO_COLOR.savedValue());
+        assertEquals("#E91E63", Settings.TAB_COLOR.savedValue());
+        assertEquals("If your patched Facebook includes Badge and logo colors, badges will be #2ECC71.",
+                SettingsBackupPreference.markColorSentence(Mark.BADGE, snapshot.badge)
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+        assertEquals("If your patched Facebook includes Badge and logo colors, the logo will be Facebook's blue.",
+                SettingsBackupPreference.markColorSentence(Mark.LOGO, ""));
+        assertEquals("If your patched Facebook includes Badge and logo colors, the selected tab will be #E91E63.",
+                SettingsBackupPreference.markColorSentence(Mark.TAB, snapshot.tab)
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+
+        Map<String, ?> before = store();
+        for (StringSetting row : new StringSetting[]{SettingsBackup.LOGO, SettingsBackup.TAB}) {
+            for (Object refused : new Object[]{"#2ecc71", "2ECC71", "#802ECC71", "green", "#2ECC7", 5, JSONObject.NULL}) {
+                JSONObject hostile = new JSONObject(file);
+                hostile.getJSONObject("settings").put(row.key, refused);
+                try {
+                    SettingsBackup.parse(hostile.toString());
+                    fail("a file with " + row.key + " " + printable(String.valueOf(refused)) + " was read");
+                } catch (SettingsBackup.Rejected rejected) {
+                    assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+                }
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        Bundle state = snapshot.toBundle();
+        assertEquals("#2ECC71", SettingsBackup.Snapshot.fromBundle(state).badge);
+        assertEquals("#FF00AA", SettingsBackup.Snapshot.fromBundle(state).logo);
+        assertEquals("#E91E63", SettingsBackup.Snapshot.fromBundle(state).tab);
+    }
+
+    /**
      * Home header text (#230) goes out and comes back as its row keeps it, one trimmed line, and
      * text written any other way refuses the whole file.
      */
@@ -1193,6 +1353,129 @@ public class SettingsBackupTest {
         assertEquals("Matt's feed", SettingsBackup.Snapshot.fromBundle(state).headerText);
         state.putString("header_text", " Matt's feed");
         assertNull(SettingsBackup.Snapshot.fromBundle(state).headerText);
+    }
+
+    /**
+     * The color the Accent color row's Custom choice uses (#355) goes out and comes back as its row
+     * keeps it, so a phone that gets the file shows that color and not Facebook's blue. A code
+     * written any other way refuses the whole file, as a Badge color does.
+     */
+    @Test
+    public void theCustomAccentColorRoundTripsAsItsRowKeepsIt() throws Exception {
+        Settings.ACCENT_COLOR.save(AccentColor.Preset.CUSTOM);
+        Settings.ACCENT_CUSTOM.save(" 12ab9f ");
+        String file = SettingsBackup.create();
+        assertEquals("#12AB9F", new JSONObject(file).getJSONObject("settings").get(SettingsBackup.ACCENT_CUSTOM.key));
+        Settings.ACCENT_COLOR.resetToDefault();
+        Settings.ACCENT_CUSTOM.resetToDefault();
+
+        // A fresh install takes the choice and its color together.
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals("#12AB9F", snapshot.accentCustomChange());
+        assertEquals(2, SettingsBackup.apply(snapshot));
+        assertEquals(AccentColor.Preset.CUSTOM, Settings.ACCENT_COLOR.savedValue());
+        assertEquals("#12AB9F", Settings.ACCENT_CUSTOM.savedValue());
+        assertEquals(Integer.valueOf(0xFF12AB9F), AccentColor.customColour());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("If your patched Facebook includes Accent color, the Custom choice will be #12AB9F.",
+                SettingsBackupPreference.accentCustomSentence(snapshot.accentCustom)
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+        assertEquals("If your patched Facebook includes Accent color, the Custom choice will keep Facebook's blue.",
+                SettingsBackupPreference.accentCustomSentence(""));
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"#12ab9f", "12AB9F", "#8012AB9F", "teal", "#12AB9", 5, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.ACCENT_CUSTOM.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the custom accent " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject blank = new JSONObject(file);
+        blank.getJSONObject("settings").put(SettingsBackup.ACCENT_CUSTOM.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(blank.toString())));
+        assertEquals("", Settings.ACCENT_CUSTOM.savedValue());
+
+        Settings.ACCENT_CUSTOM.save("#112233");
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(SettingsBackup.ACCENT_CUSTOM.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("#112233", Settings.ACCENT_CUSTOM.savedValue());
+
+        // Saved some other way, it goes out as the row would keep it, or blank when it isn't a color.
+        Settings.ACCENT_CUSTOM.save("not a color");
+        assertEquals("", new JSONObject(SettingsBackup.create()).getJSONObject("settings").get(SettingsBackup.ACCENT_CUSTOM.key));
+
+        Bundle state = snapshot.toBundle();
+        assertEquals("#12AB9F", SettingsBackup.Snapshot.fromBundle(state).accentCustom);
+        state.putString("accent_custom", "#12ab9f");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).accentCustom);
+    }
+
+    /**
+     * The emoji after the logo (#360) goes out and comes back as its row keeps it, and text written
+     * any other way refuses the whole file, as the Home header text does.
+     */
+    @Test
+    public void theEmojiAfterTheLogoRoundTripsAsItsRowKeepsIt() throws Exception {
+        String party = new String(Character.toChars(0x1F389));
+        Settings.LOGO_EMOJI.save(party);
+        String file = SettingsBackup.create();
+        assertEquals(party, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.LOGO_EMOJI.key));
+        Settings.LOGO_EMOJI.resetToDefault();
+
+        SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+        assertEquals(party, snapshot.logoEmojiChange());
+        assertEquals(1, SettingsBackup.apply(snapshot));
+        assertEquals(party, Settings.LOGO_EMOJI.savedValue());
+        assertEquals("a file read back is the file", file, SettingsBackup.create());
+        assertEquals(0, SettingsBackup.parse(file).changes().size());
+        assertEquals("If your patched Facebook includes Emoji after the logo, the top of Home will show " + party
+                        + " after the logo.",
+                SettingsBackupPreference.logoEmojiSentence(snapshot.logoEmoji)
+                        .replace(String.valueOf((char) 0x2068), "").replace(String.valueOf((char) 0x2069), ""));
+        assertEquals("The top of Home will show no emoji after the logo.", SettingsBackupPreference.logoEmojiSentence(""));
+
+        // Text saved some other way goes out as the header shows it.
+        Settings.LOGO_EMOJI.save("  " + party + " ");
+        assertEquals(party, new JSONObject(SettingsBackup.create()).getJSONObject("settings").get(SettingsBackup.LOGO_EMOJI.key));
+        Settings.LOGO_EMOJI.save(party);
+
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{" " + party, party + " ", party + " " + party, "tab" + (char) 9 + "here",
+                "123456789", 5, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.LOGO_EMOJI.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the emoji " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        JSONObject blank = new JSONObject(file);
+        blank.getJSONObject("settings").put(SettingsBackup.LOGO_EMOJI.key, "");
+        assertEquals(1, SettingsBackup.apply(SettingsBackup.parse(blank.toString())));
+        assertEquals("", Settings.LOGO_EMOJI.savedValue());
+
+        Settings.LOGO_EMOJI.save("*");
+        JSONObject older = new JSONObject(file);
+        older.getJSONObject("settings").remove(SettingsBackup.LOGO_EMOJI.key);
+        SettingsBackup.apply(SettingsBackup.parse(older.toString()));
+        assertEquals("*", Settings.LOGO_EMOJI.savedValue());
+
+        Bundle state = snapshot.toBundle();
+        assertEquals(party, SettingsBackup.Snapshot.fromBundle(state).logoEmoji);
+        state.putString("logo_emoji", " " + party);
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).logoEmoji);
     }
 
     /**
@@ -1982,6 +2265,118 @@ public class SettingsBackupTest {
     }
 
     /**
+     * The tab order goes out as the row keeps it and comes back only as one the row would save, and
+     * the preview names the tabs in order. A file from before it was carried leaves it alone (#341).
+     */
+    @Test
+    public void theTabOrderRoundTripsAndComesBackOnlyClean() throws Exception {
+        for (String order : new String[]{"friends,home,menu", "marketplace", ""}) {
+            Settings.TAB_ORDER.save(order);
+            String file = SettingsBackup.create();
+            assertEquals(order, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.TAB_ORDER.key));
+            Settings.TAB_ORDER.save("video,home");
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(order, snapshot.tabOrder);
+            assertEquals(order, snapshot.tabOrderChange());
+            assertEquals(Collections.singletonMap(SettingsBackup.TAB_ORDER, order), snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(order, Settings.TAB_ORDER.savedValue());
+            assertEquals("a file read back is the file", file, SettingsBackup.create());
+            assertEquals("the same order again changes nothing", 0, SettingsBackup.parse(file).changes().size());
+        }
+
+        Settings.TAB_ORDER.save("friends,home");
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"Friends,home", "friends,,home", "friends,home,friends", "friends, home",
+                "reels", "home,", 3, true, JSONObject.NULL, new JSONObject(), new org.json.JSONArray()}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.TAB_ORDER.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the tab order " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.tabOrder);
+        assertNull(older.tabOrderChange());
+        SettingsBackup.apply(older);
+        assertEquals("friends,home", Settings.TAB_ORDER.savedValue());
+
+        // A preview kept across a rebuild keeps its order, and only a clean one comes back.
+        Bundle state = SettingsBackup.parse(file).toBundle();
+        assertEquals("friends,home", SettingsBackup.Snapshot.fromBundle(state).tabOrder);
+        state.putString("tab_order", "home,home");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).tabOrder);
+
+        assertEquals(L10n.f("Your tab bar will go in this order: %1$s.",
+                        L10n.join(Arrays.asList(L10n.t("Friends"), L10n.t("Home")))),
+                SettingsBackupPreference.tabOrderSentence("friends,home"));
+        assertEquals(L10n.t("Your tab bar will keep Facebook's order."), SettingsBackupPreference.tabOrderSentence(""));
+        Settings.TAB_ORDER.resetToDefault();
+    }
+
+    /**
+     * What Sort loaded reels sorts by goes out as its file value and comes back only as one this
+     * build offers, and the preview says what it does. A file from before it was carried leaves it
+     * alone (#134).
+     */
+    @Test
+    public void theReelsOrderRoundTripsAndComesBackOnlyAsOneThisBuildOffers() throws Exception {
+        for (ReelsOrder order : ReelsOrder.values()) {
+            Settings.REELS_ORDER.save(order);
+            String file = SettingsBackup.create();
+            assertEquals(order.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.REELS_ORDER.key));
+            Settings.REELS_ORDER.save(order == ReelsOrder.NEWEST ? ReelsOrder.MOST_LIKED : ReelsOrder.NEWEST);
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(order, snapshot.reelsOrder);
+            assertEquals(order, snapshot.reelsOrderChange());
+            assertEquals(Collections.singletonMap(SettingsBackup.REELS_ORDER, order), snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(order, Settings.REELS_ORDER.savedValue());
+            assertEquals("a file read back is the file", file, SettingsBackup.create());
+            assertEquals("the same order again changes nothing", 0, SettingsBackup.parse(file).changes().size());
+        }
+
+        Settings.REELS_ORDER.save(ReelsOrder.MOST_LIKED);
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"MOST_LIKED", "Most liked", "oldest", "", 1, true,
+                JSONObject.NULL, new JSONObject(), new org.json.JSONArray()}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.REELS_ORDER.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the reels order " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.reelsOrder);
+        assertNull(older.reelsOrderChange());
+        SettingsBackup.apply(older);
+        assertEquals(ReelsOrder.MOST_LIKED, Settings.REELS_ORDER.savedValue());
+
+        // A preview kept across a rebuild keeps its order, and only one this build offers comes back.
+        Bundle state = SettingsBackup.parse(file).toBundle();
+        assertEquals(ReelsOrder.MOST_LIKED, SettingsBackup.Snapshot.fromBundle(state).reelsOrder);
+        state.putString("reels_order", "MOST_LIKED");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).reelsOrder);
+
+        assertEquals(L10n.f("Reels order will be set to %1$s.", L10n.t("Most liked")),
+                SettingsBackupPreference.reelsOrderSentence(ReelsOrder.MOST_LIKED));
+    }
+
+    /**
      * The order comments open in goes out as its file value and comes back only as one this build
      * offers: any other value, or one that isn't text, refuses the whole file.
      */
@@ -2048,7 +2443,8 @@ public class SettingsBackupTest {
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             deliver(activity, tap(activity, page, IMPORT_ROW), file.toString());
             AlertDialog preview = shownPreview();
-            String start = "Facebook will open on Notifications.";
+            String start = "With " + L10n.isolate(SwitchLabels.title(Settings.OPEN_ON_CHOSEN_TAB))
+                    + " on, Facebook will open on Notifications.";
             String order = "Comments will open with Newest picked in their sort menu.";
             assertEquals("1 switch will change.\n\n" + start + "\n\n" + order,
                     String.valueOf(shadowOf(preview).getMessage()));
@@ -2132,7 +2528,7 @@ public class SettingsBackupTest {
             deliver(activity, tap(activity, page, IMPORT_ROW), file.toString());
             AlertDialog preview = shownPreview();
             String order = "Comments will open with Newest picked in their sort menu.";
-            String quality = "Playback quality will be set to Up to " + L10n.isolate("720p") + ".";
+            String quality = "Default quality will be set to Up to " + L10n.isolate("720p") + ".";
             assertEquals("1 switch will change.\n\n" + order + "\n\n" + quality,
                     String.valueOf(shadowOf(preview).getMessage()));
             preview.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -2350,6 +2746,210 @@ public class SettingsBackupTest {
         assertEquals("Settings imported. With Lock Facebook on, it will lock once you've been away for 1 hour.",
                 SettingsBackupPreference.importedMessage(0, null, null, null, null, null, null, null, null, null, null,
                         null, null, null, null, null, null, null, null, null, null, AppLock.After.ONE_HOUR));
+    }
+
+    /**
+     * The opening pause's length goes out as its file value and comes back only as one this build
+     * offers: any other value refuses the whole file. The switch rides with the other switches.
+     */
+    @Test
+    public void theOpeningPauseLengthRoundTripsAndComesBackOnlyAsOneThisBuildOffers() throws Exception {
+        assertTrue(SettingsBackup.ALLOWLIST.contains(Settings.OPENING_PAUSE));
+        for (OpeningPause.Length choice : OpeningPause.Length.values()) {
+            OpeningPause.Length other = choice == OpeningPause.Length.TEN_SECONDS
+                    ? OpeningPause.Length.FIVE_SECONDS : OpeningPause.Length.TEN_SECONDS;
+            Settings.OPENING_PAUSE_LENGTH.save(choice);
+            String file = SettingsBackup.create();
+            assertEquals(choice.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.PAUSE_LENGTH.key));
+            Settings.OPENING_PAUSE_LENGTH.save(other);
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(choice, snapshot.pauseLength);
+            Map<Setting<?>, Object> expected = new LinkedHashMap<>();
+            expected.put(SettingsBackup.PAUSE_LENGTH, choice);
+            assertEquals(expected, snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(choice, Settings.OPENING_PAUSE_LENGTH.savedValue());
+            assertEquals("a file read back is the file", file, SettingsBackup.create());
+        }
+
+        Settings.OPENING_PAUSE_LENGTH.save(OpeningPause.Length.TEN_SECONDS);
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"TEN_SECONDS", "10 seconds", "15_seconds", "", 10, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.PAUSE_LENGTH.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the pause length " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        // A file from before the length was carried leaves it alone.
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.pauseLength);
+        SettingsBackup.apply(older);
+        assertEquals(OpeningPause.Length.TEN_SECONDS, Settings.OPENING_PAUSE_LENGTH.savedValue());
+
+        // A preview kept across a rebuild keeps it, and only one this build offers comes back.
+        Bundle state = SettingsBackup.parse(file).toBundle();
+        assertEquals(OpeningPause.Length.TEN_SECONDS, SettingsBackup.Snapshot.fromBundle(state).pauseLength);
+        state.putString("opening_pause_length", "TEN_SECONDS");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).pauseLength);
+
+        assertEquals("With Opening pause on, Facebook will wait 10 seconds before it opens.",
+                SettingsBackupPreference.pauseLengthSentence(OpeningPause.Length.TEN_SECONDS));
+    }
+
+    /**
+     * The time before a break and the break's length go out as their file values and come back
+     * only as ones this build offers: any other value refuses the whole file. The switch rides with
+     * the other switches.
+     */
+    @Test
+    public void theBreakTimesRoundTripAndComeBackOnlyAsOnesThisBuildOffers() throws Exception {
+        assertTrue(SettingsBackup.ALLOWLIST.contains(Settings.TAKE_BREAKS));
+        for (BreakTimer.Use choice : BreakTimer.Use.values()) {
+            BreakTimer.Use other = choice == BreakTimer.Use.TEN_MINUTES
+                    ? BreakTimer.Use.SIXTY_MINUTES : BreakTimer.Use.TEN_MINUTES;
+            Settings.BREAK_AFTER.save(choice);
+            String file = SettingsBackup.create();
+            assertEquals(choice.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.BREAK_AFTER.key));
+            Settings.BREAK_AFTER.save(other);
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(choice, snapshot.breakAfter);
+            Map<Setting<?>, Object> expected = new LinkedHashMap<>();
+            expected.put(SettingsBackup.BREAK_AFTER, choice);
+            assertEquals(expected, snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(choice, Settings.BREAK_AFTER.savedValue());
+            assertEquals("a file read back is the file", file, SettingsBackup.create());
+        }
+        for (BreakTimer.Length choice : BreakTimer.Length.values()) {
+            BreakTimer.Length other = choice == BreakTimer.Length.FIVE_MINUTES
+                    ? BreakTimer.Length.ONE_MINUTE : BreakTimer.Length.FIVE_MINUTES;
+            Settings.BREAK_LENGTH.save(choice);
+            String file = SettingsBackup.create();
+            assertEquals(choice.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.BREAK_LENGTH.key));
+            Settings.BREAK_LENGTH.save(other);
+
+            SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+            assertEquals(choice, snapshot.breakLength);
+            Map<Setting<?>, Object> expected = new LinkedHashMap<>();
+            expected.put(SettingsBackup.BREAK_LENGTH, choice);
+            assertEquals(expected, snapshot.changes());
+            assertEquals(1, SettingsBackup.apply(snapshot));
+            assertEquals(choice, Settings.BREAK_LENGTH.savedValue());
+        }
+
+        Settings.BREAK_AFTER.save(BreakTimer.Use.THIRTY_MINUTES);
+        Settings.BREAK_LENGTH.save(BreakTimer.Length.TEN_MINUTES);
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (String key : new String[]{SettingsBackup.BREAK_AFTER.key, SettingsBackup.BREAK_LENGTH.key}) {
+            for (Object refused : new Object[]{"TEN_MINUTES", "10 minutes", "20_minutes", "", 10, true, JSONObject.NULL}) {
+                JSONObject hostile = new JSONObject(file);
+                hostile.getJSONObject("settings").put(key, refused);
+                try {
+                    SettingsBackup.parse(hostile.toString());
+                    fail("a file with " + key + " " + printable(String.valueOf(refused)) + " was read");
+                } catch (SettingsBackup.Rejected rejected) {
+                    assertEquals(key + " " + printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+                }
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        // A file from before the break times were carried leaves them alone.
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.breakAfter);
+        assertNull(older.breakLength);
+        SettingsBackup.apply(older);
+        assertEquals(BreakTimer.Use.THIRTY_MINUTES, Settings.BREAK_AFTER.savedValue());
+        assertEquals(BreakTimer.Length.TEN_MINUTES, Settings.BREAK_LENGTH.savedValue());
+
+        // A preview kept across a rebuild keeps them, and only ones this build offers come back.
+        Bundle state = SettingsBackup.parse(file).toBundle();
+        assertEquals(BreakTimer.Use.THIRTY_MINUTES, SettingsBackup.Snapshot.fromBundle(state).breakAfter);
+        assertEquals(BreakTimer.Length.TEN_MINUTES, SettingsBackup.Snapshot.fromBundle(state).breakLength);
+        state.putString("break_after", "THIRTY_MINUTES");
+        state.putString("break_length", "TEN_MINUTES");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).breakAfter);
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).breakLength);
+
+        assertEquals("With Take breaks on, a break will start after 30 minutes of browsing.",
+                SettingsBackupPreference.breakAfterSentence(BreakTimer.Use.THIRTY_MINUTES));
+        assertEquals("With Take breaks on, a break will last 10 minutes.",
+                SettingsBackupPreference.breakLengthSentence(BreakTimer.Length.TEN_MINUTES));
+    }
+
+    /**
+     * How long Recently watched keeps entries goes out as its file value and comes back only as one
+     * this build offers. The entries themselves never go in the file.
+     */
+    @Test
+    public void theWatchedEntriesTimeRoundTripsAndTheEntriesStayHome() throws Exception {
+        app.morphe.extension.facebook.media.RecentlyWatchedForTests.install();
+        try {
+            app.morphe.extension.facebook.media.RecentlyWatchedForTests.watched(
+                    RecentlyWatched.REEL, "4455667788", null, "A private caption", null, System.currentTimeMillis(), 0);
+            for (RecentlyWatched.Keep choice : RecentlyWatched.Keep.values()) {
+                RecentlyWatched.Keep other = choice == RecentlyWatched.Keep.SEVEN_DAYS
+                        ? RecentlyWatched.Keep.THIRTY_DAYS : RecentlyWatched.Keep.SEVEN_DAYS;
+                Settings.RECENTLY_WATCHED_KEEP.save(choice);
+                String file = SettingsBackup.create();
+                assertEquals(choice.fileValue, new JSONObject(file).getJSONObject("settings").get(SettingsBackup.WATCHED_KEEP.key));
+                assertFalse("an entry went in the file", file.contains("4455667788") || file.contains("A private caption"));
+                Settings.RECENTLY_WATCHED_KEEP.save(other);
+
+                SettingsBackup.Snapshot snapshot = SettingsBackup.parse(file);
+                assertEquals(choice, snapshot.watchedKeep);
+                Map<Setting<?>, Object> expected = new LinkedHashMap<>();
+                expected.put(SettingsBackup.WATCHED_KEEP, choice);
+                assertEquals(expected, snapshot.changes());
+                assertEquals(1, SettingsBackup.apply(snapshot));
+                assertEquals(choice, Settings.RECENTLY_WATCHED_KEEP.savedValue());
+                assertEquals("a file read back is the file", file, SettingsBackup.create());
+            }
+        } finally {
+            app.morphe.extension.facebook.media.RecentlyWatchedForTests.forget();
+        }
+
+        Settings.RECENTLY_WATCHED_KEEP.save(RecentlyWatched.Keep.SEVEN_DAYS);
+        String file = SettingsBackup.create();
+        Map<String, ?> before = store();
+        for (Object refused : new Object[]{"SEVEN_DAYS", "7 days", "14_days", "", 7, true, JSONObject.NULL}) {
+            JSONObject hostile = new JSONObject(file);
+            hostile.getJSONObject("settings").put(SettingsBackup.WATCHED_KEEP.key, refused);
+            try {
+                SettingsBackup.parse(hostile.toString());
+                fail("a file with the watched entries time " + printable(String.valueOf(refused)) + " was read");
+            } catch (SettingsBackup.Rejected rejected) {
+                assertEquals(printable(String.valueOf(refused)), SettingsBackup.Reason.VALUE, rejected.reason);
+            }
+        }
+        assertEquals("a refused file wrote something", before, store());
+
+        // A file from before the time was carried leaves it alone.
+        SettingsBackup.Snapshot older = SettingsBackup.parse(fileWith(Settings.HIDE_SUGGESTED_POSTS, false));
+        assertNull(older.watchedKeep);
+        SettingsBackup.apply(older);
+        assertEquals(RecentlyWatched.Keep.SEVEN_DAYS, Settings.RECENTLY_WATCHED_KEEP.savedValue());
+
+        // A preview kept across a rebuild keeps it, and only one this build offers comes back.
+        Bundle state = SettingsBackup.parse(file).toBundle();
+        assertEquals(RecentlyWatched.Keep.SEVEN_DAYS, SettingsBackup.Snapshot.fromBundle(state).watchedKeep);
+        state.putString("recently_watched_keep", "SEVEN_DAYS");
+        assertNull(SettingsBackup.Snapshot.fromBundle(state).watchedKeep);
+
+        assertEquals("Recently watched will keep entries for 7 days.",
+                SettingsBackupPreference.watchedKeepSentence(RecentlyWatched.Keep.SEVEN_DAYS));
+        assertEquals("Recently watched will keep entries until you clear them.",
+                SettingsBackupPreference.watchedKeepSentence(RecentlyWatched.Keep.UNTIL_CLEARED));
     }
 
     /**
@@ -2894,7 +3494,9 @@ public class SettingsBackupTest {
             HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
             deliver(activity, tap(activity, page, IMPORT_ROW), file.toString());
             AlertDialog preview = shownPreview();
-            String start = "Facebook will open on Notifications.";
+            // The tab only counts while its switch is on, and that switch starts off.
+            String start = "With " + L10n.isolate(SwitchLabels.title(Settings.OPEN_ON_CHOSEN_TAB))
+                    + " on, Facebook will open on Notifications.";
             String quality = "Videos will save at " + app.morphe.extension.shared.L10n.isolate("720p")
                     + " or the closest quality below it. A video with nothing that low will save at the closest "
                     + "quality above.";
@@ -2909,7 +3511,8 @@ public class SettingsBackupTest {
                     HushfacebookPreferenceFragment.startTabSummary(StartTab.NOTIFICATIONS),
                     String.valueOf(page.findPreference(Settings.START_TAB.key).getSummary()));
         }
-        assertEquals("Settings imported. Facebook will open on Home.",
+        assertEquals("Settings imported. With " + L10n.isolate(SwitchLabels.title(Settings.OPEN_ON_CHOSEN_TAB))
+                        + " on, Facebook will open on Home.",
                 SettingsBackupPreference.importedMessage(0, null, null, null, StartTab.HOME));
     }
 
@@ -3190,6 +3793,39 @@ public class SettingsBackupTest {
                     ((SwitchPreference) page.findPreference(Settings.HIDE_SPONSORED_POSTS.key)).isChecked());
             assertNull(page.pendingImport);
             assertFalse(AbstractPreferenceFragment.settingImportInProgress);
+        }
+    }
+
+    /**
+     * An import redoes which rows are available once at its end. Doing it for each imported switch,
+     * twice, walked the whole page about 120 times for a 58-switch file and Android called
+     * Facebook frozen.
+     */
+    @Test
+    public void importRefreshesThePageOnceInsteadOfOncePerSwitch() throws Exception {
+        String file = fileWith(Settings.DOWNLOAD_REELS, false,
+                Settings.HIDE_SPONSORED_POSTS, false, Settings.HIDE_SPONSORED_STORIES, false);
+        try (ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup()) {
+            Activity activity = controller.get();
+            HushfacebookPreferenceFragment page = SettingsL10nTest.pageOf(SettingsL10nTest.show(activity));
+            Preference button = page.findPreference(Settings.SHOW_REEL_DOWNLOAD_BUTTON.key);
+            assertNotNull(button);
+            assertTrue(button.isEnabled());
+            deliver(activity, tap(activity, page, IMPORT_ROW), file);
+            AlertDialog preview = shownPreview();
+            AtomicInteger refreshes = new AtomicInteger();
+            Runnable waysIn = page.refreshWaysIn;
+            page.refreshWaysIn = () -> {
+                refreshes.incrementAndGet();
+                if (waysIn != null) waysIn.run();
+            };
+            preview.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            settle();
+            assertEquals("Settings imported. 3 switches changed.", ShadowToast.getTextOfLatestToast());
+            // Availability, the values and the switches once each at the end, whatever the count.
+            // Per switch it added two more for every switch.
+            assertTrue(refreshes.get() + " page refreshes for 3 switches", refreshes.get() >= 1 && refreshes.get() <= 3);
+            assertFalse("the reel button row stayed available with Download Reels off", button.isEnabled());
         }
     }
 

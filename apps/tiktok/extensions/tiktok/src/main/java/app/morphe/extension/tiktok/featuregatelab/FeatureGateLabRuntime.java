@@ -1,6 +1,8 @@
 /*
- * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
- * https://github.com/icysymmetra/tiktok-patches-for-morphe
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.featuregatelab;
 
@@ -840,7 +842,7 @@ public final class FeatureGateLabRuntime {
                 active.put(identity(rule.manager, rule.key, rule.type), rule);
             }
         }
-        // The Lab's master switch lives in its own store, outside the settings Pause Buwin
+        // The Lab's master switch lives in its own store, outside the settings Pause Hushfeed
         // answers for, so a paused process turns it off here.
         boolean masterEnabled = FeatureGateLabStore.masterEnabled() && !Setting.isPaused();
         Log.i(TAG, DiagnosticRedactor.redact("snapshot master=" + masterEnabled

@@ -122,15 +122,20 @@ class TapFeedVideoToPauseHookTest {
                 assertEquals("$what: the launcher's lazy field is its own", parts.launcher, found.launcherSupplier.definingClass)
                 assertEquals("$what: and is asked as the handler's is", found.supplierValue.toString(), found.launcherValue.toString())
                 if (apk.extension == "apks") {
-                    assertEquals("$what: the launcher's names", listOf("LX/01Jk;", "A00", "A03"),
-                        listOf(found.launcher.definingClass, found.launcher.name, found.launcherSupplier.name))
-                    // The declared build's own names, 385914283. 451 paused with a string of its own, no
-                    // Integer constant named.
+                    // The declared build's own names, 386014758, the launcher's first, in one list so a
+                    // run shows every name that moved. 451 paused with a string of its own, no Integer
+                    // constant named. On 386014758 LX/07jT;->A0O plays through A04 ("start"), tells
+                    // LX/00q7;->A0s right after and pauses through A0H ("tapped"); Media->A3J answers
+                    // the ad details.
                     assertEquals("$what: the pause reason", "tapped", found.reasonText)
                     assertEquals(
                         "$what: the names",
-                        listOf("A06", "A05", "A09", "A0C", "A0F", "A00", "A0m", "A01", "A00", "A0B", "A03", "A0F", "A0u", "A3G"),
                         listOf(
+                            "LX/02s8;", "A00", "A03",
+                            "A06", "A05", "A09", "A0C", "A0F", "A00", "A0m", "A01", "A00", "A0B", "A04", "A0H", "A0s", "A3J",
+                        ),
+                        listOf(
+                            found.launcher.definingClass, found.launcher.name, found.launcherSupplier.name,
                             found.handler.name, found.press.name, found.release.name, found.moduleSupplier.name,
                             found.controllerField.name, found.playerField.name, found.isPlaying.name, found.itemField.name,
                             found.shown.name, found.pageField.name, found.play.name, found.pause.name,

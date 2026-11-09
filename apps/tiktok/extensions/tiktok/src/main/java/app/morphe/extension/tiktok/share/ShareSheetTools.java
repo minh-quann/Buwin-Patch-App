@@ -55,7 +55,7 @@ import java.util.WeakHashMap;
  * expose its title through their accessibility delegate, so both descriptions are read.
  *
  * There used to be a confirm step here, a second tap before a video went to a friend. On every
- * build Buwin supports, a tap on a person only marks them chosen and TikTok's own Send button
+ * build Hushfeed supports, a tap on a person only marks them chosen and TikTok's own Send button
  * sends, and the method the step was hooked to was the contact cell's impression callback, which
  * TikTok runs when a cell scrolls into view. So it asked for a second tap nobody had made a first
  * time (#58) and never held a real one.
@@ -63,10 +63,10 @@ import java.util.WeakHashMap;
 public final class ShareSheetTools {
     /** One family for everything that touches the sheet, so an export reads as one surface. */
     private static final String FAMILY = ShareModelFilter.FAMILY;
-    private static final String[] CONTACTS_SECTION_IDS = {"47.4.3:iq_"};
-    private static final String[] CONTACTS_LIST_IDS = {"47.4.3:v47"};
-    private static final String[] CHANNELS_LIST_IDS = {"47.4.3:dx6"};
-    private static final String[] ACTIONS_LIST_IDS = {"47.4.3:a5x"};
+    private static final String[] CONTACTS_SECTION_IDS = {"47.7.2:is8"};
+    private static final String[] CONTACTS_LIST_IDS = {"47.7.2:v8u"};
+    private static final String[] CHANNELS_LIST_IDS = {"47.7.2:dy7"};
+    private static final String[] ACTIONS_LIST_IDS = {"47.7.2:a6b"};
 
     private static final ResourceIdCache RESOURCE_IDS = new ResourceIdCache();
 

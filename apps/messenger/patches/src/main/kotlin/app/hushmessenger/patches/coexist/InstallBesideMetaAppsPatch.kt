@@ -88,72 +88,37 @@ internal val expectedGuardOwners = mapOf(
     ),
 )
 
-/** The six permission loads in 584.1.0.61.98's arm64 builds. Generated from 346816935's record. */
-internal val expectedDexSites346816935 = mapOf(
-    "LX/0U4;->A03()V@25" to APP_COMMUNICATION,
-    "LX/0hb;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
-    "LX/1gT;->A05(Lcom/facebook/auth/usersession/FbUserSession;LX/1gT;Ljava/lang/String;Ljava/lang/String;)V@38" to APP_COMMUNICATION,
-    "LX/2FV;->A01(Landroid/content/Intent;LX/2FV;)V@24" to APP_COMMUNICATION_FORMAT,
-    "LX/31S;->A03(Ljava/lang/Object;IILX/4Ik;)Ljava/lang/Object;@643" to APP_COMMUNICATION_FORMAT,
-    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0g(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@564" to APP_COMMUNICATION_FORMAT,
+/** The six permission loads in 586.0.0.55.92's arm64 build. Generated from 347215348's record. */
+internal val expectedDexSites347215348 = mapOf(
+    "LX/0if;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
+    "LX/105;->A03()V@25" to APP_COMMUNICATION,
+    "LX/1YX;->A09(Lcom/facebook/auth/usersession/FbUserSession;LX/1YX;Ljava/lang/String;Ljava/lang/String;)V@35" to APP_COMMUNICATION,
+    "LX/2FU;->A01(Landroid/content/Intent;LX/2FU;)V@24" to APP_COMMUNICATION_FORMAT,
+    "LX/33U;->A02(ILX/5fq;Ljava/lang/Object;)Ljava/lang/Object;@881" to APP_COMMUNICATION_FORMAT,
+    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0g(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@580" to APP_COMMUNICATION_FORMAT,
 )
 
-/** The six permission loads in 584.1.0.61.98's other arm64 builds. Generated from 346816951's record. */
-internal val expectedDexSites346816951 = mapOf(
-    "LX/0US;->A03()V@25" to APP_COMMUNICATION,
-    "LX/0hn;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
-    "LX/1gv;->A05(Lcom/facebook/auth/usersession/FbUserSession;LX/1gv;Ljava/lang/String;Ljava/lang/String;)V@38" to APP_COMMUNICATION,
-    "LX/2G9;->A01(Landroid/content/Intent;LX/2G9;)V@24" to APP_COMMUNICATION_FORMAT,
-    "LX/32S;->A04(Ljava/lang/Object;LX/4FR;II)Ljava/lang/Object;@1233" to APP_COMMUNICATION_FORMAT,
-    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0g(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@564" to APP_COMMUNICATION_FORMAT,
-)
-
-/** The six permission loads in 584.1.0.61.98's arm64 build that keeps 584.0's layout. Generated from 346816973's record. */
-internal val expectedDexSites346816973 = mapOf(
-    "LX/0US;->A03()V@25" to APP_COMMUNICATION,
-    "LX/0hn;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
-    "LX/1gv;->A05(Lcom/facebook/auth/usersession/FbUserSession;LX/1gv;Ljava/lang/String;Ljava/lang/String;)V@38" to APP_COMMUNICATION,
-    "LX/2G9;->A01(Landroid/content/Intent;LX/2G9;)V@24" to APP_COMMUNICATION_FORMAT,
-    "LX/32S;->A04(Ljava/lang/Object;LX/4HN;II)Ljava/lang/Object;@1233" to APP_COMMUNICATION_FORMAT,
-    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0g(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@564" to APP_COMMUNICATION_FORMAT,
-)
-
-/** The six permission loads in 584.1.0.61.98's armv7 builds. Generated from 346816966's record. */
-internal val expectedDexSites346816966 = mapOf(
-    "LX/0fw;->A03()V@25" to APP_COMMUNICATION,
-    "LX/0hw;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
-    "LX/1hL;->A05(Lcom/facebook/auth/usersession/FbUserSession;LX/1hL;Ljava/lang/String;Ljava/lang/String;)V@38" to APP_COMMUNICATION,
-    "LX/2GZ;->A01(Landroid/content/Intent;LX/2GZ;)V@24" to APP_COMMUNICATION_FORMAT,
-    "LX/32s;->A04(Ljava/lang/Object;LX/4G2;II)Ljava/lang/Object;@1233" to APP_COMMUNICATION_FORMAT,
-    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0f(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@613" to APP_COMMUNICATION_FORMAT,
+/** The six permission loads in 586.0.0.55.92's armv7 build. Generated from 347215341's record. */
+internal val expectedDexSites347215341 = mapOf(
+    "LX/0ia;->A04(Landroid/app/Application;)V@18" to APP_COMMUNICATION_FORMAT,
+    "LX/132;->A03()V@25" to APP_COMMUNICATION,
+    "LX/1Yw;->A09(Lcom/facebook/auth/usersession/FbUserSession;LX/1Yw;Ljava/lang/String;Ljava/lang/String;)V@35" to APP_COMMUNICATION,
+    "LX/2Ft;->A01(Landroid/content/Intent;LX/2Ft;)V@24" to APP_COMMUNICATION_FORMAT,
+    "LX/33t;->A02(ILX/5g9;Ljava/lang/Object;)Ljava/lang/Object;@881" to APP_COMMUNICATION_FORMAT,
+    "Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;->A0f(Lcom/facebook/common/appinit/invoker/OnApplicationInitInvoker;I)V@610" to APP_COMMUNICATION_FORMAT,
 )
 
 /** The loads an unknown build is checked against. */
-internal val expectedDexSites = expectedDexSites346816935
+internal val expectedDexSites = expectedDexSites347215348
 
 /** Each supported build's permission loads, by version code, as scripts/profiles records them. */
 internal val expectedDexSitesByBuild: Map<Int, Map<String, String>> = mapOf(
-    346816935 to expectedDexSites346816935,
-    346816937 to expectedDexSites346816935,
-    346816939 to expectedDexSites346816935,
-    346816940 to expectedDexSites346816935,
-    346816951 to expectedDexSites346816951,
-    346816955 to expectedDexSites346816951,
-    346816969 to expectedDexSites346816951,
-    346816972 to expectedDexSites346816951,
-    346816973 to expectedDexSites346816973,
-    346817004 to expectedDexSites346816951,
-    346817005 to expectedDexSites346816951,
-    346817008 to expectedDexSites346816951,
-    346817021 to expectedDexSites346816951,
-    346817022 to expectedDexSites346816951,
-    346817023 to expectedDexSites346816951,
-    346817024 to expectedDexSites346816951,
-    346817025 to expectedDexSites346816951,
-    346817026 to expectedDexSites346816973,
-    346816949 to expectedDexSites346816966,
-    346816966 to expectedDexSites346816966,
-    346817019 to expectedDexSites346816966,
+    347215257 to expectedDexSites347215348,
+    347215330 to expectedDexSites347215348,
+    347215341 to expectedDexSites347215341,
+    347215343 to expectedDexSites347215348,
+    347215344 to expectedDexSites347215348,
+    347215348 to expectedDexSites347215348,
 )
 
 internal fun expectedDexSitesFor(
@@ -269,16 +234,22 @@ private fun Method.hasSharedName(): Boolean =
 private fun Method.siteId(index: Int): String =
     "$definingClass->$name(${parameterTypes.joinToString("")})$returnType@$index"
 
+/** Checks the loads against the tested build, and each site's register in [registers] too, before any site is renamed. */
 internal fun validateDexSites(
     sites: List<Pair<String, String>>,
     expected: Map<String, String> = expectedDexSites,
     versions: Map<String, List<Int>> = MessengerTarget.VERSIONS,
+    registers: Map<String, Int> = emptyMap(),
 ) {
     if (sites.size != expected.size) {
         throw unsupportedApk("expected ${expected.size} permission loads, found ${sites.size}", versions)
     }
     if (sites.toMap() != expected) {
         throw unsupportedApk("permission instruction sites differ from the tested build", versions)
+    }
+    // const-string/jumbo only reaches v0 to v255.
+    registers.entries.firstOrNull { it.value > 255 }?.let { (site, register) ->
+        throw unsupportedApk("$site uses v$register for a permission", versions)
     }
 }
 
@@ -287,9 +258,6 @@ private fun MutableMethod.renameSharedNames(): Int {
         .mapNotNull { (index, instruction) -> instruction.sharedName()?.let { index to it } }
     for ((index, oldName) in sites.asReversed()) {
         val register = getInstruction<OneRegisterInstruction>(index).registerA
-        if (register > 255) {
-            throw unsupportedApk("$definingClass->$name uses v$register for a permission")
-        }
         replaceInstruction(index, "const-string/jumbo v$register, \"${renamed(oldName)}\"")
     }
     return sites.size
@@ -301,12 +269,16 @@ private fun BytecodePatchContext.checkedPermissionMethods(): List<MutableMethod>
     val methods = classes.flatMap { type ->
         mutableClassDefBy(type).methods.filter { it.hasSharedName() }
     }
+    val registers = mutableMapOf<String, Int>()
     val sites = methods.flatMap { method ->
         method.implementation?.instructions?.withIndex()?.mapNotNull { (index, instruction) ->
-            instruction.sharedName()?.let { method.siteId(index) to it }
+            instruction.sharedName()?.let {
+                registers[method.siteId(index)] = (instruction as OneRegisterInstruction).registerA
+                method.siteId(index) to it
+            }
         } ?: emptyList()
     }
-    validateDexSites(sites, expectedDexSitesFor(packageMetadata.versionCode))
+    validateDexSites(sites, expectedDexSitesFor(packageMetadata.versionCode), registers = registers)
     return methods
 }
 

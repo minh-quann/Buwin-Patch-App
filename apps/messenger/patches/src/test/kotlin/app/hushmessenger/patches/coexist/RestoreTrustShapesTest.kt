@@ -1,6 +1,7 @@
 package app.hushmessenger.patches.coexist
 
 import app.hushmessenger.patches.controls.controlProfiles
+import app.hushmessenger.patches.controls.fixtureClass
 import app.hushmessenger.patches.controls.fixtureMethod
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.patch.PatchException
@@ -164,6 +165,37 @@ class RestoreTrustShapesTest {
     }
 
     @Test
+    fun `an fbns check that refuses leaves the signers method as Messenger wrote it`() {
+        val signers = signersMethod(6)
+        val fbns = fbnsCheck(read = "iget-object v2, v0, $SIGNATURES\niget-object v2, v0, $SIGNATURES")
+        val before = signers.body()
+        val fbnsBefore = fbns.body()
+        val failure = assertThrows(PatchException::class.java) { signers.restoreSigners("packageInfo", "Lfixture/Signers;", fbns) }
+        assertEquals(true, failure.message.orEmpty().contains("found 2"), failure.message)
+        assertEquals(before, signers.body())
+        assertEquals(fbnsBefore, fbns.body())
+    }
+
+    @Test
+    fun `a signers method that refuses leaves fbns as Messenger wrote it`() {
+        val signers = signersMethod(6, AccessFlags.PUBLIC.value or AccessFlags.STATIC.value)
+        val fbns = fbnsCheck()
+        val fbnsBefore = fbns.body()
+        assertThrows(PatchException::class.java) { signers.restoreSigners("packageInfo", "Lfixture/Signers;", fbns) }
+        assertEquals(fbnsBefore, fbns.body())
+    }
+
+    @Test
+    fun `both signer edits land together`() {
+        val signers = signersMethod(6)
+        val fbns = fbnsCheck()
+        val fbnsBefore = fbns.body()
+        signers.restoreSigners("packageInfo", "Lfixture/Signers;", fbns)
+        assertEquals(originalSigners, (signers.body()[2].reference as MethodReference).toString())
+        assertRouted(fbnsBefore, fbns.body(), "together")
+    }
+
+    @Test
     fun `the fbns mirror wants the read before both strings`() {
         assertEquals(true, fbnsCheck().isFbnsPackageCheck())
         val tagFirst = fixtureMethod(
@@ -198,6 +230,7 @@ class RestoreTrustShapesTest {
      * and the catch block after the return reusing v1 for its log message.
      */
     private fun threadsLauncher(
+        pkg: String = "const-string v2, \"com.instagram.barcelona\"",
         build: String = "invoke-static {p2}, $INTENT_FROM_LINK\nmove-result-object v1",
         before: String = "",
         launch: String = "invoke-virtual {v0, p1, v1}, $FAMILY_LAUNCH",
@@ -206,7 +239,7 @@ class RestoreTrustShapesTest {
     ) = fixtureMethod(
         "LX/Kbf;->A00(Landroid/content/Context;Landroid/net/Uri;)V",
         """
-            const-string v2, "com.instagram.barcelona"
+            $pkg
             $build
             invoke-virtual {v1, v2}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
             $before
@@ -320,13 +353,73 @@ class RestoreTrustShapesTest {
         }
     }
 
-    /** Mirrors the link launcher fingerprints: `(Context, Uri)V`, naming the app's package and then its log tag. */
-    private fun Method.isLinkLauncher(app: String, tag: String): Boolean {
-        if (returnType != "V" || parameterTypes.map(CharSequence::toString) != listOf("Landroid/content/Context;", "Landroid/net/Uri;")) return false
-        val strings = implementation?.instructions?.mapNotNull { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string } ?: return false
-        val named = strings.indexOf(app)
-        return named >= 0 && tag in strings.drop(named + 1)
+    @Test
+    fun `a link launcher's package has to load before its tag`() {
+        val method = threadsLauncher()
+        method.requireLinkPackage("Threads", "com.instagram.barcelona", THREADS_LINK_TAG)
+        assertEquals(1, method.linkLaunchSites("Threads").size)
+        val cases = listOf(
+            "another app's package" to threadsLauncher(pkg = "const-string v2, \"com.instagram.android\""),
+            "no package" to threadsLauncher(pkg = ""),
+            "the package after the tag" to threadsLauncher(pkg = "", tail = "const-string v2, \"com.instagram.barcelona\""),
+        )
+        for ((case, method) in cases) {
+            val before = method.body()
+            val failure = assertThrows(PatchException::class.java, { method.requireLinkPackage("Threads", "com.instagram.barcelona", THREADS_LINK_TAG) }, case)
+            assertEquals(true, failure.message.orEmpty().contains("doesn't load com.instagram.barcelona"), case)
+            assertEquals(before, method.body(), case)
+        }
     }
+
+    /** 586 armv7's string pool, cut down to the two family apps' packages under 0xc6 and 0xc7. */
+    private val linkPool = "LX/000;->A00(I)Ljava/lang/String;"
+    private val linkPoolClass = fixtureClass("LX/000;", listOf(fixtureMethod(linkPool, """
+        packed-switch p0, :keys
+        const-string v0, ""
+        return-object v0
+        :android
+        const-string v0, "com.instagram.android"
+        return-object v0
+        :barcelona
+        const-string v0, "com.instagram.barcelona"
+        return-object v0
+        :keys
+        .packed-switch 0xc6
+            :android
+            :barcelona
+        .end packed-switch
+    """.trimIndent(), 1, AccessFlags.PUBLIC.value or AccessFlags.STATIC.value)))
+    private val pools = { type: String -> linkPoolClass.takeIf { it.type == type } }
+
+    private fun pooled(key: String, register: String = "v2") = "const/16 $register, $key\ninvoke-static {v2}, $linkPool\nmove-result-object v2"
+
+    @Test
+    fun `a link launcher's package can come from a string pool by a constant key`() {
+        // 586's armv7 Threads launcher asks the pool for its package instead of loading the literal.
+        val method = threadsLauncher(pkg = pooled("0xc7"))
+        method.requireLinkPackage("Threads", "com.instagram.barcelona", THREADS_LINK_TAG, pools)
+        assertEquals(1, method.linkLaunchSites("Threads").size)
+        val cases = listOf(
+            "the pool unread" to (threadsLauncher(pkg = pooled("0xc7")) to { _: String -> null }),
+            "another app's key" to (threadsLauncher(pkg = pooled("0xc6")) to pools),
+            "a key the pool lacks" to (threadsLauncher(pkg = pooled("0xc8")) to pools),
+            "a key in another register" to (threadsLauncher(pkg = pooled("0xc7", register = "v3")) to pools),
+            "a way into the lookup" to (threadsLauncher(pkg = pooled("0xc7").replace("invoke-static", ":lookup\ninvoke-static"),
+                tail = "goto :lookup") to pools),
+        )
+        for ((case, shape) in cases) {
+            val (launcher, resolver) = shape
+            val before = launcher.body()
+            val failure = assertThrows(PatchException::class.java, { launcher.requireLinkPackage("Threads", "com.instagram.barcelona", THREADS_LINK_TAG, resolver) }, case)
+            assertEquals(true, failure.message.orEmpty().contains("doesn't load com.instagram.barcelona"), case)
+            assertEquals(before, launcher.body(), case)
+        }
+    }
+
+    /** Mirrors the link launcher fingerprints: `(Context, Uri)V` with the app's log tag. */
+    private fun Method.isLinkLauncher(tag: String): Boolean =
+        returnType == "V" && parameterTypes.map(CharSequence::toString) == listOf("Landroid/content/Context;", "Landroid/net/Uri;") &&
+            implementation?.instructions?.any { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == tag } == true
 
     @Test
     fun `every supported build reports both link launchers`() {
@@ -337,10 +430,13 @@ class RestoreTrustShapesTest {
         for (apk in apks) {
             val code = apk.fileName.toString()
             val dex = DexFileFactory.loadDexContainer(apk.toFile(), Opcodes.forApi(35))
-            val methods = dex.dexEntryNames.flatMap { dex.getEntry(it)!!.dexFile.classes }.flatMap { it.methods }
-            for ((app, tag) in listOf("com.instagram.barcelona" to "ThreadsLinkLauncher", "com.instagram.android" to "InstagramLinkLauncher")) {
-                val launchers = methods.filter { it.isLinkLauncher(app, tag) }
+            val classes = dex.dexEntryNames.flatMap { dex.getEntry(it)!!.dexFile.classes }
+            val methods = classes.flatMap { it.methods }
+            val byType = classes.associateBy { it.type }
+            for ((app, tag) in listOf("com.instagram.barcelona" to THREADS_LINK_TAG, "com.instagram.android" to INSTAGRAM_LINK_TAG)) {
+                val launchers = methods.filter { it.isLinkLauncher(tag) }
                 assertEquals(1, launchers.size, "$code $tag")
+                launchers.single().requireLinkPackage(tag, app, tag) { byType[it] }
                 val method = MutableMethod(launchers.single())
                 val before = method.body()
                 val sites = method.linkLaunchSites(tag)

@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.shared.settings;
 
@@ -14,7 +16,7 @@ import java.io.File;
 import app.morphe.extension.shared.Logger;
 
 /**
- * A switch read straight from Buwin's preferences file, for a hook that runs before the
+ * A switch read straight from Hushfeed's preferences file, for a hook that runs before the
  * settings context exists.
  *
  * <p>Reading a setting then would build the settings registry without a context, and the class
@@ -78,6 +80,16 @@ public final class EarlySwitch {
             Logger.printException(() -> "Early switch: could not read " + key, unreadable);
             return false;
         }
+    }
+
+    /**
+     * The application the early reads open the preferences file through, or null before Android
+     * has made it. For a hook that has to save something before the settings context, into the
+     * same file under {@link Setting#PREFERENCES_NAME}.
+     */
+    @Nullable
+    public static Context application() {
+        return source.application();
     }
 
     /** The process's application, or null before Android has made it. */

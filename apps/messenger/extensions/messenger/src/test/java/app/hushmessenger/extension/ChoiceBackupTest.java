@@ -51,7 +51,7 @@ public class ChoiceBackupTest {
         MediaDocuments.alias = null;
         SeekableDescriptor.files.clear();
         SeekableOs.errno = 0;
-        SettingsActivity.documentTimeoutMillis = 30_000;
+        ChoicesBackup.documentTimeoutMillis = 30_000;
     }
 
     /** Keep the original stream fault fixtures while exercising cancellable descriptor opens. */
@@ -264,7 +264,7 @@ public class ChoiceBackupTest {
             clipboard(ChoiceCodec.HEADER + "\nstories=true\ntyping=true\npeople=false\n");
             screen.get().getWindow().getDecorView().findViewWithTag("import_choices").performClick();
             assertTrue(Settings.preferences.getBoolean("typing", false));
-            assertEquals("Changed 1 of 3 choices.", ShadowToast.getTextOfLatestToast());
+            assertEquals("Restored 1 of 3 choices.", ShadowToast.getTextOfLatestToast());
             clipboard(ChoiceCodec.HEADER + "\nstories=false\ntyping=false\n");
             screen.get().getWindow().getDecorView().findViewWithTag("import_choices").performClick();
             assertFalse(Settings.preferences.getBoolean("stories", true));
@@ -442,7 +442,7 @@ public class ChoiceBackupTest {
             ShadowToast.reset();
             activity.getWindow().getDecorView().findViewWithTag("save_choices_file").performClick();
             activity.onActivityResult(SettingsActivity.SAVE_CHOICES, Activity.RESULT_OK, new Intent().setData(uri));
-            awaitToast("Couldn't back up");
+            awaitToast("Couldn't save your choices to the file");
             assertArrayEquals(original, Files.readAllBytes(file.toPath()));
         }
     }
@@ -487,7 +487,7 @@ public class ChoiceBackupTest {
             assertEquals(before, Settings.preferences.getAll());
             activity.getWindow().getDecorView().findViewWithTag("save_choices_file").performClick();
             activity.onActivityResult(SettingsActivity.SAVE_CHOICES, Activity.RESULT_OK, new Intent().setData(uri));
-            awaitToast("Couldn't back up");
+            awaitToast("Couldn't save your choices to the file");
             assertEquals(0, output.size());
         }
     }
@@ -527,7 +527,7 @@ public class ChoiceBackupTest {
                 ShadowToast.reset();
                 activity.getWindow().getDecorView().findViewWithTag("save_choices_file").performClick();
                 activity.onActivityResult(SettingsActivity.SAVE_CHOICES, Activity.RESULT_OK, new Intent().setData(uri));
-                awaitToast("Couldn't back up");
+                awaitToast("Couldn't save your choices to the file");
                 assertEquals(0, output.size());
             }
         }
@@ -559,7 +559,7 @@ public class ChoiceBackupTest {
                     boolean ordinaryOldDocument = android.os.Build.VERSION.SDK_INT == 28 && authority.equals("com.android.externalstorage.documents");
                     boolean allowed = ordinaryOldDocument || android.os.Build.VERSION.SDK_INT >= 29 && owner.equals("org.example.files");
                     startFile(screen.get(), true, uri);
-                    awaitToast(allowed ? "Choices file saved" : "Couldn't back up");
+                    awaitToast(allowed ? "Choices file saved" : "Couldn't save your choices to the file");
                     finishWorkers();
                     assertEquals(allowed ? 1 : 0, opens.get());
                     if (!allowed) assertArrayEquals(original, output.toByteArray());
@@ -724,7 +724,7 @@ public class ChoiceBackupTest {
             }
             return null;
         };
-        SettingsActivity.documentTimeoutMillis = 50;
+        ChoicesBackup.documentTimeoutMillis = 50;
         try (var screen = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = screen.get();
             View root = activity.getWindow().getDecorView();
@@ -757,7 +757,7 @@ public class ChoiceBackupTest {
         } finally {
             release.countDown();
             finishWorkers();
-            SettingsActivity.documentTimeoutMillis = 30_000;
+            ChoicesBackup.documentTimeoutMillis = 30_000;
         }
     }
 
@@ -786,13 +786,12 @@ public class ChoiceBackupTest {
             Settings.installed = new HashSet<>(Set.of("stories"));
             startFile(activity, false, uri);
             assertTrue(started.await(5, TimeUnit.SECONDS));
-            var field = SettingsActivity.class.getDeclaredField("documentJob");
-            field.setAccessible(true);
-            Object job = field.get(activity);
+            Object backup = org.robolectric.util.ReflectionHelpers.getField(activity, "backup");
+            Object job = org.robolectric.util.ReflectionHelpers.getField(backup, "documentJob");
             var ownerField = job.getClass().getDeclaredField("owner");
             ownerField.setAccessible(true);
             var owner = (java.lang.ref.WeakReference<?>) ownerField.get(job);
-            assertSame(activity, owner.get());
+            assertSame(backup, owner.get());
             screen.pause().stop().destroy();
             assertNull(owner.get());
             assertTrue(canceled.await(5, TimeUnit.SECONDS));
@@ -826,7 +825,8 @@ public class ChoiceBackupTest {
                 DocumentResolver.onOpen = signal -> signal.setOnCancelListener(() -> canceled.set(true));
                 startFile(original, true, uri);
                 assertTrue(started.await(5, TimeUnit.SECONDS));
-                Object job = org.robolectric.util.ReflectionHelpers.getField(original, "documentJob");
+                Object job = org.robolectric.util.ReflectionHelpers.getField(
+                    org.robolectric.util.ReflectionHelpers.getField(original, "backup"), "documentJob");
                 java.lang.ref.WeakReference<?> owner = org.robolectric.util.ReflectionHelpers.getField(job, "owner");
                 if (rotate) screen.recreate();
                 else screen.pause().stop().destroy();
@@ -842,7 +842,7 @@ public class ChoiceBackupTest {
 
     @Test public void aDetachedSaveStillTimesOutAndReportsTheIncompleteFile() throws Exception {
         CountDownLatch started = new CountDownLatch(1), canceled = new CountDownLatch(1);
-        SettingsActivity.documentTimeoutMillis = 100;
+        ChoicesBackup.documentTimeoutMillis = 100;
         DocumentResolver.onOpen = signal -> {
             signal.setOnCancelListener(canceled::countDown);
             started.countDown();
@@ -859,7 +859,7 @@ public class ChoiceBackupTest {
             assertTrue(canceled.await(5, TimeUnit.SECONDS));
             finishWorkers();
             assertEquals("Took too long. A saved file may be cut off. Try again.", ShadowToast.getTextOfLatestToast());
-        } finally { canceled.countDown(); finishWorkers(); SettingsActivity.documentTimeoutMillis = 30_000; }
+        } finally { canceled.countDown(); finishWorkers(); ChoicesBackup.documentTimeoutMillis = 30_000; }
     }
 
     @Test public void realDescriptorSlicesPreserveInputAndOutputBoundaries() throws Exception {
@@ -901,7 +901,7 @@ public class ChoiceBackupTest {
              ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(file.toFile(), ParcelFileDescriptor.MODE_READ_WRITE)) {
             DocumentResolver.opener = (uri, signal) -> new AssetFileDescriptor(descriptor, 7, 5);
             startFile(screen.get(), true, Uri.parse("content://choices/short-slice"));
-            awaitToast("Couldn't back up");
+            awaitToast("Couldn't save your choices to the file");
             finishWorkers();
             assertArrayEquals(original, Files.readAllBytes(file));
         } finally { Files.deleteIfExists(file); }

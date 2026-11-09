@@ -187,10 +187,15 @@ def main():
             run(['javac', '-encoding', 'UTF-8', '-source', '17', '-target', '17',
                  '-cp', os.pathsep.join(map(str, classpath)), '-d', destination, '@' + str(source_list)])
             print('Compiled', len(sources), 'Java sources into', destination.name)
+        stubs_dir = work / 'stubs'
+        stubs_dir.mkdir(exist_ok=True)
+        stubs_sources = list((ROOT / 'extensions/messenger/src/stubs/java').rglob('*.java'))
+        if stubs_sources:
+            compile_java(['extensions/messenger/src/stubs/java'], stubs_dir, [android])
         kotlin_dependencies = compile_kotlin(android, classes)
         kotlin_classes = {p.relative_to(classes).as_posix() for p in classes.rglob('*.class')}
         compile_java(['extensions/messenger/src/main/java', generated],
-                     classes, [android, classes, annotations[-1], *kotlin_dependencies])
+                     classes, [android, classes, annotations[-1], stubs_dir, *kotlin_dependencies])
         jar_classes(classes, work / 'extension.jar')
         # Match the two-payload patcher layout. Shared classes are library
         # dependencies of Facebook, not a second set of program definitions.
@@ -201,6 +206,8 @@ def main():
             for name in original.namelist():
                 if not name.startswith('app/morphe/extension/shared/'):
                     jar.writestr(name, original.read(name))
+        stubs_jar = work / 'messenger-stubs.jar'
+        jar_classes(stubs_dir, stubs_jar)
         dex_directory = work / 'dex'
         dex_directory.mkdir()
         rules = work / 'glass-r8.pro'
@@ -214,6 +221,7 @@ def main():
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+-dontwarn com.facebook.**
 
 ''')
         program = [p for p in kotlin_dependencies if p.parent.name == 'glass-runtime']
@@ -237,7 +245,7 @@ def main():
         jar_classes(abi_classes, abi_jar)
         r8 = args.sdk / 'build-tools' / args.build_tools / 'lib/d8.jar'
         run(['java', '-Xmx5g', '-cp', r8, 'com.android.tools.r8.R8', '--release',
-             '--min-api', '23', '--lib', android, '--lib', abi_jar, 
+             '--min-api', '23', '--lib', android, '--lib', abi_jar, '--lib', stubs_jar,
              '--pg-conf', rules, '--output', dex_directory, *inputs])
         dexes = list(dex_directory.glob('*.dex'))
         if len(dexes) != 1:
@@ -246,6 +254,7 @@ def main():
         shutil.copy2(dexes[0], dex)
         # Keep the exact pre-R8 classes for offline JVM regression tests.
         shutil.copy2(work / 'extension.jar', output / 'extension.jar')
+        shutil.copy2(stubs_jar, output / 'messenger-stubs.jar')
         assert dex.read_bytes().startswith(b'dex\n')
         verify_host_callbacks(dex)
     print('DEX:', dex)

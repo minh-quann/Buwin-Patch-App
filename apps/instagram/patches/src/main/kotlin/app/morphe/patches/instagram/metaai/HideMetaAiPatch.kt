@@ -77,9 +77,10 @@ private const val VIEW = "Landroid/view/View;"
  * offers Meta AI: the Search tab's, which also covers its results and Meta AI's answers there, the
  * messages inbox's "ask Meta AI" bar, and the Meta AI ring at the end of the inbox's bar. The fourth
  * puts a Meta AI chats ("hatch") button in Home's top bar when the server's list has no messages
- * button, and the same item in the bar's settings list.
+ * button, and the same item in the bar's settings list. 454 renumbered all four (453 had
+ * 0x81066200111e66, 0x81040000061068, 0x8103fe001b105e and 0x81166400017394).
  */
-internal val SEARCH_FLAGS = listOf(0x81066200111e66L, 0x81040000061068L, 0x8103fe001b105eL, 0x81166400017394L)
+internal val SEARCH_FLAGS = listOf(0x81063c00111e3bL, 0x8103e60006103bL, 0x8103e4001b1031L, 0x811616000174d6L)
 
 /** The Search tab's flag, which the search results page reads too (#152). */
 internal val RESULTS_FLAG = SEARCH_FLAGS[0]
@@ -324,7 +325,7 @@ internal fun BytecodePatchContext.findFollowUpBarCheck(): HookSite? {
         val result = code.getOrNull(inflate + 1) ?: return null
         if (result.opcode != Opcode.MOVE_RESULT_OBJECT) return null
         val view = (result as OneRegisterInstruction).registerA
-        // 453's 32-bit 385914282 checks the view isn't null with a message first: a const-string of
+        // Some 453 builds check the view isn't null with a message first: a const-string of
         // the message into another register, then a static void call handed the view and it.
         var next = inflate + 2
         val message = code.getOrNull(next)

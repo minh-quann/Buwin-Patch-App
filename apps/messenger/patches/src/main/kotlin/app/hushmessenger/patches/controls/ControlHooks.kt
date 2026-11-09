@@ -193,6 +193,8 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
     var changedViewer = false
     val drawerReaders = mutableListOf<Method>()
     val drawerAnchors = mutableListOf<Method>()
+    val searchIconReaders = mutableListOf<Method>()
+    val searchIconAnchors = mutableListOf<Method>()
     for (cls in classes) {
         val original = cls.fields.firstOrNull { it.name == "__redex_internal_original_name" }
             ?.initialValue.let { (it as? StringEncodedValue)?.value }
@@ -215,6 +217,8 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
             val gate = method.returnType == "Z" && method.parameterTypes.isEmpty()
             if (instructions.any { it.isEmojiDrawerFlag() }) drawerReaders.add(method)
             if (EMOJI_DRAWER_ANCHOR in strings) drawerAnchors.add(method)
+            if (instructions.any { it.isSearchIconFlag() }) searchIconReaders.add(method)
+            if (SEARCH_ICON_ANCHOR in strings) searchIconAnchors.add(method)
             if (method.returnType == "Z" && (method.parameterTypes.isEmpty() ||
                 (AccessFlags.STATIC.isSet(method.accessFlags) && method.parameterTypes == listOf(cls.type)))) {
                 val anchors = strings + method.tableStrings(stringTables)
@@ -222,6 +226,7 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
             }
             if (gate && "com.facebook.messaging.friendsinboxunit.plugins.inboxunit.FriendsInboxUnitKillSwitch" in strings) add("stories")
             if (cls.type in appIconManagers && method.isAppIconGate()) add(APP_ICONS)
+            if (method.isAppThemeGate()) add(APP_THEMES)
             if (gate) {
                 val shortcuts = instructions.filter { it.opcode == Opcode.NEW_INSTANCE }
                     .mapNotNull { ((it as? ReferenceInstruction)?.reference as? TypeReference)?.type }
@@ -262,7 +267,7 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
                 STORY_SUGGESTIONS_QUERY in strings + method.tableStrings(stringTables)) add("people_story")
             // The chat list supplier's items read, which first traces under its own name.
             if (cls.type == INBOX_SUPPLIER && !AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == IMMUTABLE_LIST &&
-                method.parameterTypes.isEmpty() && INBOX_ITEMS_TRACE in strings) add(INBOX_REFRESH_HOOK)
+                method.parameterTypes.isEmpty() && INBOX_ITEMS_TRACE in strings) { add(INBOX_REFRESH_HOOK); add(PIN_LIST); add(HIDDEN_CHAT_LIST) }
             if (cls.type == "Lcom/facebook/screenshot/ScreenshotContentObserver;" && method.name == "onChange" &&
                 method.returnType == "V") add("allow_screenshot")
             // Android 14 and newer report a screenshot here, and Messenger turns it into the in-chat notice.
@@ -286,8 +291,8 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
             if (messageIsUnsentGetterName.isNotEmpty() && method.name == messageIsUnsentGetterName &&
                 method.returnType == "Z" && method.parameterTypes == listOf("I") &&
                 cls.isRowWrapper() && cls.hasMessageIdGetter()) add("delta_unsent")
-            if (method.returnType == "Z" && AccessFlags.STATIC.isSet(method.accessFlags) &&
-                method.parameterTypes == listOf(cls.type) &&
+            // The gates are private instance methods with no parameter.
+            if (method.returnType == "Z" && method.parameterTypes.isEmpty() && !AccessFlags.STATIC.isSet(method.accessFlags) &&
                 strings.any { "SearchAiagentImplementationsKillSwitch" in it }) add("ai_search")
             if (method.returnType == "Landroid/graphics/Typeface;" && method.parameterTypes.isEmpty() &&
                 !AccessFlags.STATIC.isSet(method.accessFlags) &&
@@ -303,9 +308,9 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
                 DRAWER_FOLDER_SELECTED in strings) add("menu_settings")
             if (method.returnType == "V" && method.parameterTypes.isEmpty() &&
                 !AccessFlags.STATIC.isSet(method.accessFlags) && DRAWER_REFRESH in strings) add("menu_settings")
-            // The sticker keyboard's tab list is filled inline in a void composer factory method that reads the avatar
-            // tab's activate event.
-            if (method.returnType == "V" && cls.type == COMPOSER_FACTORY &&
+            // The sticker keyboard's tab list is filled inline in a composer factory method that reads the avatar
+            // tab's activate event and returns the built list.
+            if (method.returnType == IMMUTABLE_LIST && cls.type == COMPOSER_FACTORY &&
                 refs.any { it.toString().startsWith("$AVATAR_TAB_EVENT->") } &&
                 refs.any { it.toString().startsWith("$IMMUTABLE_LIST->builder()") }) add("avatar_tabs")
             if (method.name == "render" && SEARCH_CLEAR_TAG in strings) searchFieldRender = method
@@ -333,9 +338,10 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
             // The chat and the inbox under it inherit that answer. androidx needs each fragment's no-argument
             // constructor, so it names the class the animation hook tells apart.
             if (method.name == "<init>" && method.parameterTypes.isEmpty()) {
-                if (original == "MsysThreadViewFragment") add("chat_fragment")
+                if (original == CHAT_FRAGMENT_NAME) add("chat_fragment")
                 if (original == "M4TabNavigationFragment") add("chat_inbox")
             }
+            if (original == CHAT_FRAGMENT_NAME && method.isChatJumpView()) add(CHAT_JUMP)
             // Chats on Messenger's older route open in this fragment, which loads its own animation.
             if (original == "ThreadViewFragment" && method.name == "onCreateAnimation" &&
                 method.hookId() == "${cls.type}->onCreateAnimation(IZI)$ANIMATION") add("chat_legacy")
@@ -372,9 +378,11 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
     }
     if (changedViewer) found.getValue("screenshot_viewers").clear() else screenshotViewerRefusal = null
     found.getValue(EMOJI_DRAWER).addAll(connectEmojiDrawer(drawerReaders, drawerAnchors))
+    found.getValue(INBOX_SEARCH_BAR).addAll(connectSearchBar(searchIconReaders, searchIconAnchors))
     found.getValue(EMOJI_SEARCH).addAll(findEmojiSearch(classes))
     found.getValue(TAB_BADGES).addAll(findTabBadges(classes))
     found.getValue(FACEBOOK_BADGE).addAll(findFacebookBadge(classes))
+    found.getValue(FACEBOOK_PROFILE_HEADER).addAll(findProfileHeader(classes))
     found.getValue(TAB_CONFIG).addAll(findTabConfig(classes))
     found.getValue(AI_MENTIONS).addAll(findAiMentions(classes))
     found.getValue(AI_COMMANDS).addAll(findAiCommands(classes))
@@ -382,34 +390,62 @@ internal fun findControls(classes: Iterable<ClassDef>, community: CommunityInbox
     found.getValue(AI_SEARCH_HINT).addAll(searchBars)
     found.getValue(AI_SEARCH_SCREEN_HINT).addAll(findAiSearchScreenHint(classes, searchBars))
     found.getValue(AI_MENTION_ROWS).addAll(findAiMentionRows(classes))
+    found.getValue(AI_SUMMARY).addAll(findAiSummary(classes))
     found.getValue(XHE_AUDIO).addAll(findXheAudio(classes))
     found.getValue(DISAPPEARING_SWIPE).addAll(findDisappearingSwipe(classes))
     found.getValue(RECENT_MEDIA).addAll(findRecentMedia(classes))
+    found.getValue(INSTANTS_BUTTON).addAll(findInstantsButton(classes))
+    found.getValue(SAVE_VOICE).addAll(findSaveVoice(classes))
+    found.getValue(SAVE_VOICE_MENU).addAll(findSaveVoiceMenu(classes))
+    found.getValue(MESSAGE_ACTIONS).addAll(findMessageActions(classes))
+    found.getValue(MESSAGE_ACTIONS_MORE).addAll(findMessageActionsMore(classes))
     found.getValue(ANALYTICS_UPLOADS).addAll(findAnalyticsUploads(classes) + findBoundUploadTasks(classes) +
         findXAnalyticsUploadTimers(classes) + findInProcessUploadStarts(classes))
     found.getValue(ATTRIBUTION_UPLOADS).addAll(findAttributionUploads(classes))
     found.getValue(AD_EVENTS).addAll(findAdEvents(classes))
     found.getValue(MQTT_TELEMETRY).addAll(findMqttTelemetry(classes))
-    found.getValue(PINNED_CHATS).addAll(findPinnedChatLimit(classes))
+    findPinnedChats(classes).forEach { (hook, methods) -> found.getValue(hook).addAll(methods) }
+    findHiddenChats(classes).forEach { (hook, methods) -> found.getValue(hook).addAll(methods) }
     found.getValue(NEARBY_SCANS).addAll(patchStage("Find nearby scans") { findNearbyScans(classes) })
     found.getValue(WIFI_IDENTITY).addAll(patchStage("Find Wi-Fi identity reads") { findWifiIdentityReads(classes) })
     found.getValue(PHONE_ID_SYNC).addAll(findPhoneIdSync(classes))
     found.getValue(STORY_HOLD).addAll(findStoryHold(classes))
+    found.getValue(CHAT_PREVIEW).addAll(findChatPreview(classes))
+    found.getValue(LANDSCAPE_LOCK).addAll(findPortraitLock(classes))
+    found.getValue(LANDSCAPE_MEDIA).addAll(findMediaOrientation(classes))
+    found.getValue(BLOCKED_LIST_PICTURES).addAll(findBlockedListPictures(classes))
+    found.getValue(RESTRICTED_NOTIFY).addAll(findRestrictedNotify(classes))
     found.getValue(SHARE_STORY).addAll(findShareStory(classes))
     found.getValue(AVATAR_SHAPE).addAll(findAvatarShape(classes))
+    found.getValue(STORY_RING).addAll(findStoryRing(classes))
     found.getValue(QUIET_CALL_RING).addAll(findQuietCallRing(classes))
     found.getValue(QUIET_CALL_NOTIFICATION).addAll(findQuietCallNotification(classes))
+    found.getValue(CAR_MESSAGES).addAll(findCarMessages(classes))
+    found.getValue(LOCAL_CHAT_SEARCH).addAll(findLocalChatSearch(classes))
+    found.getValue(CALL_RECORDING).addAll(findCallRecording(classes))
+    found.getValue(HOME_HEADER).addAll(findHomeHeader(classes))
     found.getValue(TEXT_STYLE).addAll(findTextStyleField(classes))
     found.getValue(MESSAGE_LOG).addAll(findMessageLogHook(classes))
     found.getValue(AUTO_REPLY).addAll(findMessageLogHook(classes))
+    found.getValue(UNSENT_RECALL).addAll(findUnsentRecall(classes))
+    found.getValue(UNSENT_CLEAR).addAll(findUnsentClear(classes))
+    found.getValue(CHAT_CHANNEL_KEEP).addAll(findChatChannelKeep(classes))
+    found.getValue(CHAT_CHANNEL_RAISE).addAll(findChatChannelRaise(classes))
     autoReplyPictureRecipe = resolveAutoReplyPictureRecipe(classes)
     messageLogContract = resolveMessageLogContract(classes)
     readReceiptThreadFields = resolveReadReceiptThreadFields(classes)
     val (markReadBar, markReadClick) = findMarkReadButton(classes)
     found.getValue(MARK_READ_BAR).addAll(markReadBar)
+    found.getValue(HIDE_CALL_BAR).addAll(markReadBar)
     found.getValue(MARK_READ_CLICK).addAll(markReadClick)
+    val (logBar, logClick) = findMessageLogButton(classes)
+    found.getValue(MESSAGE_LOG_BUTTON).addAll(logBar)
+    found.getValue(MESSAGE_LOG_CLICK).addAll(logClick)
+    found.getValue(APP_THEME_PICK).addAll(findAppThemePick(classes))
     found.getValue(SYSTEM_CAMERA).addAll(findSystemCamera(classes))
     found.getValue(EXTERNAL_GALLERY).addAll(findExternalGallery(classes))
+    found.getValue(GALLERY_TEMP_FILE).addAll(findGalleryTempFile(classes))
+    found.getValue(GALLERY_TO_CHAT).addAll(findGalleryToChat(classes))
     for ((hook, methods) in findCustomFont(classes)) found.getValue(hook).addAll(methods)
     return found
 }
@@ -813,8 +849,8 @@ internal fun ClassDef.isRowWrapper(): Boolean =
 internal fun ClassDef.hasMessageIdGetter(): Boolean = messageIdGetterName.isNotEmpty() &&
     methods.any { it.name == messageIdGetterName && it.returnType == "Ljava/lang/String;" && it.parameterTypes == listOf("I") }
 
-/** The Notifications tab's server flag ID as 584 numbers it. Meta renumbers it with each release. */
-private const val PEOPLE_SERVER_FLAG = 72344171435866083L
+/** The Notifications tab's server flag ID as 586 numbers it. Meta renumbers it with each release. */
+private const val PEOPLE_SERVER_FLAG = 72344145666062935L
 
 /**
  * Where the Notifications tab loads its server flag: the method's only constant with that value, at 17, after the
@@ -836,8 +872,8 @@ private fun Method.isPeopleSectionShape() = parameterTypes.map(CharSequence::toS
 /**
  * The Notifications tab reads its stock "section hidden" preference into v0 and branches on it. A hidden
  * section is still shown when a server flag (v0, three instructions after its constant) is on; both branches
- * land on the final false return. The false value is a local loaded at 9: v5 of a ten-register body, or v3 of the
- * eight-register one some 584.1 arm64 builds compile. The body logs a skipped impression under a monitor after the
+ * land on the final false return. The false value is a local loaded at 9: v3 of the eight-register body 586
+ * compiles, or v5 of the ten-register one older builds had. The body logs a skipped impression under a monitor after the
  * server branch.
  */
 internal fun MutableMethod.validatePeopleSection() {
@@ -1073,8 +1109,8 @@ internal fun MutableMethod.injectMenuDrawerAdd() {
 private const val IMMUTABLE_LIST_BUILDER = "Lcom/google/common/collect/ImmutableList\$Builder;"
 
 /**
- * 584 fills the keyboard's tab list inline: a local ArrayList of tab items goes into a fresh ImmutableList.Builder
- * through one addAll that is built on the very next instruction:
+ * The composer fills the keyboard's tab list inline and returns it: a local ArrayList of tab items goes into a fresh
+ * ImmutableList.Builder through one addAll that is built on the very next instruction:
  *
  *     invoke-static {}, ImmutableList;->builder()
  *     move-result-object vB
@@ -1093,7 +1129,7 @@ internal fun MutableMethod.validateKeyboardTabsInline(): Pair<Int, Int> {
             call.parameterTypes.map { it.toString() } == listOf("Ljava/lang/Iterable;")
     }.singleOrNull()
     // Code inserted before a jump target would be skipped by whatever jumps there.
-    if (returnType != "V" || copy == null || copy < 2 || copy + 1 >= code.size || copy in jumpTargets()) changed()
+    if (returnType != IMMUTABLE_LIST || copy == null || copy < 2 || copy + 1 >= code.size || copy in jumpTargets()) changed()
     val add = code[copy] as FiveRegisterInstruction
     val builder = (code[copy - 1] as? OneRegisterInstruction)?.takeIf { code[copy - 1].opcode == Opcode.MOVE_RESULT_OBJECT }?.registerA
     val made = (code[copy - 2] as? ReferenceInstruction)?.reference as? DexMethodReference
@@ -1642,23 +1678,23 @@ internal fun MutableMethod.validateStorySave(): StorySave {
     fun answer(check: Int) = (check - 1 downTo 0).firstOrNull { op(it) !in RESOURCE_CONSTS && op(it) != Opcode.CONST_STRING } ?: -1
 
     // "Is this your story?" and a second flag both branch to your own story's items; what follows them is for anyone else's.
+    // Only the question asked right after the menu is built counts, since a build may ask its fragment manager the same way
+    // later in this onClick.
     val own = code.indices.filter { i ->
         if (op(i) != Opcode.IF_NEZ || op(i + 1) != Opcode.IGET_BOOLEAN || op(i + 2) != Opcode.IF_NEZ || reg(i + 2) != reg(i + 1) ||
             branch(i) < 0 || branch(i) != branch(i + 2)) return@filter false
         val result = answer(i)
         op(result) == Opcode.MOVE_RESULT && reg(result) == reg(i) && op(result - 1) == Opcode.INVOKE_VIRTUAL &&
             call(result - 1)?.returnType == "Z" && params(result - 1)?.isEmpty() == true &&
-            args(result - 1) == listOf((code[i + 1] as TwoRegisterInstruction).registerB)
-    }.singleOrNull() ?: fail("no longer asks once whether the story is yours")
+            args(result - 1) == listOf((code[i + 1] as TwoRegisterInstruction).registerB) &&
+            op(result - 2) == Opcode.MOVE_RESULT_OBJECT && op(result - 3) == Opcode.INVOKE_STATIC
+    }.singleOrNull() ?: fail("no longer builds its menu and then asks once whether the story is yours")
     val result = answer(own)
     val flag = reg(own)
     val fragment = args(result - 1).single()
     val fragmentType = call(result - 1)!!.definingClass
     val menu = reg(result - 2)
-    val menuType = call(result - 3)?.returnType
-    if (op(result - 2) != Opcode.MOVE_RESULT_OBJECT || op(result - 3) != Opcode.INVOKE_STATIC || menuType == null) {
-        fail("no longer builds its menu right before asking whether the story is yours")
-    }
+    val menuType = call(result - 3)?.returnType ?: fail("no longer builds its menu with a method call")
     // The helper reads the fragment and the menu where the other path starts, so nothing on the way may change or skip to it.
     val others = own + 3
     val targets = jumpTargets()
@@ -1680,8 +1716,8 @@ internal fun MutableMethod.validateStorySave(): StorySave {
     val card = reg(entry + 3)
     val saveable = mutableListOf<String>()
     var add = entry + 4
-    // 584 lists the card types: a match jumps to the item, the last miss skips it.
     if (op(add) != Opcode.INSTANCE_OF) fail("Save item's card test no longer matches the tested build")
+    // The card types are listed: a match jumps to the item, the last miss skips it.
     while (op(add) == Opcode.INSTANCE_OF) {
         val test = code[add] as TwoRegisterInstruction
         if (test.registerB != card || reg(add + 1) != test.registerA) fail("Save item's card test no longer matches the tested build")

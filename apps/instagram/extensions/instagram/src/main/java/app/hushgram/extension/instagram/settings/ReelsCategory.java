@@ -7,12 +7,18 @@
 package app.hushgram.extension.instagram.settings;
 
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.blockedWordsRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.keptLanguagesRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.minLikesRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.minViewsRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.burnInGuardRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.burnInWaitRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.category;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.hiddenBarsRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.likeAnimationRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.reelCapBreakRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.reelCapCountRow;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.scrollBreakRow;
+import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.slowsOlderPhones;
 import static app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.toggle;
 
 import android.content.Context;
@@ -62,6 +68,22 @@ final class ReelsCategory {
                         L10n.t("Leaves out posts on Home whose caption holds a word or phrase from the list too. "
                                 + "Pull down on Home to refresh after changing it.")));
             }
+            reels.add(toggle(context, Settings.HIDE_OTHER_LANGUAGE_REELS, L10n.t("Hide reels in other languages"),
+                    L10n.t("Leaves out reels in the Reels tab whose caption is in a language you didn't list below. "
+                            + "A caption too short to tell, or a reel you open yourself, still shows.")));
+            reels.add(keptLanguagesRow(context));
+            if (PatchFamily.feedTypesInBuild()) {
+                reels.add(toggle(context, Settings.HIDE_OTHER_LANGUAGE_HOME, L10n.t("Also on Home"),
+                        L10n.t("Leaves out posts on Home whose caption is in another language too. "
+                                + "Pull down on Home to refresh after changing it.")));
+            }
+        }
+        if (build.contains(PatchFamily.LOW_VIEW_REELS)) {
+            reels.add(toggle(context, Settings.HIDE_LOW_VIEW_REELS, L10n.t("Hide reels with few views"),
+                    L10n.t("Leaves out reels in the Reels tab with fewer views or likes than the numbers below. "
+                            + "Reels from accounts you follow, reels sent to you and reels with no count still play.")));
+            reels.add(minViewsRow(context));
+            reels.add(minLikesRow(context));
         }
         if (build.contains(PatchFamily.REEL_DECLUTTER)) {
             reels.add(toggle(context, Settings.HIDE_REEL_FOLLOW_BUTTON, L10n.t("Hide the Follow button"),
@@ -69,6 +91,12 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.HIDE_REEL_CHIPS, L10n.t("Hide promotion buttons on reels"),
                     L10n.t("Hides the buttons that push Edits, templates, Meta AI and Ray-Ban Meta glasses. Live "
                             + "badges and state-controlled media labels stay.")));
+            reels.add(toggle(context, Settings.HIDE_REEL_SEARCH_PILL, L10n.t("Hide suggested searches on reels"),
+                    L10n.t("The search terms Instagram suggests near a reel's author.")));
+            reels.add(toggle(context, Settings.HIDE_REEL_PRODUCT_PILLS, L10n.t("Hide shopping buttons on reels"),
+                    L10n.t("The product tag and shopping buttons near a reel's author.")));
+            reels.add(toggle(context, Settings.HIDE_REEL_POLL_PILLS, L10n.t("Hide poll prompts on reels"),
+                    L10n.t("The poll and vote prompts near a reel's author.")));
             reels.add(toggle(context, Settings.HIDE_REEL_SOCIAL_FOOTER, L10n.t("Hide friends' activity and comment previews"),
                     L10n.t("The bubbles of friends who liked or commented, the Followed by and Liked by lines with "
                             + "their faces, the comment shown under a reel and the row of friends who saw it. Comments "
@@ -95,6 +123,13 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.HIDE_REELS_FRIENDS_TAB, L10n.t("Hide the Friends tab on Reels"),
                     L10n.t("Takes the Friends tab, with reels the people you follow shared, off the top of the Reels "
                             + "tab. Reels stays where it is.")));
+            reels.add(toggle(context, Settings.SHOW_REELS_FRIENDS_TAB, L10n.t("Show the Friends tab on Reels"),
+                    L10n.t("Adds the Friends tab to the top of the Reels tab if your account never got it. What's in "
+                            + "it still comes from Instagram, so it can be empty. Hide the Friends tab wins.")));
+            reels.add(toggle(context, Settings.PICK_FRIENDS_TAB, L10n.t("Hold the Friends tab to pick friends"),
+                    L10n.t("Hold the Friends tab on Reels and pick from the friends it has shown you. It then keeps "
+                            + "only reels they liked or shared. A page with none of them keeps one reel so the next "
+                            + "page can load.")));
             reels.add(toggle(context, Settings.HIDE_REEL_SAVE_BUTTON, L10n.t("Hide the Save button on reels"),
                     L10n.t("Takes the Save button out of the column of buttons beside a reel, and the count under it. "
                             + "Posts in your feed keep theirs.")));
@@ -103,9 +138,32 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.BURN_IN_STAY_DIM, L10n.t("Stay dim when I tap"),
                     L10n.t("Once Burn-in guard fades the buttons, they stay faded on Reels whatever you tap or swipe, "
                             + "the next reel too. They still work. Leaving Reels brings them back.")));
+            if (build.contains(PatchFamily.REEL_TAP_AND_VOLUME)) {
+                reels.add(toggle(context, Settings.BURN_IN_LIGHT_WHEN_PAUSED, L10n.t("Light when paused"),
+                        L10n.t("Pause a reel and Burn-in guard brings the buttons back to full brightness until you play "
+                                + "it again or swipe on. The wait then starts over.")));
+            }
+            reels.add(toggle(context, Settings.BURN_IN_STORIES, L10n.t("Dim stories too"),
+                    L10n.t("Burn-in guard also fades the top and bottom of a story while you watch without "
+                            + "touching, the eye button too. Any tap brings them back.")));
             reels.add(toggle(context, Settings.KEEP_REEL_CLEAR_MODE, L10n.t("Keep clear mode on"),
                     L10n.t("Turn on Instagram's clear mode on a reel and the next reels open in it too. Leave clear "
                             + "mode yourself and the next reels show their buttons again.")));
+            reels.add(toggle(context, Settings.START_REEL_CLEAR_MODE, L10n.t("Start every reel in clear mode"),
+                    L10n.t("Reels open in clear mode from the first one, with no tap. Leave it yourself and the next "
+                            + "reels show their buttons again. Instagram blocks screenshots in clear mode unless Allow "
+                            + "screenshots is on.")));
+            reels.add(toggle(context, Settings.QUIET_REEL_CLEAR_MODE, L10n.t("Don't vibrate in clear mode"),
+                    L10n.t("Stops the short buzz Instagram plays when a reel opens in clear mode. With Keep clear mode "
+                            + "on, that's every swipe.")));
+            reels.add(toggle(context, Settings.CLEAR_MODE_SEEK_BAR, L10n.t("Always show seek bar in clear mode"),
+                    L10n.t("Keeps the seek bar on a reel in clear mode, and you can still drag it, while the other "
+                            + "buttons stay hidden. Short reels get a bar too, in clear mode or not.")));
+        }
+        if (build.contains(PatchFamily.KEEP_REELS_TOP_BAR)) {
+            reels.add(toggle(context, Settings.KEEP_REELS_TOP_BAR, L10n.t("Keep the Reels top bar"),
+                    L10n.t("Keeps the Reels title, the Friends tab and the buttons beside them at the top while you "
+                            + "swipe through reels, instead of sliding them away.")));
         }
         if (build.contains(PatchFamily.REEL_WATCH_HISTORY)) {
             reels.add(toggle(context, Settings.DONT_SEND_REEL_WATCH_HISTORY, L10n.t("Don't send reel watch history"),
@@ -140,6 +198,9 @@ final class ReelsCategory {
                     L10n.t("The heart that pops up when you double tap a post plays the animation you pick below. "
                             + "They're animations Instagram made for its Rings creators.")));
             reels.add(likeAnimationRow(context));
+            reels.add(toggle(context, Settings.GROW_LIKE_HEART, L10n.t("Grow the heart"),
+                    L10n.t("Double tap the same post again within a second and a half and the heart pops up bigger, "
+                            + "up to nearly twice its size. A pause and it starts small again.")));
         }
         if (build.contains(PatchFamily.FULL_SCREEN_BARS)) {
             reels.add(toggle(context, Settings.FULL_SCREEN_REELS, L10n.t("Full screen Reels"),
@@ -149,6 +210,9 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.FILL_REEL_SCREEN, L10n.t("Fill the screen"),
                     L10n.t("Reels that are nearly the screen's shape fill it, cut a little at the sides, instead of "
                             + "showing black bars above and below. Square and wide videos still fit.")));
+            reels.add(toggle(context, Settings.FIT_REEL_SCREEN, L10n.t("Show the whole reel"),
+                    L10n.t("Every reel fits inside the screen, with black bars where its shape differs, so nothing is "
+                            + "cut off at the sides. Works without Full screen Reels and wins over Fill the screen.")));
         }
         if (build.contains(PatchFamily.KEEP_REEL_SPEED)) {
             reels.add(toggle(context, Settings.KEEP_REEL_SPEED, L10n.t("Keep the reel speed"),
@@ -176,14 +240,19 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.DM_REEL_SEEK_BAR, L10n.t("Seek bar like DM videos"),
                     L10n.t("Gives reels the seek bar of a video in a chat, a thin gray line that turns white as it plays, "
                             + "with a big round white handle. The time shows above it. Drag it to seek. When Bigger seek "
-                            + "bar is on too, this look wins. It also keeps the bar on short reels.")));
+                            + "bar on reels is on too, this look wins. It also keeps the bar on short reels.")));
+        }
+        if (build.contains(PatchFamily.REEL_ZOOM)) {
+            reels.add(toggle(context, Settings.PINCH_ZOOM_REELS, L10n.t("Pinch to zoom"),
+                    L10n.t("Two fingers zoom into a playing reel, the way a photo zooms. Lift them and it goes back. "
+                            + "Restart Instagram to see the change.")));
         }
         if (build.contains(PatchFamily.REEL_BLUR_BARS)) {
             reels.add(toggle(context, Settings.BLUR_REEL_BARS, L10n.t("Blur the bars around a reel"),
-                    L10n.t("A reel that doesn't fill the screen shows a blurred copy of itself above and below it "
+                    slowsOlderPhones(L10n.t("A reel that doesn't fill the screen shows a blurred copy of itself above and below it "
                             + "instead of black bars, and the strip under the tab bar and the band behind the clock show the reel "
-                            + "blurred too. "
-                            + "Open Reels again after a change.")));
+                            + "blurred too. The copy shows only where a reel leaves room, as with Show the whole reel on. "
+                            + "Open Reels again after a change."))));
         }
         if (build.contains(PatchFamily.REEL_AUTO_SCROLL)) {
             reels.add(toggle(context, Settings.KEEP_REEL_AUTO_SCROLL, L10n.t("Keep auto scroll on"),
@@ -199,9 +268,20 @@ final class ReelsCategory {
             reels.add(toggle(context, Settings.STOP_REELS_SCROLLING, L10n.t("Stop Reels scrolling"),
                     L10n.t("A swipe in Reels no longer moves on to the next reel, and pulling down doesn't load new "
                             + "ones. The reel you opened still plays. Restart Instagram to see the change.")));
-            reels.add(toggle(context, Settings.REEL_CAP, L10n.t("Stop after 20 reels"),
-                    L10n.t("After 20 reels, swiping in Reels stops until Instagram has been in the background for "
-                            + "15 minutes. A reel you open from a message or a post still plays.")));
+            reels.add(toggle(context, Settings.REEL_SCROLL_FROM_PROFILE, L10n.t("Still scroll reels from a profile"),
+                    L10n.t("With Stop Reels scrolling on, reels you open from a profile still move on when you swipe.")));
+            reels.add(toggle(context, Settings.REEL_SCROLL_FROM_SEARCH, L10n.t("Still scroll reels from Search and Explore"),
+                    L10n.t("With Stop Reels scrolling on, reels you open from Search, Explore, a hashtag or a place "
+                            + "still move on when you swipe.")));
+            reels.add(toggle(context, Settings.REEL_SCROLL_FROM_AUDIO, L10n.t("Still scroll reels from a song page"),
+                    L10n.t("With Stop Reels scrolling on, reels you open from a song or audio page still move on "
+                            + "when you swipe.")));
+            reels.add(toggle(context, Settings.REEL_CAP, L10n.t("Stop after a set number of reels"),
+                    L10n.t("After the reels you pick below, swiping in Reels stops until Instagram has been in the "
+                            + "background for the time you pick. A reel you open from a message or a post still "
+                            + "plays.")));
+            reels.add(reelCapCountRow(context));
+            reels.add(reelCapBreakRow(context));
             reels.add(scrollBreakRow(context));
         }
         if (build.contains(PatchFamily.SWIPE_TO_PROFILE)) {
@@ -229,6 +309,19 @@ final class ReelsCategory {
                     L10n.t("Puts a music icon beside a reel. Tap it and the Reels tab skips other reels using that "
                             + "sound. Tap it again to bring them back.")));
             reels.add(page.hiddenSoundsRow(context));
+            reels.add(toggle(context, Settings.TEXT_BUTTON_ON_REELS, L10n.t("Copy text button on reels"),
+                    L10n.t("Puts a Lens icon beside a reel. Tap it and Google Lens opens on what's showing, so you "
+                            + "can select and copy its text.")));
+            if (build.contains(PatchFamily.KEEP_REEL_SPEED)) {
+                reels.add(toggle(context, Settings.SPEED_BUTTON_ON_REELS, L10n.t("Speed button on reels"),
+                        L10n.t("Puts a speed icon beside a reel. Tap it to pick a speed from 0.5x to 3x. With Keep "
+                                + "the reel speed on, the next reels play at it too.")));
+            }
+            if (build.contains(PatchFamily.REEL_DECLUTTER)) {
+                reels.add(toggle(context, Settings.FULL_SCREEN_BUTTON_ON_REELS, L10n.t("Full screen button on reels"),
+                        L10n.t("Puts a Full screen icon beside a reel, so one tap does what Full screen in its menu "
+                                + "does. Start every reel in clear mode opens every reel that way.")));
+            }
         }
         if (!reels.isEmpty()) {
             PreferenceCategory section = category(screen, L10n.t("Reels"), SettingsIcons.REELS,

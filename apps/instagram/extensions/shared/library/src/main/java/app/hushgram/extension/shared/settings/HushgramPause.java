@@ -1,5 +1,5 @@
 /*
- * Modified for Hushfacebook (Facebook), 2026, and for HushGram (Instagram), 2026.
+ * Modified for Hushfacebook (Facebook), 2026, and for Buwin (Instagram), 2026.
  * Copyright 2026 Hushfeed contributors
  * https://github.com/SysAdminDoc/hushfeed
  */
@@ -29,9 +29,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.hushgram.extension.shared.Logger;
 import app.hushgram.extension.shared.Utils;
+import app.hushgram.extension.shared.settings.preference.JavaCrashReport;
 
 /**
- * Pause HushGram, and the safe mode that turns it on without being asked.
+ * Pause Buwin, and the safe mode that turns it on without being asked.
  *
  * <p>Whether a process runs paused is decided once, at the first context, before any hook reads
  * a setting. Paused, every setting that changes Instagram answers its unpatched value
@@ -50,10 +51,10 @@ public final class HushgramPause {
     /** Why this process runs paused. */
     public enum Reason { NONE, SWITCH, CRASH_LOOP, MARKER_FILE }
 
-    public static final String MARKER_FILE_NAME = "hushgram-safe-mode";
+    public static final String MARKER_FILE_NAME = "buwin-safe-mode";
     /** The record of a start in the app's files folder, there until the start has run a minute. */
-    public static final String START_RECORD_NAME = "hushgram-start";
-    static final String CRASH_STREAK_NAME = "hushgram-start-crashes";
+    public static final String START_RECORD_NAME = "buwin-start";
+    static final String CRASH_STREAK_NAME = "buwin-start-crashes";
     static final long START_WINDOW_MS = 60_000L;
     static final int CRASHES_TO_SAFE_MODE = 3;
     private static final String CRASHED = "crashed";
@@ -134,7 +135,7 @@ public final class HushgramPause {
         return decide(context);
     }
 
-    /** The marker that pauses HushGram from outside the app, or null when there is no storage. */
+    /** The marker that pauses Buwin from outside the app, or null when there is no storage. */
     @Nullable
     public static File markerFile(Context context) {
         File dir = context.getExternalFilesDir(null);
@@ -264,8 +265,9 @@ public final class HushgramPause {
 
     /**
      * Marks the start record when an uncaught exception ends the process inside the first
-     * minute, for Android before 11, which keeps no exit reasons. The handler only writes a
-     * word to a file and hands the crash on.
+     * minute, for Android before 11, which keeps no exit reasons, and keeps the crash's report for
+     * the diagnostic export ({@link JavaCrashReport}): inside the first minute always, after it
+     * only while Debug logging is on. Then it hands the crash on.
      */
     private static void installCrashMark() {
         Thread.UncaughtExceptionHandler current = Thread.getDefaultUncaughtExceptionHandler();
@@ -273,9 +275,14 @@ public final class HushgramPause {
         Thread.setDefaultUncaughtExceptionHandler(new CrashMark(current));
     }
 
+    /** Whether this process started and is still inside its first minute. */
+    static boolean inStartWindow() {
+        return filesDir != null && SystemClock.elapsedRealtime() - startElapsed <= START_WINDOW_MS;
+    }
+
     static void markCrash() {
         File dir = filesDir;
-        if (dir == null || SystemClock.elapsedRealtime() - startElapsed > START_WINDOW_MS) return;
+        if (dir == null || !inStartWindow()) return;
         if (!CRASH_MARKED.compareAndSet(false, true)) return;
         File record = new File(dir, START_RECORD_NAME);
         String current = read(record);
@@ -291,12 +298,17 @@ public final class HushgramPause {
 
         @Override
         public void uncaughtException(Thread thread, Throwable throwable) {
+            JavaCrashReport.Saved saved = null;
             try {
+                boolean young = inStartWindow();
                 markCrash();
+                if (young || BaseSettings.DEBUG.get()) saved = JavaCrashReport.save(thread, throwable);
             } catch (Throwable ignored) {
                 // The crash belongs to the handler after this one.
             }
             if (delegate != null) delegate.uncaughtException(thread, throwable);
+            // Still here: the handlers after this one let the process live on.
+            JavaCrashReport.survived(thread, saved);
         }
     }
 
@@ -342,5 +354,11 @@ public final class HushgramPause {
         appContext = null;
         crashState = HushgramPause::inErrorState;
         Setting.setPausedForProcess(false);
+        JavaCrashReport.resetForTests();
+    }
+
+    /** The handler {@link #onProcessStart} installed in front of [delegate], for a test to throw through. */
+    static Thread.UncaughtExceptionHandler crashMarkForTests(Thread.UncaughtExceptionHandler delegate) {
+        return new CrashMark(delegate);
     }
 }

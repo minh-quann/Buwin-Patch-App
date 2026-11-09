@@ -39,14 +39,21 @@ import java.util.function.Predicate;
 
 import app.hushgram.extension.instagram.direct.MessagesLock;
 import app.hushgram.extension.instagram.download.SaveLeftovers;
+import app.hushgram.extension.instagram.feed.AmbientLight;
+import app.hushgram.extension.instagram.feed.CarouselArrows;
 import app.hushgram.extension.instagram.feed.CarouselPeek;
 import app.hushgram.extension.instagram.feed.CommentEmojiRow;
 import app.hushgram.extension.instagram.feed.FeedFollowButton;
+import app.hushgram.extension.instagram.feed.HideCaptions;
 import app.hushgram.extension.instagram.feed.FollowingFeed;
 import app.hushgram.extension.instagram.feed.ReelCorners;
 import app.hushgram.extension.instagram.feed.StoryCorners;
+import app.hushgram.extension.instagram.media.BackgroundPlay;
+import app.hushgram.extension.instagram.metaai.MuseCard;
 import app.hushgram.extension.instagram.misc.MediaCache;
+import app.hushgram.extension.instagram.misc.RefreshRate;
 import app.hushgram.extension.instagram.misc.GlassTabBar;
+import app.hushgram.extension.instagram.direct.GlassChat;
 import app.hushgram.extension.instagram.reels.BurnInGuard;
 import app.hushgram.extension.instagram.reels.FullScreenBars;
 import app.hushgram.extension.instagram.reels.ReelsTopBar;
@@ -54,6 +61,7 @@ import app.hushgram.extension.instagram.reels.ScrollBreak;
 import app.hushgram.extension.instagram.reels.TabStart;
 import app.hushgram.extension.instagram.misc.ProfileSaved;
 import app.hushgram.extension.instagram.misc.LaunchScreen;
+import app.hushgram.extension.instagram.misc.HeaderText;
 import app.hushgram.extension.instagram.misc.AppIcon;
 import app.hushgram.extension.instagram.profile.ProfileTitle;
 import app.hushgram.extension.instagram.stories.StoryProgressBar;
@@ -145,7 +153,9 @@ public final class SettingsEntry {
             Logger.printException(() -> "Settings entry: could not watch activities", ex);
         }
         GlassTabBar.install(context);
+        GlassChat.install(context);
         FullScreenBars.install(context);
+        RefreshRate.install(context);
         ReelsTopBar.install(context);
         BurnInGuard.install(context);
         ScrollBreak.install(context);
@@ -153,16 +163,21 @@ public final class SettingsEntry {
         ProfileSaved.install(context);
         CommentEmojiRow.install(context);
         FeedFollowButton.install(context);
+        HideCaptions.install(context);
         FollowingFeed.install(context);
         ReelCorners.install(context);
         StoryCorners.install(context);
         CarouselPeek.install(context);
+        CarouselArrows.install(context);
+        AmbientLight.install(context);
         StoryProgressBar.install(context);
         ProfileMenuPress.install(context);
         ProfileTitle.install(context);
+        MuseCard.install(context);
         LaunchScreen.install(context);
         AppIcon.install(context);
         if (SettingsStatus.messagesLock()) MessagesLock.watch(context);
+        if (SettingsStatus.backgroundPlay()) BackgroundPlay.watch(context);
         // A save Android stopped halfway left a pending gallery row, a work file or a notification.
         SaveLeftovers.sweepAfterStart(context);
         // With the patch in, the media cache is cleared on the way to the background once it's too large.
@@ -397,7 +412,7 @@ public final class SettingsEntry {
      * Closes the settings shown on [activity] as if the person had, so a link that came in shows.
      * A request that hasn't shown yet is dropped with its cover, or it would open over the link.
      */
-    private static void closeForLink(Activity activity) {
+    static void closeForLink(Activity activity) {
         if (openPending) {
             openPending = false;
             onClosedByUser();
@@ -431,8 +446,8 @@ public final class SettingsEntry {
     static void sayWhyPaused() {
         try {
             if (HushgramPause.reason() != HushgramPause.Reason.CRASH_LOOP || !pauseSaid.compareAndSet(false, true)) return;
-            Utils.showToastLong(L10n.t("Buwin paused itself because Instagram kept crashing as it started. "
-                    + "Its switches stay off until you turn it back on in Buwin settings."));
+                Utils.showToastLong(L10n.t("Instagram kept crashing, so Buwin paused itself."));
+                Utils.showToastLong(L10n.t("Turn it back on in Buwin settings."));
         } catch (Throwable failure) {
             Logger.printException(() -> "Settings entry: could not say why Buwin is paused", failure);
         }
@@ -668,6 +683,8 @@ public final class SettingsEntry {
         }
         // Instagram's own call, with the listener above or Instagram's.
         title.setOnLongClickListener(listener);
+        // Home header text (#454) puts its words or picture on the same logo. Never throws.
+        HeaderText.dress(title);
     }
 
     /**
@@ -753,7 +770,7 @@ public final class SettingsEntry {
     }
 
     /** Queues a gesture through the shortcut's same resume/account handoff, without starting a tab. */
-    static boolean requestOpen(Activity activity) {
+    public static boolean requestOpen(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
         if (!closedByUser && ((host != null && host.get() == activity)
                 || (openPending && SystemClock.elapsedRealtime() - requestedAt <= REQUEST_LIFETIME_MS))) return true;

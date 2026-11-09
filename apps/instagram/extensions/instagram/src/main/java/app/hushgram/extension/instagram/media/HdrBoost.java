@@ -47,9 +47,19 @@ import app.hushgram.extension.shared.diagnostics.HookStatus;
  * keeps the real answers. The layer above is also told its frames are plain sRGB rather than
  * extended range sRGB, so Android doesn't treat it as an HDR layer (#85).
  *
- * <p>Two of Instagram's own server options light HDR content on top of all that: "SDR super white
- * on HDR content", which gives ordinary reels a white brighter than the screen's, and "Ultra HDR
- * always on". With the switch on, Instagram's boolean read of either answers no (#85).
+ * <p>Instagram's own server options light HDR content on top of all that: "SDR super white on HDR
+ * content", which gives ordinary reels a white brighter than the screen's, the option 452 and later
+ * read for that super white instead, and "Ultra HDR always on". With the switch on, Instagram's
+ * boolean read of each answers no (#85).
+ *
+ * <p>452 and later give a reel that super white only on a screen that reports an HDR/SDR ratio, so
+ * a phone like the Galaxy S25 FE lifts and one that reports none never does. With the switch on,
+ * that check answers no as well (#85).
+ *
+ * <p>Phones that decode AV1 reels in software run them through Instagram's own decoder, and its
+ * settings carry an enhancement mode. Three of those modes are inverse tone mapping, on the GPU, on
+ * the CPU and a CPU placebo, which turn an ordinary SDR reel into synthetic HDR whatever the screen
+ * reports. With the switch on, the settings take no enhancement in place of any of the three (#85).
  */
 public final class HdrBoost {
     private HdrBoost() {
@@ -84,6 +94,21 @@ public final class HdrBoost {
 
     /** The HDR types of a screen that shows none. */
     private static final int[] NO_HDR_TYPES = new int[0];
+
+    /** An empty slot of the held option indexes. Instagram's option table never runs this long. */
+    static final int NO_OPTION = 0xffff;
+
+    /** What the diagnostic report counts each time the AV1 decoder's synthetic HDR is turned off. */
+    static final String SYNTHETIC_HDR_OFF = "AV1 synthetic HDR turned off";
+
+    /**
+     * The AV1 decoder's enhancement modes that make SDR video HDR: inverse tone mapping on the GPU,
+     * on the CPU, and the CPU placebo (Instagram's INVERSE_TONE_MAP, CPU_INVERSE_TONE_MAP and
+     * CPU_INVERSE_TONE_MAP_PLACEBO), and the mode that leaves frames as decoded.
+     */
+    static final int INVERSE_TONE_MAP = 12;
+    static final int CPU_INVERSE_TONE_MAP_PLACEBO = 14;
+    static final int NO_ENHANCEMENT = 0;
 
     /** Stands in for {@code view.setDesiredHdrHeadroom(headroom)}. */
     public static void surfaceViewHeadroom(SurfaceView view, float headroom) {
@@ -126,6 +151,11 @@ public final class HdrBoost {
         return screenIsHdr(display.isHdr());
     }
 
+    /** Stands in for {@code display.isHdrSdrRatioAvailable()}, which Instagram reads from Android 14 on. */
+    public static boolean hdrSdrRatioAvailable(Display display) {
+        return screenIsHdr(Build.VERSION.SDK_INT >= 34 && display.isHdrSdrRatioAvailable());
+    }
+
     /** Stands in for {@code capabilities.getSupportedHdrTypes()}. */
     @SuppressWarnings("deprecation")
     public static int[] hdrTypes(Display.HdrCapabilities capabilities) {
@@ -147,14 +177,34 @@ public final class HdrBoost {
     /**
      * Whether Instagram's boolean read of the option [specifier] names answers no in place of its
      * own (#85). The specifier's bits 32 to 47 are the option's index in Instagram's option table, and
-     * [superWhite] and [ultraHdr] are the indexes the patch found for "SDR super white on HDR
-     * content" and "Ultra HDR always on", -1 when it found none.
+     * [held] packs the indexes the patch found for the HDR options, 16 bits each from the low end,
+     * with {@link #NO_OPTION} in a slot it didn't fill.
      */
-    public static boolean optionOff(long specifier, int superWhite, int ultraHdr) {
+    public static boolean optionOff(long specifier, long held) {
         int option = (int) ((specifier >>> 32) & 0xffff);
-        if ((option != superWhite && option != ultraHdr) || !on()) return false;
+        if (!holds(held, option) || !on()) return false;
         HookStatus.counted(FamilyNames.HDR_BOOST, OPTIONS_OFF);
         return true;
+    }
+
+    /**
+     * The enhancement mode Instagram's AV1 decoder settings keep in place of [asked], the one its
+     * constructor was handed (#85). A synthetic HDR mode becomes none while the switch is on, and
+     * every other mode, sharpening and contrast among them, stays Instagram's.
+     */
+    public static int enhancementMode(int asked) {
+        if (asked < INVERSE_TONE_MAP || asked > CPU_INVERSE_TONE_MAP_PLACEBO || !on()) return asked;
+        HookStatus.counted(FamilyNames.HDR_BOOST, SYNTHETIC_HDR_OFF);
+        return NO_ENHANCEMENT;
+    }
+
+    /** Whether [held], four 16-bit option indexes, lists [option]. */
+    static boolean holds(long held, int option) {
+        if (option == NO_OPTION) return false;
+        for (int shift = 0; shift < 64; shift += 16) {
+            if ((int) ((held >>> shift) & 0xffff) == option) return true;
+        }
+        return false;
     }
 
     /** Whether to say the screen is HDR in place of [reported], the screen's answer. */

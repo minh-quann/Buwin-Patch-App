@@ -128,6 +128,8 @@ def main():
     d8 = args.sdk / 'build-tools' / args.build_tools / 'd8'
     annotations = list((Path.home() / '.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm').glob('*/*/*.jar'))
     annotations = sorted(p for p in annotations if not p.name.endswith(('-sources.jar', '-javadoc.jar')))
+    jump3r_jars = [p for p in (Path.home() / '.gradle/caches/modules-2/files-2.1/de.sciss/jump3r').glob('*/*/*.jar')
+                   if not p.name.endswith(('-sources.jar', '-javadoc.jar'))]
     if not android.is_file() or not d8.is_file() or not annotations:
         raise SystemExit('Need Android SDK platform/build-tools and cached androidx annotation-jvm')
     output = args.output.resolve()
@@ -148,7 +150,7 @@ def main():
         kotlin_dependencies = compile_kotlin(android, classes)
         compile_java(['extensions/tiktok/stub/src/main/java'], stubs, [android])
         compile_java(['extensions/shared/library/src/main/java', 'extensions/tiktok/src/main/java'],
-                     classes, [android, stubs, classes, annotations[-1], *kotlin_dependencies])
+                     classes, [android, stubs, classes, annotations[-1], *kotlin_dependencies, *jump3r_jars])
         jar_classes(stubs, work / 'stubs.jar')
         jar_classes(classes, work / 'extension.jar')
         dex_directory = work / 'dex'
@@ -156,6 +158,7 @@ def main():
         kotlin_classpath = [part for dependency in kotlin_dependencies for part in ['--classpath', dependency]]
         rules = work / 'glass-r8.pro'
         rules.write_text('''-keep class app.morphe.extension.** { *; }
+-keep class de.sciss.jump3r.** { *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault
 -repackageclasses app.morphe.extension.tiktok.glass.runtime
 -dontwarn org.jetbrains.annotations.**
@@ -165,13 +168,14 @@ def main():
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+-dontwarn de.sciss.jump3r.**
 
 ''')
         program = [p for p in kotlin_dependencies if p.parent.name == 'glass-runtime']
         r8 = args.sdk / 'build-tools' / args.build_tools / 'lib/d8.jar'
         run(['java', '-Xmx5g', '-cp', r8, 'com.android.tools.r8.R8', '--release',
              '--min-api', '23', '--lib', android, '--lib', work / 'stubs.jar',
-             '--pg-conf', rules, '--output', dex_directory, work / 'extension.jar', *program])
+             '--pg-conf', rules, '--output', dex_directory, work / 'extension.jar', *program, *jump3r_jars])
         dexes = list(dex_directory.glob('*.dex'))
         if len(dexes) != 1:
             raise ValueError('Expected a single extension DEX')

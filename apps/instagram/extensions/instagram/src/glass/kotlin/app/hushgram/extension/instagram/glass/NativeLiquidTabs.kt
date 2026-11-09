@@ -367,11 +367,11 @@ internal object NativeLiquidTabs {
                         backdrop = backdrop,
                         tabsCount = tabs.size,
                         blurRadiusDp = if (Settings.GLASS_TAB_BAR_BLUR.get()) 1.2f *
-                            (Settings.GLASS_TAB_BAR_BLUR_STRENGTH.get().dp / 24f) else 0f,
+                            (Settings.GLASS_TAB_BAR_BLUR_RADIUS.get().toFloat() / 24f) else 0f,
                         barHeightDp = NativeGlassGeometry.height(1f, compactProgress),
                         tintActiveContent = false,
                         surfaceColor = { regularAppearance.surface.let {
-                            it.copy(alpha = (it.alpha * Settings.GLASS_TAB_BAR_OPACITY.get().scale).coerceIn(0f, 1f))
+                            it.copy(alpha = (it.alpha * (Settings.GLASS_TAB_BAR_OPACITY.get().toFloat() / 100f)).coerceIn(0f, 1f))
                         } },
                         isDark = regularAppearance.targetDark,
                         activeTabColor = "#FFFFFF",

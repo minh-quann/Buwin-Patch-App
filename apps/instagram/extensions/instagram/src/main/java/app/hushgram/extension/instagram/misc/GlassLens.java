@@ -13,6 +13,8 @@ import android.os.Build;
 
 import androidx.annotation.Nullable;
 
+import app.hushgram.extension.instagram.settings.Settings;
+
 /**
  * The lens in the glass tab bar's raised bubble (#289), on Android 13 and newer: the blurred backdrop under
  * the selected tab's bubble drawn a little larger, bending more toward the bubble's rim, as glass would.
@@ -44,14 +46,85 @@ final class GlassLens {
             + "  return content.eval(source) * inside;\n"
             + "}\n";
 
+    /**
+     * The liquid pill's rim (#369): within {@link #RIM_BAND} of the edge the backdrop is mirrored across the
+     * band's inner line, as {@link #rimSource} works out, so what runs under the edge shows upside down and
+     * moves the other way, as it does through the edge of real glass. Inside the band the backdrop is left as is.
+     */
+    private static final String RIM_SHADER = ""
+            + "uniform shader content;\n"
+            + "uniform float4 box;\n"
+            + "uniform float radius;\n"
+            + "uniform float band;\n"
+            + "half4 main(float2 p) {\n"
+            + "  float2 mid = (box.xy + box.zw) * 0.5;\n"
+            + "  float2 hs = (box.zw - box.xy) * 0.5;\n"
+            + "  float2 q = abs(p - mid) - (hs - float2(radius));\n"
+            + "  float d = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - radius;\n"
+            + "  float inside = clamp(0.5 - d, 0.0, 1.0);\n"
+            + "  if (inside <= 0.0) return half4(0.0);\n"
+            + "  float2 side = sign(p - mid);\n"
+            + "  float2 normal = q.x > 0.0 && q.y > 0.0 ? normalize(q) * side\n"
+            + "      : (q.x > q.y ? float2(side.x, 0.0) : float2(0.0, side.y));\n"
+            + "  float depth = max(0.0, -d);\n"
+            + "  float2 source = depth < band ? p - normal * (2.0 * (band - depth)) : p;\n"
+            + "  return content.eval(source) * inside;\n"
+            + "}\n";
+
+    /** How deep the rim's mirrored band reaches into the pill, as a share of the pill's half height. */
+    static final float RIM_BAND = 0.42f;
+
+    /**
+     * How far in from the edge the rim samples the backdrop for a point [depth] in from it, in a band [band]
+     * deep: past the band, the point itself, and within it, the mirror image across the band's inner line, so
+     * the edge shows what's 2 x [band] in and the order runs backwards. The same sum as {@link #RIM_SHADER}.
+     */
+    static float rimSource(float depth, float band) {
+        return depth < band ? 2f * band - depth : depth;
+    }
+
+    /** The deepest the rim's band may reach, as a share of the pill's half height, whatever the strength. */
+    static final float MAX_RIM_BAND = 0.95f;
+
+    /** [percent] as the multiplier the bend is scaled by, kept inside the slider's range. */
+    static float scale(int percent) {
+        return Math.max(0, Math.min(200, percent)) / 100f;
+    }
+
+    /** The rim's band at [percent] of its standard depth, as a share of the pill's half height. */
+    static float bandShare(int percent) {
+        return Math.min(MAX_RIM_BAND, RIM_BAND * scale(percent));
+    }
+
     /** Whether this Android can run the lens at all. */
     static boolean supported() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
     }
 
+    /** Whether this is the pill's rim (#369) rather than the bubble's lens (#289). */
+    private final boolean rim;
+    /** A strength to draw at instead of the saved one, in percent, while a slider is being dragged. -1 for none. */
+    int strengthNow = -1;
     @Nullable private RenderNode node;
     @Nullable private RuntimeShader shader;
     private boolean broken;
+
+    /** The bubble's lens. */
+    GlassLens() {
+        this(false);
+    }
+
+    /** The bubble's lens, or with [rim] the pill's rim. */
+    GlassLens(boolean rim) {
+        this.rim = rim;
+    }
+
+    /** The bend's strength in percent: the one being dragged, else the slider's, else the standard for a bar with no bend switch on. */
+    int percent() {
+        if (strengthNow >= 0) return strengthNow;
+        return Settings.GLASS_TAB_BAR_REFRACT.get() ? Settings.GLASS_TAB_BAR_REFRACT_STRENGTH.get() : 100;
+    }
+
     /** How many times the lens was asked to paint, and how many it painted. Read by tests. */
     int asked;
     int painted;
@@ -70,18 +143,23 @@ final class GlassLens {
         try {
             RuntimeShader lens = shader;
             if (lens == null) {
-                lens = new RuntimeShader(SHADER);
+                lens = new RuntimeShader(rim ? RIM_SHADER : SHADER);
                 shader = lens;
             }
             RenderNode layer = node;
             if (layer == null) {
-                layer = new RenderNode("hushgram-glass-lens");
+                layer = new RenderNode(rim ? "hushgram-glass-rim" : "hushgram-glass-lens");
                 node = layer;
             }
             lens.setFloatUniform("box", box.left, box.top, box.right, box.bottom);
             lens.setFloatUniform("radius", Math.max(0f, radius));
-            lens.setFloatUniform("centre", CENTRE_MAGNIFY);
-            lens.setFloatUniform("rim", RIM_BEND);
+            if (rim) {
+                lens.setFloatUniform("band", bandShare(percent()) * Math.min(box.width(), box.height()) / 2f);
+            } else {
+                float bend = scale(percent());
+                lens.setFloatUniform("centre", CENTRE_MAGNIFY * bend);
+                lens.setFloatUniform("rim", RIM_BEND * bend);
+            }
             layer.setPosition(0, 0, width, height);
             layer.setRenderEffect(RenderEffect.createRuntimeShaderEffect(lens, "content"));
             Canvas recording = layer.beginRecording(width, height);

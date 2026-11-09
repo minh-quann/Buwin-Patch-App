@@ -491,6 +491,45 @@ function Resolve-ReceiptManifestAllowlist {
     return [pscustomobject]@{ Entries = $atCommit; Note = $note }
 }
 
+function Resolve-ReceiptCoveragePolicy {
+    <#
+    .SYNOPSIS
+        The reviewed coverage census a receipt is held to: the one its own commit carried.
+    .DESCRIPTION
+        patch-coverage-expectations.json names the exact Instagram builds whose coverage was
+        reviewed, and a retarget replaces the old build's entry. Read from the working tree, the
+        published receipt for the replaced build read as uncertified on every push after the
+        retarget. On a release push the receipt's commit is the release commit, so the census is
+        the one the tree carries and nothing is relaxed. A commit with no census, and a receipt
+        naming no commit, get $null, which Test-TargetCoverage reads as the working census, the
+        first with a note. Answers @{ Policy; Note }.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [string]$Commit
+    )
+
+    if ($Commit -notmatch '^[0-9a-f]{40}$') { return [pscustomobject]@{ Policy = $null; Note = $null } }
+    $short = $Commit.Substring(0, 8)
+    $path = 'scripts/patch-coverage-expectations.json'
+    $kind = "$(Invoke-RepoGit -Root $Root -Arguments @('cat-file', '-t', "${Commit}:$path") | Select-Object -First 1)".Trim()
+    if ($kind -ne 'blob') {
+        return [pscustomobject]@{ Policy = $null
+            Note = "commit $short has no reviewed coverage census, so the receipt is held to the working one" }
+    }
+    $atCommit = (@(Invoke-RepoGit -Root $Root -Arguments @('show', "${Commit}:$path")) -join "`n").Trim()
+    try { $policy = ConvertFrom-PatchJson $atCommit }
+    catch { throw "The reviewed coverage census at $short is not strict JSON: $($_.Exception.Message)" }
+    $workingPath = Join-Path $Root $path
+    $working = if (Test-Path -LiteralPath $workingPath -PathType Leaf) {
+        ((Get-Content -LiteralPath $workingPath -Raw) -replace '\r\n', "`n").Trim()
+    }
+    $note = if ($atCommit -ceq $working) { $null } else {
+        "the receipt is held to the coverage census at its own commit $short, which differs from the working one"
+    }
+    return [pscustomobject]@{ Policy = $policy; Note = $note }
+}
+
 function Get-ChangelogVersions {
     <#
     .SYNOPSIS
@@ -565,16 +604,20 @@ function Test-ChangelogManagerEntry {
     .SYNOPSIS
         Whether Morphe Manager can show the entry for the version being released.
     .DESCRIPTION
-        Manager fetches this file from main and reads it with its own parser (ChangelogParser,
-        Manager 1.30.0). A heading only counts when it ends in a date, "## 0.41.0 (2026-09-18)",
-        and an app only gets its update badge when a bullet is scoped to it, "* **Instagram:** ...".
-        Scoped lines are kept one line at a time, so a bullet wrapped onto a second line loses
-        the rest. In Hushfacebook every heading from 0.23.0 to 0.40.0 was bare, Manager's list stopped at 0.22.0
-        and every update showed nothing, and no gate noticed, because Test-ChangelogVersions
-        reads its own heading pattern, which the bare headings matched.
+        Manager fetches this file from main and reads it with its own parser (ChangelogParser).
+        A heading only counts when it ends in a date, "## 0.41.0 (2026-09-18)", and lines are
+        kept one at a time, so a bullet wrapped onto a second line loses the rest. In Hushfacebook
+        every heading from 0.23.0 to 0.40.0 was bare, Manager's list stopped at 0.22.0 and every
+        update showed nothing, and no gate noticed, because Test-ChangelogVersions reads its own
+        heading pattern, which the bare headings matched.
+
+        From Manager 2.2.0 a source with one app shows its whole changelog, so a bullet needs no
+        app label. HushGram's floor is 2.3.0, and its bullets dropped "**Instagram:**" on
+        2026-11-04. An unlabeled bullet, a topic ("* **Glass tab bar:** ...") and a leftover
+        "* **Instagram:** ..." all count as Instagram changes. "* **Tooling:** ..." bullets, the
+        development-only entries, are allowed and not counted. A release needs at least one change.
 
         Only the section being released is held to this. Older sections are frozen as shipped.
-        "* **Tooling:** ..." bullets, the development-only entries, are allowed and not counted.
         Answers @{ Valid; Reason; Date; Bullets }.
     #>
     param(
@@ -616,17 +659,10 @@ function Test-ChangelogManagerEntry {
         if ($line -match '^#{1,2}(?!#)\s') { break }
         if ($line -match '^\s*[*+-]\s') {
             $scope = [regex]::Match($line, $managerScope)
-            # A development-only change, the CHANGELOG's other scope. Manager shows a line only to
-            # the app it's scoped to, so it shows these to nobody: allowed, and not counted.
+            # A development-only change. Allowed, and not counted as a change to the app.
             if ($scope.Success -and $scope.Groups[1].Value -ceq 'Tooling') {
                 $previousWasBullet = $true
                 continue
-            }
-            if (-not $scope.Success -or -not ($scope.Groups[1].Value -eq $App -or
-                    $scope.Groups[1].Value.StartsWith("$App - "))) {
-                return Fail ("Line $($i + 1) is a $ExpectedVersion bullet Morphe Manager does not " +
-                    "scope to $App, so it is not counted as a $App change. Start it with " +
-                    """* **${App}:** "": $line")
             }
             $bullets++
             $previousWasBullet = $true
@@ -634,13 +670,13 @@ function Test-ChangelogManagerEntry {
         }
         if ($previousWasBullet -and -not [string]::IsNullOrWhiteSpace($line) -and $line -notmatch '^#') {
             return Fail ("Line $($i + 1) continues the bullet above it, and Morphe Manager keeps " +
-                "scoped lines one at a time, so it would drop this text. Join it onto one line: $line")
+                "lines one at a time, so it would drop this text. Join it onto one line: $line")
         }
         $previousWasBullet = $false
     }
     if ($bullets -eq 0) {
-        return Fail ("The $ExpectedVersion entry has no ""* **${App}:** "" bullet, so Morphe " +
-            "Manager shows no update for $App.")
+        return Fail ("The $ExpectedVersion entry has no $App change, only ""* **Tooling:** "" " +
+            "bullets or none, so Morphe Manager shows no update for $App.")
     }
 
     return [pscustomobject]@{ Valid = $true; Reason = 'ok'; Date = $heading.Groups[3].Value; Bullets = $bullets }
@@ -925,6 +961,9 @@ function Test-ReleaseReceipt {
         [System.Collections.IDictionary]$ExpectedPackageVersionCodes,
         [string]$BundlePath,
         [string[]]$ApprovedManifestDelta = @(),
+        # The reviewed coverage census its own commit carried (Resolve-ReceiptCoveragePolicy).
+        # Without it the working census is read.
+        [object]$CoveragePolicy,
         # When the commit the receipt names was made, read out of git by the caller. Without it
         # the receipt's commit and its timestamp are only checked against each other, which any
         # receipt agrees with, including one left over from an earlier release.
@@ -1174,7 +1213,8 @@ function Test-ReleaseReceipt {
                 return Fail "The receipt records no typed target coverage for $label."
             }
             $coverageVerdict = Test-TargetCoverage -Coverage @($coverageProperty.Value) -Names $ExpectedPatchNames `
-                -Package $target.source.package -VersionName $target.source.versionName -VersionCode $target.source.versionCode
+                -Package $target.source.package -VersionName $target.source.versionName -VersionCode $target.source.versionCode `
+                -Policy $CoveragePolicy
             if (-not $coverageVerdict.Valid -or $reviewedProperty.Value -ne $coverageVerdict.Reviewed -or
                 ($atDeclaredVersion -and -not $coverageVerdict.Reviewed)) {
                 return Fail "The receipt target coverage for $label is not certified: $($coverageVerdict.Reason)"

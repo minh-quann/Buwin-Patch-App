@@ -7,6 +7,7 @@ package app.morphe.patches.facebook.media.feedsound
 import app.morphe.Fixtures
 import app.morphe.PatchContexts
 import app.morphe.patches.facebook.feed.FixtureDex
+import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
@@ -22,7 +23,9 @@ import java.io.File
  * Keep feed videos muted on each declared Facebook build: the feed sound state's session setter
  * asks the extension for its flag before anything reads it, and its reasoned setter asks right
  * after reading the flag the state holds, each answer going back in the flag's own register, with
- * the rest of both methods as Facebook wrote it.
+ * the rest of both methods as Facebook wrote it. The story viewer's volume setter asks for each
+ * story's volume right before it builds the request that carries it (#261). The opened video's
+ * close step asks for the time it played with sound right after taking it (#350).
  */
 class KeepFeedVideosMutedFixtureTest {
     private fun bundles(check: (File) -> Unit) {
@@ -62,17 +65,24 @@ class KeepFeedVideosMutedFixtureTest {
         val where = "${bundle.name}: $type->${change.name}"
         val body = mutable.methods.single { same(it, change) }.implementation!!.instructions.toList()
         assertEquals("$where: two instructions added", changeCode.size + 2, body.size)
-        assertEquals("$where: the read stays first", Opcode.IGET_BOOLEAN, body[0].opcode)
-        val ask = body[1]
+        val at = state.askAt
+        // 585 bumps a counter before the read, so the read is not always first; the ask sits right after it.
+        assertEquals("$where: the read stays right before the ask", Opcode.IGET_BOOLEAN, body[at - 1].opcode)
+        assertEquals("$where: the read is of the sound flag", state.field.toString(), (body[at - 1] as ReferenceInstruction).reference.toString())
+        assertEquals("$where: the read lands in the current flag's register", state.current, (body[at - 1] as OneRegisterInstruction).registerA)
+        val ask = body[at]
         assertEquals("$where: the ask's form", Opcode.INVOKE_STATIC, ask.opcode)
         assertEquals("$where: the ask", OWN_SOUND_CHANGE, (ask as ReferenceInstruction).reference.toString())
         val asked = ask as FiveRegisterInstruction
         assertEquals("$where: the ask's registers", listOf(state.reason, state.changeFlag, state.current),
             listOf(asked.registerC, asked.registerD, asked.registerE))
-        val answer = body[2]
+        val answer = body[at + 1]
         assertEquals("$where: the answer's form", Opcode.MOVE_RESULT, answer.opcode)
         assertEquals("$where: the answer's register", state.changeFlag, (answer as OneRegisterInstruction).registerA)
-        for (at in 1 until changeCode.size) assertEquals("$where: instruction $at", changeCode[at].opcode, body[at + 2].opcode)
+        for (index in changeCode.indices) {
+            val patchedIndex = if (index < at) index else index + 2
+            assertEquals("$where: instruction $index", changeCode[index].opcode, body[patchedIndex].opcode)
+        }
 
         val sessionWhere = "${bundle.name}: $type->${session.name}"
         val sessionBody = mutable.methods.single { same(it, session) }.implementation!!.instructions.toList()
@@ -86,5 +96,72 @@ class KeepFeedVideosMutedFixtureTest {
         assertEquals("$sessionWhere: the answer's form", Opcode.MOVE_RESULT, sessionAnswer.opcode)
         assertEquals("$sessionWhere: the answer's register", state.sessionFlag, (sessionAnswer as OneRegisterInstruction).registerA)
         for (at in sessionCode.indices) assertEquals("$sessionWhere: instruction $at", sessionCode[at].opcode, sessionBody[at + 2].opcode)
+    }
+
+    @Test
+    fun `each declared build's story volume setter asks before building its request`() = bundles { bundle ->
+        val owners = FixtureDex.classesHolding(bundle, STORY_AUDIBLE)
+        // Probed on 585 (2026-10-31): StoryViewerVideoComponentSpec's static setter, 0Cb4 on arm64 and 0Cb7 on v7.
+        assertEquals("${bundle.name}: classes holding $STORY_AUDIBLE", 1, owners.size)
+        val context = PatchContexts.of(owners)
+        val volume = context.storyVolume()
+        val type = owners.single().type
+        assertEquals("${bundle.name}: the story viewer", type, volume.owner)
+        val code = volume.method.implementation!!.instructions.toList()
+        assertEquals("${bundle.name}: the request's build", Opcode.NEW_INSTANCE, code[volume.askAt].opcode)
+        assertEquals("${bundle.name}: the player call", Opcode.INVOKE_VIRTUAL, code[volume.askAt + 2].opcode)
+        assertEquals("${bundle.name}: the volume rides in the call", volume.volume,
+            (code[volume.askAt + 2] as FiveRegisterInstruction).registerE)
+
+        context.askStorySound(volume)
+        val where = "${bundle.name}: $type->${volume.method.name}"
+        val body = context.mutableClassDefBy(type).methods.single { same(it, volume.method) }.implementation!!.instructions.toList()
+        assertEquals("$where: two instructions added", code.size + 2, body.size)
+        val ask = body[volume.askAt]
+        assertEquals("$where: the ask's form", Opcode.INVOKE_STATIC, ask.opcode)
+        assertEquals("$where: the ask", OWN_STORY_VOLUME, (ask as ReferenceInstruction).reference.toString())
+        assertEquals("$where: the ask reads one register", 1, (ask as FiveRegisterInstruction).registerCount)
+        assertEquals("$where: the ask reads the volume", volume.volume, ask.registerC)
+        val answer = body[volume.askAt + 1]
+        assertEquals("$where: the answer's form", Opcode.MOVE_RESULT, answer.opcode)
+        assertEquals("$where: the answer's register", volume.volume, (answer as OneRegisterInstruction).registerA)
+        for (index in code.indices) {
+            val patchedIndex = if (index < volume.askAt) index else index + 2
+            assertEquals("$where: instruction $index", code[index].opcode, body[patchedIndex].opcode)
+        }
+    }
+
+    @Test
+    fun `each declared build's opened video close asks right after taking the time with sound`() = bundles { bundle ->
+        val owners = FixtureDex.classesHolding(bundle, SOUND_ON_WHEN_EXIT)
+        // Probed on 585 (2026-11-02): WarionSoundStateManager's restore step, 0BWo.A0W on arm64 and
+        // 0BWr.A0W on v7, and a table of marker point names, 0D5Y.A0W and 0D5b.A0W, that the finder skips.
+        assertEquals("${bundle.name}: classes holding $SOUND_ON_WHEN_EXIT", 2, owners.size)
+        val steps = owners.filter { owner -> owner.methods.any { holdsString(it, RESTORE_STEP) } }
+        assertEquals("${bundle.name}: classes holding $RESTORE_STEP too", 1, steps.size)
+        val context = PatchContexts.of(owners)
+        val close = context.viewerExitSound()
+        val type = steps.single().type
+        assertEquals("${bundle.name}: the close step's class", type, close.owner)
+        val code = close.method.implementation!!.instructions.toList()
+        assertEquals("${bundle.name}: the time is kept right before the ask", Opcode.MOVE_RESULT_WIDE, code[close.askAt - 1].opcode)
+        assertEquals("${bundle.name}: the time's register", close.time, (code[close.askAt - 1] as OneRegisterInstruction).registerA)
+
+        context.askViewerSoundTime(close)
+        val where = "${bundle.name}: $type->${close.method.name}"
+        val body = context.mutableClassDefBy(type).methods.single { same(it, close.method) }.implementation!!.instructions.toList()
+        assertEquals("$where: two instructions added", code.size + 2, body.size)
+        val ask = body[close.askAt]
+        assertEquals("$where: the ask's form", Opcode.INVOKE_STATIC_RANGE, ask.opcode)
+        assertEquals("$where: the ask", OWN_VIEWER_SOUND_TIME, (ask as ReferenceInstruction).reference.toString())
+        assertEquals("$where: the ask reads the time", close.time, (ask as RegisterRangeInstruction).startRegister)
+        assertEquals("$where: the ask reads one wide value", 2, ask.registerCount)
+        val answer = body[close.askAt + 1]
+        assertEquals("$where: the answer's form", Opcode.MOVE_RESULT_WIDE, answer.opcode)
+        assertEquals("$where: the answer's register", close.time, (answer as OneRegisterInstruction).registerA)
+        for (index in code.indices) {
+            val patchedIndex = if (index < close.askAt) index else index + 2
+            assertEquals("$where: instruction $index", code[index].opcode, body[patchedIndex].opcode)
+        }
     }
 }

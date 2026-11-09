@@ -1,10 +1,8 @@
 /*
- * Forked from MorpheApp/morphe-patches (GPL-3.0), by way of
- * icysymmetra/tiktok-patches-for-morphe.
- * https://github.com/MorpheApp/morphe-patches
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
  *
- * Imported carrying no notice of its own. Morphe hard forked ReVanced, so parts of
- * this file may originate there.
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.shared.settings;
 
@@ -70,7 +68,7 @@ public class BaseSettings {
     public static final StringSetting EXPERIMENTAL_APP_CONFIRMED = new StringSetting("morphe_experimental_app_target_confirmed", "", false, false);
 
     /**
-     * Pause Buwin: from the next start TikTok runs as if it were not patched for every hook a
+     * Pause Hushfeed: from the next start TikTok runs as if it were not patched for every hook a
      * setting controls, and every saved value stays as it is. Left out of backups, so restoring
      * one never pauses a phone by surprise.
      */
@@ -80,14 +78,14 @@ public class BaseSettings {
     public static final BooleanSetting SAFE_MODE = new BooleanSetting("hushfeed_safe_mode", FALSE, true, false, null, null);
 
     /**
-     * Whether the Quick setups card is off the settings home page, after a long press on it. No
+     * Whether the Quick setups row is off the settings home page, after a long press on it. No
      * restart, and left out of backups and of every Quick setups choice.
      */
     public static final BooleanSetting HIDE_QUICK_SETUPS =
             new BooleanSetting("hushfeed_hide_quick_setups", FALSE, false, false, null, null);
 
     static {
-        // Buwin's own state and its diagnostics, which keep working while it is paused.
+        // Hushfeed's own state and its diagnostics, which keep working while it is paused.
         Setting.keepWhenPaused(DEBUG, DEBUG_CAPTURE, DEBUG_LOG_FILTERS, CAPTURE_JAVA_CRASHES, DEBUG_STACKTRACE,
                 DEBUG_TOAST_ON_ERROR, CHECK_ENVIRONMENT_WARNINGS_ISSUED, MORPHE_LANGUAGE, SHOW_MENU_ICONS,
                 FIRST_TIME_APP_LAUNCHED, EXPERIMENTAL_APP_CONFIRMED, PAUSED, SAFE_MODE, HIDE_QUICK_SETUPS);

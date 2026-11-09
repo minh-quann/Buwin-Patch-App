@@ -56,7 +56,7 @@ private fun Instruction.reads(): List<Int> = when (this) {
     else -> emptyList()
 }
 
-/** A class whose instance getId() is nothing but the constant ADD_TO_STORY_ID. */
+/** A class whose instance getId() is nothing but the literal ADD_TO_STORY_ID. */
 internal fun ClassDef.isStoryRow() = methods.any { method ->
     method.name == "getId" && method.returnType == "Ljava/lang/String;" && method.parameterTypes.isEmpty() &&
         !AccessFlags.STATIC.isSet(method.accessFlags) && method.code().let {

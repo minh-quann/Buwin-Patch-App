@@ -45,10 +45,10 @@ import org.junit.Test
 import java.io.File
 
 class ReelSeekBarHookTest {
-    /** The hooks the patch writes are in the ReelSeekBar the bundle ships, public and static. */
+    /** The hooks the patch writes are in the ReelSeekBar and ReelSeekTouch the bundle ships, public and static. */
     @Test
     fun theHooksAreInTheExtension() {
-        for (hook in listOf(MIN_SECONDS, LAZY, PROGRESS, BIND)) {
+        for (hook in listOf(MIN_SECONDS, LAZY, PROGRESS, BIND, LISTEN)) {
             val declared = ExtensionDex.classDef(hook.substringBefore("->")).methods
                 .filter { AccessFlags.PUBLIC.isSet(it.accessFlags) && AccessFlags.STATIC.isSet(it.accessFlags) }
                 .map { "${it.name}(${it.parameterTypes.joinToString("")})${it.returnType}" }
@@ -69,6 +69,8 @@ class ReelSeekBarHookTest {
         assertEquals(SEEK_BAR, sites.progress.definingClass)
         assertEquals(BINDER, sites.bind.method.definingClass)
         assertEquals("the container", sites.bind.method.parameterRegisterNumber(1), sites.bind.view)
+        assertEquals(STRIP, sites.touch.method.definingClass)
+        assertEquals("the strip and its listener", listOf(2, 0), listOf(sites.touch.view, sites.touch.listener))
     }
 
     /**
@@ -89,6 +91,34 @@ class ReelSeekBarHookTest {
         assertAnsweredOnItsOwn("scrubber row", context.method(ROW, "A00"), ORGANIC_LAZY, AD_LAZY, LAZY)
         assertProgressHookedFirst("stand-in", context.method(SEEK_BAR, PROGRESS_CHANGED))
         assertBindHookedAfterTheAdRead("stand-in", context.method(BINDER, "invoke"), context.method(ROW, "A00"))
+        assertTouchHandedOver("stand-in", context.method(STRIP, "A0L"), context().findReelSeekBarSites().touch)
+    }
+
+    /**
+     * The strip's listener call is swapped in place only when the marked method makes exactly one, in
+     * the plain two-register form. Anything else stops the patch before anything changes, since the
+     * bar's switch would otherwise come with taps still lost to the strip.
+     */
+    @Test
+    fun aStripTheGateCantGoOnFailsBeforeAnythingChanges() {
+        fun stripWith(strip: ClassDef) = standIns().map { if (it.type == STRIP) strip else it }
+        val cases = listOf(
+            Triple("no strip method", standIns().filter { it.type != STRIP }, "expected one method marked $TOUCH_STRIP, found 0"),
+            Triple("two strip methods", standIns() + strip(type = "Lfixture/OtherController;"), "expected one method marked $TOUCH_STRIP, found 2"),
+            Triple("no listener set", stripWith(strip(set = "nop")), "to set one touch listener, found 0"),
+            Triple("two listeners set", stripWith(strip(set = "$SET_ON_TOUCH_CALL\n$SET_ON_TOUCH_CALL")), "to set one touch listener, found 2"),
+            Triple(
+                "the call is a range",
+                stripWith(strip(set = "invoke-virtual/range {v2 .. v3}, Landroid/view/View;->setOnTouchListener(Landroid/view/View\$OnTouchListener;)V")),
+                "in a form the patch hasn't seen",
+            ),
+        )
+        for ((what, classes, expected) in cases) {
+            val context = PatchContexts.of(classes)
+            val refusal = assertThrows(what, PatchException::class.java) { context.applyReelSeekBar(context.findReelSeekBarSites()) }
+            assertTrue("$what: ${refusal.message}", refusal.message!!.contains(expected))
+            assertNothingWritten(what, context)
+        }
     }
 
     /**
@@ -383,8 +413,11 @@ class ReelSeekBarHookTest {
 
     private fun builds(bundle: File, label: String) {
         val holders = mutableListOf<ClassDef>()
+        val tagging = mutableListOf<ClassDef>()
+        val builders = HashSet<String>()
         FixtureDex.forEach(bundle) { dex ->
             for (classDef in dex.classes) {
+                classDef.methods.filter { it.buildsTheTag() }.mapTo(builders) { "$it" }
                 if (classDef.type == SEEK_BAR || classDef.type == APPCOMPAT_SEEK_BAR ||
                     classDef.methods.any {
                         it.loadsAny(ORGANIC_MIN_SECONDS, ORGANIC_LAZY) || it.holdsMarker() ||
@@ -392,9 +425,13 @@ class ReelSeekBarHookTest {
                     }
                 ) {
                     holders += ImmutableClassDef.of(classDef)
+                } else if (classDef.methods.any { it.tagsFromAStaticString() }) {
+                    tagging += ImmutableClassDef.of(classDef)
                 }
             }
         }
+        // 385914510's binder calls a static method of its own for the tag, so the classes calling one come too.
+        holders += tagging.filter { classDef -> classDef.methods.any { method -> method.calls().any { "$it" in builders } } }
         val context = PatchContexts.of(holders)
 
         val sites = context.findReelSeekBarSites()
@@ -415,6 +452,7 @@ class ReelSeekBarHookTest {
         )
         assertProgressHookedFirst(label, context.method(SEEK_BAR, PROGRESS_CHANGED))
         assertBindHookedAfterTheAdRead(label, context.method(sites.bind.method), context.method(sites.lazy))
+        assertTouchHandedOver(label, context.method(sites.touch.method), sites.touch)
     }
 
     private fun Method.loadsAny(vararg flags: Long): Boolean = implementation?.instructions?.any {
@@ -424,7 +462,7 @@ class ReelSeekBarHookTest {
     private fun Method.holdsMarker(): Boolean = implementation?.instructions?.any { instruction ->
         val string = ((instruction as? ReferenceInstruction)?.reference as? StringReference)?.string
         string != null && string.startsWith("android_purge_") &&
-            listOf(SHOULD_SHOW_ATTACHED, CALCULATE_SHOULD_SHOW, SCRUBBER_ROW_STATE).any { string.endsWith("_$it") }
+            listOf(SHOULD_SHOW_ATTACHED, CALCULATE_SHOULD_SHOW, SCRUBBER_ROW_STATE, TOUCH_STRIP).any { string.endsWith("_$it") }
     } == true
 
     private fun Method.holdsString(text: String): Boolean = implementation?.instructions?.any {
@@ -436,10 +474,27 @@ class ReelSeekBarHookTest {
      * 385713109 and 385713111 get the binder's tag. The pool itself holds the tag, so it comes along.
      */
     private fun Method.tagsFromAPool(): Boolean {
-        val calls = implementation?.instructions?.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }.orEmpty()
+        val calls = calls()
         return calls.any { "$it" == "Landroid/view/View;->setTag(Ljava/lang/Object;)V" } &&
             calls.any { it.returnType == "Ljava/lang/String;" && it.parameterTypes.map(Any::toString) == listOf("I") }
     }
+
+    /** Whether this method tags a view and asks some other static method for a String, as 385914510's binder asks LX/0JcH->A01. */
+    private fun Method.tagsFromAStaticString(): Boolean {
+        val code = implementation?.instructions?.toList().orEmpty()
+        return calls().any { "$it" == "Landroid/view/View;->setTag(Ljava/lang/Object;)V" } && code.any { instruction ->
+            (instruction.opcode == Opcode.INVOKE_STATIC || instruction.opcode == Opcode.INVOKE_STATIC_RANGE) &&
+                ((instruction as ReferenceInstruction).reference as MethodReference).returnType == "Ljava/lang/String;"
+        }
+    }
+
+    /** Whether this is a static method answering a String that holds the tag and tags nothing, as 385914510's LX/0JcH->A01 builds it. */
+    private fun Method.buildsTheTag(): Boolean =
+        AccessFlags.STATIC.isSet(accessFlags) && returnType == "Ljava/lang/String;" && parameterTypes.map(Any::toString) != listOf("I") &&
+            holdsString(SCRUBBER_TAG) && calls().none { "$it" == "Landroid/view/View;->setTag(Ljava/lang/Object;)V" }
+
+    private fun Method.calls(): List<MethodReference> =
+        implementation?.instructions?.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }.orEmpty()
 
     private fun BytecodePatchContext.method(type: String, name: String): Method = mutableClassDefBy(type).methods.single { it.name == name }
 
@@ -537,12 +592,22 @@ class ReelSeekBarHookTest {
         assertEquals("$what: this and the position", listOf(method.localRegisterCount(), method.parameterRegisterNumber(1)), first.arguments())
     }
 
+    /** The strip's one setOnTouchListener call is now the call to [LISTEN] in its place, with the same strip and listener. */
+    private fun assertTouchHandedOver(what: String, method: Method, site: TouchSite) {
+        val code = method.implementation!!.instructions.toList()
+        assertEquals("$what: Instagram's own listener calls left", 0, code.count { it.calls("Landroid/view/View;->setOnTouchListener") })
+        val hooks = code.indices.filter { code[it].calls(LISTEN) }
+        assertEquals("$what: the hook, in the call's place", listOf(site.at), hooks)
+        assertEquals("$what: the hook", Opcode.INVOKE_STATIC, code[site.at].opcode)
+        assertEquals("$what: the strip and the listener", listOf(site.view, site.listener), code[site.at].arguments())
+    }
+
     private fun assertNothingWritten(what: String, context: BytecodePatchContext) {
         context.classDefForEach { classDef ->
             classDef.methods.forEach { method ->
                 assertFalse(
                     "$what: ${classDef.type}->${method.name} was changed",
-                    method.implementation?.instructions?.any { it.calls(REEL_SEEK_BAR) } == true,
+                    method.implementation?.instructions?.any { it.calls(REEL_SEEK_BAR) || it.calls(LISTEN) } == true,
                 )
             }
         }
@@ -579,13 +644,17 @@ class ReelSeekBarHookTest {
         const val LEGACY_BINDER = "Lfixture/LegacyScrubberBinder;"
         const val LEGACY = "Lfixture/LegacyScrubberComponent;"
         const val POOL = "Lfixture/StringPool;"
+        const val STRIP = "Lfixture/ClipsProgressController;"
+        const val STRIP_LISTENER = "Lfixture/StripListener;"
+
+        const val SET_ON_TOUCH_CALL = "invoke-virtual {v2, v0}, Landroid/view/View;->setOnTouchListener(Landroid/view/View\$OnTouchListener;)V"
 
         /** The reel item's field saying it's an ad, which the row and the binder read. */
         const val AD_FIELD = "$ITEM_TYPE->A17:Z"
 
-        /** The ads' minimum and hidden kind on 453 (452: 0x82090f0000146d and 0x81090f00153275), read in the same places as the ordinary reels'. */
-        const val AD_MIN_SECONDS = 0x8208fe00001411L
-        const val AD_LAZY = 0x8108fe0015325dL
+        /** The ads' minimum and hidden kind on 454 (453: 0x8208fe00001411 and 0x8108fe0015325d), read in the same places as the ordinary reels'. */
+        const val AD_MIN_SECONDS = 0x8208d0000013a4L
+        const val AD_LAZY = 0x8108d000153243L
 
         val ORGANIC_MIN_SECONDS_HEX = "0x${ORGANIC_MIN_SECONDS.toString(16)}L"
         val AD_MIN_SECONDS_HEX = "0x${AD_MIN_SECONDS.toString(16)}L"
@@ -598,7 +667,30 @@ class ReelSeekBarHookTest {
 
         fun standIns(): List<ClassDef> = listOf(
             util(), progressState(), row(), item(), seekBar(), classOf(APPCOMPAT_SEEK_BAR, superclass = "Landroid/widget/SeekBar;"),
-            binder(), primitive(),
+            binder(), primitive(), strip(),
+        )
+
+        /**
+         * Shaped like 453's prepareExpandedTouchView (57.79's LX/04FC->A0L) under its marker: it takes
+         * the strip it keeps and sets a scrubbing lambda as its touch listener.
+         */
+        fun strip(type: String = STRIP, set: String = SET_ON_TOUCH_CALL): ClassDef = classOf(
+            type,
+            method(
+                type, "A0L", emptyList(), "V", 4,
+                """
+                    const-string v0, "android_purge_26_q2_$TOUCH_STRIP"
+                    invoke-static {v0}, $CONFIGS->trace(Ljava/lang/String;)V
+                    iget-object v2, p0, $type->A0A:Landroid/view/View;
+                    if-eqz v2, :done
+                    new-instance v0, $STRIP_LISTENER
+                    invoke-direct {v0, p0}, $STRIP_LISTENER-><init>(Ljava/lang/Object;)V
+                    $set
+                    :done
+                    return-void
+                """,
+                static = false,
+            ),
         )
 
         fun method(

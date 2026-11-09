@@ -35,7 +35,8 @@ import app.morphe.extension.shared.settings.PauseForTests;
  * Open feed videos on their own (#161): the first new reels feed to ask for more soon after a feed
  * video tap or the reels viewer opening from a feed surface, or from the full-screen player that
  * opening created, is that video's player and gets no, every time; so is a feed or data source first
- * asking while a Warion viewer that opening created is open, until that viewer closes; a feed that
+ * asking while a Warion viewer that opening created is open, until that viewer closes, though a held
+ * data source's first seed check keeps Facebook's answer so the video starts loading; a feed that
  * asked before, one asking long after the tap, one asking from the main screen, and one asking in a
  * viewer or player screen no feed video opened (a link, the Watch page) keeps Facebook's answer; off
  * or paused, nothing is held back.
@@ -229,7 +230,7 @@ public class FeedVideoAloneTest {
         FeedVideoAlone.warionOpening(late, true);
         assertFalse("a viewer opening long after a tap", FeedVideoAlone.seedOnly(new Object()));
 
-        FeedVideoAlone.reelsViewerOpening(origin("newsfeed::feed_story"));
+        FeedVideoAlone.reelsViewerOpening(origin("newsfeed::fb_shorts_native_in_feed_unit"));
         Object feedReel = new Object();
         FeedVideoAlone.warionOpening(feedReel, true);
         clock.addAndGet(FeedVideoAlone.WINDOW_MS + 1);
@@ -259,6 +260,33 @@ public class FeedVideoAloneTest {
         String line = statusLine();
         assertTrue("one video opened, though two of its objects asked: " + line, line.contains(FeedVideoAlone.OPENED + " 1"));
         assertTrue(line, line.contains(FeedVideoAlone.HELD_BACK + " 3"));
+    }
+
+    @Test
+    public void aHeldDataSourcesFirstSeedCheckKeepsFacebooksAnswer() {
+        assertFalse("asked with no viewer open", FeedVideoAlone.seedCheck(new Object()));
+
+        Object viewer = new Object();
+        warionFromFeed(viewer);
+        Object source = new Object();
+        assertFalse("its first ask starts loading the video", FeedVideoAlone.seedCheck(source));
+        assertTrue("the next ask holds the reels after it", FeedVideoAlone.seedCheck(source));
+        assertTrue("and every one after that", FeedVideoAlone.seedCheck(source));
+        assertTrue("its other checks hold from the start", FeedVideoAlone.seedOnly(source));
+
+        FeedVideoAlone.warionClosed(viewer);
+        Object next = new Object();
+        warionFromFeed(next);
+        assertFalse("reused for a second viewer, its first ask there starts the video", FeedVideoAlone.seedCheck(source));
+        assertTrue(FeedVideoAlone.seedCheck(source));
+        Object another = new Object();
+        assertFalse("another source in that viewer asks first too", FeedVideoAlone.seedCheck(another));
+        assertTrue(FeedVideoAlone.seedCheck(another));
+
+        FeedVideoAlone.warionClosed(next);
+        assertFalse("reused with no viewer open", FeedVideoAlone.seedCheck(source));
+        assertFalse("that answer sticks", FeedVideoAlone.seedCheck(source));
+        assertFalse("nobody asking", FeedVideoAlone.seedCheck(null));
     }
 
     @Test
@@ -330,7 +358,7 @@ public class FeedVideoAloneTest {
         assertFalse("one opening is one player", FeedVideoAlone.seedOnly(new Object()));
         assertFalse("the Reels tab keeps its answer", FeedVideoAlone.seedOnly(reelsTab));
 
-        for (String feed : new String[]{"group::feed_story", "user_timeline", "permalink::shared_video_feed_story",
+        for (String feed : new String[]{"group::fb_shorts_reshare_feed_unit", "user_timeline", "permalink::shared_video_feed_story",
                 "friendly_feed::fb_shorts_reshare_feed_unit"}) {
             FeedVideoAlone.reelsViewerOpening(origin(feed));
             assertTrue(feed, FeedVideoAlone.seedOnly(new Object()));
@@ -341,6 +369,56 @@ public class FeedVideoAloneTest {
             assertFalse(elsewhere, FeedVideoAlone.seedOnly(new Object()));
         }
         assertTrue(statusLine(), statusLine().contains(FeedVideoAlone.OPENED + " 5"));
+    }
+
+    /**
+     * #237: a page's video post opens the reels viewer, then the Warion viewer, and only then does the
+     * viewer's data source ask its seed check (584 emulator 2026-10-27). Its first ask keeps
+     * Facebook's answer so the video loads, as a reel's does, and every later one gets the yes: with
+     * Facebook's answer on every ask, a group's video post opened from the home feed, and an anonymous
+     * member's in a group, led to the next video a swipe away (2026-11-02).
+     */
+    @Test
+    public void aFeedsOrdinaryVideoGetsTheSeedCheckLikeAReel() {
+        Object reels = new Object();
+        FeedVideoAlone.originForTests = params -> params == reels ? origin("user_timeline::fb_shorts_viewer") : null;
+        FeedVideoAlone.reelsViewerOpening(origin("user_timeline::feed_story"));
+        clock.addAndGet(60);
+        Object viewer = new Object();
+        FeedVideoAlone.warionOpening(viewer, true);
+        clock.addAndGet(50);
+        Object source = new Object();
+        assertFalse("the video's data source starts loading it on its first ask", FeedVideoAlone.seedCheck(source));
+        assertTrue("its next ask keeps the video alone", FeedVideoAlone.seedCheck(source));
+        clock.addAndGet(150);
+        Object feed = new Object();
+        assertTrue("its feed gets no more reels", FeedVideoAlone.holdsBack(feed));
+        assertFalse("and its list no loading page", FeedVideoAlone.moreReelsComing(true, reels));
+        clock.addAndGet(60_000);
+        assertTrue("the data source asking later, the viewer still open", FeedVideoAlone.seedCheck(source));
+        assertTrue(FeedVideoAlone.holdsBack(feed));
+        assertTrue(statusLine(), statusLine().contains(FeedVideoAlone.OPENED + " 1"));
+
+        for (String post : new String[]{"newsfeed::feed_story", "newsfeed::multimedia_post", "group::feed_story",
+                "group::multimedia_post", "group::fb_shorts_creation_feed_unit", "group::fb_shorts_reshare_feed_unit"}) {
+            FeedVideoAlone.warionClosed(viewer);
+            clock.addAndGet(FeedVideoAlone.WINDOW_MS + 1);
+            FeedVideoAlone.reelsViewerOpening(origin(post));
+            viewer = new Object();
+            FeedVideoAlone.warionOpening(viewer, true);
+            Object postSource = new Object();
+            assertFalse(post + ": the first ask loads the video", FeedVideoAlone.seedCheck(postSource));
+            assertTrue(post + ": the next one keeps it alone", FeedVideoAlone.seedCheck(postSource));
+            assertTrue(post + ": its feed gets no more reels", FeedVideoAlone.holdsBack(new Object()));
+        }
+
+        FeedVideoAlone.warionClosed(viewer);
+        clock.addAndGet(FeedVideoAlone.WINDOW_MS + 1);
+        FeedVideoAlone.reelsViewerOpening(origin("newsfeed::feed_story"));
+        FeedVideoAlone.warionOpening(new Object(), true);
+        clock.addAndGet(FeedVideoAlone.WINDOW_MS + 1);
+        assertTrue("a data source first asking long after the video opened is decided by its viewer",
+                FeedVideoAlone.seedOnly(new Object()));
     }
 
     @Test

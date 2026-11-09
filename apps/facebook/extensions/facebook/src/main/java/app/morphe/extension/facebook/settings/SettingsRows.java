@@ -13,12 +13,14 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
 import android.preference.SwitchPreference;
 import android.preference.TwoStatePreference;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
@@ -62,6 +64,41 @@ final class SettingsRows {
         }
     }
 
+    /**
+     * A small heading inside a section, above the controls it names, as "Video quality" sits over
+     * the quality rows. It saves nothing and answers no tap. A screen reader announces it as a
+     * heading, and search reads it as part of each row under it without listing it alone.
+     */
+    static final class Subheading extends Preference {
+        Subheading(Context context) {
+            super(context);
+            setSelectable(false);
+            setPersistent(false);
+        }
+
+        @Override
+        protected void onBindView(View view) {
+            super.onBindView(view);
+            view.setAccessibilityHeading(true);
+            showAllText(view);
+            ScreenColors.heading(view);
+        }
+    }
+
+    private static final String ALIASES = "search_aliases";
+
+    /** Earlier names search still finds [row] by, after it was renamed or took over other rows. */
+    static void alias(Preference row, CharSequence... names) {
+        row.getExtras().putCharSequenceArray(ALIASES, names);
+    }
+
+    /** The earlier names [row] answers to in search, or none. */
+    static CharSequence[] aliases(Preference row) {
+        Bundle extras = row.peekExtras();
+        CharSequence[] names = extras == null ? null : extras.getCharSequenceArray(ALIASES);
+        return names == null ? new CharSequence[0] : names;
+    }
+
     /** A row of text, which a screen reader calls a button when a tap does something. */
     static final class Row extends Preference implements ImmediateAction {
         /** Set on a row whose tap does what it says at once, which then goes without a chevron. */
@@ -82,6 +119,9 @@ final class SettingsRows {
             showAllText(view);
             ScreenColors.row(view, this);
             view.setAccessibilityDelegate(isSelectable() ? new RowSemantics(this, Button.class) : null);
+            // A row that only shows something, such as the feed's hidden count, is one stop for a
+            // screen reader: TalkBack read its title and its summary as two.
+            view.setScreenReaderFocusable(!isSelectable());
         }
     }
 
@@ -92,10 +132,16 @@ final class SettingsRows {
     static final class SaveRow extends Preference {
         /** Before every setting of the section, oldest save first. */
         private static final int FIRST = Integer.MIN_VALUE / 2;
+        /**
+         * How often the amount and time move with a screen reader on. TalkBack reads a focused row
+         * again at every change, which at the once-a-second tick never let it stop talking.
+         */
+        static final long READ_ALOUD_EVERY_MILLIS = 10_000L;
 
         final int id;
         private final boolean video;
         private String status;
+        private long shownAt;
         private boolean canCancel;
         private Button cancelButton;
         @Nullable
@@ -106,6 +152,7 @@ final class SettingsRows {
             id = save.id;
             video = save.video;
             status = SaveControl.status(save);
+            shownAt = SystemClock.uptimeMillis();
             canCancel = save.canCancel;
             setKey("running_save_" + save.id);
             setPersistent(false);
@@ -126,11 +173,25 @@ final class SettingsRows {
                 cancelButton.setEnabled(canCancel);
                 cancelButton.setAlpha(canCancel ? 1f : .38f);
             }
-            if (!next.equals(status)) {
-                status = next;
-                TextView summary = bound == null ? null : bound.findViewById(android.R.id.summary);
-                if (summary != null) summary.setText(next);
-            }
+            if (next.equals(status)) return;
+            long now = SystemClock.uptimeMillis();
+            // A new phase shows at once; with a screen reader on, the amount and time wait their turn.
+            if (samePhase(next, status) && now - shownAt < READ_ALOUD_EVERY_MILLIS && readAloud()) return;
+            status = next;
+            shownAt = now;
+            TextView summary = bound == null ? null : bound.findViewById(android.R.id.summary);
+            if (summary != null) summary.setText(next);
+        }
+
+        private boolean readAloud() {
+            AccessibilityManager manager = getContext().getSystemService(AccessibilityManager.class);
+            return manager != null && manager.isEnabled() && manager.isTouchExplorationEnabled();
+        }
+
+        /** The status's first line is what the save is doing. */
+        private static boolean samePhase(String a, String b) {
+            int end = a.indexOf('\n');
+            return end > 0 && b.length() > end && b.charAt(end) == '\n' && a.regionMatches(0, b, 0, end);
         }
 
         @Override
@@ -139,6 +200,8 @@ final class SettingsRows {
             bound = view;
             showAllText(view);
             ScreenColors.row(view, this);
+            // What it is and how far it has got are one stop; Cancel keeps its own.
+            view.setScreenReaderFocusable(true);
             android.view.ViewGroup frame = view.findViewById(android.R.id.widget_frame);
             if (frame == null) return;
             frame.removeAllViews();
@@ -172,10 +235,8 @@ final class SettingsRows {
 
     /** A switch row, which a screen reader calls a switch and reads as on or off. */
     static final class Toggle extends SwitchPreference {
-        /** The switch this one works under, if any, and the summary it shows while that switch is on. */
+        /** The switch this one works under, if any, and the summary it shows while that switch is off. */
         @Nullable private BooleanSetting needs;
-        /** False when it works only while [needs] is off instead. */
-        private boolean needsOn = true;
         @Nullable private CharSequence plain;
 
         Toggle(Context context) {
@@ -193,12 +254,6 @@ final class SettingsRows {
             return this;
         }
 
-        /** The same for a switch that [other] overrides: greyed out while it's on, and named to turn off. */
-        Toggle needsOff(BooleanSetting other) {
-            needsOn = false;
-            return needs(other);
-        }
-
         @Override
         public void setEnabled(boolean enabled) {
             super.setEnabled(enabled);
@@ -207,8 +262,7 @@ final class SettingsRows {
 
         private void showSummary() {
             if (needs == null) return;
-            String note = L10n.f(needsOn ? "Turn on %1$s to use this." : "Turn off %1$s to use this.",
-                    L10n.isolate(SwitchLabels.title(needs)));
+            String note = L10n.f("Turn on %1$s to use this.", L10n.isolate(SwitchLabels.title(needs)));
             setSummary(isEnabled() ? plain : plain + " " + note);
         }
 
@@ -326,7 +380,7 @@ final class SettingsRows {
      * focus, so on its own a switch row said neither that it was a switch nor whether it was on.
      * A double tap goes through the list, the way a tap does, so the preference's own click runs.
      */
-    static final class RowSemantics extends View.AccessibilityDelegate {
+    static class RowSemantics extends View.AccessibilityDelegate {
         private final Preference preference;
         private final Class<? extends View> role;
 

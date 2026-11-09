@@ -11,9 +11,9 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 internal data class DrawerFixtureMapping(
     val provider: String, val getter: String, val row: String, val section: String,
     val dispatcher: String, val iconBase: String, val icon: String, val glyph: String, val enums: String,
-    /** The Settings icon is built in place instead of coming from the icon's static factory (582 and 584.1's armv7 build). */
+    /** The Settings icon is built in place instead of coming from the icon's static factory (582, 584.1's armv7 build and 586). */
     val inlineIcon: Boolean = false,
-    /** 584 builds its QR code row after Settings, from the same row class and its own folder key. */
+    /** 584 through 586 build their QR code row after Settings, from the same row class and its own folder key. */
     val qrRow: Boolean = false,
     /** The icon factory sits on [iconBase] and returns [icon] (584.1's second arm64 family, G7K.A00 returning G7P). */
     val iconFactoryOnBase: Boolean = false,
@@ -23,13 +23,9 @@ internal data class DrawerFixtureMapping(
 
 private fun drawerMapping(refreshOwner: String) = when (refreshOwner) {
     "LX/9rv;" -> DrawerFixtureMapping("LX/CTJ;", "Ax4", "LX/HRf;", "LX/HRe;", "LX/Cfq;", "LX/Imx;", "LX/HNS;", "LX/1hJ;", "LX/0R2;")
-    "LX/7n5;" -> DrawerFixtureMapping("LX/8X3;", "B08", "LX/GTk;", "LX/GTi;", "LX/GTA;", "LX/HJq;", "LX/GTn;", "LX/1iq;", "LX/0OD;",
-        qrRow = true)
-    "LX/8Wp;" -> DrawerFixtureMapping("LX/Bdu;", "B0G", "LX/G8j;", "LX/G8o;", "LX/G7c;", "LX/G7K;", "LX/G7P;", "LX/1jJ;", "LX/0OS;",
-        qrRow = true, iconFactoryOnBase = true)
-    "LX/8Yi;" -> DrawerFixtureMapping("LX/BgD;", "B0B", "LX/GKg;", "LX/GL0;", "LX/GJM;", "LX/H1B;", "LX/GNe;", "LX/1jJ;", "LX/0OS;",
-        qrRow = true)
-    "LX/8WE;" -> DrawerFixtureMapping("LX/Bcw;", "B0I", "LX/XwG;", "LX/Lxq;", "LX/GKD;", "LX/HA9;", "LX/Lyd;", "LX/1jj;", "LX/0OY;",
+    "LX/91b;" -> DrawerFixtureMapping("LX/9wI;", "BVS", "LX/QMT;", "LX/QMR;", "LX/Hn4;", "LX/IzX;", "LX/QMW;", "LX/1ox;", "LX/0R2;",
+        inlineIcon = true, qrRow = true)
+    "LX/92V;" -> DrawerFixtureMapping("LX/9xs;", "BVb", "LX/QGT;", "LX/QGR;", "LX/HsE;", "LX/J3u;", "LX/QGW;", "LX/1pM;", "LX/0R2;",
         inlineIcon = true, qrRow = true)
     else -> error("Unrecorded drawer mapping: $refreshOwner")
 }

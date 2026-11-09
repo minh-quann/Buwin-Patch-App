@@ -53,12 +53,32 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
  * newest card is published as watched again. A newer story changes the newest card, so it shows as
  * new. Nothing about a story leaves the phone.
  *
+ * <p>A publish lands after the tray has drawn, and a cold start draws it first with lightweight
+ * buckets that never reach {@link #bucketMade}, so those rings came back blue after each restart
+ * until the full buckets arrived (#165). {@link #readsWatched} goes first in the bucket's own answer
+ * to whether it has a story not watched yet, so a bucket kept here reads watched from the first
+ * time the tray asks.
+ *
  * <p>The viewer opens a bucket at its first card whose seen flag is false. Facebook sets that flag
  * as cards play, in memory only, and its servers set it from their view records, which a held-back
  * view never makes. So after a restart a bucket watched partway, or one that got a new card, opened
  * at card 1 again (#218). {@link #viewed} keeps every card it hears in a second {@link SeenBuckets},
  * and {@link #watchedHere} answers Facebook's start check for each one, so the viewer passes over
  * those and starts at the first card not watched. The flag itself isn't changed.
+ *
+ * <p>Hide seen stories goes by the flag the servers send with each bucket of the tray, which a
+ * held-back view never sets, so a bucket watched here came back after every refresh and restart
+ * (#218 again). {@link #trayWatchedHere} answers for those: a bucket watched to the end here, whose
+ * newest story was already up then. The tray's bucket carries no cards, only its id and its
+ * expiration_time, which is a day after its newest story was posted, so a story posted after the
+ * watch brings it back.
+ *
+ * <p>That check compares Facebook's post time with this phone's clock, and a bucket that fails it,
+ * a phone clock off from Facebook's or a story posted moments before the watch, still gets marked
+ * watched by {@link #bucketMade}. So it left the tray once the mark landed, and came back with the
+ * next refresh, over and over (#340). {@link #trayReadWatched} keeps each tray bucket Facebook sends
+ * as watched by its expiration_time, and {@link #trayWatchedHere} answers for it until that changes,
+ * which only a new story does. No clock comes into it.
  *
  * <p>It fails open, like the other hooks: the switch off, a pause, settings that aren't ready yet,
  * or a failure reading the switch send the views as Facebook would, and leave the rings as Facebook
@@ -84,9 +104,37 @@ public final class StorySeen {
     /** What Hook status counts each card the viewer passed over, picking where a bucket opens, under (#218). */
     static final String PASSED_OVER = "opened past a card watched here";
 
+    /** What Hook status counts each time a bucket answered Facebook as watched, under (#165). */
+    static final String READ_WATCHED = "read as watched here";
+
+    /** What Hook status counts each tray bucket Hide seen stories took as watched here, under (#218). */
+    static final String TRAY_WATCHED = "tray bucket watched here";
+
+    /** What Hook status counts each tray bucket taken as watched by an earlier tray's flag under (#340). */
+    static final String TRAY_SEEN_BEFORE = "tray bucket sent watched before";
+
+    /**
+     * What Hook status counts each tray bucket watched here whose newest story looks posted after
+     * the watch under: a new story, or a phone clock off from Facebook's (#340).
+     */
+    static final String TRAY_POSTED_AFTER = "tray bucket posted after the watch";
+
+    /** How long a story is up: a bucket expires this long after its newest story was posted. */
+    static final long STORY_LIFE_MS = 24L * 60 * 60 * 1000;
+
+    /**
+     * How long before the watch the newest story has to have been posted. The viewer may have loaded
+     * the bucket a little before a story that came in while it played, and the phone's clock can be
+     * off from the servers', so a story posted this close to the watch keeps the bucket in the tray.
+     */
+    static final long POSTED_MARGIN_MS = 2L * 60 * 1000;
+
     /** The type and field of the tree Facebook publishes for a bucket when its servers take a report. */
     static final String BUCKET_TYPE = "DirectMessageThreadBucket";
     static final String SEEN_FIELD = "is_bucket_seen_by_viewer";
+
+    /** Facebook's story bucket, which keeps its name. */
+    private static final String REGULAR_BUCKET = "com.facebook.audience.snacks.model.RegularStoryBucket";
 
     /**
      * Each copy of a bucket Facebook builds carries what its servers sent, so a copy built moments
@@ -130,14 +178,42 @@ public final class StorySeen {
         @Override public String storyId(Object card) { return text(storyIdOf(card)); }
         @Override public boolean hasUnwatched(Object bucket) { return hasUnwatchedOf(bucket); }
         @Override public void publishWatched(Object bucket, String bucketId) {
-            publishSeen(sessionOf(bucket), bucketId, BUCKET_TYPE, SEEN_FIELD, true);
+            Object session = sessionOf(bucket);
+            String own = isRegular(bucket) ? text(bucketTypeOf(bucket)) : null;
+            for (String type : typesFor(own)) publishSeen(session, bucketId, type, SEEN_FIELD, true);
+            Logger.printDebug(() -> "Story views: published a " + own + " bucket as watched");
         }
     };
 
+    /**
+     * The tree types a bucket goes out as watched under: Facebook's own, and the bucket's when it
+     * has another. A Highlights tile's bucket is no DirectMessageThreadBucket, so a publish under
+     * that name alone never reached its ring, and it stayed lit however often it was watched (#165).
+     */
+    static List<String> typesFor(@Nullable String own) {
+        List<String> types = new ArrayList<>(2);
+        types.add(BUCKET_TYPE);
+        if (own != null && !own.isEmpty() && !own.equals(BUCKET_TYPE)) types.add(own);
+        return types;
+    }
+
+    /** Whether [bucket] is a RegularStoryBucket, the one kind whose tree the patch reads its type from. */
+    private static boolean isRegular(Object bucket) {
+        for (Class<?> type = bucket.getClass(); type != null; type = type.getSuperclass()) {
+            if (REGULAR_BUCKET.equals(type.getName())) return true;
+        }
+        return false;
+    }
+
     private static volatile Stories stories = PATCHED;
+
+    /** Set while the code here asks a bucket for Facebook's own answer, or reads one itself. */
+    private static final ThreadLocal<boolean[]> ASKING = ThreadLocal.withInitial(() -> new boolean[1]);
     private static volatile SeenBuckets store;
     /** Every card watched with the switch on, by its own id (#218). */
     private static volatile SeenBuckets cardStore;
+    /** Every tray bucket Facebook sent as watched with the switch on, by its expiration_time (#340). */
+    private static volatile SeenBuckets trayStore;
     /** The buckets watched to the end since the last send, until it's held back. */
     private static final List<WeakReference<Object>> finished = new ArrayList<>();
     /** Each bucket's window: when it opened, by SystemClock.elapsedRealtime, and the marks in it. */
@@ -250,7 +326,7 @@ public final class StorySeen {
      * writes to a Parcel. Null for anything else.
      */
     @Nullable
-    static String account(@Nullable Object session) {
+    public static String account(@Nullable Object session) {
         if (!(session instanceof Parcelable)) return null;
         Parcel parcel = Parcel.obtain();
         try {
@@ -322,6 +398,8 @@ public final class StorySeen {
                 if (!seen.isEmpty(now)) seen.clear();
                 SeenBuckets cards = cardStore();
                 if (cards != null && !cards.isEmpty(now)) cards.clear();
+                SeenBuckets tray = trayStore();
+                if (tray != null && !tray.isEmpty(now)) tray.clear();
                 return;
             }
             if (!Settings.VIEW_STORIES_ANONYMOUSLY.get()) return;
@@ -360,6 +438,135 @@ public final class StorySeen {
     }
 
     /**
+     * Injection point, first thing in the story bucket's answer to whether it has a story not
+     * watched yet: StoryBucket's own, which answers for the lightweight buckets a cold start draws
+     * the tray with, and RegularStoryBucket's. True for a bucket watched to the end here whose
+     * newest card is still the one it had then, or was watched here itself (a lightweight bucket's
+     * one card is its preview story), so the answer is no and the ring is grey the first time it's
+     * drawn (#165). Facebook's answer stands for every other bucket, with the switch off or paused,
+     * and while the code here asks. Never throws.
+     */
+    public static boolean readsWatched(@Nullable Object bucket) {
+        boolean[] asking = ASKING.get();
+        if (bucket == null || asking[0]) return false;
+        asking[0] = true;
+        try {
+            if (!Utils.settingsReady() || !Settings.VIEW_STORIES_ANONYMOUSLY.get()) return false;
+            SeenBuckets seen = store();
+            if (seen == null) return false;
+            Stories access = stories;
+            String bucketId = access.bucketId(bucket);
+            long now = System.currentTimeMillis();
+            String watched = bucketId == null ? null : seen.newestWatched(bucketId, now);
+            if (watched == null) return false;
+            String newest = newestStory(bucket, access);
+            if (newest == null) return false;
+            if (!watched.equals(newest)) {
+                SeenBuckets cards = cardStore();
+                if (cards == null || cards.newestWatched(newest, now) == null) return false;
+            }
+            HookStatus.counted(FamilyNames.STORY_SEEN, READ_WATCHED);
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.STORY_SEEN, "story bucket read", failure);
+            return false;
+        } finally {
+            asking[0] = false;
+        }
+    }
+
+    /**
+     * Whether anything is kept as watched here with the switch on, so the tray reads its buckets'
+     * ids and times only when there's something to look them up in. Never throws.
+     */
+    static boolean keepsTrayWatched() {
+        try {
+            if (!holdsViewsBack()) return false;
+            long now = System.currentTimeMillis();
+            SeenBuckets seen = store();
+            if (seen != null && !seen.isEmpty(now)) return true;
+            SeenBuckets tray = trayStore();
+            return tray != null && !tray.isEmpty(now);
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.STORY_SEEN, "tray bucket watched here", failure);
+            return false;
+        }
+    }
+
+    /** Whether views are held back right now: the switch on, not paused, and settings ready. Never throws. */
+    static boolean holdsViewsBack() {
+        try {
+            return Utils.settingsReady() && Settings.VIEW_STORIES_ANONYMOUSLY.get();
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.STORY_SEEN, "story views switch", failure);
+            return false;
+        }
+    }
+
+    /**
+     * Keeps the tray's bucket [bucketId], sent as watched while it expires at [expiresSeconds], so
+     * a later tray that sends it unwatched with the same expiration reads it as watched (#340). With
+     * the switch off or paused nothing is kept. Never throws.
+     */
+    static void trayReadWatched(@Nullable String bucketId, long expiresSeconds) {
+        try {
+            if (bucketId == null || expiresSeconds <= 0 || !holdsViewsBack()) return;
+            SeenBuckets tray = trayStore();
+            if (tray == null) return;
+            long now = System.currentTimeMillis();
+            String expires = String.valueOf(expiresSeconds);
+            if (!expires.equals(tray.newestWatched(bucketId, now))) tray.watched(bucketId, expires, now);
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.STORY_SEEN, "tray bucket sent watched", failure);
+        }
+    }
+
+    /**
+     * Whether the tray's bucket [bucketId], which expires at [expiresSeconds], was watched to the end
+     * on this phone after its newest story was posted, with the switch on (#218), or was sent as
+     * watched before with the same expiration, so no story was posted since (#340). False for a
+     * bucket watched partway, one with a story posted since, one past what's kept, and with the
+     * switch off or paused. Never throws.
+     */
+    static boolean trayWatchedHere(@Nullable String bucketId, long expiresSeconds) {
+        try {
+            if (bucketId == null || expiresSeconds <= 0 || !holdsViewsBack()) return false;
+            long now = System.currentTimeMillis();
+            SeenBuckets tray = trayStore();
+            if (tray != null && String.valueOf(expiresSeconds).equals(tray.newestWatched(bucketId, now))) {
+                HookStatus.counted(FamilyNames.STORY_SEEN, TRAY_SEEN_BEFORE);
+                return true;
+            }
+            SeenBuckets seen = store();
+            if (seen == null) return false;
+            long watchedAt = seen.watchedAt(bucketId, now);
+            if (watchedAt < 0) return false;
+            long posted = expiresSeconds * 1000 - STORY_LIFE_MS;
+            if (posted + POSTED_MARGIN_MS > watchedAt) {
+                HookStatus.counted(FamilyNames.STORY_SEEN, TRAY_POSTED_AFTER);
+                return false;
+            }
+            HookStatus.counted(FamilyNames.STORY_SEEN, TRAY_WATCHED);
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.STORY_SEEN, "tray bucket watched here", failure);
+            return false;
+        }
+    }
+
+    /** The bucket's own answer, Facebook's, past {@link #readsWatched}. */
+    private static boolean facebooksAnswer(Object bucket, Stories access) {
+        boolean[] asking = ASKING.get();
+        boolean was = asking[0];
+        asking[0] = true;
+        try {
+            return access.hasUnwatched(bucket);
+        } finally {
+            asking[0] = was;
+        }
+    }
+
+    /**
      * The views are held back, so the buckets watched to the end since the last send go out as
      * watched, on the main thread. Never throws.
      */
@@ -384,7 +591,7 @@ public final class StorySeen {
             Stories access = stories;
             for (Object bucket : buckets) {
                 String bucketId = access.bucketId(bucket);
-                if (bucketId != null && access.hasUnwatched(bucket)) publish(bucket, bucketId, access);
+                if (bucketId != null && facebooksAnswer(bucket, access)) publish(bucket, bucketId, access);
             }
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.STORY_SEEN, "watched story buckets", failure);
@@ -398,7 +605,7 @@ public final class StorySeen {
             SeenBuckets seen = store();
             String watched = seen == null ? null : seen.newestWatched(bucketId, System.currentTimeMillis());
             Stories access = stories;
-            if (watched == null || !access.hasUnwatched(bucket) || !watched.equals(newestStory(bucket, access))) return;
+            if (watched == null || !facebooksAnswer(bucket, access) || !watched.equals(newestStory(bucket, access))) return;
             publish(bucket, bucketId, access);
         } catch (Throwable failure) {
             HookStatus.threw(FamilyNames.STORY_SEEN, "watched story bucket", failure);
@@ -459,6 +666,20 @@ public final class StorySeen {
     }
 
     @Nullable
+    private static SeenBuckets trayStore() {
+        SeenBuckets tray = trayStore;
+        if (tray != null) return tray;
+        Context context = Utils.getContext();
+        if (context == null) return null;
+        synchronized (StorySeen.class) {
+            if (trayStore == null) {
+                trayStore = new SeenBuckets(context.getSharedPreferences(SeenBuckets.TRAY_FILE, Context.MODE_PRIVATE));
+            }
+            return trayStore;
+        }
+    }
+
+    @Nullable
     private static String text(Object value) {
         return value instanceof String ? (String) value : null;
     }
@@ -467,6 +688,7 @@ public final class StorySeen {
         stories = access == null ? PATCHED : access;
         store = null;
         cardStore = null;
+        trayStore = null;
         synchronized (finished) {
             finished.clear();
         }
@@ -511,6 +733,11 @@ public final class StorySeen {
 
     /** Filled in by the patch: the FbUserSession the bucket was built for. */
     public static Object sessionOf(Object bucket) {
+        return UNPATCHED;
+    }
+
+    /** Filled in by the patch: the GraphQL type of a RegularStoryBucket's tree, its getTypeName(). */
+    public static Object bucketTypeOf(Object bucket) {
         return UNPATCHED;
     }
 

@@ -90,6 +90,26 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean storyTaps() {
+        return false;
+    }
+
+    public static boolean storyViewerCleanup() {
+        return false;
+    }
+
+    public static boolean storiesTrayCircles() {
+        return false;
+    }
+
+    public static boolean localProfileCounts() {
+        return false;
+    }
+
+    public static boolean postActionButtons() {
+        return false;
+    }
+
     public static boolean sponsoredMarketplace() {
         return false;
     }
@@ -282,6 +302,14 @@ public final class SettingsStatus {
         return false;
     }
 
+    public static boolean gmsCore() {
+        return false;
+    }
+
+    public static boolean openInFacebook() {
+        return false;
+    }
+
     public static boolean amoledTheme() {
         return false;
     }
@@ -291,6 +319,10 @@ public final class SettingsStatus {
     }
 
     public static boolean accentColor() {
+        return false;
+    }
+
+    public static boolean markColors() {
         return false;
     }
 
@@ -323,6 +355,10 @@ public final class SettingsStatus {
     }
 
     public static boolean sellerViewProfile() {
+        return false;
+    }
+
+    public static boolean listingGap() {
         return false;
     }
 
@@ -363,6 +399,22 @@ public final class SettingsStatus {
     }
 
     public static boolean postDates() {
+        return false;
+    }
+
+    public static boolean fullPostText() {
+        return false;
+    }
+
+    public static boolean translatePosts() {
+        return false;
+    }
+
+    public static boolean whoShared() {
+        return false;
+    }
+
+    public static boolean photoCarousel() {
         return false;
     }
 
@@ -407,6 +459,14 @@ public final class SettingsStatus {
     }
 
     public static boolean searchHistory() {
+        return false;
+    }
+
+    public static boolean searchDateRange() {
+        return false;
+    }
+
+    public static boolean searchPostsTab() {
         return false;
     }
 

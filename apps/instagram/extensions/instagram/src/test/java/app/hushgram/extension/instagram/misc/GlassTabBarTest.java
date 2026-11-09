@@ -64,6 +64,7 @@ import app.hushgram.extension.shared.SettingsContextRule;
 import app.hushgram.extension.shared.diagnostics.HookStatus;
 import app.hushgram.extension.shared.settings.BaseSettings;
 import app.hushgram.extension.shared.settings.HushgramPause;
+import app.hushgram.extension.shared.settings.IntegerSetting;
 import app.hushgram.extension.shared.settings.PauseForTests;
 
 /** The colour and size choices Glass tab bar makes from Instagram's bar colour and the screen's width. */
@@ -76,16 +77,19 @@ public class GlassTabBarTest {
         Settings.GLASS_TAB_BAR.resetToDefault();
         Settings.GLASS_TAB_BAR_BLUR.resetToDefault();
         Settings.GLASS_TAB_BAR_FLOAT.resetToDefault();
+        Settings.GLASS_TAB_BAR_REELS_BEHIND.resetToDefault();
         Settings.GLASS_TAB_BAR_HEIGHT.resetToDefault();
         Settings.GLASS_TAB_BAR_CORNERS.resetToDefault();
         Settings.GLASS_TAB_BAR_LIFT.resetToDefault();
-        Settings.GLASS_TAB_BAR_BLUR_STRENGTH.resetToDefault();
+        Settings.GLASS_TAB_BAR_BLUR_RADIUS.resetToDefault();
         Settings.GLASS_TAB_BAR_OPACITY.resetToDefault();
+        Settings.GLASS_TAB_BAR_REFRACT_STRENGTH.resetToDefault();
         Settings.GLASS_TAB_BAR_HAPTICS.resetToDefault();
         Settings.GLASS_TAB_BAR_HIDE_ON_SCROLL.resetToDefault();
         Settings.GLASS_TAB_BAR_SLIDE.resetToDefault();
         Settings.GLASS_TAB_BAR_LIQUID.resetToDefault();
         Settings.GLASS_TAB_BAR_KEEP_SIZE.resetToDefault();
+        Settings.GLASS_TAB_BAR_REFRACT.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
         GlassTabBar.resetForTests();
@@ -276,10 +280,23 @@ public class GlassTabBarTest {
                         if (floating) assertEquals(0, Color.alpha(corner));
                         else assertEquals("no strip leaves the bar's own colour", Color.BLACK, corner);
                     }
+                    // #487: a reel's ambient light goes over the bar's colour round a docked pill.
+                    GlassTabBar.glow = (canvas, bar) -> {
+                        Paint green = new Paint();
+                        green.setColor(Color.GREEN);
+                        canvas.drawRect(0, 0, 4, 4, green);
+                    };
+                    try (Pixels pixels = host.background()) {
+                        int corner = pixels.bitmap.getPixel(1, 1);
+                        if (floating) assertEquals("no glow round a floating pill", 0, Color.alpha(corner));
+                        else assertEquals("the glow over the bar's colour", Color.GREEN, corner);
+                    }
+                    GlassTabBar.glow = app.hushgram.extension.instagram.feed.AmbientLight::drawUnderPill;
                 }
             }
         } finally {
             GlassTabBar.strip = app.hushgram.extension.instagram.reels.ReelBlurBars::drawStrip;
+            GlassTabBar.glow = app.hushgram.extension.instagram.feed.AmbientLight::drawUnderPill;
         }
     }
 
@@ -589,6 +606,65 @@ public class GlassTabBarTest {
 
             String report = String.join("\n", HookStatus.report());
             assertTrue(report, report.contains(GlassTabBar.COUNT_STORY_ASIDE));
+        } finally {
+            synchronized (ids) {
+                if (previous == null) ids.remove(GlassTabBar.STORY_ROOT);
+                else ids.put(GlassTabBar.STORY_ROOT, previous);
+            }
+        }
+    }
+
+    /**
+     * #450: the pill stayed over a story at random until Instagram restarted. A story viewer Instagram
+     * keeps in the tree, hidden, isn't the one to watch once a new viewer shows, wherever the new one sits.
+     */
+    @Test
+    @Config(sdk = 29, qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
+    public void anOldHiddenStoryViewerDoesNotHideTheNewOne() {
+        GlassTabBar.resetForTests();
+        HookStatus.clear();
+        int storyId = 0x7f0b0123;
+        Map<String, Integer> ids = ReflectionHelpers.getStaticField(GlassTabBar.class, "IDS");
+        Integer previous;
+        synchronized (ids) { previous = ids.put(GlassTabBar.STORY_ROOT, storyId); }
+        try (GlassHost host = new GlassHost(Color.BLACK, true, GlassHeight.STANDARD, false, false)) {
+            int full = ViewGroup.LayoutParams.MATCH_PARENT;
+            host.controller.pause().resume();
+            host.frame();
+
+            FrameLayout content = new FrameLayout(host.activity);
+            host.root.addView(content, 0, new FrameLayout.LayoutParams(full, full));
+            FrameLayout first = new FrameLayout(host.activity);
+            first.setId(storyId);
+            content.addView(first, new FrameLayout.LayoutParams(full, full));
+            for (int i = 0; i < 4; i++) host.frame();
+            assertEquals("hidden over the first story", View.INVISIBLE, host.bar.getVisibility());
+
+            // Instagram closes the first viewer by hiding it and keeps it where it was.
+            first.setVisibility(View.GONE);
+            for (int i = 0; i < 4; i++) host.frame();
+            assertEquals("the story closed", View.VISIBLE, host.bar.getVisibility());
+
+            // The next story opens in a viewer of its own, after the old one.
+            FrameLayout second = new FrameLayout(host.activity);
+            second.setId(storyId);
+            content.addView(second, new FrameLayout.LayoutParams(full, full));
+            for (int i = 0; i < 4; i++) host.frame();
+            assertEquals("hidden over the new story", View.INVISIBLE, host.bar.getVisibility());
+
+            content.removeView(second);
+            for (int i = 0; i < 4; i++) host.frame();
+            assertEquals(View.VISIBLE, host.bar.getVisibility());
+
+            // With the hidden one first in the tree, a viewer shown in another container is still found.
+            FrameLayout elsewhere = new FrameLayout(host.activity);
+            host.root.addView(elsewhere, 1, new FrameLayout.LayoutParams(full, full));
+            FrameLayout third = new FrameLayout(host.activity);
+            third.setId(storyId);
+            elsewhere.addView(third, new FrameLayout.LayoutParams(full, full));
+            for (int i = 0; i < 4; i++) host.frame();
+            assertEquals("hidden over a story elsewhere", View.INVISIBLE, host.bar.getVisibility());
+            assertSame(third, GlassTabBar.storyShownOnTop(host.root));
         } finally {
             synchronized (ids) {
                 if (previous == null) ids.remove(GlassTabBar.STORY_ROOT);
@@ -1196,13 +1272,14 @@ public class GlassTabBarTest {
             Settings.GLASS_TAB_BAR.save(true);
             Settings.GLASS_TAB_BAR_FLOAT.save(floating);
             Settings.GLASS_TAB_BAR_HEIGHT.save(height);
-            Settings.GLASS_TAB_BAR_OPACITY.save(GlassOpacity.STANDARD);
+            Settings.GLASS_TAB_BAR_OPACITY.save(100);
             Settings.GLASS_TAB_BAR_BLUR.save(blur);
             Settings.GLASS_TAB_BAR_HAPTICS.save(false);
             Settings.GLASS_TAB_BAR_HIDE_ON_SCROLL.save(false);
             Settings.GLASS_TAB_BAR_SLIDE.save(false);
             Settings.GLASS_TAB_BAR_LIQUID.save(false);
             Settings.GLASS_TAB_BAR_KEEP_SIZE.save(false);
+            Settings.GLASS_TAB_BAR_REFRACT.save(false);
             controller = Robolectric.buildActivity(Activity.class).setup();
             activity = controller.get();
             activity.getApplicationInfo().flags |= android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL;
@@ -1293,6 +1370,19 @@ public class GlassTabBarTest {
             root.measure(View.MeasureSpec.makeMeasureSpec(dp(411), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(dp(104), View.MeasureSpec.EXACTLY));
             root.layout(0, 0, dp(411), dp(104));
+        }
+
+        /** Draws the bar's background into a canvas recorded for the GPU, the way the bar draws on a phone. */
+        void recordBackground() {
+            android.graphics.RenderNode target = new android.graphics.RenderNode("target");
+            target.setPosition(0, 0, bar.getWidth(), bar.getHeight());
+            Canvas canvas = target.beginRecording(bar.getWidth(), bar.getHeight());
+            try {
+                bar.getBackground().setBounds(0, 0, bar.getWidth(), bar.getHeight());
+                bar.getBackground().draw(canvas);
+            } finally {
+                target.endRecording();
+            }
         }
 
         Pixels background() {
@@ -1394,34 +1484,55 @@ public class GlassTabBarTest {
 
     @Test
     public void theStandardOpacityIsExactlyTodaysTint() {
+        assertEquals(100, (int) Settings.GLASS_TAB_BAR_OPACITY.defaultValue);
+        assertEquals(1f, GlassTabBar.opacityScale(), 0f);
         for (int base : new int[] {Color.BLACK, Color.WHITE}) {
             for (boolean blurred : new boolean[] {true, false}) {
-                assertEquals(GlassTabBar.tint(base, blurred), GlassTabBar.tint(base, blurred, GlassOpacity.STANDARD));
+                assertEquals(GlassTabBar.tint(base, blurred), GlassTabBar.tint(base, blurred, GlassTabBar.opacityScale()));
             }
         }
-        assertEquals(0x70, Color.alpha(GlassTabBar.tint(Color.BLACK, true, GlassOpacity.STANDARD)));
-        assertEquals(0xa6, Color.alpha(GlassTabBar.tint(Color.WHITE, true, GlassOpacity.STANDARD)));
-        assertEquals(0xe6, Color.alpha(GlassTabBar.tint(Color.WHITE, false, GlassOpacity.STANDARD)));
+        assertEquals(0x70, Color.alpha(GlassTabBar.tint(Color.BLACK, true, 1f)));
+        assertEquals(0xa6, Color.alpha(GlassTabBar.tint(Color.WHITE, true, 1f)));
+        assertEquals(0xe6, Color.alpha(GlassTabBar.tint(Color.WHITE, false, 1f)));
     }
 
+    /** #391: every notch of the opacity slider is at least as solid as the one before and stays a real alpha. */
     @Test
-    public void eachOpacityStepIsStrictlyMoreSolidAndStaysInRange() {
+    public void moreOpacityIsNeverLessSolidAndStaysInRange() {
         for (int base : new int[] {Color.BLACK, Color.WHITE}) {
             for (boolean blurred : new boolean[] {true, false}) {
                 int last = -1;
-                for (GlassOpacity step : GlassOpacity.values()) {
-                    int alpha = Color.alpha(GlassTabBar.tint(base, blurred, step));
+                for (int percent = Settings.GLASS_TAB_BAR_OPACITY.minimum(); percent <= Settings.GLASS_TAB_BAR_OPACITY.maximum(); percent += 5) {
+                    int alpha = Color.alpha(GlassTabBar.tint(base, blurred, percent / 100f));
                     assertTrue(alpha >= 0 && alpha <= 255);
-                    assertTrue(step + " " + blurred, alpha >= last);
+                    assertTrue(percent + " " + blurred, alpha >= last);
                     last = alpha;
                 }
-                assertTrue(Color.alpha(GlassTabBar.tint(base, blurred, GlassOpacity.CLEAR))
-                        < Color.alpha(GlassTabBar.tint(base, blurred, GlassOpacity.STANDARD)));
+                assertEquals("none at all is see-through", 0, Color.alpha(GlassTabBar.tint(base, blurred, 0f)));
+                assertTrue(Color.alpha(GlassTabBar.tint(base, blurred, 0.5f))
+                        < Color.alpha(GlassTabBar.tint(base, blurred, 1f)));
             }
         }
-        // Frosted never overflows the alpha byte, and a missing step reads as the standard one.
-        assertEquals(255, Color.alpha(GlassTabBar.tint(Color.WHITE, false, GlassOpacity.FROSTED)));
-        assertEquals(GlassTabBar.tint(Color.BLACK, true), GlassTabBar.tint(Color.BLACK, true, null));
+        // The far end never overflows the alpha byte, and the steps older builds saved still draw what they drew.
+        assertEquals(255, Color.alpha(GlassTabBar.tint(Color.WHITE, false, 1.5f)));
+        assertEquals(Integer.valueOf(50), GlassOpacity.percentOf("CLEAR"));
+        assertEquals(Integer.valueOf(75), GlassOpacity.percentOf("LIGHT"));
+        assertEquals(Integer.valueOf(100), GlassOpacity.percentOf("STANDARD"));
+        assertEquals(Integer.valueOf(135), GlassOpacity.percentOf("FROSTED"));
+        assertNull(GlassOpacity.percentOf("SOLID"));
+        assertNull(GlassOpacity.percentOf(null));
+    }
+
+    /** #391: the bar reads the slider on every draw, so a new spot shows without a restart, and the range holds. */
+    @Test
+    public void theOpacitySliderIsReadLiveAndKeptInRange() {
+        assertFalse(Settings.GLASS_TAB_BAR_OPACITY.rebootApp);
+        Settings.GLASS_TAB_BAR_OPACITY.save(40);
+        assertEquals(0.4f, GlassTabBar.opacityScale(), 0.0001f);
+        Settings.GLASS_TAB_BAR_OPACITY.save(500);
+        assertEquals(150, (int) Settings.GLASS_TAB_BAR_OPACITY.get());
+        Settings.GLASS_TAB_BAR_OPACITY.save(-20);
+        assertEquals(0, (int) Settings.GLASS_TAB_BAR_OPACITY.get());
     }
 
     @Test
@@ -1503,27 +1614,38 @@ public class GlassTabBarTest {
     }
 
     /**
-     * #289: the blur strength steps keep the 12 : 24 : 40 ratio the request asked for, and Standard is
-     * exactly the radius the glass has always used (18dp, worked out at a quarter size), at any density.
+     * #289, #391: the blur slider starts at 8dp, worked out at a quarter size at any density, each notch
+     * reaches at least as far as the one before, and the steps older builds saved keep the radius they drew.
      */
     @Test
-    public void blurStrengthStandardIsTodaysRadiusAndTheOthersScaleFromIt() {
-        assertEquals(GlassBlur.STANDARD, Settings.GLASS_TAB_BAR_BLUR_STRENGTH.defaultValue);
+    public void blurRadiusStartsAtTodaysRadiusAndGrowsWithTheSlider() {
+        IntegerSetting slider = Settings.GLASS_TAB_BAR_BLUR_RADIUS;
+        assertEquals(8, GlassTabBar.BLUR_DP);
+        assertEquals(GlassTabBar.BLUR_DP, (int) slider.defaultValue);
+        assertFalse("the radius is read on every draw", slider.rebootApp);
+        assertEquals(2, slider.minimum());
+        assertEquals(48, slider.maximum());
         float quarter = 1f / GlassTabBar.DOWNSAMPLE;
         for (float density : new float[]{1f, 1.5f, 2.625f, 3f, 3.5f}) {
             float todays = Math.max(1f, Math.round(GlassTabBar.BLUR_DP * density) * quarter);
-            assertEquals("standard at " + density, todays, GlassBlur.effectRadius(GlassBlur.STANDARD, density, quarter), 0f);
-            assertEquals(Math.round(GlassTabBar.BLUR_DP * density), GlassBlur.radiusPx(GlassBlur.STANDARD, density));
-            assertEquals(Math.round(9f * density), GlassBlur.radiusPx(GlassBlur.LIGHT, density));
-            assertEquals(Math.round(30f * density), GlassBlur.radiusPx(GlassBlur.STRONG, density));
-            assertTrue(GlassBlur.radiusPx(GlassBlur.LIGHT, density) < GlassBlur.radiusPx(GlassBlur.STANDARD, density));
-            assertTrue(GlassBlur.radiusPx(GlassBlur.STANDARD, density) < GlassBlur.radiusPx(GlassBlur.STRONG, density));
+            assertEquals("standard at " + density, todays, GlassBlur.effectRadius(GlassTabBar.BLUR_DP, density, quarter), 0f);
+            assertEquals(Math.round(GlassTabBar.BLUR_DP * density), GlassBlur.radiusPx(GlassTabBar.BLUR_DP, density));
+            int last = -1;
+            for (int dp = slider.minimum(); dp <= slider.maximum(); dp++) {
+                int px = GlassBlur.radiusPx(dp, density);
+                assertTrue(dp + "dp at " + density, px >= last);
+                last = px;
+            }
+            assertTrue(GlassBlur.radiusPx(slider.minimum(), density) < GlassBlur.radiusPx(GlassTabBar.BLUR_DP, density));
+            assertTrue(GlassBlur.radiusPx(GlassTabBar.BLUR_DP, density) < GlassBlur.radiusPx(slider.maximum(), density));
         }
-        assertEquals(9f, GlassBlur.LIGHT.dp, 0f);
-        assertEquals(18f, GlassBlur.STANDARD.dp, 0f);
-        assertEquals(30f, GlassBlur.STRONG.dp, 0f);
-        assertEquals(GlassBlur.radiusPx(GlassBlur.STANDARD, 3f), GlassBlur.radiusPx(null, 3f));
-        assertEquals("never under one pixel", 1f, GlassBlur.effectRadius(GlassBlur.LIGHT, 0.1f, 0.25f), 0f);
+        assertEquals(Integer.valueOf(9), GlassBlur.dpOf("LIGHT"));
+        assertEquals(Integer.valueOf(18), GlassBlur.dpOf("STANDARD"));
+        assertEquals(Integer.valueOf(30), GlassBlur.dpOf("STRONG"));
+        assertNull(GlassBlur.dpOf("HEAVY"));
+        assertNull(GlassBlur.dpOf(null));
+        assertEquals(0, GlassBlur.radiusPx(-4, 3f));
+        assertEquals("never under one pixel", 1f, GlassBlur.effectRadius(slider.minimum(), 0.1f, 0.25f), 0f);
     }
 
     /** #289: the bubble swells to about 1.08 mid-slide, settles back to exactly 1, and a finger's size eases out. */
@@ -1679,6 +1801,74 @@ public class GlassTabBarTest {
         lens.discard();
     }
 
+    /**
+     * #369: the rim mirrors the band at the pill's edge. The very edge shows what's two bands in, the order runs
+     * backwards across the band, it meets the plain backdrop at the band's inner line, and past it nothing moves.
+     */
+    @Test
+    public void theRimMirrorsTheBandAtTheEdge() {
+        float band = 10f;
+        assertEquals("the edge shows what's two bands in", 20f, GlassLens.rimSource(0f, band), 0f);
+        float last = Float.MAX_VALUE;
+        for (float depth = 0f; depth < band; depth += 0.5f) {
+            float source = GlassLens.rimSource(depth, band);
+            assertTrue("upside down across the band at " + depth, source < last);
+            assertTrue("drawn from deeper in at " + depth, source > depth);
+            last = source;
+        }
+        assertEquals("meets the backdrop at the band's inner line", band, GlassLens.rimSource(band - 0.001f, band), 0.01f);
+        assertEquals(band, GlassLens.rimSource(band, band), 0f);
+        assertEquals("past the band, as it is", 17f, GlassLens.rimSource(17f, band), 0f);
+    }
+
+    /**
+     * #369: Bend light at the edges paints a rim over the liquid pill and over Search's circle beside it, where
+     * the pill is blurred on Android 13 and newer. Off, no rim is made. Paused, the bar is the plain pill and
+     * no rim is asked for.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = 33, qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
+    public void bendLightAtTheEdgesPaintsTheRimsOnlyWhenOn() {
+        GlassTabBar.animationsOnForTests = false;
+        for (boolean refract : new boolean[]{true, false}) {
+            try (GlassHost host = new GlassHost(Color.BLACK, true, GlassHeight.STANDARD, false, true)) {
+                FrameLayout feed = new FrameLayout(host.activity);
+                feed.setBackgroundColor(Color.RED);
+                host.root.addView(feed, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                host.nameSearch(1);
+                Settings.GLASS_TAB_BAR_LIQUID.save(true);
+                Settings.GLASS_TAB_BAR_REFRACT.save(refract);
+                GlassTabBar.apply(host.activity);
+                host.frame();
+                host.frame();
+                Object pill = host.bar.getBackground();
+                assertTrue("no backdrop recorded", (boolean) ReflectionHelpers.getField(pill, "recorded"));
+                host.recordBackground();
+                assertTrue("the pill wasn't blurred", (boolean) ReflectionHelpers.getField(pill, "blurShown"));
+                GlassLens rim = ReflectionHelpers.getField(pill, "rimLens");
+                GlassLens circle = ReflectionHelpers.getField(pill, "circleRim");
+                if (!refract) {
+                    assertNull("off, no rim", rim);
+                    assertNull("off, no rim on Search", circle);
+                    continue;
+                }
+                assertNotNull(rim);
+                assertNotNull("Search's circle gets a rim of its own", circle);
+                assertEquals(1, rim.asked);
+                assertEquals(1, circle.asked);
+
+                PauseForTests.pause(HushgramPause.Reason.SWITCH);
+                try {
+                    host.recordBackground();
+                    assertEquals("paused, the plain pill", 1, rim.asked);
+                } finally {
+                    PauseForTests.resume();
+                }
+            }
+        }
+    }
+
     @Test
     public void theCapsuleSlideIsTimedNotCountedAndEasesOut() {
         assertEquals(0f, GlassTabBar.slideProgress(0), 0f);
@@ -1693,6 +1883,63 @@ public class GlassTabBarTest {
             float now = GlassTabBar.slideProgress(t);
             assertTrue(now >= last);
             last = now;
+        }
+    }
+
+    /** #289: the liquid bubble's spring goes a little past the tab, comes back, and rests with no visible step. */
+    @Test
+    public void theBubblesSpringGoesALittlePastItsTabAndRests() {
+        assertEquals(0f, GlassTabBar.springProgress(0), 0f);
+        assertEquals(0f, GlassTabBar.springProgress(-5), 0f);
+        assertEquals(1f, GlassTabBar.springProgress(GlassTabBar.SPRING_MS), 0f);
+        assertEquals(1f, GlassTabBar.springProgress(GlassTabBar.SPRING_MS * 3), 0f);
+        float peak = 0f;
+        for (long t = 0; t < GlassTabBar.SPRING_MS; t += 7) peak = Math.max(peak, GlassTabBar.springProgress(t));
+        assertTrue("past the tab: " + peak, peak > 1.05f);
+        assertTrue("only a little: " + peak, peak < 1.09f);
+        assertEquals("no step when it rests", 1f, GlassTabBar.springProgress(GlassTabBar.SPRING_MS - 1), 0.004f);
+    }
+
+    /**
+     * #289: partway through its spring the liquid bubble has gone past the first tab, but it squashes against
+     * the pill's end instead of leaving it. The flat capsule has landed on the tab by then and doesn't go past.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = 29, qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
+    public void theSpringCarriesTheBubblePastItsTabButNotOutOfThePill() {
+        GlassTabBar.animationsOnForTests = true;
+        for (boolean liquid : new boolean[]{true, false}) {
+            try (GlassHost host = new GlassHost(Color.BLACK, true, GlassHeight.STANDARD, false, false)) {
+                Settings.GLASS_TAB_BAR_LIQUID.save(liquid);
+                assertTrue(host.bar.getChildAt(2).performClick());
+                GlassTabBar.apply(host.activity);
+                host.frame();
+                Object pill = host.bar.getBackground();
+                RectF capsule = ReflectionHelpers.getField(pill, "capsule");
+                try (Pixels ignored = host.background()) { }
+                settle(pill, GlassTabBar.SPRING_MS * 2);
+                try (Pixels ignored = host.background()) { }
+
+                assertTrue(host.bar.getChildAt(0).performClick());
+                try (Pixels ignored = host.background()) { }
+                settle(pill, GlassTabBar.SLIDE_MS + 20);
+                try (Pixels ignored = host.background()) { }
+                float target = ReflectionHelpers.getField(pill, "toLeft");
+                float reached = ReflectionHelpers.getField(pill, "nowLeft");
+                if (liquid) {
+                    assertTrue("past the tab: " + reached + " vs " + target, reached < target - 1f);
+                    RectF shape = ReflectionHelpers.getField(pill, "shrunk");
+                    assertTrue("inside the pill: " + capsule + " in " + shape,
+                            capsule.left >= shape.left + host.dp(GlassTabBar.HIGHLIGHT_INSET_DP) - 0.5f);
+                } else {
+                    assertEquals(target, reached, 0.5f);
+                }
+
+                settle(pill, GlassTabBar.SPRING_MS);
+                try (Pixels ignored = host.background()) { }
+                assertEquals("rests on the tab", target, (float) ReflectionHelpers.getField(pill, "nowLeft"), 0f);
+            }
         }
     }
 
@@ -2337,6 +2584,38 @@ public class GlassTabBarTest {
         assertTrue("a Reels tab tucked out of the bar", GlassTabBar.reelsKeepTheSlot(bar, reelsTab));
         reels.setSelected(false);
         assertFalse(GlassTabBar.reelsKeepTheSlot(bar, reelsTab));
+    }
+
+    /**
+     * #372: with the switch on, the viewer fills the screen behind the pill and its caption, buttons and
+     * seek bar are raised by the slot; off, today's layout. A slot not kept (bar hidden) changes nothing.
+     */
+    @Test
+    public void reelsBehindThePillRaiseTheControlsInsteadOfStoppingTheViewer() {
+        assertFalse("off by default", Settings.GLASS_TAB_BAR_REELS_BEHIND.defaultValue);
+        assertEquals(126, GlassTabBar.reelsViewerMargin(true, false, 126));
+        assertEquals(0, GlassTabBar.reelsBandLift(true, false, 126));
+        assertEquals(0, GlassTabBar.reelsViewerMargin(true, true, 126));
+        assertEquals(126, GlassTabBar.reelsBandLift(true, true, 126));
+        assertEquals("no slot kept, nothing raised", 0, GlassTabBar.reelsBandLift(false, true, 126));
+        assertEquals(0, GlassTabBar.reelsViewerMargin(false, true, 126));
+        assertEquals(0, GlassTabBar.reelsViewerMargin(false, false, 126));
+        assertEquals(0, GlassTabBar.reelsBandLift(true, true, -5));
+    }
+
+    /**
+     * #466, #467: with a Reels auto-hide the reel runs behind the pill, so it keeps one size as the pill
+     * slides instead of growing into its slot, and leaves no black band while it's away (#335).
+     */
+    @Test
+    public void aReelsAutoHideRunsTheReelBehindThePill() {
+        assertFalse(GlassTabBar.reelsRunBehind(false, GlassReelsHide.NEVER));
+        assertFalse(GlassTabBar.reelsRunBehind(false, null));
+        assertTrue(GlassTabBar.reelsRunBehind(true, GlassReelsHide.NEVER));
+        for (GlassReelsHide hide : GlassReelsHide.values()) {
+            if (hide != GlassReelsHide.NEVER) assertTrue(hide.name(), GlassTabBar.reelsRunBehind(false, hide));
+        }
+        assertEquals("never hidden by default", GlassReelsHide.NEVER, Settings.GLASS_TAB_BAR_REELS_HIDE.defaultValue);
     }
 
     /**

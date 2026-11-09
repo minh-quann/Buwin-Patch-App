@@ -21,6 +21,8 @@ import app.morphe.patches.facebook.coexist.pickedAppName
 import app.morphe.patches.facebook.coexist.taskLabels
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.media.hdr.playbackFormatEvidencePatch
+import app.morphe.patches.facebook.misc.appicons.LauncherIconStyle
+import app.morphe.patches.facebook.misc.appicons.launcherIconPatch
 import app.morphe.patches.facebook.misc.extension.FACEBOOK_APPLICATION
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
@@ -78,7 +80,8 @@ internal fun BytecodePatchContext.declaredInHierarchy(
 
 /**
  * Makes the Hushfacebook screen reachable two ways. Inside Facebook, a long press on the Facebook
- * logo at the top of the home feed opens it. From the home screen, a long-press shortcut on
+ * logo at the top of the home feed opens it, and so does one on the title bar at the top of the
+ * other tabs (#374). From the home screen, a long-press shortcut on
  * Facebook's launcher icon opens Facebook with an extra, the activity reports it, and the screen
  * opens over the next Facebook activity to resume. Every name used here is a manifest component,
  * a framework override or call, or a class name and trace string Facebook keeps. Nothing is added
@@ -88,8 +91,9 @@ internal fun BytecodePatchContext.declaredInHierarchy(
 val settingsPatch = bytecodePatch(
     name = "Hushfacebook settings",
     description = "Adds Hushfacebook settings to Facebook, where you turn features on or off, pause Hushfacebook " +
-        "and back up your choices. To open them, long-press the Facebook logo at the top of your feed or " +
-        "Facebook's app icon. Its App name option shows a name you pick under the icon. Other patches need it, " +
+        "and back up your choices. To open them, long-press the Facebook logo at the top of your feed, the " +
+        "title at the top of another tab, or Facebook's app icon. Its App name option shows a name you pick under the icon, and Icon style can make " +
+        "the icon white on black or black on white. Other patches need it, " +
         "so keep it selected.",
     default = true,
 ) {
@@ -102,8 +106,21 @@ val settingsPatch = bytecodePatch(
             "characters, so this copy is easy to tell apart. Leave it empty to keep Facebook's name. It only changes " +
             "the name. Clone app is what lets a copy install next to the official Facebook.",
     )
+    val iconStyle by stringOption(
+        key = "iconStyle",
+        default = LauncherIconStyle.FACEBOOK.key,
+        values = LauncherIconStyle.entries.associate { it.label to it.key },
+        title = "Icon style",
+        description = "Facebook colors keeps the home screen icon as it is. White on black and Black on white draw " +
+            "Facebook's \"f\" in one color on a plain icon. Themed icons on Android 13 and up still work.",
+    )
     // The name goes into the manifest and the resources, which only a resource patch can write.
     dependsOn(appLabelPatch { appName })
+    // So does the icon's look (#278).
+    dependsOn(launcherIconPatch { iconStyle })
+    // The settings page's header shows Hushfacebook's logo, which ships with this patch into
+    // drawable-nodpi. See SettingsLogo.kt.
+    dependsOn(settingsLogoPatch)
     dependsOn(facebookExtensionPatch)
     // Every patch depends on this one, so a copy renamed with Clone app works whatever is picked,
     // and the patches Morphe runs before Clone app bring it in early enough. See ClonedPackage.kt.
@@ -164,6 +181,9 @@ val settingsPatch = bytecodePatch(
         // Facebook too: the call that gives the feed's Facebook logo its touch listener goes
         // through the extension, which gives the logo a long press that opens the screen.
         hookLogoLongPress()
+        // The other tabs show a menu button and a title in that bar, with no logo (#374), so every new title bar is
+        // handed to the extension too, which gives the bar the same long press.
+        hookTitleBarLongPress()
 
         // A picked App name also goes on the task, the label the recent apps screen shows, which
         // Facebook sets from its brand string. See AppLabel.kt.

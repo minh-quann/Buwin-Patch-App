@@ -16,7 +16,10 @@
               "Hide ads",
               "Sanitize sharing links",
               "Open links in external browser",
-              "Spoof location"
+              "Spoof location",
+              "App-only proxy",
+              "Skip the contacts and location popups",
+              "Skip the ad data reminder"
             ]
           },
           {
@@ -29,7 +32,8 @@
               "View DM photos and videos anonymously",
               "Hide that you're typing",
               "Hide your active status",
-              "Don't report screenshots"
+              "Don't report screenshots",
+              "Don't report Blend visits"
             ]
           }
         ]
@@ -47,7 +51,8 @@
               "View DM photos and videos anonymously",
               "Hide that you're typing",
               "Hide your active status",
-              "Don't report screenshots"
+              "Don't report screenshots",
+              "Don't report Blend visits"
             ]
           }
         },
@@ -78,16 +83,24 @@
           "Stop swiping between tabs",
           "Ask before a like",
           "Ask before a refresh",
+          "Skip the collections tray",
           "Show a post's exact time",
           "Show hidden like counts",
           "Back leaves Home",
           "Keep your place in Home",
           "Start feed videos with sound",
           "Tap a feed video to pause it",
+          "Seek bar on feed videos",
           "Long press to zoom",
           "Rounded post corners",
+          "Carousel arrows",
+          "Ambient light",
           "Full screen Reels and Home",
-          "Hide Follow on feed posts"
+          "Hide Follow on feed posts",
+          "Hide captions",
+          "Hide the audio icon on posts",
+          "Keep Home's top bar",
+          "Hide activity bubbles"
         ]
       },
       "anchors": [
@@ -106,6 +119,24 @@
             "op": "any",
             "patches": [
               "Hide suggested posts"
+            ]
+          }
+        },
+        {
+          "title": "Carousel arrows",
+          "when": {
+            "op": "any",
+            "patches": [
+              "Carousel arrows"
+            ]
+          }
+        },
+        {
+          "title": "Ambient light",
+          "when": {
+            "op": "any",
+            "patches": [
+              "Ambient light"
             ]
           }
         }
@@ -153,7 +184,8 @@
         "patches": [
           "Hide the Explore grid",
           "Don't save recent searches",
-          "Show all recent searches"
+          "Show all recent searches",
+          "Explore without personalization"
         ]
       },
       "anchors": [
@@ -172,6 +204,15 @@
             "op": "any",
             "patches": [
               "Don't save recent searches"
+            ]
+          }
+        },
+        {
+          "title": "Explore without personalization",
+          "when": {
+            "op": "any",
+            "patches": [
+              "Explore without personalization"
             ]
           }
         }
@@ -196,11 +237,17 @@
           "Show when someone was last active",
           "Lock your messages",
           "Don't report screenshots",
+          "Don't report Blend visits",
           "Allow screenshots",
           "Keep in chat",
+          "Mark one-time photos and videos",
           "Swipe through a chat's reels",
+          "Chat history tools",
+          "Preview chats",
           "Ask before a call",
           "Message box buttons",
+          "Chat plus menu",
+          "Glass in chats",
           "Full screen Reels and Home"
         ]
       },
@@ -238,7 +285,9 @@
           "Hide paid partnership Reels",
           "Hide AI-labeled reels",
           "Hide reels by caption words",
+          "Hide reels with few views",
           "Clean up Reels",
+          "Keep the Reels top bar",
           "Don't send reel watch history",
           "Download any reel",
           "Turn off double tap to like",
@@ -247,6 +296,7 @@
           "Keep the reel speed",
           "Show a reel's exact time",
           "Keep a seek bar on Reels",
+          "Pinch to zoom on Reels",
           "Blur the bars around Reels",
           "Keep Reels auto scroll on",
           "Stop Reels scrolling",
@@ -285,12 +335,17 @@
         "patches": [
           "Hide suggested stories",
           "Story ring size",
+          "Smooth story opening",
+          "Keep stories playing while zooming",
+          "Stories priority",
           "Thicker story progress bar",
           "Seek bar on stories",
+          "Speed button on stories",
           "Stop Story auto-advance",
           "Loop a story",
           "Start stories with sound",
           "Stop swipe up to reply",
+          "Hide the reply box on stories",
           "Show a story's exact time",
           "See who a story mentions",
           "Hide Follow on stories",
@@ -336,7 +391,9 @@
           "Control taps and volume on Reels",
           "Start reels with sound",
           "Default playback quality",
-          "Data saver"
+          "Data saver",
+          "Stop videos looping",
+          "Keep playing in the background"
         ]
       },
       "anchors": [
@@ -478,11 +535,14 @@
         "op": "any",
         "patches": [
           "Remove the empty space at the bottom",
+          "Phone layout on big screens",
           "Emoji style",
           "Accent color",
           "HushGram launch screen",
+          "Home header text",
           "Font",
           "Pick the app icon",
+          "Use the highest refresh rate",
           "Hide rows in Instagram's settings"
         ]
       },
@@ -502,6 +562,24 @@
             "op": "any",
             "patches": [
               "Accent color"
+            ]
+          }
+        },
+        {
+          "title": "Home header text",
+          "when": {
+            "op": "any",
+            "patches": [
+              "Home header text"
+            ]
+          }
+        },
+        {
+          "title": "Use the highest refresh rate",
+          "when": {
+            "op": "any",
+            "patches": [
+              "Use the highest refresh rate"
             ]
           }
         }

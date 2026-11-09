@@ -24,6 +24,7 @@ import app.morphe.patches.instagram.misc.extension.requireParameterIntact
 import app.morphe.patches.instagram.misc.extension.requireStatusMethod
 import app.morphe.patches.instagram.misc.settings.EXTENSION_ROOT
 import app.morphe.patches.instagram.misc.settings.settingsPatch
+import app.morphe.patches.instagram.stories.seen.hashedIdGetters
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.namedRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -92,7 +93,7 @@ val friendshipStatusPatch = bytecodePatch(
     name = "Show if a profile follows you",
     description = "Adds Follows you or Doesn't follow you beside the name on someone's profile. Other switches " +
         "add a chip and mark accounts on your Following list that don't follow you back, and Recent unfollowers " +
-        "shows who left your Followers list. The chip is blue for " +
+        "shows who left your Followers list, with a Follower history of who left, came back or is new. The chip is blue for " +
         "Follows you, green for Following each other and red for Doesn't follow you, and it can go small under " +
         "the profile picture. On by default. Turn it " +
         "off in Buwin settings > Profiles.",
@@ -174,6 +175,40 @@ private fun BytecodePatchContext.findLiveValue(type: String): MethodReference? {
 }
 
 internal fun refuse(detail: String): Nothing = throw PatchException("$PATCH: $detail")
+
+/** Where [VIEW_MODEL] keeps the profile's user, found from its own setter. */
+internal fun BytecodePatchContext.findProfileUser(refuse: (String) -> Nothing): ProfileUser {
+    val viewModelClass = classDefByOrNull(VIEW_MODEL) ?: refuse("$VIEW_MODEL isn't in this build")
+    viewModelClass.instanceFields(USER).singleOrNull()?.let { return ProfileUser(it, null, null, null, null) }
+    val setters = viewModelClass.methods.filter {
+        AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" &&
+            it.parameterTypes.map(CharSequence::toString) == listOf(VIEW_MODEL, USER) && it.implementation != null
+    }
+    val setter = setters.singleOrNull()
+        ?: refuse("expected one static ($VIEW_MODEL, $USER) setter, found ${setters.size}")
+    val setterCode = setter.implementation!!.instructions.toList()
+    val live = setterCode.indices.mapNotNull { at ->
+        val read = setterCode[at]
+        val field = read.fieldReference() ?: return@mapNotNull null
+        if (read.opcode != Opcode.IGET_OBJECT || field.definingClass != VIEW_MODEL || findLiveValue(field.type) == null) {
+            return@mapNotNull null
+        }
+        val setValue = setterCode.getOrNull(at + 1)?.methodReference()
+        field.takeIf {
+            setValue?.parameterTypes?.map(CharSequence::toString) == listOf(OBJECT) && setValue.returnType == "Z"
+        }
+    }.singleOrNull() ?: refuse("$VIEW_MODEL's user setter doesn't keep the user in live data")
+    val holderField = setterCode.mapNotNull { instruction ->
+        instruction.fieldReference()?.takeIf { field ->
+            instruction.opcode == Opcode.IGET_OBJECT && field.definingClass != VIEW_MODEL &&
+                classDefByOrNull(field.definingClass)?.let { holder ->
+                    holder.fields.any { it.type == USER || it.type.startsWith("L") && classDefByOrNull(it.type) != null && USER != it.type }
+                } == true
+        }
+    }.singleOrNull() ?: refuse("$VIEW_MODEL's user setter doesn't read the user's holder")
+    val getValue = findLiveValue(live.type) ?: refuse("${live.type} has no getValue()Object")
+    return ProfileUser(null, live, getValue, holderField.definingClass, holderField)
+}
 
 /**
  * The profile header's binder and what the patch needs from it: the two calls that show and hide the
@@ -305,42 +340,7 @@ internal fun BytecodePatchContext.findProfileName(): ProfileName {
     }
     val (header, headerType, viewModel) = headers.singleOrNull()
         ?: refuse("expected one parameter of $where holding a $VIEW_MODEL, found ${headers.size}")
-    val viewModelClass = classDefByOrNull(VIEW_MODEL) ?: refuse("$VIEW_MODEL isn't in this build")
-    val direct = viewModelClass.instanceFields(USER).singleOrNull()
-    val user = if (direct != null) {
-        ProfileUser(direct, null, null, null, null)
-    } else {
-        val setters = viewModelClass.methods.filter {
-            AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" &&
-                it.parameterTypes.map(CharSequence::toString) == listOf(VIEW_MODEL, USER) && it.implementation != null
-        }
-        val setter = setters.singleOrNull()
-            ?: refuse("expected one static ($VIEW_MODEL, $USER) setter, found ${setters.size}")
-        val setterCode = setter.implementation!!.instructions.toList()
-        val live = setterCode.indices.mapNotNull { at ->
-            val read = setterCode[at]
-            val field = read.fieldReference() ?: return@mapNotNull null
-            if (read.opcode != Opcode.IGET_OBJECT || field.definingClass != VIEW_MODEL || findLiveValue(field.type) == null) {
-                return@mapNotNull null
-            }
-            val setValue = setterCode.getOrNull(at + 1)?.methodReference()
-            field.takeIf {
-                setValue?.parameterTypes?.map(CharSequence::toString) == listOf(OBJECT) && setValue.returnType == "Z"
-            }
-        }.singleOrNull() ?: refuse("$VIEW_MODEL's user setter doesn't keep the user in live data")
-        val holderField = setterCode.mapNotNull { instruction ->
-            instruction.fieldReference()?.takeIf { field ->
-                instruction.opcode == Opcode.IGET_OBJECT && field.definingClass != VIEW_MODEL &&
-                    classDefByOrNull(field.definingClass)?.let { holder ->
-                        holder.fields.any { it.type == USER || it.type.startsWith("L") && classDefByOrNull(it.type) != null && USER != it.type }
-                    } == true
-            }
-        }.singleOrNull() ?: refuse("$VIEW_MODEL's user setter doesn't read the user's holder")
-        val holder = holderField.definingClass
-        val getValue = findLiveValue(live.type)
-            ?: refuse("${live.type} has no getValue()Object")
-        ProfileUser(null, live, getValue, holder, holderField)
-    }
+    val user = findProfileUser(::refuse)
     val userClass = classDefByOrNull(USER) ?: refuse("$USER isn't in this build")
     val getters = userClass.methods.filter {
         !AccessFlags.STATIC.isSet(it.accessFlags) && it.parameterTypes.isEmpty() && it.returnType == BOOLEAN &&
@@ -364,13 +364,11 @@ internal fun BytecodePatchContext.findProfileName(): ProfileName {
         )
     }
 
-    // The user model hashes its ID, so hashCode() asks its one getter of it.
+    // The user model hashes its ID, so hashCode() asks its one getter of it (or runs its code, on 454).
     val hashCode = userClass.methods.singleOrNull {
         it.name == "hashCode" && it.parameterTypes.isEmpty() && it.returnType == "I" && !AccessFlags.STATIC.isSet(it.accessFlags)
     } ?: refuse("$USER has no hashCode()")
-    val idGetters = hashCode.implementation!!.instructions.mapNotNull { it.methodReference() }.filter {
-        it.definingClass == USER && it.parameterTypes.isEmpty() && it.returnType == STRING
-    }.map { it.name }.distinct()
+    val idGetters = hashedIdGetters(userClass.methods, hashCode)
     val userId = idGetters.singleOrNull()
         ?: refuse("expected $USER's hashCode() to ask one getter of its ID, found $idGetters")
     val session = classDefByOrNull(headerType)!!.instanceFields(USER_SESSION).singleOrNull()
@@ -385,6 +383,7 @@ internal fun BytecodePatchContext.findProfileName(): ProfileName {
     val headerClass = classDefByOrNull(headerType)!!
     val slotClass = classDefByOrNull(slot) ?: refuse("$slot, the pronouns slot, isn't in this build")
     val relationshipClass = classDefByOrNull(RELATIONSHIP) ?: refuse("$RELATIONSHIP isn't in this build")
+    val viewModelClass = classDefByOrNull(VIEW_MODEL) ?: refuse("$VIEW_MODEL isn't in this build")
     listOf(headerClass, viewModelClass, userClass, slotClass, relationshipClass, sessionClass).forEach { reachable ->
         if (!AccessFlags.PUBLIC.isSet(reachable.accessFlags)) refuse("${reachable.type} isn't public, so the extension can't reach it")
     }

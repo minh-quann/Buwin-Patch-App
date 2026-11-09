@@ -13,6 +13,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
+import app.morphe.patches.facebook.layout.theme.reactTextBuilders
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.facebookExtensionPatch
 import app.morphe.patches.facebook.misc.extension.freeLocalsAt
@@ -33,13 +34,20 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
  * comes back anyway isn't drawn (MarketplaceVideoAdAnchors.kt). See
  * MarketplaceRequestAnchors.kt and MarketplaceResponseAnchors.kt for where the requests and their
  * answers pass through Java, and the extension's MarketplaceAdFilter for what it changes.
+ *
+ * The same two hooks carry Marketplace's advanced search, with a switch of its own: the extension's
+ * MarketplaceSearchSyntax takes the rules out of a search's text on the way out and the listings
+ * that break them out of its answer, and MarketplaceFilterButton puts the Adv. Filters button on the
+ * results. It adds no hook of its own.
  */
 @Suppress("unused")
 val hideSponsoredMarketplaceListingsPatch = bytecodePatch(
     name = "Hide sponsored Marketplace listings",
     description = "Removes ads and boosted listings from Marketplace's feed and search results, so you see more " +
-        "of what people are selling. Listings people post stay. On by default. Turn it off in Hushfacebook " +
-        "settings > Marketplace.",
+        "of what people are selling. Listings people post stay. It also reads rules typed into Marketplace " +
+        "search: \"word\" keeps titles with the word, -word hides titles with it and in:place keeps " +
+        "listings in that place, and an Adv. Filters button writes them for you. The search rules and the " +
+        "button are off until you turn them on in Hushfacebook settings > Marketplace.",
     default = true,
 ) {
     category("Ads")
@@ -94,6 +102,18 @@ val hideSponsoredMarketplaceListingsPatch = bytecodePatch(
         val mutableCallbacks = mutableClassDefBy(CALLBACKS)
         mutableCallbacks.findMutableMethodOf(end.method).handTheRestOver(end, piece.emitter)
         handOffs.forEach { mutableCallbacks.findMutableMethodOf(it.method).handTheTextOver(it, tracking) }
+
+        // A listing's date also goes on a line under its price (MarketplacePriceLineAnchors.kt). A
+        // build without React's one text builder keeps the date after the place only.
+        val builders = runCatching { reactTextBuilders().second }.getOrElse { emptyList() }
+        val builder = builders.singleOrNull()
+        if (builder == null) {
+            patchLog.warning(
+                "$PATCH: found ${builders.size} React text builders, not one, so a listing's date shows after its place only.",
+            )
+        } else {
+            mutableClassDefBy(builder.definingClass).findMutableMethodOf(builder).handBuiltTextOver()
+        }
 
         // A video ad that reaches the feed anyway isn't drawn. A build without one of its two drawers
         // goes on without that one: the requests above are what keep the ads out.

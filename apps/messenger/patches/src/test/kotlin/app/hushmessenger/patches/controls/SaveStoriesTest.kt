@@ -5,7 +5,9 @@ import app.morphe.patcher.PatcherConfig
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.resource.ResourceMode
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.DexFileFactory
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
@@ -18,7 +20,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 private const val FRAGMENT = "LX/HAs;"
@@ -41,15 +45,8 @@ private val CARD_TYPES = """
     if-eqz v1, :own_rest
 """.trimIndent()
 
-/** 580's builds 346013423 and 346013374 asked the card's controller instead. No 583 build does, so it's refused. */
-private val CARD_ANSWER = """
-    invoke-virtual {v2}, LX/JQP;->A08()Z
-    move-result v1
-    if-eqz v1, :own_rest
-""".trimIndent()
-
 /** The story viewer's More options menu, cut down to the check, one item for anyone's story and your own story's first two. */
-private fun builderBody(cardTest: String = CARD_TYPES) = """
+private fun builderBody() = """
     iget-object v6, p0, LX/JgG;->A00:Ljava/lang/Object;
     check-cast v6, $FRAGMENT
     const-string v3, "$STORY_MENU_TAG"
@@ -79,7 +76,7 @@ private fun builderBody(cardTest: String = CARD_TYPES) = """
     if-eqz v3, :own_rest
     invoke-static {v6}, $CONTROLLER
     move-result-object v2
-""".trimIndent() + "\n" + cardTest + "\n" + """
+""".trimIndent() + "\n" + CARD_TYPES + "\n" + """
     :save
     const v3, 0x7f0b0652
     const v1, 0x7f142dff
@@ -175,13 +172,6 @@ class SaveStoriesTest {
         assertEquals(HANDLER, save.handler)
     }
 
-    @Test fun aSaveItemThatAsksTheCardsControllerIsRefused() {
-        val method = builder(builderBody(CARD_ANSWER))
-        val before = method.implementation!!.instructions.toList()
-        assertFailsWith<PatchException> { method.validateStorySave() }
-        assertEquals(before, method.implementation!!.instructions.toList())
-    }
-
     @Test fun helperAddsTheSameItemOnlyWhileTheSwitchIsOn() {
         val helper = storySaveHelper("LX/JgG;", builder().validateStorySave())
         assertEquals(STORY_SAVE_HELPER, helper.name)
@@ -230,6 +220,7 @@ class SaveStoriesTest {
         rejects(body.replace("iget-object v1, v6, $FRAGMENT->A0R", ":others\niget-object v1, v6, $FRAGMENT->A0R")
             .replace("goto :handler\n", "goto :others\n"))
         rejects(body.replace("if-eqz v3, :own_rest", "if-eqz v4, :own_rest"))
+        rejects(body.replace("move-result-object v2\ninstance-of v1, v2, LX/HBq;", "move-result-object v2\nconst/4 v1, 0x0\ninstance-of v1, v2, LX/HBq;"))
         rejects(body.replace("instance-of v1, v2, LX/IVH;", "instance-of v1, v7, LX/IVH;"))
         rejects(body.replace("if-nez v1, :save\ninstance-of v1, v2, LX/IVG;", "if-nez v1, :own_rest\ninstance-of v1, v2, LX/IVG;"))
         rejects(body.replace("const v1, 0x7f142dff\ninvoke-static {v6, v1}", "const v1, 0x7f142dff\ninvoke-static {v7, v1}"))
@@ -241,9 +232,9 @@ class SaveStoriesTest {
         assertFailsWith<PatchException> { fixtureMethod("LX/JgG;->A01(Landroid/view/View;)V", body, registers = 16).validateStorySave() }
     }
 
-    @Test fun a582MergedCheckOfTheSameShapeWithoutAMenuIsRefused() {
-        // 582's 346415706 family asked its fragment manager the same way later in this merged onClick. Every 583 build
-        // asks just once, so a second question means the menu moved.
+    @Test fun aLaterCheckOfTheSameShapeWithoutAMenuIsSkipped() {
+        // A merged onClick can ask its fragment manager the same way later on, with no menu built first. That
+        // question is skipped, and the same question asked right after a second menu build is refused.
         val decoy = listOf(
             "invoke-virtual {p1}, Landroidx/fragment/app/Fragment;->getParentFragmentManager()LX/0XE;",
             "move-result-object v8",
@@ -256,8 +247,50 @@ class SaveStoriesTest {
             ":done",
             "return-void",
         ).joinToString("\n")
-        assertEquals(14, builder().validateStorySave().others)
-        assertFailsWith<PatchException> { builder(builderBody().replace("return-void", decoy)).validateStorySave() }
+        val save = builder(builderBody().replace("return-void", decoy)).validateStorySave()
+        assertEquals(listOf(14, 6, 5), listOf(save.others, save.fragment, save.menu))
+        assertEquals(MENU, save.menuType)
+        val menuBuilt = decoy.replace("invoke-virtual {p1}, Landroidx/fragment/app/Fragment;->getParentFragmentManager()LX/0XE;",
+            "invoke-static {v7}, LX/JXT;->A01(Landroid/content/Context;)$MENU")
+        assertFailsWith<PatchException> { builder(builderBody().replace("return-void", menuBuilt)).validateStorySave() }
+        // With no menu built before the real question either, nothing is left to patch.
+        assertFailsWith<PatchException> { builder(builderBody().replace("return-void", decoy).replace(
+            "invoke-static {v7}, LX/JXT;->A01(Landroid/content/Context;)$MENU", "invoke-virtual {v6}, $FRAGMENT->A1q()$MENU")).validateStorySave() }
+    }
+
+    @Test fun everySupportedBuildGetsSaveFromItsOwnMenu() {
+        val root = System.getenv("HUSH_NATIVE_FIXTURES")
+        assumeTrue(root != null, "Set HUSH_NATIVE_FIXTURES to the exact stock fixture directory")
+        val apks = Files.list(Path.of(root!!)).use { it.filter { p -> p.toString().endsWith(".apk") }.sorted().toList() }
+        assertEquals(controlProfiles.size, apks.size)
+        try {
+            for (apk in apks) {
+                val code = apk.fileName.toString().substringBeforeLast(".apk").substringAfterLast('-')
+                activeProfile = controlProfileFor(code)
+                val dex = DexFileFactory.loadDexContainer(apk.toFile(), Opcodes.forApi(35))
+                val classes = dex.dexEntryNames.flatMap { dex.getEntry(it)!!.dexFile.classes }
+                val discovered = mirroredControls(classes)
+                validateControls(discovered, setOf("save_stories"))
+                val original = discovered.getValue("save_stories").single()
+                assertEquals(activeProfile.hooks.getValue("save_stories"), setOf(original.hookId()), code)
+                val builder = MutableMethod(original)
+                val save = builder.validateStorySave()
+                classes.single { it.type == save.handler }.validateStoryMenuHandler(save)
+                assertTrue(save.saveable.isNotEmpty(), code)
+                storySaveHelper(original.definingClass, save)
+                val before = builder.implementation!!.instructions.toList()
+                builder.injectStorySave(save)
+                val after = builder.implementation!!.instructions.toList()
+                assertEquals("${original.definingClass}->$STORY_SAVE_HELPER(${save.fragmentType}${save.menuType})V", reference(after[save.others]), code)
+                val call = after[save.others] as FiveRegisterInstruction
+                assertEquals(listOf(2, save.fragment, save.menu), listOf(call.registerCount, call.registerC, call.registerD), code)
+                // The call can drop the nop that pads a switch table further down, so padding isn't stock code here.
+                fun List<Instruction>.unpadded() = filter { it.opcode != Opcode.NOP }
+                assertStockKept(before.unpadded(), after.filterIndexed { i, _ -> i != save.others }.unpadded(), code)
+            }
+        } finally {
+            activeProfile = SYNTHETIC_PROFILE
+        }
     }
 
     @Test fun theHandlerMustSaveTheItemTheMenuAdds() {

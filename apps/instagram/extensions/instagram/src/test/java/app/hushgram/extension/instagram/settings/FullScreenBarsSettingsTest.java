@@ -34,11 +34,13 @@ public class FullScreenBarsSettingsTest {
     private HushgramPreferenceFragment page;
 
     @Before public void prepare() {
-        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 36;
+        RuntimeEnvironment.getApplication().getApplicationInfo().targetSdkVersion = 37;
         Settings.FULL_SCREEN_REELS.resetToDefault();
         Settings.FILL_REEL_SCREEN.resetToDefault();
+        Settings.FIT_REEL_SCREEN.resetToDefault();
         Settings.FULL_SCREEN_HOME.resetToDefault();
         Settings.FULL_SCREEN_MESSAGES.resetToDefault();
+        Settings.FILL_STORY_SCREEN.resetToDefault();
         Settings.FULL_SCREEN_HIDES.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
@@ -51,8 +53,10 @@ public class FullScreenBarsSettingsTest {
         PatchFamily.inBuildForTests = null;
         Settings.FULL_SCREEN_REELS.resetToDefault();
         Settings.FILL_REEL_SCREEN.resetToDefault();
+        Settings.FIT_REEL_SCREEN.resetToDefault();
         Settings.FULL_SCREEN_HOME.resetToDefault();
         Settings.FULL_SCREEN_MESSAGES.resetToDefault();
+        Settings.FILL_STORY_SCREEN.resetToDefault();
         Settings.FULL_SCREEN_HIDES.resetToDefault();
         BaseSettings.PAUSED.save(false);
         PauseForTests.resume();
@@ -99,7 +103,34 @@ public class FullScreenBarsSettingsTest {
         assertNull(page.getPreferenceScreen().findPreference(Settings.FULL_SCREEN_HOME.key));
         assertNull(page.getPreferenceScreen().findPreference(Settings.FULL_SCREEN_MESSAGES.key));
         assertNull(page.getPreferenceScreen().findPreference(Settings.FULL_SCREEN_HIDES.key));
+        assertNull(page.getPreferenceScreen().findPreference(Settings.FIT_REEL_SCREEN.key));
+        assertNull(page.getPreferenceScreen().findPreference(Settings.FILL_STORY_SCREEN.key));
         assertFalse(ConfigurationBackup.eligible().containsKey(Settings.FULL_SCREEN_HIDES.key));
+        assertFalse(ConfigurationBackup.eligible().containsKey(Settings.FILL_STORY_SCREEN.key));
+    }
+
+    /** #436: Stories fill the screen sits under Stories, starts off, needs no other switch, is backed up and answers off while paused. */
+    @Test public void storiesFillTheScreenIsUnderStoriesAndStartsOff() throws Exception {
+        open(EnumSet.of(PatchFamily.FULL_SCREEN_BARS));
+        android.preference.Preference row = page.getPreferenceScreen().findPreference(Settings.FILL_STORY_SCREEN.key);
+        assertNotNull(row);
+        assertEquals("Stories fill the screen", row.getTitle().toString());
+        assertEquals("On a tall screen a story covers the whole screen, with the reply bar on top of it like on shorter "
+                + "phones, instead of a rounded card above the bar.", row.getSummary().toString());
+        assertEquals("Stories", ((PreferenceGroup) row.getParent()).getTitle().toString());
+        assertFalse(Settings.FILL_STORY_SCREEN.defaultValue);
+        assertFalse(Settings.FILL_STORY_SCREEN.get());
+        assertFalse(app.hushgram.extension.instagram.reels.ReelFill.story());
+        assertTrue("needs no other switch", Settings.FILL_STORY_SCREEN.isAvailable());
+        assertTrue(ConfigurationBackup.eligible().containsKey(Settings.FILL_STORY_SCREEN.key));
+
+        Settings.FILL_STORY_SCREEN.save(true);
+        assertTrue(app.hushgram.extension.instagram.reels.ReelFill.story());
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertFalse(Settings.FILL_STORY_SCREEN.get());
+        assertFalse("a paused story keeps Instagram's card", app.hushgram.extension.instagram.reels.ReelFill.story());
+        assertTrue(Settings.FILL_STORY_SCREEN.savedValue());
     }
 
     /** #231: Bars to hide sits right under Full screen Reels, starts at both and waits for a switch. */
@@ -193,5 +224,34 @@ public class FullScreenBarsSettingsTest {
         PauseForTests.pause(HushgramPause.Reason.SWITCH);
         assertFalse(Settings.FILL_REEL_SCREEN.get());
         assertTrue(Settings.FILL_REEL_SCREEN.savedValue());
+    }
+
+    /** piko #2183: Show the whole reel sits right under Fill the screen, starts off, needs no other switch, is backed up and answers off while paused. */
+    @Test public void showTheWholeReelSitsUnderFillTheScreenAndStandsAlone() throws Exception {
+        open(EnumSet.of(PatchFamily.FULL_SCREEN_BARS));
+        android.preference.Preference fill = page.getPreferenceScreen().findPreference(Settings.FILL_REEL_SCREEN.key);
+        android.preference.Preference row = page.getPreferenceScreen().findPreference(Settings.FIT_REEL_SCREEN.key);
+        assertNotNull(row);
+        PreferenceGroup group = (PreferenceGroup) fill.getParent();
+        assertSame(group, row.getParent());
+        int at = -1;
+        for (int i = 0; i < group.getPreferenceCount(); i++) {
+            if (group.getPreference(i) == fill) at = i;
+        }
+        assertSame("right under Fill the screen", row, group.getPreference(at + 1));
+        assertEquals("Show the whole reel", row.getTitle().toString());
+        assertEquals("Every reel fits inside the screen, with black bars where its shape differs, so nothing is cut off at "
+                + "the sides. Works without Full screen Reels and wins over Fill the screen.", row.getSummary().toString());
+        assertFalse(Settings.FIT_REEL_SCREEN.defaultValue);
+        assertFalse(Settings.FULL_SCREEN_REELS.get());
+        assertTrue("needs no other switch", Settings.FIT_REEL_SCREEN.isAvailable());
+        assertTrue(ConfigurationBackup.eligible().containsKey(Settings.FIT_REEL_SCREEN.key));
+
+        Settings.FIT_REEL_SCREEN.save(true);
+        assertTrue(Settings.FIT_REEL_SCREEN.get());
+        BaseSettings.PAUSED.save(true);
+        PauseForTests.pause(HushgramPause.Reason.SWITCH);
+        assertFalse(Settings.FIT_REEL_SCREEN.get());
+        assertTrue(Settings.FIT_REEL_SCREEN.savedValue());
     }
 }

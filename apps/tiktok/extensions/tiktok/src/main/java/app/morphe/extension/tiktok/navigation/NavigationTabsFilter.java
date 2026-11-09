@@ -1,6 +1,8 @@
 /*
- * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
- * https://github.com/icysymmetra/tiktok-patches-for-morphe
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.navigation;
 
@@ -334,7 +336,7 @@ public final class NavigationTabsFilter {
         }
 
         // Bookkeeping on the reader's own list, paused or not: paused, get() would answer the
-        // default list and an open door, and a tab Buwin has no name for would be saved over
+        // default list and an open door, and a tab Hushfeed has no name for would be saved over
         // the reader's list together with every tab it knows.
         if (!newlyObservedKeys.isEmpty() && !Settings.FEED_NAVIGATION_BLOCK_NEW_TABS.savedValue()) {
             Set<String> enabledKeys = NavigationTabOptions.parseEnabledKeys(Settings.FEED_NAVIGATION_TABS.savedValue());

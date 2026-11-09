@@ -166,9 +166,10 @@ class StopSwipeReplyHookTest {
 
     /**
      * Reads the classes the patch looks through: the delegate, what holds [LISTENER_MANAGER], what
-     * calls [REQUEST_FOCUS], then the delegate's field types and those callers again, and whatever
-     * calls into any of them, so the checks that only the delegate asks the listener manager and
-     * nothing calls the composer directly see the whole build.
+     * calls [REQUEST_FOCUS], then the delegate's LX/ field types and those callers again, and whatever
+     * calls into any of them. The first pass reads the whole build, so the checks that only the
+     * delegate asks the listener manager and only the composer calls [REQUEST_FOCUS] still see every
+     * class that could break them.
      */
     private fun builds(bundle: File, label: String) {
         val first = mutableListOf<ClassDef>()
@@ -185,14 +186,24 @@ class StopSwipeReplyHookTest {
         assertEquals("$label: classes named $ITEM_DELEGATE", 1, delegates.size)
         val focusing = first.filter { c -> c.methods.any { m -> m.code().any { it.referenceText() == REQUEST_FOCUS } } }.map { it.type }
         // 452.1's delegate holds Strings, Lists and Maps too, and their callers are a quarter of the app.
-        val near = delegates.single().fields.map { it.type }
-            .filter { it.startsWith("L") && !it.startsWith("Ljava/") && !it.startsWith("Landroid/") }.toSet() + focusing
+        // 57.79's holds the UserSession, a Media and the viewer's config as well, and copying their
+        // callers runs the test heap out. The swipe's manager, listener and composer are Redex's LX/ types.
+        val near = delegates.single().fields.map { it.type }.filter { it.startsWith("LX/") }.toSet() + focusing
         val have = first.mapTo(HashSet()) { it.type }
+        // The patch and the checks below read a caller one method at a time, so a class that only calls
+        // in keeps the methods that do. Whole copies took the rest of the heap in a full area run, where
+        // these builds follow every other test in one JVM. The composer's interfaces stay on the list
+        // because the listener is one of them, and the patch asks who else calls it.
+        val asked = near + first.filter { it.type in focusing }.flatMap { it.interfaces }.filter { it.startsWith("LX/") }
         val second = mutableListOf<ClassDef>()
         FixtureDex.forEach(bundle) { dex ->
             for (classDef in dex.classes) {
-                if (classDef.type !in have && (classDef.type in near || classDef.methods.any { m -> m.code().any { it.method()?.definingClass?.let(near::contains) == true } })) {
+                if (classDef.type in have) continue
+                if (classDef.type in near) {
                     second += ImmutableClassDef.of(classDef)
+                } else if (classDef.methods.any { m -> m.code().any { it.method()?.definingClass?.let(near::contains) == true } }) {
+                    val calling = classDef.methods.filter { m -> m.code().any { it.method()?.definingClass?.let(asked::contains) == true } }
+                    second += ImmutableClassDef(classDef.type, classDef.accessFlags, classDef.superclass, classDef.interfaces, null, null, null, calling.map { ImmutableMethod.of(it) })
                 }
             }
         }
@@ -219,9 +230,10 @@ class StopSwipeReplyHookTest {
             }
         }
         assertEquals("$label: the gesture rule's method", listOf("${sites.delegate}->${sites.gesture}"), shaped.map { "${it.definingClass}->${it.name}" })
-        // The composer rule's markers and EditText read are its class's, the call is the method's.
+        // The composer rule's markers, EditText read and Math.pow call are its class's, the focus call is the method's.
         val focusers = first.filter { c ->
             COMPOSER_MARKERS.all { marker -> c.methods.any { m -> m.code().any { it.string() == marker } } } &&
+                c.methods.any { m -> m.code().any { it.referenceText() == "Ljava/lang/Math;->pow(DD)D" } } &&
                 c.methods.any { m ->
                     m.code().any { read ->
                         val field = (read as? ReferenceInstruction)?.reference as? FieldReference

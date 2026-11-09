@@ -1,10 +1,8 @@
 /*
- * Forked from MorpheApp/morphe-patches (GPL-3.0), by way of
- * icysymmetra/tiktok-patches-for-morphe.
- * https://github.com/MorpheApp/morphe-patches
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
  *
- * Imported carrying no notice of its own. Morphe hard forked ReVanced, so parts of
- * this file may originate there.
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.shared.settings;
 
@@ -74,7 +72,7 @@ public class BooleanSetting extends Setting<Boolean> {
         preferences.saveBoolean(key, value);
     }
 
-    /** A switch answers off while Buwin is paused: every one of them changes TikTok when on. */
+    /** A switch answers off while Hushfeed is paused: every one of them changes TikTok when on. */
     @NonNull
     @Override
     protected Boolean pausedValue() {

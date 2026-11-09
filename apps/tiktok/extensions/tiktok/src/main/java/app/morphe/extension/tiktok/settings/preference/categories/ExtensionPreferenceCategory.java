@@ -1,9 +1,9 @@
 /*
- * Forked from:
- * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/categories/ExtensionPreferenceCategory.java
- * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/categories/ExtensionPreferenceCategory.java
+ * Copyright 2026 Buwin contributors
+ * https://github.com/minh-quann/buwin-tiktok-patches
+ *
+ * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
-
 package app.morphe.extension.tiktok.settings.preference.categories;
 
 import android.content.Context;
@@ -58,7 +58,10 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                 || SettingsStatus.followStatusEnabled
                 || SettingsStatus.copyIdsEnabled
                 || SettingsStatus.hdUploadEnabled
+                || SettingsStatus.aiCastEntranceEnabled
                 || SettingsStatus.refreshRateEnabled
+                || SettingsStatus.cameraBrightnessEnabled
+                || SettingsStatus.effectDeviceSpoofEnabled
                 || SettingsStatus.launcherShortcutsEnabled
                 || SettingsStatus.firstLaunchSetupEnabled
                 || SettingsStatus.screenCaptureEnabled
@@ -66,6 +69,7 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                 || SettingsStatus.storeIdentityEnabled
                 || SettingsStatus.passkeySignInEnabled
                 || SettingsStatus.appLanguageEnabled
+                || SettingsStatus.remoteConfigFreezeEnabled
                 || hasPerformance();
     }
 
@@ -179,6 +183,14 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     "Hide the points banner under the search box and the coin counter floating over search results, which TikTok shows in some regions. Searching works as before.",
                     Settings.HIDE_SEARCH_REWARDS
             ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Show only the search bar on Discover",
+                    "On the Discover tab, which TikTok shows in some regions, hide the trending hashtags, "
+                            + "the banners and the tabs under the search box. The search box stays and "
+                            + "works as before.",
+                    Settings.DISCOVER_SEARCH_BAR_ONLY
+            ));
         }
         if (SettingsStatus.searchAutoplayEnabled) {
             addPreference(new TogglePreference(
@@ -219,6 +231,11 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                             + "that don't follow you back.",
                     Settings.SHOW_FOLLOW_STATUS
             ));
+            addPreference(new TogglePreference(context, "Show when an account was made",
+                    "Under the @username on someone else's profile, show the month and year the "
+                            + "account was made. It's read from the account's ID, so very old "
+                            + "accounts show nothing.",
+                    Settings.SHOW_JOIN_DATE));
             addPreference(new TogglePreference(context, "Local profile counts",
                     "Show chosen counts on your own profile on this phone. Other people see the real counts.",
                     Settings.LOCAL_PROFILE_COUNTS));
@@ -235,7 +252,9 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     "Copy bio and IDs",
                     "Long-press a bio to copy it. A profile's share sheet gets buttons that copy its "
-                            + "username and user ID, and a video's share sheet one that copies the video ID.",
+                            + "username and user ID, and a video's share sheet one that copies the video ID."
+                            + " On a LIVE profile card, long-press the name, username or bio to copy it, "
+                            + "or tap the copy mark by the username.",
                     Settings.COPY_IDS
             ));
             addPreference(new TogglePreference(
@@ -246,6 +265,14 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                             + "username and display name last changed, whether it's private and whether "
                             + "its liked videos are public. Nothing extra is fetched.",
                     Settings.ACCOUNT_FACTS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Tap @names in bios",
+                    "An @username in a profile's bio opens that profile when you tap it. "
+                            + "A full name typed after an @ opens a search for that name. "
+                            + "The rest of the bio still translates on a tap.",
+                    Settings.BIO_MENTION_LINKS
             ));
         }
         if (SettingsStatus.promotionalBannersEnabled) {
@@ -289,6 +316,32 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                         Settings.HIDE_PROFILE_THOUGHTS
                 ));
             }
+            if (SettingsStatus.thoughtsSwitchEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Turn on Thoughts",
+                        "Show Thoughts on profiles and in your inbox, and the prompt to share one, "
+                                + "for accounts TikTok hasn't turned them on for. TikTok's servers may "
+                                + "still refuse to post one. Restart TikTok to apply this.",
+                        Settings.ENABLE_THOUGHTS
+                ));
+            }
+            if (SettingsStatus.profileMenuCellsEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide Balance in the profile menu",
+                        "Hide Balance from the menu your profile's top right button opens. Your coins "
+                                + "and gifts stay as they are.",
+                        Settings.HIDE_PROFILE_MENU_BALANCE
+                ));
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the TikTok Minis icons in the profile menu",
+                        "Keep the TikTok Minis entry in the menu your profile's top right button opens, "
+                                + "and hide the row of app icons under it so the menu is shorter.",
+                        Settings.HIDE_PROFILE_MENU_MINIS_ICONS
+                ));
+            }
         }
         if (SettingsStatus.profileBackgroundEnabled) {
             addPreference(new TogglePreference(
@@ -300,8 +353,10 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.PROFILE_BACKGROUND
             ));
         }
-        if (SettingsStatus.hdUploadEnabled) {
+        if (SettingsStatus.hdUploadEnabled || SettingsStatus.aiCastEntranceEnabled) {
             addPreference(new SectionHeadingPreference(context, "Posting"));
+        }
+        if (SettingsStatus.hdUploadEnabled) {
             addPreference(new TogglePreference(
                     context,
                     "Always upload in HD",
@@ -310,12 +365,23 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.ALWAYS_UPLOAD_HD
             ));
         }
+        if (SettingsStatus.aiCastEntranceEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide the AI Cast button",
+                    "Takes TikTok's AI Cast button off the camera's side toolbar. Open the camera "
+                            + "again to see the change.",
+                    Settings.HIDE_AI_CAST
+            ));
+        }
         // The whole app, not the feed: screenshots and the status bar used to be on Feed screen and
         // the store check on Privacy, under a heading of its own.
         if (SettingsStatus.screenCaptureEnabled || SettingsStatus.videoOverlaysEnabled
-                || SettingsStatus.refreshRateEnabled || SettingsStatus.launcherShortcutsEnabled
-                || SettingsStatus.firstLaunchSetupEnabled || SettingsStatus.storeIdentityEnabled
-                || SettingsStatus.passkeySignInEnabled || SettingsStatus.appLanguageEnabled) {
+                || SettingsStatus.refreshRateEnabled || SettingsStatus.cameraBrightnessEnabled
+                || SettingsStatus.effectDeviceSpoofEnabled
+                || SettingsStatus.launcherShortcutsEnabled || SettingsStatus.firstLaunchSetupEnabled
+                || SettingsStatus.storeIdentityEnabled || SettingsStatus.passkeySignInEnabled
+                || SettingsStatus.appLanguageEnabled || SettingsStatus.remoteConfigFreezeEnabled) {
             addPreference(new SectionHeadingPreference(context, "System"));
         }
         if (SettingsStatus.screenCaptureEnabled) {
@@ -355,6 +421,25 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.UNCAP_REFRESH_RATE
             ));
         }
+        if (SettingsStatus.cameraBrightnessEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Keep the screen's brightness in the camera",
+                    "Stops TikTok from turning your screen brighter while you film, edit or post a video. "
+                            + "The front flash still turns the screen white, but at your own brightness.",
+                    Settings.KEEP_CAMERA_BRIGHTNESS
+            ));
+        }
+        if (SettingsStatus.effectDeviceSpoofEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Report a newer phone to effects",
+                    "Effects ask TikTok's server whether your phone can run them, and some get turned down on older phones. "
+                            + "This tells the effects server you have a Galaxy S24 Ultra instead. Sign-in and everything else "
+                            + "still see your real phone. An effect your phone really can't run may still fail or look wrong.",
+                    Settings.REPORT_NEWER_PHONE_TO_EFFECTS
+            ));
+        }
         if (SettingsStatus.launcherShortcutsEnabled) {
             addPreference(new TogglePreference(
                     context,
@@ -366,6 +451,14 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.HIDE_LAUNCHER_SHORTCUTS
             ));
         }
+        addPreference(new TogglePreference(
+                context,
+                "Hide the Hushfeed row",
+                "Take Hushfeed out of TikTok's Settings and privacy. To open these settings, press "
+                        + "and hold For You at the top of the feed, or Home if Long-press Home for "
+                        + "Hushfeed settings is on.",
+                Settings.HIDE_SETTINGS_ROW
+        ));
         if (SettingsStatus.firstLaunchSetupEnabled) {
             addPreference(new TogglePreference(
                     context,
@@ -397,7 +490,9 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                     "Sign in without a passkey",
                     "TikTok treats your phone as one without passkeys, so signing in asks for your "
                             + "password or a code by email or text instead. Password managers won't "
-                            + "hand a passkey to a patched app.",
+                            + "hand a passkey to a patched app. If TikTok's 2-step check still wants "
+                            + "only a passkey, add email or text as a way to verify on tiktok.com or "
+                            + "another phone first.",
                     Settings.SKIP_PASSKEY_SIGN_IN
             ));
         }
@@ -409,6 +504,17 @@ public class ExtensionPreferenceCategory extends ConditionalPreferenceCategory {
                             + "language you picked in its settings and follows the phone. With this "
                             + "on, your pick stays. Counts from TikTok's next start.",
                     Settings.KEEP_APP_LANGUAGE
+            ));
+        }
+        if (SettingsStatus.remoteConfigFreezeEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Freeze TikTok's experiments",
+                    "TikTok's servers keep sending it new settings, which is how it tests new "
+                            + "layouts and features on people. With this on, TikTok keeps the ones "
+                            + "it has now and ignores new ones. If something in TikTok stops "
+                            + "working, turn this off so it can get fixes.",
+                    Settings.FREEZE_REMOTE_CONFIG
             ));
         }
         // Each of these used to change TikTok the moment it was patched in, with no switch. They
