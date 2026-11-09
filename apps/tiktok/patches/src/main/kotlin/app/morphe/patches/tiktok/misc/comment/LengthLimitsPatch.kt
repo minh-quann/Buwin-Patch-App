@@ -150,8 +150,8 @@ val liftLengthLimitsPatch = bytecodePatch(
                 }
             }
         }
-        // The overflow check, the mention check and the counter, on every declared build.
-        if (bioSites != 3) throw PatchException("The bio editor compares with $BIO_LIMIT at $bioSites places, not 3")
+        // The overflow check, the mention check and the counter (3 on 47.4.3, 4 on 47.7.2).
+        if (bioSites !in 3..4) throw PatchException("The bio editor compares with $BIO_LIMIT at $bioSites places, not 3 or 4")
 
         SettingsStatusLoadFingerprint.method.addInstruction(0,
             "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableLengthLimits()V")

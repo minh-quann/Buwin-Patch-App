@@ -177,17 +177,28 @@ val commenterDetailsPatch = bytecodePatch(
         // The time: stamped right after each write. Highest first, so the earlier indexes hold.
         CommentTimeWriteFingerprint.method.apply {
             commentTimeSites().sortedByDescending { it.writeIndex }.forEach { site ->
-                addInstructions(
-                    site.writeIndex + 1,
-                    callThroughLocals(
-                        WHAT,
-                        "invoke-static",
-                        "$COMMENTER_DETAILS->onCommentTime(Ljava/lang/Object;$TEXT_VIEW)V",
-                        false,
-                        objectIn("v${site.commentRegister}"),
-                        objectIn("v${site.viewRegister}"),
-                    ),
-                )
+                if (site.reloadsComment) {
+                    addInstructions(
+                        site.writeIndex + 1,
+                        """
+                            invoke-virtual {p0}, $COMMENT_CELL->$getter()$COMMENT_MODEL
+                            move-result-object v${site.commentRegister}
+                            invoke-static {v${site.commentRegister}, v${site.viewRegister}}, $COMMENTER_DETAILS->onCommentTime(Ljava/lang/Object;$TEXT_VIEW)V
+                        """,
+                    )
+                } else {
+                    addInstructions(
+                        site.writeIndex + 1,
+                        callThroughLocals(
+                            WHAT,
+                            "invoke-static",
+                            "$COMMENTER_DETAILS->onCommentTime(Ljava/lang/Object;$TEXT_VIEW)V",
+                            false,
+                            objectIn("v${site.commentRegister}"),
+                            objectIn("v${site.viewRegister}"),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -203,7 +214,12 @@ internal data class ReplyLabelSite(val callIndex: Int, val textRegister: Int, va
  * Where one time view gets the comment's time: the setText at [writeIndex], on [viewRegister],
  * with [commentRegister] still holding the comment the time was read from.
  */
-internal data class TimeSite(val writeIndex: Int, val commentRegister: Int, val viewRegister: Int)
+internal data class TimeSite(
+    val writeIndex: Int,
+    val commentRegister: Int,
+    val viewRegister: Int,
+    val reloadsComment: Boolean = false,
+)
 
 /**
  * Where the name's color goes on: right after [writeIndex], the setter's one write, on
@@ -364,13 +380,11 @@ internal fun Method.commentTimeSites(): List<TimeSite> {
         if (instructions[load].opcode != Opcode.MOVE_RESULT_OBJECT || source?.returnType != COMMENT_MODEL) {
             throw PatchException("$WHAT: the comment at $read isn't one a call just answered.")
         }
-        if ((load + 1..write).any { writes(instructions[it], comment) }) {
-            throw PatchException("$WHAT: the comment's register is written before its time is shown at $write.")
-        }
+        val clobbered = (load + 1..write).any { writes(instructions[it], comment) }
         instructions.indices.forEach { from ->
             if (from in load..write) return@forEach
             (flow.normal[from] + flow.exceptional[from]).forEach { to ->
-                if (to in load + 1..write) {
+                if (to in load + 1 until write) {
                     throw PatchException("$WHAT: instruction $from jumps into the comment time write at $to.")
                 }
             }
@@ -381,6 +395,6 @@ internal fun Method.commentTimeSites(): List<TimeSite> {
         if (comment > 15 || view > 15) {
             throw PatchException("$WHAT: v$comment or v$view doesn't fit a short invoke.")
         }
-        TimeSite(write, comment, view)
+        TimeSite(write, comment, view, reloadsComment = clobbered)
     }
 }

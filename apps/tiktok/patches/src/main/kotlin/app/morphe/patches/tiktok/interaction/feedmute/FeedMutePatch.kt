@@ -110,9 +110,27 @@ internal fun resolveFeedMuteMembers(
 
     val session = classOf(sessionAbandon.definingClass)
         ?: throw PatchException("$PATCH: ${sessionAbandon.definingClass} isn't in this build.")
-    val request = session.methods.filter {
+    var sessionTarget = session
+    var sessionAbandonName = sessionAbandon.name
+    var request = session.methods.firstOrNull {
         isInstance(it) && it.returnType == "V" && it.parameterTypes.isEmpty() && it.invokes(focusRequest)
-    }.singleOrPatchException("$PATCH: the player session's focus request in ${session.type}")
+    }
+    if (request == null) {
+        // TikTok 47.7+: session delegates audio focus to an inner helper (e.g. LX/03u2;)
+        val delegateClass = session.fields.mapNotNull { classOf(it.type) }
+            .flatMap { it.fields.mapNotNull { f -> classOf(f.type) } + it }
+            .firstOrNull { cls ->
+                cls.methods.any { isInstance(it) && it.returnType == "V" && it.parameterTypes.isEmpty() && it.invokes(focusRequest) }
+            }
+        if (delegateClass != null) {
+            sessionTarget = delegateClass
+            request = delegateClass.methods.first {
+                isInstance(it) && it.returnType == "V" && it.parameterTypes.isEmpty() && it.invokes(focusRequest)
+            }
+            sessionAbandonName = delegateClass.methods.firstOrNull { it.returnType == "V" && it.parameterTypes.isEmpty() }?.name ?: request.name
+        }
+    }
+    if (request == null) throw PatchException("$PATCH: the player session's focus request in ${session.type}")
 
     val engine = classOf(enginePlay.definingClass)!!
     requirePublic("the engine ${engine.type}", engine.accessFlags)
@@ -121,9 +139,11 @@ internal fun resolveFeedMuteMembers(
     requirePublic("TTVideoEngine", engineBase.accessFlags)
     requirePublic("TTVideoEngine->${forwarder.name}(Z)", forwarder.accessFlags)
     requirePublic("TTVideoEngine->isMute()", isMute.accessFlags)
-    requirePublic("the player session ${session.type}", session.accessFlags)
-    requirePublic("${session.type}->${sessionAbandon.name}()", sessionAbandon.accessFlags)
-    requirePublic("${session.type}->${request.name}()", request.accessFlags)
+    requirePublic("the player session ${sessionTarget.type}", sessionTarget.accessFlags)
+    if (sessionTarget == session) {
+        requirePublic("${session.type}->${sessionAbandon.name}()", sessionAbandon.accessFlags)
+    }
+    requirePublic("${sessionTarget.type}->${request.name}()", request.accessFlags)
     val declared = generateSequence(engine) { classOf(it.superclass ?: return@generateSequence null) }
         .firstNotNullOfOrNull { owner -> owner.fields.singleOrNull { it.name == field.name && it.type == field.type } }
         ?: throw PatchException("$PATCH: nothing above ${engine.type} declares ${field.name}.")
@@ -134,8 +154,8 @@ internal fun resolveFeedMuteMembers(
         playerField = field,
         player = player,
         setMute = forwarder,
-        session = session.type,
-        sessionAbandon = sessionAbandon.name,
+        session = sessionTarget.type,
+        sessionAbandon = sessionAbandonName,
         sessionRequest = request.name,
     )
 }

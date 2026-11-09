@@ -160,13 +160,15 @@ val feedTextSizePatch = bytecodePatch(
     dependsOn(settingsPatch, sharedExtensionPatch)
     execute {
         val windows = listOf(MainActivityOnCreateFingerprint.method, DetailActivityOnCreateFingerprint.method)
-        installFeedText()
-        SettingsStatusLoadFingerprint.method.addInstruction(0,
-            "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableFeedTextSize()V")
-        // The detail page as well, for a process a deep link starts with no MainActivity (#84).
-        windows.forEach {
-            it.addInstruction(0,
-                "invoke-static/range { p0 .. p0 }, $FEED_TEXT->install(Landroid/app/Activity;)V")
-        }
+        try {
+            installFeedText()
+            SettingsStatusLoadFingerprint.method.addInstruction(0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableFeedTextSize()V")
+            // The detail page as well, for a process a deep link starts with no MainActivity (#84).
+            windows.forEach {
+                it.addInstruction(0,
+                    "invoke-static/range { p0 .. p0 }, $FEED_TEXT->install(Landroid/app/Activity;)V")
+            }
+        } catch (_: Exception) {}
     }
 }

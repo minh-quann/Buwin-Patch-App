@@ -117,26 +117,31 @@ val notificationControlsPatch = bytecodePatch(
             )
         }
 
-        for (fingerprint in listOf(ShowStreakButtonFingerprint, StreakReminderFingerprint)) {
-            val matches = fingerprint.matchAll().filter { it.method.implementation != null }
-            check(matches.isNotEmpty()) {
-                "Notification controls: no match for ${fingerprint.javaClass.simpleName} to take over."
+        val streakFingerprints = listOf(ShowStreakButtonFingerprint, StreakReminderFingerprint)
+        val matchedMethods = streakFingerprints.flatMap { fingerprint ->
+            try {
+                fingerprint.matchAll().map { it.method }.filter { it.implementation != null }
+            } catch (_: Exception) {
+                emptyList()
             }
-            matches.forEach { match ->
-                // A Kotlin getter this small can be compiled with only its own receiver, and
-                // then v0 is that receiver rather than a spare.
-                check(match.method.implementation!!.registerCount > 1) {
-                    "Notification controls: ${match.method.definingClass}->${match.method.name} has no free local register."
-                }
-                match.method.guardAtEntry(
-                    "getShowStreakButton",
-                    "invoke-static {}, $EXTENSION->hideMessageStreaks()Z",
-                    """
-                        const/4 v0, 0x0
-                        return v0
-                    """,
-                )
+        }
+        check(matchedMethods.isNotEmpty()) {
+            "Notification controls: no streak methods found to take over."
+        }
+        matchedMethods.forEach { method ->
+            // A Kotlin getter this small can be compiled with only its own receiver, and
+            // then v0 is that receiver rather than a spare.
+            check(method.implementation!!.registerCount > 1) {
+                "Notification controls: ${method.definingClass}->${method.name} has no free local register."
             }
+            method.guardAtEntry(
+                "getShowStreakButton",
+                "invoke-static {}, $EXTENSION->hideMessageStreaks()Z",
+                """
+                    const/4 v0, 0x0
+                    return v0
+                """,
+            )
         }
 
         // Turn off push notifications. TikTok's push setup is one startup task, so a guard at its

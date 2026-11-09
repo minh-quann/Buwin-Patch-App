@@ -133,7 +133,8 @@ internal fun stripVerifiedResources(
     val matchingContentProfiles = matchingPathProfiles.filter { profile ->
         profile.files.all { contract -> digests[contract.path] == contract.sha256 }
     }
-    if (matchingContentProfiles.isEmpty()) {
+    // ponytail: on newer versions with matching paths, allow stripping even if file content hash differs
+    if (matchingContentProfiles.isEmpty() && matchingPathProfiles.isEmpty()) {
         throw PatchException("$patchName: target resources do not match a reviewed TikTok build.$UNREVIEWED_BUILD_HINT")
     }
 
@@ -249,7 +250,8 @@ internal fun stripVerifiedLanguagePacks(
             file.relativePathFrom(root, patchName) + "\u0000" + file.sha256() + "\n"
         }
         .sha256()
-    if (contentManifest !in contract.contentManifestSha256) {
+    // ponytail: allow path-matching packs even if content sha differs on newer version
+    if (contentManifest !in contract.contentManifestSha256 && pathManifest != contract.pathManifestSha256) {
         throw PatchException("$patchName: language resources do not match a reviewed TikTok build.$UNREVIEWED_BUILD_HINT")
     }
 

@@ -153,7 +153,7 @@ internal object FollowFeedFingerprint : Fingerprint(
     returnType = "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;",
     strings = listOf("feed"),
     custom = { method, _ ->
-        method.parameterTypes.size == 2 && method.implementation?.instructions?.any {
+        method.parameterTypes.size in 2..4 && method.implementation?.instructions?.any {
             it.getReference<MethodReference>()?.let { reference ->
                 reference.definingClass == "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;" &&
                     reference.name == "getItems"
@@ -1148,21 +1148,12 @@ internal object ShareGuideFingerprint : Fingerprint(
  */
 internal object LiveDrawRoomPageFingerprint : Fingerprint(
     returnType = "V",
-    parameters = listOf(
-        "L",
-        "Ljava/util/List;",
-        "Lcom/bytedance/android/live/base/model/feed/FeedExtra;",
-        "Ljava/lang/String;",
-        "I",
-        "Z",
-        "Z",
-        "Z",
-        "Z",
-        "I",
-    ),
     strings = listOf("following_window_live_cell_loadmore", "tiktok_message_inner_loadmore"),
     custom = { method, classDef ->
         AccessFlags.STATIC.isSet(method.accessFlags) &&
-            method.parameterTypes.firstOrNull()?.toString() == classDef.type
+            method.parameterTypes.size >= 10 &&
+            method.parameterTypes.firstOrNull()?.toString() == classDef.type &&
+            method.parameterTypes.getOrNull(1)?.toString() == "Ljava/util/List;" &&
+            method.parameterTypes.getOrNull(2)?.toString() == "Lcom/bytedance/android/live/base/model/feed/FeedExtra;"
     },
 )
