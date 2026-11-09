@@ -313,7 +313,7 @@ public class MessengerGlassLayoutTest {
             var outputCanvas=new android.graphics.Canvas(output);
             android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(outputCanvas,true);
             outputCanvas.drawRect(0,0,100,20,paint);
-            int expected=mode==0?Color.WHITE:Color.BLACK;
+            int expected=(mode==2)?Color.BLACK:Color.WHITE;
             for(int tab=0;tab<5;tab++)assertEquals("every slot must use the same whole-bar contrast",expected,output.getPixel(tab*20+10,10));
         }
         source.recycle();output.recycle();
@@ -464,7 +464,7 @@ public class MessengerGlassLayoutTest {
             // uses only the hardware-backed Compose backdrop, never a software canvas.
             android.graphics.Canvas.class.getMethod("setHwFeaturesInSwModeEnabled",boolean.class).invoke(canvas,true);
             canvas.drawRect(0,0,24,24,paint);
-            assertEquals("background="+background,(background==Color.WHITE||background==Color.GREEN)?Color.BLACK:Color.WHITE,output.getPixel(12,12));
+            assertEquals("background="+background,(background==Color.WHITE)?Color.BLACK:Color.WHITE,output.getPixel(12,12));
         }
     }
     private void layout(View view) {

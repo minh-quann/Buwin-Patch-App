@@ -162,12 +162,13 @@ uniform shader content;
 uniform float2 barSize;
 half4 main(float2 p) {
     float y = barSize.y * 0.5;
-    float luminance = 0.0;
+    float whiteness = 0.0;
     for (int i = 0; i < 5; i++) {
         half3 rgb = content.eval(float2(barSize.x * (float(i) + 0.5) / 5.0, y)).rgb;
-        luminance += dot(toLinearSrgb(rgb), float3(0.2126, 0.7152, 0.0722)) / 5.0;
+        // White or near-white background requires all channels to be bright, avoiding green/cyan triggers.
+        whiteness += min(rgb.r, min(rgb.g, rgb.b)) / 5.0;
     }
-    half ink = luminance > 0.179 ? 0.0 : 1.0;
+    half ink = whiteness > 0.65 ? 0.0 : 1.0;
     return half4(ink, ink, ink, 1.0);
 }
 """
