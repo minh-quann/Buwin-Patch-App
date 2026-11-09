@@ -75,16 +75,16 @@ internal object CommentMenuListFingerprint : Fingerprint(
  * that load explicitly instead of relying on the legacy substring matching mode.
  */
 internal object CommentMenuItemsFingerprint : Fingerprint(
+    name = "invokeSuspend",
+    returnType = "Ljava/lang/Object;",
     strings = listOf("report"),
-    custom = { method, classDef ->
-        (classDef.type.contains("longpresspanel") ||
-            classDef.type.contains("CommentLongPress") ||
-            method.implementation?.instructions?.any {
-                (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
-                    it.getReference<StringReference>()?.string?.let { log ->
-                        log.startsWith("CommentLongPressFragment@") && log.contains(".loadLongPressItems")
-                    } == true
-            } == true) && method.reportRowIcon() != null
+    custom = { method, _ ->
+        method.implementation?.instructions?.any {
+            (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
+                it.getReference<StringReference>()?.string?.let { log ->
+                    log.startsWith("CommentLongPressFragment@") && log.contains(".loadLongPressItems")
+                } == true
+        } == true && method.reportRowIcon() != null
     },
 )
 
@@ -142,25 +142,19 @@ private fun Method.literals(): Set<Int> =
  */
 internal fun Method.reportRowIcon(): Int? {
     val instructions = implementation?.instructions?.toList() ?: return null
-    val reportIndices = instructions.withIndex().filter { (_, instruction) ->
-        (instruction.opcode == Opcode.CONST_STRING || instruction.opcode == Opcode.CONST_STRING_JUMBO) &&
-            instruction.getReference<StringReference>()?.string == "report"
-    }.map { it.index }
-    if (reportIndices.isEmpty()) return null
-
-    val icons = reportIndices.mapNotNull { index ->
-        val boxIndex = ((index + 1)..minOf(index + 3, instructions.lastIndex)).firstOrNull { i ->
-            val call = instructions[i].getReference<MethodReference>()
-            call?.definingClass == "Ljava/lang/Integer;" && call.name == "valueOf"
-        } ?: return@mapNotNull null
-        val box = instructions[boxIndex]
+    val icons = instructions.withIndex().filter { (_, instruction) ->
+        instruction.opcode == Opcode.CONST_STRING && instruction.getReference<StringReference>()?.string == "report"
+    }.map { (index, _) ->
+        val box = instructions.getOrNull(index + 1) ?: return null
+        val call = box.getReference<MethodReference>()
+        if (call?.definingClass != "Ljava/lang/Integer;" || call.name != "valueOf") return null
         val register = when (box) {
             is RegisterRangeInstruction -> box.startRegister
             is FiveRegisterInstruction -> box.registerC
-            else -> return@mapNotNull null
+            else -> return null
         }
-        val writer = (boxIndex downTo 0).firstOrNull { instructions[it].writeRegister == register } ?: return@mapNotNull null
-        instructions[writer].literal()
+        val writer = (index downTo 0).firstOrNull { instructions[it].writeRegister == register } ?: return null
+        instructions[writer].literal() ?: return null
     }.toSet()
     return icons.singleOrNull()?.takeIf { it ushr 24 == 0x7f }
 }

@@ -1,9 +1,8 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
+
 package app.morphe.extension.tiktok.download;
 
 import android.app.Activity;
@@ -125,14 +124,12 @@ public final class StickerGallerySaver {
         Bitmap poster = null;
         try {
             if (Looper.myLooper() != Looper.getMainLooper()) return;
-            // Off leaves the tap to TikTok alone (#274).
-            if (!Settings.DM_STICKER_SAVE_BOX.get()) return;
             View image = dmStickerImage(tapped);
             if (image == null) return;
             StickerAsset asset = findDmStickerAsset(template);
             if (asset == null) {
                 HookStatus.missingMember(HOOK_FAMILY, "model", "DM sticker", "usable sticker source");
-                Utils.showToastShort(L10n.t("That sticker is in a format Hushfeed can't read"));
+                Utils.showToastShort(L10n.t("That sticker is in a format Buwin can't read"));
                 return;
             }
             Activity activity = tapped == null ? null : activityFrom(tapped.getContext());
@@ -462,8 +459,6 @@ public final class StickerGallerySaver {
     static Runnable stickerSaveWork(Context context, StickerAsset asset) {
         return () -> {
             SaveResult result = saveSticker(context, asset);
-            // The toast goes up from the main thread, where the Downloads page can't tell whose it is.
-            MediaJobScheduler.said(result.message);
             MAIN_HANDLER.post(() -> {
                 Utils.showToastShort(result.message);
                 if (result.success) {
@@ -518,9 +513,6 @@ public final class StickerGallerySaver {
                 else Logger.printException(() -> "Sticker save stopped", refusal);
                 if (refusal.reason == MediaBudget.StopException.Reason.SERVER_WAIT) {
                     return SaveResult.failure(L10n.t("The server asked us to wait. Try again later."));
-                }
-                if (refusal.reason == MediaBudget.StopException.Reason.NETWORK) {
-                    return SaveResult.failure(L10n.t("Save stopped when Wi-Fi dropped. Retry on Wi-Fi."));
                 }
                 if (refusal.reason == MediaBudget.StopException.Reason.CANCELLED) {
                     return SaveResult.failure(L10n.t("Save cancelled. Nothing was saved."));
@@ -754,7 +746,7 @@ public final class StickerGallerySaver {
 
             Bitmap bitmap = decodeStaticSticker(source);
             if (bitmap == null) return SaveResult.failure(
-                    L10n.t("That sticker is in a format Hushfeed can't read"));
+                    L10n.t("That sticker is in a format Buwin can't read"));
 
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1115,10 +1107,10 @@ public final class StickerGallerySaver {
             if (readableHeader ? isAnimatedWebp(header) : animated) {
                 return MediaFormat.animated(Settings.DOWNLOAD_STICKER_FORMAT.get());
             }
-            return stillSticker(header);
+            return MediaFormat.png();
         }
         if (isPng(header) || isJpeg(header) || (mimeType != null && mimeType.startsWith("image/"))) {
-            return stillSticker(header);
+            return MediaFormat.png();
         }
         if (animated && mimeType != null) {
             String safeExtension = extension == null ? "bin" : extension;
@@ -1130,21 +1122,6 @@ public final class StickerGallerySaver {
             );
         }
         throw new IllegalStateException("Unsupported sticker media type");
-    }
-
-    /**
-     * What a sticker that doesn't move is written as. By default it's decoded and written again
-     * as a PNG, which every gallery opens. With Keep photos as TikTok sent them on (#229) the
-     * file TikTok sent is saved byte for byte, but only for an encoding its own header proves,
-     * so a URL or a server's content type can't put a wrong name on the bytes.
-     */
-    private static MediaFormat stillSticker(byte[] header) {
-        if (Settings.KEEP_PHOTOS_AS_SENT.get()) {
-            if (isWebp(header)) return MediaFormat.webp();
-            if (isJpeg(header)) return MediaFormat.passthrough("image/jpeg", "jpg", false, "JPEG");
-            if (isPng(header)) return MediaFormat.passthrough("image/png", "png", false, "PNG");
-        }
-        return MediaFormat.png();
     }
 
     private static byte[] peekHeader(BufferedInputStream inputStream) throws Exception {
@@ -1434,15 +1411,13 @@ public final class StickerGallerySaver {
      *
      * <p>TikTok's button is a TextView subclass whose name changes with every build: X.0GSy on
      * 46.2.3, X.02Lg on 47.0.3, where X.0GSy is an unrelated class. Naming it is what left
-     * 47.0.3 with no Save media button (issue #23). What holds on every build read so far is
-     * that the row keeps its actions in fields of one shared type, sitting side by side under one
-     * parent. 47.7.2 added a "more stickers" section with its own titles (plain TuxTextViews,
-     * like the caption) and a third action of the buttons' type, so type alone no longer finds
-     * them: the actions are the largest set of visible, same-typed TextView fields that share a
-     * direct parent, and when two sets tie, the one whose every view takes clicks.
+     * 47.0.3 with no Save media button (issue #23). What holds on all five retained builds is
+     * that the row keeps its two actions in fields of one shared type, while its caption is the
+     * only field of its own type. So the actions are the largest set of attached TextView fields
+     * declared with the same type, and a lone TextView is never one of them.
      */
     static List<View> findActionButtons(View sheetView) {
-        java.util.Map<String, List<View>> siblings = new java.util.LinkedHashMap<>();
+        java.util.Map<Class<?>, List<View>> byType = new java.util.LinkedHashMap<>();
         for (Class<?> type = sheetView.getClass();
              type != null && !type.getName().startsWith("android."); type = type.getSuperclass()) {
             for (java.lang.reflect.Field field : type.getDeclaredFields()) {
@@ -1451,35 +1426,20 @@ public final class StickerGallerySaver {
                 try {
                     field.setAccessible(true);
                     Object value = field.get(sheetView);
-                    if (!(value instanceof View)) continue;
-                    View view = (View) value;
-                    ViewParent parent = view.getParent();
-                    if (parent == null || view.getVisibility() != View.VISIBLE) continue;
-                    String key = field.getType().getName() + '@' + System.identityHashCode(parent);
-                    List<View> sameRow = siblings.get(key);
-                    if (sameRow == null) siblings.put(key, sameRow = new ArrayList<>());
-                    if (!sameRow.contains(view)) sameRow.add(view);
+                    if (!(value instanceof View) || ((View) value).getParent() == null) continue;
+                    List<View> sameType = byType.get(field.getType());
+                    if (sameType == null) byType.put(field.getType(), sameType = new ArrayList<>());
+                    if (!sameType.contains(value)) sameType.add((View) value);
                 } catch (Throwable unreadable) {
                     // A field this build will not hand over is not an action button.
                 }
             }
         }
         List<View> actions = Collections.emptyList();
-        for (List<View> sameRow : siblings.values()) {
-            if (sameRow.size() < 2) continue;
-            if (sameRow.size() > actions.size()
-                    || (sameRow.size() == actions.size() && allClickable(sameRow) && !allClickable(actions))) {
-                actions = sameRow;
-            }
+        for (List<View> sameType : byType.values()) {
+            if (sameType.size() >= 2 && sameType.size() > actions.size()) actions = sameType;
         }
         return actions;
-    }
-
-    private static boolean allClickable(List<View> views) {
-        for (View view : views) {
-            if (!view.hasOnClickListeners()) return false;
-        }
-        return !views.isEmpty();
     }
 
     /** The action that sits last in its parent, whatever order the fields were declared in. */

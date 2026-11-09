@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.inbox;
 
@@ -26,9 +24,9 @@ import app.morphe.extension.tiktok.settings.SettingsStatus;
  * a media session, which is how media controls, a running upload or a LIVE broadcast are posted.
  * And every wake lock TikTok's code takes is skipped, apart from the {@link #KEPT_TAGS}.
  *
- * <p>None of it outlasts the switch. A switch answers off while Hushfeed is paused, so every call
+ * <p>None of it outlasts the switch. A switch answers off while Buwin is paused, so every call
  * then goes through as TikTok made it, and push setup runs again on the first launch after the
- * switch goes off or Hushfeed is paused. What doesn't come back is what arrived while it was on:
+ * switch goes off or Buwin is paused. What doesn't come back is what arrived while it was on:
  * a dropped notification is never posted later. TikTok's in-app message connection isn't
  * touched, so messages are there once the app is open.
  */
@@ -59,9 +57,7 @@ public final class PushShutoff {
 
     /** The guard at the start of InitPushTask.run: true skips TikTok's push setup for this launch. */
     public static boolean skipPushSetup() {
-        boolean blocked = isOn();
-        PushDeliveryReport.setupDecision(blocked);
-        return blocked;
+        return isOn();
     }
 
     /** Whether the notify filter drops this notification rather than posting it. */

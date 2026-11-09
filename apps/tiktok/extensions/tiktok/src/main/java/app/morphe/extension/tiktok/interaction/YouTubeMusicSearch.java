@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.interaction;
 
@@ -22,7 +20,7 @@ import app.morphe.extension.tiktok.settings.L10n;
  *
  * <p>TikTok once offered to save a sound to a YouTube Music playlist and took the option away.
  * YouTube Music has no API a phone can add to a playlist with short of an account token, and
- * Hushfeed holds no account of anyone's, so this stops at the search: the sound's title and
+ * Buwin holds no account of anyone's, so this stops at the search: the sound's title and
  * artist, as TikTok's own sound page shows them, opened in YouTube Music's search box. What the
  * reader does there is theirs. Nothing is sent anywhere else, and nothing is fetched first: the
  * title and artist are already in the video model, so the gesture answers at once.
@@ -46,7 +44,7 @@ public final class YouTubeMusicSearch {
         if (isOriginal(music)) {
             // "original sound - handle" is the video's own audio. Searched, it finds nothing or
             // somebody else's song, so it is said instead of sent.
-            Utils.showToastShort(L10n.t("This original sound isn't on YouTube Music"));
+            Utils.showToastShort(L10n.t("This is the video's own sound, so YouTube Music won't have it"));
             return false;
         }
         Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(SEARCH_URL + Uri.encode(query)));
@@ -60,7 +58,7 @@ public final class YouTubeMusicSearch {
             return false;
         } catch (RuntimeException failure) {
             Logger.printException(() -> "Could not open YouTube Music", failure);
-            Utils.showToastLong(L10n.t("YouTube Music didn't open. Open it yourself to search."));
+            Utils.showToastLong(L10n.t("YouTube Music couldn't be opened. Open it yourself and search for the sound."));
             return false;
         }
     }

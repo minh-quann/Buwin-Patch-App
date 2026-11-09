@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.shared.diagnostics;
 
@@ -31,7 +29,7 @@ public final class DiagnosticEvent {
     };
 
     /**
-     * An instant in the one form every Hushfeed report writes, ISO 8601 in UTC with
+     * An instant in the one form every Buwin report writes, ISO 8601 in UTC with
      * milliseconds, from this thread's formatter. The log, the report header and the crash
      * capture each built their own formatter for it on every call.
      */

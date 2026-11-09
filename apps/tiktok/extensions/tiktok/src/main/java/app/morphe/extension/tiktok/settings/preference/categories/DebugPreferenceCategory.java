@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Adapted from:
+ * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/categories/ExtensionPreferenceCategory.java
  */
 package app.morphe.extension.tiktok.settings.preference.categories;
 
@@ -72,7 +70,7 @@ public class DebugPreferenceCategory extends ConditionalPreferenceCategory {
             addPreference(new TogglePreference(
                     context,
                     "Show failures on screen",
-                    "While diagnostic logging is on, a message names the part of Hushfeed that failed. Off keeps failures in the report only.",
+                    "While diagnostic logging is on, a message names the part of Buwin that failed. Off keeps failures in the report only.",
                     BaseSettings.DEBUG_TOAST_ON_ERROR
             ));
 

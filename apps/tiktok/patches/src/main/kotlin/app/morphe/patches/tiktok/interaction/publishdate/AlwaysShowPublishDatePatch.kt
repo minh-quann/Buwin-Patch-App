@@ -71,7 +71,6 @@ val alwaysShowPublishDatePatch = bytecodePatch(
             )
             showPostTimeForMainFeeds()
         }
-        hookGridSortOn(packageMetadata.versionName)
     }
 }
 

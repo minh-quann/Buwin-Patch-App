@@ -1,14 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.settings.preference;
 
 import app.morphe.extension.tiktok.settings.L10n;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -18,22 +15,17 @@ import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
-import android.os.Bundle;
-import android.preference.PreferenceGroup;
+import android.preference.Preference;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
 
 @SuppressWarnings("deprecation")
-public final class SettingsMenuPreference extends PreferenceGroup {
+public final class SettingsMenuPreference extends Preference {
     public enum Icon {
         FILTER,
         SEARCH,
@@ -57,10 +49,9 @@ public final class SettingsMenuPreference extends PreferenceGroup {
         SUPPORT
     }
 
+    private static final int ACCESSORY_TAG = 0x4D4D454E;
     private final Icon menuIcon;
     private boolean compact;
-    private boolean expandable;
-    private boolean expanded;
 
     public SettingsMenuPreference(
             Context context,
@@ -69,7 +60,7 @@ public final class SettingsMenuPreference extends PreferenceGroup {
             Icon icon,
             OnPreferenceClickListener listener
     ) {
-        super(context, null);
+        super(context);
         this.menuIcon = icon;
         setTitle(title);
         setSummary(summary);
@@ -90,40 +81,12 @@ public final class SettingsMenuPreference extends PreferenceGroup {
     public void setCompact(boolean compact) {
         if (this.compact == compact) return;
         this.compact = compact;
-        setIcon(new MenuIconDrawable(getContext(), menuIcon, compact));
+        setIcon(new MenuIconDrawable(getContext(), menuIcon));
         notifyChanged();
     }
 
     public boolean isCompact() {
         return compact;
-    }
-
-    public void setExpandable(boolean expandable) {
-        if (this.expandable == expandable) return;
-        this.expandable = expandable;
-        if (!expandable) expanded = false;
-        notifyHierarchyChanged();
-        notifyChanged();
-    }
-
-    public boolean isExpandable() {
-        return expandable;
-    }
-
-    public boolean isExpanded() {
-        return expanded;
-    }
-
-    public void setExpanded(boolean expanded) {
-        if (!expandable || this.expanded == expanded) return;
-        this.expanded = expanded;
-        notifyHierarchyChanged();
-        notifyChanged();
-    }
-
-    @Override
-    protected boolean isOnSameScreenAsChildren() {
-        return !expandable || expanded;
     }
 
     boolean isAbout() {
@@ -136,29 +99,27 @@ public final class SettingsMenuPreference extends PreferenceGroup {
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setMinimumHeight(SettingsUi.dp(context, compact ? 52 : 80));
+        row.setMinimumHeight(SettingsUi.dp(context, compact ? 72 : 80));
         row.setPadding(
-                SettingsUi.dp(context, 16),
-                SettingsUi.dp(context, compact ? 6 : 12),
-                SettingsUi.dp(context, 16),
-                SettingsUi.dp(context, compact ? 6 : 12)
+                SettingsUi.dp(context, compact ? 14 : 16),
+                SettingsUi.dp(context, 12),
+                SettingsUi.dp(context, compact ? 14 : 16),
+                SettingsUi.dp(context, 12)
         );
 
-        // A 24 dp icon in a 38 dp frame, so the text starts 14 dp after it, as on every other row.
         FrameLayout iconFrame = new FrameLayout(context);
         iconFrame.setId(android.R.id.icon_frame);
-        iconFrame.setPaddingRelative(0, 0, SettingsUi.dp(context, 14), 0);
         ImageView icon = new ImageView(context);
         icon.setId(android.R.id.icon);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         iconFrame.addView(icon, new FrameLayout.LayoutParams(
-                SettingsUi.dp(context, 24),
-                SettingsUi.dp(context, 24),
-                Gravity.CENTER_VERTICAL | Gravity.START
+                SettingsUi.dp(context, 40),
+                SettingsUi.dp(context, 40),
+                Gravity.CENTER
         ));
         row.addView(iconFrame, new LinearLayout.LayoutParams(
-                SettingsUi.dp(context, 24 + 14),
-                SettingsUi.dp(context, 24)
+                SettingsUi.dp(context, 40),
+                SettingsUi.dp(context, 40)
         ));
 
         LinearLayout labels = new LinearLayout(context);
@@ -178,8 +139,9 @@ public final class SettingsMenuPreference extends PreferenceGroup {
         labels.addView(summary, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(0, -2, 1);
-        // End rather than right: in an RTL layout the chevron is on the left and this gap
-        // belongs between it and the text. The icon's frame holds the gap before the text.
+        // Start and end rather than left and right: in an RTL layout the icon is on the right
+        // and this gap belongs between the icon and the text, not stranded on the far side.
+        labelParams.setMarginStart(SettingsUi.dp(context, 16));
         labelParams.setMarginEnd(SettingsUi.dp(context, 10));
         row.addView(labels, labelParams);
 
@@ -194,89 +156,10 @@ public final class SettingsMenuPreference extends PreferenceGroup {
     protected void onBindView(View view) {
         super.onBindView(view);
         SettingsUi.styleTitleAndSummary(view);
-        view.setMinimumHeight(SettingsUi.dp(getContext(), compact ? 52 : 80));
+        view.setMinimumHeight(SettingsUi.dp(getContext(), compact ? 72 : 80));
         styleText(view);
         styleIcon(view);
-        ScreenColors.current().paintChevron(view, this);
-        bindExpansionAccessibility(view);
-    }
-
-    private void bindExpansionAccessibility(View view) {
-        // A page shown open in the list view can't be tapped, and heads the rows under it.
-        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(expandable || !isSelectable());
-        if (Build.VERSION.SDK_INT >= 30) {
-            view.setStateDescription(expandable ? expansionState() : null);
-        }
-        // The same native view type also draws ordinary links after recycling.
-        view.setContentDescription(null);
-        if (!expandable) {
-            view.setAccessibilityDelegate(null);
-            return;
-        }
-        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override
-            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                if (host.getParent() instanceof ListView) {
-                    ListView list = (ListView) host.getParent();
-                    int position = list.getPositionForView(host);
-                    if (position >= 0 && position < list.getCount()
-                            && list.getItemAtPosition(position) == SettingsMenuPreference.this) {
-                        list.onInitializeAccessibilityNodeInfoForItem(host, position, info);
-                    }
-                }
-                info.setClassName(Button.class.getName());
-                info.setEnabled(isEnabled());
-                info.setClickable(isEnabled() && isSelectable());
-                info.setLongClickable(false);
-                info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK);
-                if (Build.VERSION.SDK_INT >= 28) {
-                    info.setHeading(true);
-                } else {
-                    AccessibilityNodeInfo.CollectionItemInfo item = info.getCollectionItemInfo();
-                    info.setCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.obtain(
-                            item == null ? 0 : item.getRowIndex(), item == null ? 1 : item.getRowSpan(),
-                            item == null ? 0 : item.getColumnIndex(), item == null ? 1 : item.getColumnSpan(),
-                            true, item != null && item.isSelected()));
-                }
-                if (Build.VERSION.SDK_INT >= 30) {
-                    info.setStateDescription(expansionState());
-                } else {
-                    CharSequence summary = getSummary();
-                    String description = getTitle() + ". "
-                            + (summary == null || summary.length() == 0 ? "" : summary + ". ")
-                            + expansionState();
-                    info.setContentDescription(description);
-                }
-                info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
-                info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE);
-                info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
-                if (isEnabled() && isSelectable()) {
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
-                    info.addAction(expanded ? AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE
-                            : AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
-                }
-            }
-
-            @Override
-            public boolean performAccessibilityAction(View host, int action, Bundle arguments) {
-                if (action == AccessibilityNodeInfo.ACTION_LONG_CLICK) return false;
-                if (action == AccessibilityNodeInfo.ACTION_EXPAND
-                        || action == AccessibilityNodeInfo.ACTION_COLLAPSE
-                        || action == AccessibilityNodeInfo.ACTION_CLICK) {
-                    if (!expandable || !isEnabled() || !isSelectable()
-                            || (action == AccessibilityNodeInfo.ACTION_EXPAND && expanded)
-                            || (action == AccessibilityNodeInfo.ACTION_COLLAPSE && !expanded)) return false;
-                    OnPreferenceClickListener listener = getOnPreferenceClickListener();
-                    return listener != null && listener.onPreferenceClick(SettingsMenuPreference.this);
-                }
-                return super.performAccessibilityAction(host, action, arguments);
-            }
-        });
-    }
-
-    private String expansionState() {
-        return L10n.t(getContext(), expanded ? "Expanded" : "Collapsed");
+        addAccessory(view);
     }
 
     /**
@@ -299,27 +182,65 @@ public final class SettingsMenuPreference extends PreferenceGroup {
         }
     }
 
-    /** The page's icon at the row icon size, in the heading colour and dimmed with its row. */
     private void styleIcon(View view) {
         ImageView icon = view.findViewById(android.R.id.icon);
         if (icon == null) {
             return;
         }
-        ScreenColors.current().paintIcon(icon, SettingsUi.dp(getContext(), 24));
+        int size = SettingsUi.dp(getContext(), 40);
+        View iconFrame = view.findViewById(android.R.id.icon_frame);
+        if (iconFrame != null) {
+            ViewGroup.LayoutParams frameParams = iconFrame.getLayoutParams();
+            frameParams.width = size;
+            frameParams.height = size;
+            iconFrame.setLayoutParams(frameParams);
+        }
+        ViewGroup.LayoutParams params = icon.getLayoutParams();
+        params.width = size;
+        params.height = size;
+        if (params instanceof FrameLayout.LayoutParams) {
+            ((FrameLayout.LayoutParams) params).gravity = Gravity.CENTER;
+        }
+        icon.setLayoutParams(params);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    }
+
+    private void addAccessory(View view) {
+        View widget = view.findViewById(android.R.id.widget_frame);
+        if (!(widget instanceof ViewGroup)) {
+            return;
+        }
+
+        ViewGroup frame = (ViewGroup) widget;
+        frame.setVisibility(View.VISIBLE);
+        View previous = frame.findViewWithTag(ACCESSORY_TAG);
+        if (previous != null) {
+            frame.removeView(previous);
+        }
+
+        LinearLayout accessory = new LinearLayout(getContext());
+        accessory.setTag(ACCESSORY_TAG);
+        accessory.setGravity(Gravity.CENTER_VERTICAL);
+        accessory.setOrientation(LinearLayout.HORIZONTAL);
+
+        ImageView chevron = new ImageView(getContext());
+        chevron.setImageDrawable(new ChevronDrawable(getContext()));
+        // Decorative, like the one the list adapter adds to every other row.
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams chevronParams = new LinearLayout.LayoutParams(
+                SettingsUi.dp(getContext(), 18),
+                SettingsUi.dp(getContext(), 18)
+        );
+        accessory.addView(chevron, chevronParams);
+        frame.addView(accessory);
     }
 
     public static final class ChevronDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int enabledColor;
         private final int disabledColor;
-        private final int verticalDirection;
 
         public ChevronDrawable(Context context) {
-            this(context, 0);
-        }
-
-        private ChevronDrawable(Context context, int verticalDirection) {
-            this.verticalDirection = verticalDirection;
             setLayoutDirection(context.getResources().getConfiguration().getLayoutDirection());
             enabledColor = SettingsUi.textSecondary();
             disabledColor = SettingsUi.textDisabled();
@@ -332,7 +253,7 @@ public final class SettingsMenuPreference extends PreferenceGroup {
 
         @Override
         public boolean isAutoMirrored() {
-            return verticalDirection == 0;
+            return true;
         }
 
         @Override
@@ -360,12 +281,6 @@ public final class SettingsMenuPreference extends PreferenceGroup {
             float centerX = getBounds().exactCenterX();
             float centerY = getBounds().exactCenterY();
             float size = Math.min(getBounds().width(), getBounds().height()) * 0.22f;
-            if (verticalDirection != 0) {
-                float offset = size * verticalDirection;
-                canvas.drawLine(centerX - size, centerY - offset, centerX, centerY + offset, paint);
-                canvas.drawLine(centerX, centerY + offset, centerX + size, centerY - offset, paint);
-                return;
-            }
             float offset = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -size : size;
             canvas.drawLine(centerX - offset, centerY - size, centerX + offset, centerY, paint);
             canvas.drawLine(centerX + offset, centerY, centerX - offset, centerY + size, paint);
@@ -397,13 +312,6 @@ public final class SettingsMenuPreference extends PreferenceGroup {
 
         /** Tiles take their corner from the radius scale, by size, rather than a fifth of their width. */
         private final float density;
-        /** The mark's own colour, for when nothing tints it. */
-        private final int lineColor;
-        /**
-         * The row's tint for the mark. ImageView tints through the drawable, and a drawable of its
-         * own that ignores it kept the accent mark on the heading-coloured rows.
-         */
-        private ColorStateList tint;
 
         MenuIconDrawable(Context context, Icon icon) {
             this(context, icon, false);
@@ -417,8 +325,8 @@ public final class SettingsMenuPreference extends PreferenceGroup {
             border.setColor(SettingsUi.border());
             border.setStyle(Paint.Style.STROKE);
             border.setStrokeWidth(SettingsUi.strokePx(context, 1f));
-            lineColor = icon == Icon.SEARCH ? SettingsUi.textSecondary() : SettingsUi.accent();
-            line.setColor(lineColor);
+            line.setColor(icon == Icon.SEARCH ? SettingsUi.textSecondary()
+                    : compact ? SettingsUi.textPrimary() : SettingsUi.accent());
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(SettingsUi.strokePx(context, 1.8f));
             line.setStrokeCap(Paint.Cap.ROUND);
@@ -658,31 +566,6 @@ public final class SettingsMenuPreference extends PreferenceGroup {
                             right + bounds.width() * 0.04f, cy + bounds.height() * 0.08f), -90, 180, false, line);
                     break;
             }
-        }
-
-        @Override
-        public void setTintList(ColorStateList tint) {
-            this.tint = tint;
-            tintFor(getState());
-        }
-
-        @Override
-        public boolean isStateful() {
-            return tint != null && tint.isStateful();
-        }
-
-        @Override
-        protected boolean onStateChange(int[] state) {
-            return tintFor(state);
-        }
-
-        /** Colours the mark for [state] from the tint; false when that changed nothing. */
-        private boolean tintFor(int[] state) {
-            int color = tint == null ? lineColor : tint.getColorForState(state, tint.getDefaultColor());
-            if (line.getColor() == color) return false;
-            line.setColor(color);
-            invalidateSelf();
-            return true;
         }
 
         @Override

@@ -1,8 +1,7 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Forked from:
+ * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/ReVancedTikTokAboutPreference.java
+ * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/ReVancedTikTokAboutPreference.java
  */
 package app.morphe.extension.tiktok.settings.preference;
 
@@ -20,7 +19,7 @@ public final class MorpheTikTokAboutPreference extends Preference
      * "version" found nothing even though the row carries it.
      */
     public static final String KEY = "action_about";
-    public static final String SOURCE_URL = "https://github.com/SysAdminDoc/hushfeed";
+    public static final String SOURCE_URL = "https://github.com/minh-quann/buwin-tiktok-patches";
 
     public MorpheTikTokAboutPreference(Context context) {
         this(context, Utils.getPatchesReleaseVersion(), Utils.getAppVersionName());
@@ -30,7 +29,7 @@ public final class MorpheTikTokAboutPreference extends Preference
     MorpheTikTokAboutPreference(Context context, String bundleVersion, String appVersion) {
         super(context);
         setKey(KEY);
-        setTitle("Hushfeed");
+        setTitle("Buwin");
         setSummary(summaryFor(context, bundleVersion, appVersion));
         setOnPreferenceClickListener(preference -> {
             Utils.openLink(SOURCE_URL);
@@ -47,7 +46,7 @@ public final class MorpheTikTokAboutPreference extends Preference
      * The bundle's own version and the app it is running in, where somebody filing a bug report
      * can read both off.
      *
-     * <p>Nothing in the app said which Hushfeed was installed. The version is stamped into the
+     * <p>Nothing in the app said which Buwin was installed. The version is stamped into the
      * extension at patch time and only the exported diagnostic report printed it, so every one of
      * the first three bug reports had to be asked for it separately, and the settings search had
      * nothing to find when somebody looked for "version". The TikTok version rides along because
@@ -75,7 +74,8 @@ public final class MorpheTikTokAboutPreference extends Preference
         // leaving the app out. The bundle version is the one the reporter is asked for anyway.
         boolean readable = appVersion != null && !appVersion.isEmpty()
                 && !"Unknown".equals(appVersion);
-        if (!readable) return L10n.f(context, "Version %1$s", bundleVersion);
-        return L10n.f(context, "Version %1$s for TikTok %2$s", bundleVersion, appVersion);
+        return readable
+                ? L10n.f(context, "Version %1$s for TikTok %2$s", bundleVersion, appVersion)
+                : L10n.f(context, "Version %1$s", bundleVersion);
     }
 }

@@ -1,13 +1,10 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Forked from:
+ * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/speed/PlaybackSpeedPatch.java
  */
 package app.morphe.extension.tiktok.speed;
 
 import android.text.TextUtils;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import app.morphe.extension.shared.Logger;
@@ -47,8 +44,6 @@ public final class PlaybackSpeedPatch {
     private static final Pattern STANDALONE_TWO = Pattern.compile("(?<![\\p{Nd}.,])2(?![\\p{Nd}.,])");
     /** The hold banner's labels and the text TikTok gave each, kept while the view lives. */
     private static final Map<TextView, CharSequence> BANNER_TEXT = new WeakHashMap<>();
-    /** The hold banner's parts hidden for the slide bubble, so only those are shown again. */
-    private static final Map<View, Boolean> BANNER_CLEARED = new WeakHashMap<>();
     private static volatile float loggedHoldSpeed = Float.NaN;
 
     private static volatile float rememberedSpeed = 1.0f;
@@ -169,13 +164,6 @@ public final class PlaybackSpeedPatch {
         OnScreen known = onScreen;
         if (known != null && known.controller.get() == controller && aid.equals(known.aid)) return;
         onScreen = new OnScreen(controller, aid);
-        HoldSpeedHud.onScreenVideo(aid);
-    }
-
-    /** The id of the video the progress report last named, or "" before any report. */
-    static String onScreenVideoId() {
-        OnScreen known = onScreen;
-        return known == null ? "" : known.aid;
     }
 
     /** Replaced with a call to the verified native getter of the video a PlayerController has. */
@@ -186,25 +174,6 @@ public final class PlaybackSpeedPatch {
      * selection state is brought to this speed and video, then the controller's setSpeed is called.
      */
     public static void setNativeSpeed(Object controller, float speed) { }
-
-    /** Replaced with a call to the show method of the toast TikTok's speed messages are built on. */
-    public static void showToastNative(Object toast) { }
-
-    /** What TikTok's show call does, so a test can stand in for it. */
-    public interface ToastShower {
-        void show(Object toast);
-    }
-
-    /** Set by tests only. Unpatched, as in the tests, {@link #showToastNative} does nothing. */
-    public static volatile ToastShower toastShowerForTests;
-
-    /** Takes the place of TikTok's show call for its speed messages (#248). */
-    public static void showSpeedToast(Object toast) {
-        if (Settings.HIDE_SPEED_TOASTS.get()) return;
-        ToastShower shower = toastShowerForTests;
-        if (shower != null) shower.show(toast);
-        else showToastNative(toast);
-    }
 
     private static Aweme awemeOf(Object controller) {
         NativePlayer player = nativeForTests;
@@ -435,7 +404,7 @@ public final class PlaybackSpeedPatch {
 
     /**
      * The speed the row under Speed picks for the hold gesture, or NaN when TikTok's own stands:
-     * Hushfeed paused, or a value the player would refuse.
+     * Buwin paused, or a value the player would refuse.
      */
     static float chosenHoldSpeed() {
         if (Setting.isPaused()) return Float.NaN;
@@ -450,13 +419,9 @@ public final class PlaybackSpeedPatch {
     /**
      * The speed the hold gesture plays at and its pull-down lock keeps (upstream #52). TikTok
      * writes it as a literal 2x in the gesture, in its banner's "already at that speed" check
-     * and in the lock's telemetry; each of those literals comes through here. A speed slid to
-     * (#248) stands over the row's, so the lock keeps what the bubble showed and the next hold
-     * plays at it too.
+     * and in the lock's telemetry; each of those literals comes through here.
      */
     public static float holdSpeed(float nativeSpeed) {
-        float slid = HoldSpeedHud.slidSpeed();
-        if (!Float.isNaN(slid)) return slid;
         float chosen = chosenHoldSpeed();
         if (Float.isNaN(chosen)) return nativeSpeed;
         if (Float.compare(chosen, nativeSpeed) != 0 && Float.compare(chosen, loggedHoldSpeed) != 0) {
@@ -473,12 +438,10 @@ public final class PlaybackSpeedPatch {
      * TikTok's own words for the hold carry its fixed number: "Speed: 2x", "Pull down to lock
      * 2x speed", "Locked at 2× speed". With another hold speed chosen, the one standalone 2 in
      * such a text becomes that speed, whatever the language puts around it. A text with no 2 in
-     * it ("Back to normal speed") or with more than one is left as TikTok wrote it. A speed slid
-     * to names itself, so "Locked at 2.5× speed" follows the slide.
+     * it ("Back to normal speed") or with more than one is left as TikTok wrote it.
      */
     public static String holdSpeedText(String text) {
-        float slid = HoldSpeedHud.slidSpeed();
-        return rewordSpeedNumber(text, Float.isNaN(slid) ? chosenHoldSpeed() : slid);
+        return rewordSpeedNumber(text, chosenHoldSpeed());
     }
 
     /**
@@ -529,22 +492,9 @@ public final class PlaybackSpeedPatch {
     /**
      * The banner TikTok shows during a hold when the lock is off, a label it builds once with
      * "Speed: 2x" in it. It is shown and hidden from here, and each time the label is set from
-     * the text TikTok gave it, so a changed row or a pause shows up at the next hold. With Slide
-     * to change the hold speed on, the bubble says the speed instead, so the banner's parts are
-     * hidden. The banner itself can't be: TikTok fades its alpha in and sets it visible right after
-     * this runs.
+     * the text TikTok gave it, so a changed row or a pause shows up at the next hold.
      */
     public static void holdSpeedBanner(ViewGroup banner) {
-        boolean clear = HoldSpeedHud.enabled();
-        for (int i = 0; i < banner.getChildCount(); i++) {
-            View part = banner.getChildAt(i);
-            if (clear && part.getVisibility() == View.VISIBLE) {
-                part.setVisibility(View.INVISIBLE);
-                BANNER_CLEARED.put(part, Boolean.TRUE);
-            } else if (!clear && BANNER_CLEARED.remove(part) != null) {
-                part.setVisibility(View.VISIBLE);
-            }
-        }
         for (int i = 0; i < banner.getChildCount(); i++) {
             if (!(banner.getChildAt(i) instanceof TextView)) continue;
             TextView label = (TextView) banner.getChildAt(i);
@@ -555,35 +505,6 @@ public final class PlaybackSpeedPatch {
             }
             String wanted = holdSpeedText(String.valueOf(original));
             if (!TextUtils.equals(wanted, label.getText())) label.setText(wanted);
-        }
-    }
-
-    /**
-     * The pill TikTok shows over a hold when the lock is on, telling you to pull down and that
-     * letting go there locks. With Slide to change the hold speed on, the bubble's padlock says
-     * that, so the pill is hidden as its show method ends. Nothing after that method sets it
-     * visible, and its background is its own, so it goes whole rather than part by part.
-     */
-    public static void holdLockBanner(View banner) {
-        try {
-            if (banner != null && HoldSpeedHud.enabled()) banner.setVisibility(View.INVISIBLE);
-        } catch (RuntimeException ex) {
-            Logger.printException(() -> "Could not hide the hold lock banner", ex);
-        }
-    }
-
-    /**
-     * The speed undoing the pull-down lock goes back to, TikTok's "Back to normal speed". With Use
-     * a default playback speed on, normal is the default, so the video goes back to it, not 1x
-     * (#248). TikTok's toast still says normal speed.
-     */
-    public static float holdUnlockSpeed(float nativeSpeed) {
-        try {
-            if (Setting.isPaused() || !Settings.DEFAULT_SPEED_ENABLED.get()) return nativeSpeed;
-            float value = Float.parseFloat(Settings.DEFAULT_SPEED.get());
-            return isValidSpeed(value) && value >= MIN_SPEED && value <= MAX_SPEED ? value : nativeSpeed;
-        } catch (RuntimeException unreadable) {
-            return nativeSpeed;
         }
     }
 

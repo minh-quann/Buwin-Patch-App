@@ -74,7 +74,7 @@ internal fun installSplashAdSwitch() {
         TopViewPreloadTaskFingerprint.method,
         RealTimeSplashTaskFingerprint.method,
     )
-    fun reviewedBooleanMethods(classDescriptor: String, expectedCounts: List<List<Int>>, boundary: String) =
+    fun reviewedBooleanMethods(classDescriptor: String, expectedCounts: List<Int>, boundary: String) =
         patchContext.mutableClassDefBy(classDescriptor).methods.filter { method ->
             method.returnType == "Z" && method.parameterTypes.isEmpty() &&
                 AccessFlags.PUBLIC.isSet(method.accessFlags) && AccessFlags.FINAL.isSet(method.accessFlags)
@@ -82,7 +82,7 @@ internal fun installSplashAdSwitch() {
             val counts = methods.map {
                 it.implementationOrPatchException("Instant Launch & Splash Blocker").instructions.count()
             }.sorted()
-            if (expectedCounts.none { it.sorted() == counts }) {
+            if (counts != expectedCounts.sorted()) {
                 throw PatchException(
                     "Instant Launch & Splash Blocker: $boundary has unreviewed Boolean method shapes: $counts.",
                 )
@@ -91,11 +91,11 @@ internal fun installSplashAdSwitch() {
 
     val fixedBooleanMethods = reviewedBooleanMethods(
         SPLASH_SETTING_DESCRIPTOR,
-        listOf(listOf(9, 11), listOf(9, 12)),
+        listOf(9, 11),
         "SplashSettingServiceImpl",
     ) + reviewedBooleanMethods(
         REALTIME_SPLASH_DESCRIPTOR,
-        listOf(listOf(3)),
+        listOf(3),
         "RealTimeSplashManagerImpl",
     )
     val splashService = patchContext.mutableClassDefBy(SPLASH_SERVICE_DESCRIPTOR)

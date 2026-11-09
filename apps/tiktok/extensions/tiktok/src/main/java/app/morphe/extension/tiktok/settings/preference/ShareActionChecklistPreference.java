@@ -4,6 +4,7 @@
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
+
 package app.morphe.extension.tiktok.settings.preference;
 
 import android.app.AlertDialog;

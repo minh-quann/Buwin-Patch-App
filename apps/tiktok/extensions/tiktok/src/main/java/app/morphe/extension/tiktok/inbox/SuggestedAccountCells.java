@@ -26,8 +26,7 @@ import java.util.WeakHashMap;
  * through, and this is called at the end of it with the cell, after TikTok has laid the cell
  * out: the Rect cells write their own top margin inside the bind, so a hook ahead of it would
  * have been undone. The cell is a RecyclerView ViewHolder, so its view is the real-named
- * {@code itemView}. The list's {@code TitleAreaCell} comes through here too, so its
- * "Suggested accounts" title goes with the cells it heads.
+ * {@code itemView}.
  *
  * <p>The cell is collapsed to nothing rather than only hidden: a GONE child of a horizontal
  * list still holds its width in some layouts, and its margins hold space in every layout.
@@ -46,7 +45,7 @@ public final class SuggestedAccountCells {
     private SuggestedAccountCells() {
     }
 
-    /** Called at the end of every suggestion cell's bind and its list title's, with the cell. */
+    /** Called at the end of every suggestion cell's bind, with the cell. */
     public static void onBind(Object cell) {
         try {
             Object view = Reflect.readField(cell, "itemView");
@@ -58,7 +57,7 @@ public final class SuggestedAccountCells {
     }
 
     /** Collapses the view, or puts back what a collapse took, and says which it did. */
-    public static boolean apply(View view, boolean hide) {
+    static boolean apply(View view, boolean hide) {
         ViewGroup.LayoutParams params = view.getLayoutParams();
         ViewGroup.MarginLayoutParams margins = params instanceof ViewGroup.MarginLayoutParams
                 ? (ViewGroup.MarginLayoutParams) params : null;

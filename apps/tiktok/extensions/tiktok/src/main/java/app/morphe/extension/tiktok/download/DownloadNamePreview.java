@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -47,7 +45,7 @@ public final class DownloadNamePreview {
      */
     static final Set<String> TOKENS = new HashSet<>(Arrays.asList(
             "{creator}", "{date}", "{video_id}", "{media_id}", "{index}", "{original}"));
-    /** The ones Hushfeed's downloader fills. It has no TikTok name or media id, so it keeps those two as typed. */
+    /** The ones Buwin's downloader fills. It has no TikTok name or media id, so it keeps those two as typed. */
     static final Set<String> SOURCE_TOKENS = new HashSet<>(Arrays.asList(
             "{creator}", "{date}", "{video_id}", "{index}"));
 
@@ -81,9 +79,9 @@ public final class DownloadNamePreview {
             // File names and paths are built before they reach L10n, so the only literals in
             // those calls are the sentences the table translates.
             String saved = path + "/" + name;
-            lines.add(L10n.f("Hushfeed's downloader: %1$s", saved));
+            lines.add(L10n.f("Buwin's downloader: %1$s", saved));
             if (AudioDownloads.enabled()) {
-                String sound = AudioDownloads.audioPath(path) + "/" + stem + (SoundFormat.opus() ? ".ogg" : SoundFormat.mp3() ? ".mp3" : ".m4a");
+                String sound = AudioDownloads.audioPath(path) + "/" + stem + (SoundFormat.opus() ? ".ogg" : ".m4a");
                 lines.add(L10n.f("Sound: %1$s", sound));
             }
             if (details) {
@@ -112,7 +110,7 @@ public final class DownloadNamePreview {
             String first = DownloadFilenameFormatter.formatSourceName(template, CREATOR, VIDEO_ID, now, 1, "jpg", true);
             String second = DownloadFilenameFormatter.formatSourceName(template, CREATOR, VIDEO_ID, now, 2, "jpg", true);
             String saved = path + "/" + first + ", " + second;
-            lines.add(L10n.f("Hushfeed's downloader: %1$s", saved));
+            lines.add(L10n.f("Buwin's downloader: %1$s", saved));
         }
         if (SettingsStatus.downloadEnabled) {
             String tiktoks = tiktokRoute(template, root, "jpg", now, 1);
@@ -170,28 +168,28 @@ public final class DownloadNamePreview {
     }
 
     /**
-     * @param hushfeeds whether Hushfeed's downloader has a line, which keeps two more tokens as
+     * @param hushfeeds whether Buwin's downloader has a line, which keeps two more tokens as
      *                  typed than the other routes do.
      */
     private static String finish(List<String> lines, String template, boolean hushfeeds) {
         List<String> unknown = unknownTokens(template, TOKENS);
         if (!unknown.isEmpty()) {
             String typed = String.join(", ", unknown);
-            lines.add(L10n.f("Not a part Hushfeed fills in, so it's kept as typed: %1$s", typed));
+            lines.add(L10n.f("Not a part Buwin fills in, so it's kept as typed: %1$s", typed));
         }
         if (hushfeeds) {
             List<String> onlyTikToks = unknownTokens(template, SOURCE_TOKENS);
             onlyTikToks.removeAll(unknown);
             if (!onlyTikToks.isEmpty()) {
                 String typedHere = String.join(", ", onlyTikToks);
-                lines.add(L10n.f("Hushfeed's downloader doesn't fill this in, so it's kept as "
+                lines.add(L10n.f("Buwin's downloader doesn't fill this in, so it's kept as "
                         + "typed: %1$s", typedHere));
             }
         }
         // On Android 10 and later the media store picks the number, below that the writer does.
         lines.add(L10n.t(Build.VERSION.SDK_INT >= 29
                 ? "If that name is taken, Android adds a number to the new file."
-                : "If that name is taken, Hushfeed adds a number to the new file."));
+                : "If that name is taken, Buwin adds a number to the new file."));
         return L10n.t("Preview with a made-up post:") + "\n" + String.join("\n", lines);
     }
 }

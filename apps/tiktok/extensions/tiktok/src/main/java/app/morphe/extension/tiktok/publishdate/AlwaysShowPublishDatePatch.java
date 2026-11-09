@@ -1,8 +1,8 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Thanks to lyyako for the original implementation and help with this patch.
  *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Originally adapted for TikTok 43.8.3; ported to TikTok 46.2.3:
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.publishdate;
 
@@ -17,13 +17,10 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.download.SavedVideoMark;
-import app.morphe.extension.tiktok.download.StoryShareSave;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 
@@ -58,9 +55,8 @@ public final class AlwaysShowPublishDatePatch {
 
     /**
      * Called where the creator's row has its post time text ready ("2d ago", "10-7"). Returns
-     * that text, or the full date and time to the second with the time zone while the switch is on
-     * (a story's header gets {@link #storyTime}), with Mark saved videos' check before it for a
-     * video saved here.
+     * that text, or the full date and time to the second with the time zone while the switch is on,
+     * with Mark saved videos' check before it for a video saved here.
      */
     public static String postTime(String original, Object item) {
         return SavedVideoMark.rowText(exactOrOriginal(original, item), item);
@@ -71,13 +67,9 @@ public final class AlwaysShowPublishDatePatch {
             return original;
         }
         try {
-            long now = System.currentTimeMillis();
-            long seconds = postedAt(item, now);
+            long seconds = postedAt(item, System.currentTimeMillis());
             if (seconds <= 0) return original;
             Context context = Utils.getContext();
-            if (context != null && StoryShareSave.isStory(item)) {
-                return storyTime(context, seconds, now);
-            }
             // Without a context the language's own clock stands.
             boolean hour24 = context != null
                     ? android.text.format.DateFormat.is24HourFormat(context)
@@ -109,7 +101,7 @@ public final class AlwaysShowPublishDatePatch {
     }
 
     /** When the item was posted, in Unix seconds: its createTime, else what its ID says, else 0. */
-    public static long postedAt(Object item, long nowMillis) {
+    static long postedAt(Object item, long nowMillis) {
         if (!(item instanceof Aweme)) {
             return 0;
         }
@@ -136,11 +128,8 @@ public final class AlwaysShowPublishDatePatch {
         return fromId(id, nowMillis);
     }
 
-    /**
-     * The posting time a post ID carries, in Unix seconds, or 0 when it isn't one. An account's
-     * ID carries the time it was made the same way, except musical.ly's short ones, which give 0.
-     */
-    public static long fromId(String id, long nowMillis) {
+    /** The posting time a post ID carries, in Unix seconds, or 0 when it isn't one. */
+    static long fromId(String id, long nowMillis) {
         if (id == null) {
             return 0;
         }
@@ -185,31 +174,7 @@ public final class AlwaysShowPublishDatePatch {
             if (!clock.equals(pattern)) simple.applyPattern(clock);
         }
         format.setTimeZone(zone);
-        String text = format.format(new Date(seconds * 1000L));
-        return showZone ? compactOffset(text) : text;
-    }
-
-    /** A zone written as a padded offset ("GMT-04:00", "UTC+0530"). */
-    private static final Pattern PADDED_OFFSET =
-            Pattern.compile("(GMT|UTC)([+\\-\\x{2212}])0?(\\d{1,2}):?(\\d{2})");
-
-    /**
-     * The zone's offset written short ("GMT-4", "GMT+5:30"). A language with no short name for
-     * the phone's zone writes the padded offset, and in Italian at 360dp that pushed the creator's
-     * name out of the row and cut the time (Login2, 47.4.3, 2026-10-20). Names ("EDT", "MESZ")
-     * are left alone.
-     */
-    static String compactOffset(String text) {
-        Matcher offset = PADDED_OFFSET.matcher(text);
-        if (!offset.find()) return text;
-        StringBuffer out = new StringBuffer(text.length());
-        do {
-            String minutes = offset.group(4);
-            offset.appendReplacement(out, Matcher.quoteReplacement(offset.group(1) + offset.group(2)
-                    + offset.group(3) + ("00".equals(minutes) ? "" : ":" + minutes)));
-        } while (offset.find());
-        offset.appendTail(out);
-        return out.toString();
+        return format.format(new Date(seconds * 1000L));
     }
 
     /**
@@ -294,33 +259,11 @@ public final class AlwaysShowPublishDatePatch {
         return DateUtils.formatDateTime(context, millis, flags);
     }
 
-    /**
-     * A story's posting time to the minute ("3:04 PM", "15:04"), with the day before it ("Oct 7,
-     * 3:04 PM") only when it isn't from today. A story is at most a day old, and its header shares
-     * one line between the name, this time and the Follow button: the full text pushed the name
-     * out (Login2, 47.4.3, 2026-10-18).
-     */
-    static String storyTime(Context context, long seconds, long nowMillis) {
-        long millis = seconds * 1000L;
-        int flags = DateUtils.FORMAT_SHOW_TIME | (sameDay(millis, nowMillis) ? 0
-                : DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH | DateUtils.FORMAT_NO_YEAR);
-        return DateUtils.formatDateTime(context, millis, flags);
-    }
-
     private static boolean sameYear(long millis, long nowMillis) {
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(millis);
         int year = calendar.get(Calendar.YEAR);
         calendar.setTimeInMillis(nowMillis);
         return year == calendar.get(Calendar.YEAR);
-    }
-
-    private static boolean sameDay(long millis, long nowMillis) {
-        Calendar then = Calendar.getInstance();
-        then.setTimeInMillis(millis);
-        Calendar now = Calendar.getInstance();
-        now.setTimeInMillis(nowMillis);
-        return then.get(Calendar.YEAR) == now.get(Calendar.YEAR)
-                && then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR);
     }
 }

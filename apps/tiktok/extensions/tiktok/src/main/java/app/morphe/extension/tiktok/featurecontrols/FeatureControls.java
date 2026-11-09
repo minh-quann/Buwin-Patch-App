@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.featurecontrols;
 
@@ -14,7 +12,6 @@ import app.morphe.extension.tiktok.settings.Settings;
 public final class FeatureControls {
     private static final int DEFAULT_LONG_PRESS_LOCK_DISTANCE_DP = 140;
     static final String SIDEBAR_BUTTON_FAMILY = "side menu button";
-    static final String SIDEBAR_SWIPE_FAMILY = "side menu swipe";
     static final String NON_PERSONALIZED_SEARCH_FAMILY = "non-personalized search";
     static final String LIVE_SEARCH_FAMILY = "LIVE search";
 
@@ -104,36 +101,6 @@ public final class FeatureControls {
         boolean hide = Settings.HIDE_FEED_SIDEBAR_BUTTON.get();
         HookStatus.bound(SIDEBAR_BUTTON_FAMILY, hide ? "hidden" : "left to TikTok");
         return !hide && originalEnabled;
-    }
-
-    /**
-     * The same switch asked by the side menu button's view method, where true makes the view
-     * null and the top bar skips the button. TikTok's tab filter rules can put the button in
-     * without asking the enabled check above, so this is the path that holds on every account.
-     */
-    public static boolean hideFeedSidebarButtonView() {
-        boolean hide = Settings.HIDE_FEED_SIDEBAR_BUTTON.get();
-        HookStatus.bound(SIDEBAR_BUTTON_FAMILY, hide ? "hidden" : "left to TikTok");
-        return hide;
-    }
-
-    /**
-     * Asked where TikTok decides whether a right swipe from For You may open the side menu
-     * (#213): true says the menu is not available to swipe to, so the swipe goes to the next
-     * tab the way it does for an account with no side menu. The button is a separate path.
-     */
-    public static boolean sidebarSwipeOff() {
-        boolean off = Settings.DISABLE_FEED_SIDEBAR_SWIPE.get();
-        HookStatus.bound(SIDEBAR_SWIPE_FAMILY, off ? "swipe off" : "left to TikTok");
-        return off;
-    }
-
-    /**
-     * TikTok's own answer to "is the side menu on offer to swipe to", read where it asks (#213).
-     * 47.7.2 inlined the ask into each swipe path, so the hook filters the answer in place.
-     */
-    public static boolean sidebarSwipeOffered(boolean offered) {
-        return offered && !sidebarSwipeOff();
     }
 
     public static int overrideLongPressQuickShare(int originalMode) {

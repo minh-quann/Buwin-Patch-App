@@ -34,7 +34,7 @@ public final class ReleaseNotes {
     static final String KEY = "action_release_notes";
     public static final String PREFS_NAME = "hushfeed_release_notes";
     private static final String DISMISSED = "dismissed_version";
-    private static final String CHANGELOG_URL = "https://github.com/SysAdminDoc/hushfeed/blob/main/CHANGELOG.md";
+    private static final String CHANGELOG_URL = "https://github.com/minh-quann/buwin-tiktok-patches";
     private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(\\S*)");
     private static final Pattern HEADING = Pattern.compile("(?m)^## (\\d+\\.\\d+\\.\\d+) ");
 
@@ -123,8 +123,8 @@ public final class ReleaseNotes {
      */
     private static String format(String section) {
         return section
-                .replaceAll("(?m)^## ", "Hushfeed ")
-                .replaceAll("(?m)^\\* ", "• ")
+                .replaceAll("(?m)^## ", "Buwin ")
+                .replaceAll("(?m)^\\* (\\*\\*TikTok:\\*\\* )?", "• ")
                 .replace("**", "")
                 .replace("`", "");
     }
@@ -160,22 +160,14 @@ public final class ReleaseNotes {
     }
 
     static void show(Context context, String current, Runnable onDismiss) {
-        show(context, current, onDismiss, ReleaseNotesData.TEXT, ReleaseNotesData.translated(L10n.tableTag(context)));
-    }
-
-    /**
-     * The dialog over {@code source}, the English notes, and {@code translated}, the phone's
-     * table or null. Only the newest releases are bundled, so tests that need older releases
-     * under a translated one bring their own.
-     */
-    static void show(Context context, String current, Runnable onDismiss, String source, String translated) {
         if (SettingsUi.dialogOpen(KEY, context)) return;
         TextView body = new TextView(context);
         // A release translated for the phone's table shows in that language (#91), and the rest
         // come from the English summary table. A LocaleSpan per run is what a screen reader that
         // switches languages reads; the text locale only sets line breaking and hyphenation.
         Locale own = L10n.shownLocale(context);
-        List<Section> sections = sections(source, translated, current,
+        List<Section> sections = sections(ReleaseNotesData.TEXT,
+                ReleaseNotesData.translated(L10n.tableTag(context)), current,
                 context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(DISMISSED, null));
         boolean anyEnglish = false;
         boolean allEnglish = true;
@@ -278,7 +270,7 @@ public final class ReleaseNotes {
         return heading.find() ? heading.group(1) : null;
     }
 
-    private static final Pattern SHOWN_HEADING = Pattern.compile("(?m)^Hushfeed (\\d+\\.\\d+\\.\\d+) ");
+    private static final Pattern SHOWN_HEADING = Pattern.compile("(?m)^Buwin (\\d+\\.\\d+\\.\\d+) ");
 
     private static int compare(BigInteger[] left, BigInteger[] right) {
         for (int index = 0; index < left.length; index++) {

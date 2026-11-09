@@ -3,6 +3,7 @@
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Follows na-x-ril/onlynazril-patches (GPL-3.0).
  */
 package app.morphe.extension.tiktok.featurecontrols;
 
@@ -357,7 +358,7 @@ public final class CaptchaGate {
         Logger.printInfo(() -> "Hid risk check " + checkId);
 
         if (!warnedThisSession.compareAndSet(false, true)) return;
-        Utils.showToastLong(L10n.t("Hid a CAPTCHA. Stuck? Turn off Hide CAPTCHA popups."));
+        Utils.showToastLong(L10n.t("Buwin hid a TikTok CAPTCHA. Turn off Hide CAPTCHA popups if something stops working."));
     }
 
     /** The id of the last hidden check, or null when none was hidden recently. */

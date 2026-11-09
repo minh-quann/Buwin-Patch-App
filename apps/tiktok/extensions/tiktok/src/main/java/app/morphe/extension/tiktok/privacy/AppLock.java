@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.privacy;
 
@@ -47,7 +45,6 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
-import app.morphe.extension.tiktok.settings.preference.ShimmerTitle;
 import app.morphe.extension.tiktok.wellbeing.SessionLockOverlay;
 import app.morphe.extension.tiktok.wellbeing.SessionPlaybackHold;
 
@@ -181,7 +178,7 @@ public final class AppLock {
         return known;
     }
 
-    /** Kept while Hushfeed is paused, so pausing is no way past the lock. */
+    /** Kept while Buwin is paused, so pausing is no way past the lock. */
     private static boolean enabled() {
         return Settings.APP_LOCK.get();
     }
@@ -389,7 +386,7 @@ public final class AppLock {
     private static void tellNoScreenLock() {
         if (toldNoScreenLock) return;
         toldNoScreenLock = true;
-        Utils.showToastLong(L10n.t("TikTok can't lock without a phone screen lock"));
+        Utils.showToastLong(L10n.t("TikTok isn't locked because this phone has no screen lock"));
     }
 
     private static boolean deviceSecure(Context context) {
@@ -508,7 +505,6 @@ public final class AppLock {
         title.setTextColor(SettingsUi.OVERLAY_TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, SettingsUi.TEXT_HEADLINE);
         title.setGravity(Gravity.CENTER);
-        ShimmerTitle.wear(title);
         column.addView(title);
 
         // The way back to the prompt once it was closed.

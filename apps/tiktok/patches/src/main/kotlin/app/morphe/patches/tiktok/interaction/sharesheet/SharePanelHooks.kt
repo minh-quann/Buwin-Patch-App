@@ -31,8 +31,8 @@ private const val VIEW = "Landroid/view/View;"
 private const val RECYCLER = "Landroidx/recyclerview/widget/RecyclerView;"
 private const val TOOLS = "Lapp/morphe/extension/tiktok/share/ShareSheetTools;"
 
-// ACTIONS_LIST_IDS in ShareSheetTools: 47.1.4 a5u (0x7f0a013a), 47.7.2 (0x7f0a0136).
-internal val SHARE_ACTION_IDS = setOf(0x7f0a013a, 0x7f0a0136)
+// ACTIONS_LIST_IDS in ShareSheetTools: 47.1.4 a5u.
+internal val SHARE_ACTION_IDS = setOf(0x7f0a013a)
 
 internal data class SharePanelRow(val castIndex: Int, val register: Int)
 

@@ -3,6 +3,7 @@
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Follows hxreborn/hxreborn-tiktok-patches (GPL-3.0).
  */
 package app.morphe.extension.tiktok.inbox;
 

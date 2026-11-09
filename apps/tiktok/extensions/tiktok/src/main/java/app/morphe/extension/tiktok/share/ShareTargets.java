@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.share;
 
@@ -107,7 +105,7 @@ public final class ShareTargets {
 
     /**
      * The sheet's finished channel row with the picked apps added before More. Called from the
-     * patched share sheet after TikTok and Hushfeed have filtered the row, so a name hidden by hand
+     * patched share sheet after TikTok and Buwin have filtered the row, so a name hidden by hand
      * doesn't take a picked app away, and nothing is added when the whole row is hidden. Hands back
      * the list it was given when there's nothing to add or anything goes wrong.
      */

@@ -3,11 +3,11 @@
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Follows hxreborn/hxreborn-tiktok-patches (GPL-3.0).
  */
 package app.morphe.extension.tiktok.feedfilter;
 
 import app.morphe.extension.shared.Logger;
-import app.morphe.extension.shared.diagnostics.FeedFilterCounters;
 import app.morphe.extension.tiktok.settings.Settings;
 
 import com.ss.android.ugc.aweme.feed.model.Aweme;
@@ -30,27 +30,6 @@ public final class CardFilters {
         return Settings.HIDE_PLAYLIST_BAR.get();
     }
 
-    /** The export's line for the shop's Find bar: each ask, each one that would show, each one hidden. */
-    static final String SHOP_FIND_BAR_SOURCE = "ShopFindBar";
-
-    /**
-     * TikTok's answer to whether a video shows the shop's "Find &lt;product&gt;" bar along its
-     * bottom (#271), a shopping search for something in the video. It rides Hide TikTok Shop,
-     * like the shop buttons under captions. Only some accounts are served the bar, so every ask
-     * is counted: an export with asks and no bars says the account just isn't getting it.
-     */
-    public static boolean keepShopFindBar(boolean shows) {
-        try {
-            FeedFilterCounters.sawList(SHOP_FIND_BAR_SOURCE, shows ? 1 : 0);
-            if (!shows || !Settings.HIDE_SHOP.get()) return shows;
-            FeedFilterCounters.removed(SHOP_FIND_BAR_SOURCE, 1, "shopFindBar");
-            return false;
-        } catch (Throwable failure) {
-            Logger.printException(() -> "Could not check the shop Find bar", failure);
-            return shows;
-        }
-    }
-
     /** The floating promotional event badge. */
     public static boolean shouldHideEventBadge() {
         return Settings.HIDE_EVENT_BADGE.get();
@@ -71,16 +50,6 @@ public final class CardFilters {
     }
 
     /**
-     * The full-screen "Trending free dramas on PineDrama" card between drama episodes (#286) is
-     * never asked for. It is a mini drama promo and an inserted card, so any of the three
-     * switches that name those turns it off.
-     */
-    public static boolean shouldSkipPineDramaMidInsert() {
-        return Settings.HIDE_MINI_DRAMAS.get() || Settings.HIDE_SERIES.get()
-                || Settings.HIDE_INSERTED_CARDS.get();
-    }
-
-    /**
      * TikTok locks scrolling until a short drama advert has counted down. It asks whether
      * the item is a blocking advert; answering no releases the scroll.
      */
@@ -92,15 +61,6 @@ public final class CardFilters {
         return isBlockingAd;
     }
 
-    /**
-     * The series player asks TikTok's ad server for an advert to drop in every so many episodes
-     * (#286), and checks the answer with a validity test before it inserts one. With Remove feed
-     * ads on, every answer fails that test, which is the path the app takes when the ad server
-     * has nothing, and the player goes on to the next episode.
-     */
-    public static boolean shouldRefuseSeriesRealtimeAd() {
-        return Settings.REMOVE_ADS.get();
-    }
     /** The list side of {@link #shouldHideInsertedCards()}. */
     public static final class InsertedCardFilter implements IFilter {
         private static final int AWEME_TYPE_INSERT_CARD = 105;

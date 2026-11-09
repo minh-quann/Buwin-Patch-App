@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.share;
 
@@ -30,7 +28,7 @@ final class NativeShareIcon {
     }
 
     /**
-     * Hushfeed's glyphs fill 60% of their box, a quarter larger than TikTok's 24dp icon box puts
+     * Buwin's glyphs fill 60% of their box, a quarter larger than TikTok's 24dp icon box puts
      * them at the 18dp its icon artwork takes.
      */
     static final float BOX_SCALE = 1.25f;

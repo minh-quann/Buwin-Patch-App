@@ -1,9 +1,9 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Forked from:
+ * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/InputTextPreference.java
+ * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/settings/preference/InputTextPreference.java
  */
+
 package app.morphe.extension.tiktok.settings.preference;
 
 import app.morphe.extension.tiktok.settings.L10n;
@@ -165,11 +165,6 @@ public class InputTextPreference extends EditTextPreference {
         return this;
     }
 
-    /** Builds the summary again, for a note whose answer moved without the value changing. */
-    public void refreshSummary() {
-        rebuildSummary();
-    }
-
     @Override
     public void setText(String text) {
         super.setText(text);
@@ -219,17 +214,6 @@ public class InputTextPreference extends EditTextPreference {
     public InputTextPreference withNameKeyboard() {
         getEditText().setRawInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        return this;
-    }
-
-    /**
-     * For a field that holds names with spaces or emoji as well as handles, like a group chat's
-     * name. The URI keyboard of {@link #withNameKeyboard()} has no emoji key and fights a space,
-     * so this keeps only the no-suggestions flag: no autocorrect, and no capitals since nothing
-     * asks for them. Raw, for the same reason.
-     */
-    public InputTextPreference withFreeTextKeyboard() {
-        getEditText().setRawInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         return this;
     }
 

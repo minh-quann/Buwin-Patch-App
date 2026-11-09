@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.share;
 
@@ -11,38 +9,31 @@ import android.content.Context;
 import android.widget.ImageView;
 
 /**
- * The share sheet actions Hushfeed builds on TikTok's native Report carrier: Block this creator
- * (Share sheet tools), Save cover (Advanced downloads) and Make sticker (Create stickers). The
- * carrier's key, label, click and icon hooks land here once and each action answers only for the
- * carriers it built, so a carrier none of them owns keeps every original Report instruction.
+ * The share sheet actions Buwin builds on TikTok's native Report carrier: Block this creator
+ * (Share sheet tools) and Save cover (Advanced downloads). The carrier's key, label, click and
+ * icon hooks land here once and each action answers only for the carriers it built, so a carrier
+ * neither owns keeps every original Report instruction.
  */
 public final class OwnedShareActions {
     private OwnedShareActions() {}
 
     public static boolean owns(Object action) {
-        return ShareBlockAuthor.owns(action) || ShareSaveCover.owns(action)
-                || ShareLiveQuality.owns(action) || ShareMakeSticker.owns(action);
+        return ShareBlockAuthor.owns(action) || ShareSaveCover.owns(action);
     }
 
     public static String key(Object action) {
         String key = ShareBlockAuthor.key(action);
-        if (key == null) key = ShareSaveCover.key(action);
-        if (key == null) key = ShareMakeSticker.key(action);
-        return key != null ? key : ShareLiveQuality.key(action);
+        return key != null ? key : ShareSaveCover.key(action);
     }
 
     public static String label(Object action) {
         String label = ShareBlockAuthor.label(action);
-        if (label == null) label = ShareSaveCover.label(action);
-        if (label == null) label = ShareMakeSticker.label(action);
-        return label != null ? label : ShareLiveQuality.label(action);
+        return label != null ? label : ShareSaveCover.label(action);
     }
 
     public static boolean click(Object action, Context context, Object sharePackage) {
         return ShareBlockAuthor.click(action, context, sharePackage)
-                || ShareSaveCover.click(action, context, sharePackage)
-                || ShareMakeSticker.click(action, context, sharePackage)
-                || ShareLiveQuality.click(action, context, sharePackage);
+                || ShareSaveCover.click(action, context, sharePackage);
     }
 
     /**
@@ -61,8 +52,6 @@ public final class OwnedShareActions {
     public static void bindIcon(Object action, ImageView image) {
         ShareBlockAuthor.bindIcon(action, image);
         ShareSaveCover.bindIcon(action, image);
-        ShareMakeSticker.bindIcon(action, image);
-        ShareLiveQuality.bindIcon(action, image);
     }
 
     /** Replaced with the reviewed native Report carrier constructor by the patch. */

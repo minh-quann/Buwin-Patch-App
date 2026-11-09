@@ -73,8 +73,7 @@ final class MediaBudget {
      * for any of them, or the job's time is up. Still an IOException to every single-file caller.
      */
     static final class StopException extends IOException {
-        /** NETWORK: Save only on Wi-Fi, and the network turned metered or went unknown. */
-        enum Reason { SPACE, TIME, SERVER_WAIT, CANCELLED, NETWORK }
+        enum Reason { SPACE, TIME, SERVER_WAIT, CANCELLED }
         final Reason reason;
         final boolean space;
 

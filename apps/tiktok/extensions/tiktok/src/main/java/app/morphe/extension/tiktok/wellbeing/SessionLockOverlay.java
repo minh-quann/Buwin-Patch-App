@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.wellbeing;
 
@@ -28,8 +26,6 @@ import app.morphe.extension.tiktok.blockauthor.FeedVisibility;
 import app.morphe.extension.tiktok.cleardisplay.RememberClearDisplayPatch;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
-import app.morphe.extension.tiktok.settings.preference.ShimmerTitle;
-import app.morphe.extension.tiktok.spoof.region.RegionSpoof;
 
 import java.lang.ref.WeakReference;
 import java.util.Locale;
@@ -161,15 +157,12 @@ public final class SessionLockOverlay {
     /** The app left the screen: the countdown stops on its next tick and the panel stays as it is. */
     public static void onBackground() {
         foreground = false;
-        FeedSchedule.onBackground();
     }
 
     /** The app is back: a hold still running gets its countdown back. */
     public static void onForeground() {
         foreground = true;
         BudgetChanges.applyDue(SessionBudget.now());
-        // The lock's weekly hours are read from the clock as it is now, the zone included.
-        FeedSchedule.onForeground();
         ensureRunning();
         // A hold that ended while nothing ticked, the app away past the reset hour, left its
         // panel up with nothing to take it down: the tick needs a running hold to start, and the
@@ -340,17 +333,9 @@ public final class SessionLockOverlay {
         if (hint == null) return;
         // One literal, because the translation gate reads the literal handed to L10n and a
         // string built from two of them is two entries it cannot find.
-        String hintText;
-        if (budgetHold && locked && !FeedLock.isOn()) {
-            hintText = L10n.f("Today's budget is locked. The feed opens again at %1$s. Messages, profiles and search still work.", resetTimeLabel());
-        } else if (!budgetHold && FeedLock.onByHoursOnly() && FeedSchedule.nextChangeAt() > 0) {
-            // The lock's hours end by themselves, so the panel says when.
-            hintText = L10n.f("The feed is locked until %1$s. Messages, profiles and search still work.",
-                    FeedSchedule.dayTimeLabel(FeedSchedule.nextChangeAt()));
-        } else {
-            hintText = L10n.t("Messages, profiles and search still work.");
-        }
-        SettingsUi.setTextIfChanged(hint, hintText);
+        SettingsUi.setTextIfChanged(hint, budgetHold && locked && !FeedLock.isOn()
+                ? L10n.f("Today's budget is locked. The feed opens again at %1$s. Messages, profiles and search still work.", resetTimeLabel())
+                : L10n.t("Messages, profiles and search still work."));
     }
 
     /**
@@ -377,10 +362,10 @@ public final class SessionLockOverlay {
     public static String timeLabel(long at) {
         Context context = Utils.getContext();
         if (context == null) {
-            return RegionSpoof.phoneClock(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT))
+            return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                     .format(new java.util.Date(at));
         }
-        return RegionSpoof.phoneClock(android.text.format.DateFormat.getTimeFormat(context))
+        return android.text.format.DateFormat.getTimeFormat(context)
                 .format(new java.util.Date(at));
     }
 
@@ -409,9 +394,7 @@ public final class SessionLockOverlay {
         if (root == null) return null;
         if (existing != null && existing.getParent() == root) return existing;
 
-        // Scrolls once the stack is taller than the room above the tab bar, so both buttons stay
-        // reachable at the largest font and display sizes (see HoldPanel).
-        LinearLayout panel = new HoldPanel(activity);
+        LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
         int sidePad = SettingsUi.dp(activity, 24);
@@ -436,9 +419,6 @@ public final class SessionLockOverlay {
         title.setTextColor(SettingsUi.OVERLAY_TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, SettingsUi.TEXT_HEADLINE);
         title.setGravity(Gravity.CENTER);
-        // In the moving cyan and red, as on the App lock cover. The light ink picks the colours
-        // for a dark ground, which this scrim is in either theme.
-        ShimmerTitle.wear(title);
         panel.addView(title);
         titleReference = new WeakReference<>(title);
 

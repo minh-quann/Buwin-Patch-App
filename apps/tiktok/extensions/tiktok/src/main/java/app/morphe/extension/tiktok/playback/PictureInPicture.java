@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.playback;
 
@@ -212,34 +210,24 @@ public final class PictureInPicture {
 
     /**
      * The video on screen: the largest TextureView or SurfaceView showing, which is what TikTok's
-     * player draws into. Neighbouring cells sit off screen and show nothing.
+     * player draws into. Neighbouring cells sit off screen and show nothing. The frame a Long press
+     * saves is read from the same view.
      */
     public static View videoView(View root) {
-        List<View> shown = videoViews(root);
-        return shown.isEmpty() ? null : shown.get(0);
-    }
-
-    /**
-     * Every TextureView and SurfaceView showing, the largest first, and in tree order where two are
-     * the same size. The largest isn't always the one with a frame to read, so the Long press frame
-     * save reads down this list.
-     */
-    public static List<View> videoViews(View root) {
         List<View> found = new ArrayList<>();
         collect(root, found);
-        List<View> shown = new ArrayList<>();
-        List<Long> areas = new ArrayList<>();
+        View best = null;
+        long bestArea = 0;
         Rect bounds = new Rect();
         for (View view : found) {
             if (!view.isShown() || !view.getGlobalVisibleRect(bounds)) continue;
             long area = (long) bounds.width() * bounds.height();
-            if (area <= 0) continue;
-            int at = 0;
-            while (at < areas.size() && areas.get(at) >= area) at++;
-            shown.add(at, view);
-            areas.add(at, area);
+            if (area > bestArea) {
+                best = view;
+                bestArea = area;
+            }
         }
-        return shown;
+        return best;
     }
 
     private static void collect(View view, List<View> found) {

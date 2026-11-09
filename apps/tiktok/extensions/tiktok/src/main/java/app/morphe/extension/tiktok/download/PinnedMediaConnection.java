@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -29,7 +27,7 @@ final class PinnedMediaConnection {
     private PinnedMediaConnection() { }
 
     static HttpsURLConnection open(URL original, InetAddress address) throws IOException {
-        if (!"https".equalsIgnoreCase(original.getProtocol()) || !MediaTransport.isMediaAddress(address)) {
+        if (!"https".equalsIgnoreCase(original.getProtocol()) || !MediaTransport.isPublicAddress(address)) {
             throw new IOException("Media connection requires a checked public HTTPS address");
         }
         String host = original.getHost();

@@ -35,19 +35,20 @@ private const val BOTTOM_TAB_SCENE = "scene_get_bottom_tab"
  */
 private fun Method.isTabModelList(classDef: ClassDef, scene: String): Boolean {
     val instructions = implementation?.instructions?.toList() ?: return false
-    if (instructions.size !in 3..25) return false
-    if (instructions.first().opcode != Opcode.INVOKE_VIRTUAL) return false
-    if (instructions.last().opcode != Opcode.RETURN_OBJECT) return false
-    val ensure = instructions.first().getReference<MethodReference>() ?: return false
+    if (instructions.size != 3) return false
+    if (instructions[0].opcode != Opcode.INVOKE_VIRTUAL) return false
+    if (instructions[1].opcode != Opcode.IGET_OBJECT) return false
+    if (instructions[2].opcode != Opcode.RETURN_OBJECT) return false
+    val list = instructions[1].getReference<FieldReference>() ?: return false
+    if (list.definingClass != classDef.type || list.type != COPY_ON_WRITE) return false
+    val ensure = instructions[0].getReference<MethodReference>() ?: return false
     if (ensure.definingClass != classDef.type) return false
     if (ensure.returnType != "V" || ensure.parameterTypes.isNotEmpty()) return false
     val filler = classDef.methods.firstOrNull {
         it.name == ensure.name && it.returnType == "V" && it.parameterTypes.none()
     } ?: return false
     return filler.implementation?.instructions?.any {
-        val str = it.getReference<StringReference>()?.string
-        if (scene == TOP_TAB_SCENE) str in listOf(TOP_TAB_SCENE, "ensure_top path=decontention", "top_read")
-        else str == scene
+        it.getReference<StringReference>()?.string == scene
     } == true
 }
 
@@ -305,11 +306,14 @@ internal fun Method.coldStartTab(): ColdStartTab? {
     } ?: return null
     val switch = instructions[switchAt] as FiveRegisterInstruction
     if (switch.registerCount != 4) return null
-    val getIntent = instructions.take(switchAt).lastOrNull { ins ->
-        ins.opcode == Opcode.INVOKE_VIRTUAL && ins.getReference<MethodReference>()?.let {
-            it.name == "getIntent" && it.returnType == INTENT && it.parameterTypes.isEmpty()
-        } == true
-    } ?: return null
+    val intentResult = instructions[switchAt - 2]
+    if (intentResult.opcode != Opcode.MOVE_RESULT_OBJECT) return null
+    if ((intentResult as OneRegisterInstruction).registerA != switch.registerD) return null
+    val getIntent = instructions[switchAt - 3]
+    val readsIntent = getIntent.opcode == Opcode.INVOKE_VIRTUAL && getIntent.getReference<MethodReference>()?.let {
+        it.name == "getIntent" && it.returnType == INTENT && it.parameterTypes.isEmpty()
+    } == true
+    if (!readsIntent) return null
     val activity = (getIntent as FiveRegisterInstruction).registerC
     val tag = switch.registerF
     val join = instructions.indices.firstOrNull { i ->

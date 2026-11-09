@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.settings.preference.categories;
 
@@ -78,8 +76,8 @@ public class FeedNavigationPreferenceCategory extends ConditionalPreferenceCateg
                 Settings.BOTTOM_NAVIGATION_BLOCK_NEW_TABS
         ));
         addPreference(new ChoicePreference(context, "Open TikTok on", Settings.START_PAGE,
-                new String[]{"TikTok default", "For You", "Following", "Friends", "Discover", "Inbox", "Profile"},
-                new String[]{StartPage.TIKTOK, StartPage.FOR_YOU, StartPage.FOLLOWING, StartPage.FRIENDS, StartPage.DISCOVER, StartPage.INBOX, StartPage.PROFILE}));
+                new String[]{"TikTok default", "For You", "Following", "Friends", "Inbox", "Profile"},
+                new String[]{StartPage.TIKTOK, StartPage.FOR_YOU, StartPage.FOLLOWING, StartPage.FRIENDS, StartPage.INBOX, StartPage.PROFILE}));
         addPreference(new TogglePreference(
                 context,
                 "Show TikTok's feed buttons",
@@ -90,41 +88,10 @@ public class FeedNavigationPreferenceCategory extends ConditionalPreferenceCateg
         ));
         addPreference(new TogglePreference(
                 context,
-                "Long-press Home for Hushfeed settings",
+                "Long-press Home for Buwin settings",
                 "Press and hold the Home tab to open these settings. A tap on Home works as before.",
                 Settings.HOME_TAB_OPENS_SETTINGS
         ));
-        // The tab's tap and the start tab both ride on the feed tab hooks.
-        if (SettingsStatus.feedNavigationEnabled) {
-            addPreference(new TogglePreference(
-                    context,
-                    "Search instead of Home",
-                    "The Home tab becomes a search button. Its icon and name say Search, and a tap opens "
-                            + "TikTok's search instead of For You. TikTok starts on Inbox, or on Profile when "
-                            + "Inbox is hidden, so the feed doesn't play when you open it.",
-                    Settings.SEARCH_INSTEAD_OF_HOME
-            ));
-        }
-        addPreference(new TogglePreference(
-                context,
-                "Long-press Profile for Watch history",
-                "Press and hold the Profile tab to open your Watch history. A tap on Profile works "
-                        + "as before. If holding Profile switches accounts for you, this takes that "
-                        + "press, and the name at the top of your profile still switches accounts.",
-                Settings.PROFILE_TAB_OPENS_WATCH_HISTORY
-        ));
-        // The press rides on the feed tab hooks and flips the read receipt patch's switch, so it
-        // needs both; with only the read receipt patch the page isn't offered at all.
-        if (SettingsStatus.feedNavigationEnabled && SettingsStatus.hideReadReceiptsEnabled) {
-            addPreference(new TogglePreference(
-                    context,
-                    "Long-press Inbox for read receipts",
-                    "Press and hold the Inbox tab to turn Hide read receipts on or off. A message says "
-                            + "which. A tap on Inbox works as before. If holding Inbox does something for "
-                            + "you already, this takes that press.",
-                    Settings.INBOX_TAB_FLIPS_READ_RECEIPTS
-            ));
-        }
         addPreference(new TogglePreference(
                 context,
                 "Keep For You on a Home tap",

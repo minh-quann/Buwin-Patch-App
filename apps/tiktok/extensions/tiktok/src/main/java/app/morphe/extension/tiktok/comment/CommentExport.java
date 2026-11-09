@@ -240,7 +240,7 @@ public final class CommentExport {
         root.put("truncated", truncated);
         root.put("note", "Comments and replies the sheet had loaded when this was exported. "
                 + "Reply threads that weren't opened aren't included."
-                + (truncated ? " The sheet had more comments loaded than Hushfeed keeps, so the "
+                + (truncated ? " The sheet had more comments loaded than Buwin keeps, so the "
                         + "later ones aren't in this file either." : ""));
         JSONArray comments = new JSONArray();
         for (Row row : rows) {
@@ -441,9 +441,9 @@ public final class CommentExport {
                 DocumentOperation.removeUnsaved(resolver, uri, false);
                 return;
             }
-            DocumentOperation.logFailure(file, () -> "Comment export failed", error);
+            Logger.printException(() -> "Comment export failed", error);
             String message = file.stage() == DocumentOperation.Stage.STOPPED_WHILE_PUBLISHING
-                    ? L10n.t(context, "The export wasn't saved. Try again.")
+                    ? L10n.t(context, "The export wasn't saved. Export again when the file app is ready.")
                     : L10n.t(context, "Comment export failed");
             if (!DocumentOperation.removeUnsaved(resolver, uri, opened)) {
                 message += " " + L10n.t(context,

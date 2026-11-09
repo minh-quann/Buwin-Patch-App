@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.cleardisplay;
 
@@ -20,7 +18,7 @@ import app.morphe.extension.shared.settings.BuwinPause;
  *
  * <p>TikTok's bubble hides itself when clear display starts and, as clear display ends, only
  * puts back the expanded row it collapsed. The bubble stays gone until TikTok rebuilds the feed
- * (seen with Hushfeed paused on 47.1.3, 2026-10-05). The patch tells this class what the bubble
+ * (seen with Buwin paused on 47.1.3, 2026-10-05). The patch tells this class what the bubble
  * looked like just before TikTok hid it, and asks it at the end whether TikTok should show it
  * again through its own show call.
  */

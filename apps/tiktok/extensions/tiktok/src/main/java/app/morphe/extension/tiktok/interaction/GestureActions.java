@@ -8,9 +8,7 @@ package app.morphe.extension.tiktok.interaction;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Rect;
-import android.net.Uri;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.MotionEvent;
@@ -24,7 +22,6 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.tiktok.blockauthor.CurrentVideoAuthor;
 import app.morphe.extension.tiktok.blockauthor.Reflect;
-import app.morphe.extension.tiktok.cleardisplay.RememberClearDisplayPatch;
 import app.morphe.extension.tiktok.download.CoverSaver;
 import app.morphe.extension.tiktok.download.OriginalSoundDownloads;
 import app.morphe.extension.tiktok.download.ExternalDownloader;
@@ -37,7 +34,6 @@ import app.morphe.extension.tiktok.speed.PlaybackSpeedPatch;
 import app.morphe.extension.tiktok.wellbeing.SleepTimer;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -99,8 +95,8 @@ public final class GestureActions {
      *
      * <p>A double tap lands with the finger still down, as a long press does, so the Long press
      * actions run from here unchanged: the sleep timer's picker is posted until the touch is done
-     * with, and a frame is read at the tap. The edge seek stays with the long press. Where the tap
-     * landed matters only to Double tap by corner.
+     * with, and a frame is read at the tap. The edge seek stays with the long press. Nothing here
+     * says where the tap landed.
      *
      * <p>Each guard hands over the tap's event. A route that reached a second guard with the same
      * tap, rather than through the panel that swallows it, gets the first guard's answer back and
@@ -110,7 +106,7 @@ public final class GestureActions {
         if (event != null && event.getDownTime() == answeredTapDown && event.getEventTime() == answeredTapAt) {
             return answeredTap;
         }
-        boolean answer = runAction(doubleTapAction(event));
+        boolean answer = onDoubleTap();
         if (event != null) {
             answeredTapDown = event.getDownTime();
             answeredTapAt = event.getEventTime();
@@ -129,7 +125,7 @@ public final class GestureActions {
     private static boolean answeredTap;
 
     /**
-     * The last double tap Hushfeed took: the down time of the event it was handed and when it ran,
+     * The last double tap Buwin took: the down time of the event it was handed and when it ran,
      * on the uptime clock touch events use. Android's gesture detector still times a long press
      * from a double tap's second touch, and so do TikTok's own timers, so a finger left down a
      * moment too long also got TikTok's long press, and its share panel opened over the comments
@@ -148,7 +144,7 @@ public final class GestureActions {
 
     /**
      * Whether a long press whose touch went down at {@code downTime} is the second touch of a
-     * double tap Hushfeed took. The detector hands the tap either touch's down, and either went
+     * double tap Buwin took. The detector hands the tap either touch's down, and either went
      * down before the tap ran, so a touch that went down in between is the second one. A new
      * touch goes down after.
      */
@@ -170,47 +166,7 @@ public final class GestureActions {
 
     /** {@link #onDoubleTap(MotionEvent)} for a tap with no event to tell it apart by. */
     public static boolean onDoubleTap() {
-        return runAction(doubleTapAction(null));
-    }
-
-    /**
-     * The double tap choice for a tap at this event: its corner's with Double tap by corner on,
-     * the plain choice otherwise or for a tap with no event or window to place it against (#232).
-     */
-    static String doubleTapAction(MotionEvent event) {
-        if (event == null || !Settings.DOUBLE_TAP_SPLIT_ZONES.get()) return Settings.DOUBLE_TAP_ACTION.get();
-        // The window's size and the event's own x and y, as sideOf places a long press: the
-        // listener's touch layer fills the window, and getRawX would be off in a split view.
-        Context context = Utils.getWindowContext();
-        if (context == null) return Settings.DOUBLE_TAP_ACTION.get();
-        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-        int width = metrics.widthPixels;
-        int height = metrics.heightPixels;
-        if (width <= 0 || height <= 0) return Settings.DOUBLE_TAP_ACTION.get();
-        boolean left = event.getX() < width / 2;
-        boolean top = event.getY() < height / 2;
-        if (top) return (left ? Settings.DOUBLE_TAP_TOP_LEFT_ACTION : Settings.DOUBLE_TAP_TOP_RIGHT_ACTION).get();
-        return (left ? Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION : Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION).get();
-    }
-
-    /**
-     * The double tap window the feed's tap timer works with (#239). TikTok holds each tap on a
-     * video back for this long before it pauses or plays, in case a second tap follows, and takes
-     * a touch inside it as that second tap. With every double tap set to do nothing there is
-     * nothing to wait for, so the window is zero: a tap acts as the finger lifts, and quick taps
-     * each count as taps.
-     */
-    public static int feedDoubleTapTimeout(int timeout) {
-        return doubleTapDoesNothing() ? 0 : timeout;
-    }
-
-    /** Whether a double tap anywhere on the video does nothing, with or without Double tap by corner. */
-    static boolean doubleTapDoesNothing() {
-        if (!Settings.DOUBLE_TAP_SPLIT_ZONES.get()) return "nothing".equals(Settings.DOUBLE_TAP_ACTION.get());
-        return "nothing".equals(Settings.DOUBLE_TAP_TOP_LEFT_ACTION.get())
-                && "nothing".equals(Settings.DOUBLE_TAP_TOP_RIGHT_ACTION.get())
-                && "nothing".equals(Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION.get())
-                && "nothing".equals(Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.get());
+        return runAction(Settings.DOUBLE_TAP_ACTION.get());
     }
 
     /**
@@ -219,7 +175,7 @@ public final class GestureActions {
      * <p>Not by the playing video's id. That follows the player's progress, which names the new
      * video only once it starts playing, so right after a swipe it still named the one before and
      * the press went to that video's button: its comments opened, its "restricted" message showed,
-     * or with no button bound to it Hushfeed's toast did (#63). The id now only breaks a tie.
+     * or with no button bound to it Buwin's toast did (#63). The id now only breaks a tie.
      */
     static void openOnScreenComments() {
         String playing = Reflect.string(CurrentVideoAuthor.getAweme(), "getAid", "aid");
@@ -237,14 +193,13 @@ public final class GestureActions {
         return !takesLongPress(Settings.LONG_PRESS_ACTION.get());
     }
 
-    /** Whether this Long press choice gives the press to an action of Hushfeed's, not TikTok's. */
+    /** Whether this Long press choice gives the press to an action of Buwin's, not TikTok's. */
     public static boolean takesLongPress(String action) {
         return "nothing".equals(action) || "comments".equals(action) || "like".equals(action)
-                || "like_toggle".equals(action) || "original_sound".equals(action) || "copy_link".equals(action)
+                || "original_sound".equals(action) || "copy_link".equals(action)
                 || "copy_sound_link".equals(action) || "youtube_music".equals(action)
                 || "sleep_timer".equals(action) || "save_frame".equals(action)
-                || "save_cover".equals(action) || "clear_display".equals(action)
-                || "open_search".equals(action);
+                || "save_cover".equals(action);
     }
 
     /**
@@ -304,7 +259,7 @@ public final class GestureActions {
 
     /**
      * Whether Only on the sides of the video hands a press in this third back to TikTok: the
-     * switch is on, the Long press choice is one Hushfeed takes, and the press is in the middle.
+     * switch is on, the Long press choice is one Buwin takes, and the press is in the middle.
      * A press with no known position keeps today's behavior and runs the choice.
      */
     private static boolean leavesPressToTikTok(int side) {
@@ -315,7 +270,7 @@ public final class GestureActions {
     /**
      * Runs before TikTok's own long press handling. Returning true swallows the gesture,
      * which is what keeps the 2x hold and the quick share sheet from also firing. A double tap
-     * Hushfeed took keeps its second touch: the press is swallowed and nothing else runs.
+     * Buwin took keeps its second touch: the press is swallowed and nothing else runs.
      */
     public static boolean onLongPress(MotionEvent event) {
         if (event == null ? isTakenDoubleTap() : isTakenDoubleTap(event.getDownTime())) return true;
@@ -345,17 +300,13 @@ public final class GestureActions {
 
     /**
      * What a gesture set to {@code action} does, for Double tap and Long press alike. True when
-     * the gesture was Hushfeed's; false leaves it to TikTok, which is what its own choice asks for
+     * the gesture was Buwin's; false leaves it to TikTok, which is what its own choice asks for
      * and what a value this build doesn't know gets, as a backup from a newer build can carry.
      */
     static boolean runAction(String action) {
         if ("nothing".equals(action)) return true;
         if ("like".equals(action)) {
             likeOnScreenVideo();
-            return true;
-        }
-        if ("like_toggle".equals(action)) {
-            toggleOnScreenLike();
             return true;
         }
         if ("copy_link".equals(action)) {
@@ -405,13 +356,6 @@ public final class GestureActions {
             CoverSaver.save(Utils.getActivity(), onScreenAweme());
             return true;
         }
-        if ("clear_display".equals(action)) {
-            // TikTok's own Clear display, turned on and off the way its long press menu does (#136).
-            if (!RememberClearDisplayPatch.toggleFromGesture()) {
-                Utils.showToastShort(L10n.t("Clear display isn't available for this video"));
-            }
-            return true;
-        }
         if ("speed_toggle".equals(action)) {
             // This video's speed alone, through the player on screen, so the next one plays as usual (#136).
             float speed = PlaybackSpeedPatch.toggleBoost();
@@ -419,39 +363,9 @@ public final class GestureActions {
                     : L10n.f("Playing at %1$sx", PlaybackSpeedPatch.speedLabel(speed)));
             return true;
         }
-        if ("open_search".equals(action)) {
-            // Posted, like the sleep timer, so the page opens after the gesture is done with the touch.
-            Utils.runOnMainThread(() -> openSearchPage(Utils.getVisibleActivity()));
-            return true;
-        }
         if (!"comments".equals(action)) return false;
         openOnScreenComments();
         return true;
-    }
-
-    /**
-     * TikTok's own link for its home screen Search shortcut, which opens the empty search page
-     * with the keyboard up. It goes through TikTok's router like any of its links, so it still
-     * works with Hide feed search button on, where there is no button left to press (#251).
-     */
-    static final String SEARCH_PAGE_URI = "snssdk1233://search?enter_from=home_screen_icon&enter_method=enter"
-            + "&enter_blank_page=1&enter_from_sub=app_outside&set_hint_by_sug_word=1";
-
-    /** Also the Home tab's tap under Search instead of Home (#338). */
-    public static boolean openSearchPage(Context context) {
-        if (context == null) context = Utils.getContext();
-        if (context == null) return false;
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SEARCH_PAGE_URI))
-                .setPackage(context.getPackageName());
-        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            context.startActivity(intent);
-            return true;
-        } catch (RuntimeException failure) {
-            Logger.printException(() -> "Could not open the search page", failure);
-            Utils.showToastShort(L10n.t("Search didn't open. Restart TikTok and try again."));
-            return false;
-        }
     }
 
     /** The page for the post's sound, or null when the post carries only its own audio. */
@@ -581,44 +495,14 @@ public final class GestureActions {
      * the comments.
      */
     static boolean likeVisibleVideo(String playingId) {
-        Object heart = heartOnScreen(playingId);
-        return heart != null && pressLike(heart);
-    }
-
-    private static Object heartOnScreen(String playingId) {
         OnScreen screen = onScreen(playingId);
         View button = screen.view;
         if (button == null && !screen.feedInFront) {
             Map.Entry<Object, CommentControl> bound = boundButton(playingId, true);
             if (bound != null) button = bound.getValue().view.get();
         }
-        return button == null ? null : heartBeside(button);
-    }
-
-    /**
-     * Like or unlike, a Double tap choice only (#248). The same video and heart as
-     * {@link #likeOnScreenVideo}, pressed through the heart's click instead, so a liked video
-     * loses its like. TikTok's own double tap stays like-only, and so does the Like choice.
-     */
-    static void toggleOnScreenLike() {
-        String playing = Reflect.string(CurrentVideoAuthor.getAweme(), "getAid", "aid");
-        if (!toggleVisibleLike(playing)) {
-            Utils.showToastShort(L10n.t("Likes aren't available for this video"));
-        }
-    }
-
-    static boolean toggleVisibleLike(String playingId) {
-        Object heart = heartOnScreen(playingId);
-        if (heart == null) return false;
-        Method click = heartClick(heart);
-        if (click == null) return false;
-        try {
-            click.invoke(heart, (Object) null);
-            return true;
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            Logger.printException(() -> "Could not press the heart from the feed gesture", exception);
-            return false;
-        }
+        Object heart = button == null ? null : heartBeside(button);
+        return heart != null && pressLike(heart);
     }
 
     /**
@@ -692,7 +576,7 @@ public final class GestureActions {
      * ad). Anywhere else, or with no button registered in front at all, which a build that
      * moved the button would look like, it's the playing post as before.
      */
-    public static Object onScreenAweme() {
+    static Object onScreenAweme() {
         Object playing = CurrentVideoAuthor.getAweme();
         String playingId = Reflect.string(playing, "getAid", "aid");
         OnScreen screen = onScreen(playingId);
@@ -854,27 +738,14 @@ public final class GestureActions {
         return abilityPress(owner, LIKE_ABILITY, LIKE_FAMILY);
     }
 
-    /** The Hook status family the heart's click reports under. */
-    static final String HEART_CLICK_FAMILY = "heart click";
-
-    /**
-     * The heart's click on the same ability: its one method that takes a String and returns
-     * nothing (Rt0 on 47.5.3). TikTok's own tap on the heart runs it, and a null String is the
-     * tap's "click_like", so it likes a video that isn't liked and takes the like off one that is,
-     * through the handler Confirm likes guards.
-     */
-    static Method heartClick(Object owner) {
-        return abilityPress(owner, LIKE_ABILITY, HEART_CLICK_FAMILY, String.class);
-    }
-
-    private static Method abilityPress(Object owner, String abilityName, String family, Class<?>... parameters) {
+    private static Method abilityPress(Object owner, String abilityName, String family) {
         if (owner == null) return null;
         for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
             for (Class<?> ability : type.getInterfaces()) {
                 if (!abilityName.equals(ability.getName())) continue;
                 Method found = null;
                 for (Method candidate : ability.getDeclaredMethods()) {
-                    if (!Arrays.equals(candidate.getParameterTypes(), parameters)
+                    if (candidate.getParameterTypes().length != 0
                             || candidate.getReturnType() != void.class) {
                         continue;
                     }
@@ -988,7 +859,7 @@ public final class GestureActions {
     /**
      * How far a horizontal movement goes toward the profile page: to the left in a left-to-right
      * layout, to the right in a right-to-left one, where TikTok's pager runs the other way. Decided
-     * the way TikTok decides it (X.06be.LIZJ): the layout direction of the configuration.
+     * the way TikTok decides it (X.05QH.LIZJ): the layout direction of the configuration.
      */
     static float towardProfile(Object pager, float dx) {
         boolean rtl = pager instanceof View

@@ -20,8 +20,6 @@ public class SettingsStatus {
     public static void enableFoldableSplitView() { foldableSplitViewEnabled = true; }
     public static boolean subtitleToolsEnabled;
     public static void enableSubtitleTools() { subtitleToolsEnabled = true; }
-    public static boolean captionsAvailableEnabled;
-    public static void enableCaptionsAvailable() { captionsAvailableEnabled = true; }
     public static boolean screenCaptureEnabled;
     public static void enableScreenCapture() { screenCaptureEnabled = true; }
     public static boolean commentShrinkControlEnabled;
@@ -81,13 +79,10 @@ public class SettingsStatus {
     public static boolean hideSearchSuggestionsEnabled = false;
     public static boolean searchAutoplayEnabled = false;
     public static boolean hdUploadEnabled = false;
-    /** Feed filter found the camera's AI Cast gate, so Hide the AI Cast button has a hook. */
-    public static boolean aiCastEntranceEnabled = false;
     public static boolean liveSearchEnabled = false;
     public static boolean seekbarThumbnailEnabled = false;
     public static boolean stopVideoLoopingEnabled = false;
     public static boolean fullScreenHoldEnabled = false;
-    public static boolean fullScreenNextVideosEnabled = false;
     public static boolean storyControlsEnabled = false;
     public static boolean liveControlsEnabled = false;
     public static boolean keepPulledSoundsEnabled = false;
@@ -122,20 +117,14 @@ public class SettingsStatus {
         backgroundPlayEnabled = true;
     }
     public static boolean inboxFilterEnabled = false;
-    public static boolean inboxFilterTabsEnabled = false;
-    public static boolean messageSearchRebuildEnabled = false;
     public static boolean videoFitEnabled = false;
     public static boolean refreshRateEnabled = false;
-    public static boolean cameraBrightnessEnabled = false;
-    public static boolean effectDeviceSpoofEnabled = false;
     public static boolean launcherShortcutsEnabled = false;
     public static boolean firstLaunchSetupEnabled = false;
     public static boolean duetStitchEnabled = false;
     public static boolean notificationControlsEnabled = false;
-    public static boolean keepUnsentEnabled = false;
     public static boolean suggestedVideoPushBlockEnabled = false;
     public static boolean autoStreakEnabled = false;
-    public static boolean hideReadReceiptsEnabled = false;
     public static boolean hideSuggestedAccountsEnabled = false;
     public static boolean hideInboxStoriesEnabled = false;
     public static boolean chatDeclutterEnabled = false;
@@ -143,7 +132,6 @@ public class SettingsStatus {
     public static boolean commentToolsEnabled = false;
     public static boolean hideCommentEggsEnabled = false;
     public static boolean commentSortControlsEnabled = false;
-    public static boolean commentsFullHeightEnabled = false;
     public static boolean videoOverlaysEnabled = false;
     public static boolean feedTextSizeEnabled = false;
     public static boolean shareSheetEnabled = false;
@@ -155,7 +143,6 @@ public class SettingsStatus {
     public static boolean exactCountsEnabled = false;
     public static boolean engagementRateEnabled = false;
     public static boolean avatarRingsEnabled = false;
-    public static boolean storyOverLiveEnabled = false;
     public static boolean lengthLimitsEnabled = false;
     public static boolean keepFavoritesTabEnabled = false;
     public static boolean followStatusEnabled = false;
@@ -167,11 +154,9 @@ public class SettingsStatus {
     public static boolean hideFeedSearchButtonEnabled = false;
     public static boolean showSeekbarEnabled = false;
     /** Show the progress bar's extras, which a build other than the declared one can leave out
-     *  while the bar itself still applies: the time and the bigger handle, the story seek bar and
-     *  the sound preview seek bar. */
+     *  while the bar itself still applies: the time and the bigger handle, and the story seek bar. */
     public static boolean seekbarExtrasEnabled = false;
     public static boolean storySeekbarEnabled = false;
-    public static boolean soundSeekbarEnabled = false;
     public static boolean sanitizeShareUrlsEnabled = false;
     public static boolean contactListBlockerEnabled = false;
     public static boolean searchHistoryEnabled = false;
@@ -288,13 +273,6 @@ public class SettingsStatus {
         feedTranslationsEnabled = true;
     }
 
-    /** Translate comments hooked the read of TikTok's Always translate that every video decision asks. */
-    public static boolean videoAutoTranslateEnabled = false;
-
-    public static void enableVideoAutoTranslate() {
-        videoAutoTranslateEnabled = true;
-    }
-
     public static void enableHideCommentQuickReactions() {
         hideCommentQuickReactionsEnabled = true;
     }
@@ -305,13 +283,6 @@ public class SettingsStatus {
 
     public static void enableDownload() {
         downloadEnabled = true;
-    }
-
-    /** Downloads found the Share to sheet TikTok opens after its own saves and hooked it. */
-    public static boolean postDownloadShareSheetEnabled = false;
-
-    public static void enablePostDownloadShareSheet() {
-        postDownloadShareSheetEnabled = true;
     }
 
     public static void enableCustomOfflineVideos() {
@@ -359,20 +330,6 @@ public class SettingsStatus {
         liveSpeedEnabled = true;
     }
 
-    /** The hold gesture's touch listener and apply call were found, so sliding can change its speed. */
-    public static boolean holdSpeedSlideEnabled = false;
-
-    public static void enableHoldSpeedSlide() {
-        holdSpeedSlideEnabled = true;
-    }
-
-    /** TikTok's speed messages show through the extension, so they can be left out. */
-    public static boolean hideSpeedToastsEnabled = false;
-
-    public static void enableHideSpeedToasts() {
-        hideSpeedToastsEnabled = true;
-    }
-
     public static void enableLongPressSpeedLock() {
         longPressSpeedLockEnabled = true;
     }
@@ -401,10 +358,6 @@ public class SettingsStatus {
         hdUploadEnabled = true;
     }
 
-    public static void enableAiCastEntrance() {
-        aiCastEntranceEnabled = true;
-    }
-
     public static void enableLiveSearch() {
         liveSearchEnabled = true;
     }
@@ -423,10 +376,6 @@ public class SettingsStatus {
 
     public static void enableStorySeekbar() {
         storySeekbarEnabled = true;
-    }
-
-    public static void enableSoundSeekbar() {
-        soundSeekbarEnabled = true;
     }
 
     public static void enableSanitizeShareUrls() {
@@ -451,10 +400,6 @@ public class SettingsStatus {
 
     public static void enableFullScreenHold() {
         fullScreenHoldEnabled = true;
-    }
-
-    public static void enableFullScreenNextVideos() {
-        fullScreenNextVideosEnabled = true;
     }
 
     public static void enableStopVideoLooping() {
@@ -533,14 +478,6 @@ public class SettingsStatus {
         refreshRateEnabled = true;
     }
 
-    public static void enableCameraBrightness() {
-        cameraBrightnessEnabled = true;
-    }
-
-    public static void enableEffectDeviceSpoof() {
-        effectDeviceSpoofEnabled = true;
-    }
-
     public static void enableLauncherShortcuts() {
         launcherShortcutsEnabled = true;
     }
@@ -557,10 +494,6 @@ public class SettingsStatus {
         notificationControlsEnabled = true;
     }
 
-    public static void enableKeepUnsent() {
-        keepUnsentEnabled = true;
-    }
-
     public static void enableSuggestedVideoPushBlock() {
         suggestedVideoPushBlockEnabled = true;
     }
@@ -569,20 +502,8 @@ public class SettingsStatus {
         autoStreakEnabled = true;
     }
 
-    public static void enableHideReadReceipts() {
-        hideReadReceiptsEnabled = true;
-    }
-
     public static void enableInboxFilter() {
         inboxFilterEnabled = true;
-    }
-
-    public static void enableInboxFilterTabs() {
-        inboxFilterTabsEnabled = true;
-    }
-
-    public static void enableMessageSearchRebuild() {
-        messageSearchRebuildEnabled = true;
     }
 
     public static void enableCommentTools() {
@@ -595,10 +516,6 @@ public class SettingsStatus {
 
     public static void enableCommentSortControls() {
         commentSortControlsEnabled = true;
-    }
-
-    public static void enableCommentsFullHeight() {
-        commentsFullHeightEnabled = true;
     }
 
     public static void enableSeenVideoFilter() {
@@ -633,14 +550,6 @@ public class SettingsStatus {
         avatarRingsEnabled = true;
     }
 
-    /**
-     * The profile picture's tap was hooked, so the Story first switch has something to change.
-     * A build where the tap wasn't found keeps the rings rows without it.
-     */
-    public static void enableStoryOverLive() {
-        storyOverLiveEnabled = true;
-    }
-
     public static void enableLengthLimits() {
         lengthLimitsEnabled = true;
     }
@@ -666,34 +575,6 @@ public class SettingsStatus {
         hideFeedSidebarButtonEnabled = true;
     }
 
-    /** The right swipe that opens the side menu was found and hooked; a build that moved it leaves it out. */
-    public static boolean feedSidebarSwipeEnabled = false;
-
-    /** The profile grid adapter was found and hooked to sort its loaded videos (#180). */
-    public static boolean gridSortEnabled = false;
-
-    public static void enableGridSort() {
-        gridSortEnabled = true;
-    }
-
-    /** The grid adapter hands over its tab number, so the Liked tab can have its own order (#180). */
-    public static boolean likedGridSortEnabled = false;
-
-    public static void enableLikedGridSort() {
-        likedGridSortEnabled = true;
-    }
-
-    /** The detail page grid adapter hands over its label, so a sound's page can be sorted (#180). */
-    public static boolean soundGridSortEnabled = false;
-
-    public static void enableSoundGridSort() {
-        soundGridSortEnabled = true;
-    }
-
-    public static void enableFeedSidebarSwipe() {
-        feedSidebarSwipeEnabled = true;
-    }
-
     public static void enableHideFeedSearchButton() {
         hideFeedSearchButtonEnabled = true;
     }
@@ -717,27 +598,6 @@ public class SettingsStatus {
         footnotesEnabled = true;
     }
 
-    /** Hide video overlays found the Following tab's LIVE and stories row toggle and hooked it (#262). */
-    public static boolean followingSkylightEnabled = false;
-
-    public static void enableFollowingSkylight() {
-        followingSkylightEnabled = true;
-    }
-
-    /** Hide video overlays found the story rows' All button and Create circle and hooked them (#308, #309). */
-    public static boolean storyRowButtonsEnabled = false;
-
-    public static void enableStoryRowButtons() {
-        storyRowButtonsEnabled = true;
-    }
-
-    /** Hide video overlays found the trigger for the repost chip and hooked it (#319). */
-    public static boolean repostChipEnabled = false;
-
-    public static void enableRepostChip() {
-        repostChipEnabled = true;
-    }
-
     /** Hide video overlays found the music disc's two animation settings on this build and hooked them (#68). */
     public static boolean musicDiscSpinEnabled = false;
 
@@ -758,20 +618,6 @@ public class SettingsStatus {
 
     public static void enableProfileThoughts() {
         profileThoughtsEnabled = true;
-    }
-
-    /** Hide profile shortcuts found TikTok's two Thoughts gates on this build and put the switch in front. */
-    public static boolean thoughtsSwitchEnabled = false;
-
-    public static void enableThoughtsSwitch() {
-        thoughtsSwitchEnabled = true;
-    }
-
-    /** Hide profile shortcuts found the question your profile's menu asks about each cell, and hooked it. */
-    public static boolean profileMenuCellsEnabled = false;
-
-    public static void enableProfileMenuCells() {
-        profileMenuCellsEnabled = true;
     }
 
     /** Skip the splash ad put its switch in front of the splash tasks and gates. */
@@ -840,13 +686,6 @@ public class SettingsStatus {
         appLanguageEnabled = true;
     }
 
-    /** Freeze TikTok's experiments put its switch in front of TikTok's three server settings stores. */
-    public static boolean remoteConfigFreezeEnabled = false;
-
-    public static void enableRemoteConfigFreeze() {
-        remoteConfigFreezeEnabled = true;
-    }
-
     /** Profile background put its switch in front of TikTok's profile background gate. */
     public static boolean profileBackgroundEnabled = false;
 
@@ -877,12 +716,6 @@ public class SettingsStatus {
     public static void enableCommentPublishDiagnostics() { commentPublishDiagnosticsEnabled = true; }
     public static boolean commentSendFixEnabled = false;
     public static void enableCommentSendFix() { commentSendFixEnabled = true; }
-    public static boolean savedStickersEnabled = false;
-    public static void enableSavedStickers() { savedStickersEnabled = true; }
-    public static boolean stickerCreatorEnabled = false;
-    public static void enableStickerCreator() { stickerCreatorEnabled = true; }
-    public static boolean stickerRecentsEnabled = false;
-    public static void enableStickerRecents() { stickerRecentsEnabled = true; }
     public static boolean followDiagnosticsEnabled = false;
     public static void enableFollowDiagnostics() { followDiagnosticsEnabled = true; }
     public static boolean repostDiagnosticsEnabled = false;
@@ -893,9 +726,6 @@ public class SettingsStatus {
     public static void enableNetworkRequestReport() { networkRequestReportEnabled = true; }
     public static boolean featureGateLabEnabled = false;
     public static void enableFeatureGateLab() { featureGateLabEnabled = true; }
-
-    public static boolean accountCleanupEnabled = false;
-    public static void enableAccountCleanup() { accountCleanupEnabled = true; }
 
     private static final String SWITCH_SUFFIX = "Enabled";
 

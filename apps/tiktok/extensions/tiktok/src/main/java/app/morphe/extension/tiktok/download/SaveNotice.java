@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -42,8 +40,6 @@ final class SaveNotice {
      * carry it.
      */
     static void saved(String message, MediaFileWriter.Saved saved, Runnable retry) {
-        // The banner says it without a toast, so the Downloads page hears it from here.
-        MediaJobScheduler.said(message);
         Uri uri = saved == null ? null : saved.uri;
         if (uri == null && retry == null) {
             Utils.showToastShort(message);
@@ -65,9 +61,6 @@ final class SaveNotice {
             // which is the sheet while it is up and the activity's own decor otherwise.
             ViewGroup root = topWindowRoot(activity);
             if (root == null) root = activity.findViewById(android.R.id.content);
-            // A quick save lands inside the two seconds of its own "Saving" toast, and the banner
-            // drew over the toast's text (#299). It says the newer thing, so the toast goes.
-            Utils.cancelLatestToast();
             if (retry == null) {
                 BlockAuthorOverlay.showActionBanner(root, message, L10n.t("Open"), () -> open(uri));
             } else if (uri == null) {

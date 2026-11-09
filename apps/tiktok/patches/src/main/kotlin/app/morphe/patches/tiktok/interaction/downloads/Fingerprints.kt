@@ -211,10 +211,26 @@ internal object CommentPhotoSaveFingerprint : Fingerprint(
 
 internal object StickerPreviewSourceFingerprint : Fingerprint(
     returnType = "V",
+    parameters = listOf(
+        "Ljava/lang/String;",
+        "Lcom/ss/android/ugc/aweme/im/common/model/StickerItem;",
+        "Landroid/view/View;",
+        "Z",
+        "Ljava/lang/String;",
+        "Ljava/util/Map;",
+        "Lkotlin/jvm/functions/Function0;",
+        "Lkotlin/jvm/functions/Function0;",
+        "Lkotlin/jvm/functions/Function0;",
+    ),
+    // The parameter list names StickerItem, which TikTok does not rename, and no other method
+    // in any of the three builds shares it. The class was `LX/0UL9;` on 46.2.3 and is `LX/0WU6;`
+    // and `LX/0m0M;` on the two builds since, its own name `LJ` throughout, so what is left is
+    // that it calls the preview bind, by that bind's shape rather than by its name.
+    //
+    // Instance, because the source hook reads the StickerItem out of p2 and a static method of
+    // the same declared parameter list would have the View there.
     custom = { method, _ ->
         AccessFlags.STATIC.value and method.accessFlags == 0 &&
-            method.parameterTypes.size in 9..11 &&
-            method.parameterTypes.getOrNull(1)?.toString() == "Lcom/ss/android/ugc/aweme/im/common/model/StickerItem;" &&
             method.implementation?.instructions?.any { instruction ->
                 instruction.getReference<MethodReference>()?.isStickerPreviewBind() == true
             } == true

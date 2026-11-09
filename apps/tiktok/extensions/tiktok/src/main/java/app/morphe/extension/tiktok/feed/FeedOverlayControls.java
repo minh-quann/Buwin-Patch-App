@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.feed;
 
@@ -52,58 +50,6 @@ public final class FeedOverlayControls {
         boolean hide = Settings.HIDE_FOOTNOTES.get();
         HookStatus.bound("footnote banner", hide ? "gate closed" : "gate left");
         return hide;
-    }
-
-    /**
-     * Whether the Following tab's LIVE and stories row may open (#262). Asked with TikTok's own
-     * isShow at the top of the row's toggle, so false is the fold TikTok does when the row has
-     * nothing in it, and with the switch off TikTok's answer comes back untouched.
-     */
-    public static boolean skylightShown(boolean show) {
-        boolean hide = Settings.HIDE_FOLLOWING_LIVE_ROW.get();
-        if (show) HookStatus.bound("following live row", hide ? "row kept folded" : "row left");
-        return show && !hide;
-    }
-
-    /**
-     * Whether the Not interested and Interested buttons TikTok sometimes lays over a feed video
-     * are built (#293). Asked with TikTok's own answer to "is this component the button group",
-     * so false skips it the way TikTok skips a component type it doesn't know. Hide surveys
-     * covers them: like the survey card, they're TikTok asking what you think of the video. The
-     * answer is an int because the register is one the verifier may type as int.
-     */
-    public static boolean interestButtonsShown(int matched) {
-        if (matched == 0) return false;
-        boolean hide = Settings.HIDE_FEED_SURVEYS.get();
-        HookStatus.bound("interest buttons", hide ? "group skipped" : "group left");
-        return !hide;
-    }
-
-    /**
-     * Whether a video gets the chip saying someone you follow reposted it (#319). Asked with
-     * TikTok's own answer, so false is what a video nobody reposted gets and with the switch off
-     * TikTok's answer comes back untouched. An int because the register is one the verifier may
-     * type as int.
-     */
-    public static boolean repostChipShown(int shown) {
-        if (shown == 0) return false;
-        boolean hide = Settings.HIDE_REPOST_CHIP.get();
-        HookStatus.bound("repost chip", hide ? "chip skipped" : "chip left");
-        Logger.printDebug(() -> "Repost chip " + (hide ? "skipped" : "left"));
-        return !hide;
-    }
-
-    /**
-     * The visibility TikTok is about to give the repost bar. The chip above only covers a video
-     * someone reposted: TikTok also raises that bar by itself as a prompt to repost the video, after
-     * a loop or a like, and only this sees that one (#319).
-     */
-    public static int repostBarVisibility(int visibility) {
-        if (visibility != View.VISIBLE) return visibility;
-        boolean hide = Settings.HIDE_REPOST_CHIP.get();
-        HookStatus.bound("repost bar", hide ? "bar kept off" : "bar left");
-        Logger.printDebug(() -> "Repost bar " + (hide ? "kept off" : "left"));
-        return hide ? View.GONE : visibility;
     }
 
     private static void bind(View view, BooleanSetting setting, boolean location, String name) {

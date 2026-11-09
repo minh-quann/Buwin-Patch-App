@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.settings;
 
@@ -29,7 +27,7 @@ import app.morphe.extension.shared.Utils;
  * serial or a file path: titles, versions and the model only.
  */
 public final class ProblemReport {
-    static final String NEW_ISSUE_URL = "https://github.com/SysAdminDoc/HushFeed/issues/new";
+    static final String NEW_ISSUE_URL = "https://github.com/minh-quann/buwin-tiktok-patches/issues/new";
     /** The bug form in .github/ISSUE_TEMPLATE, whose field ids the link fills. */
     static final String TEMPLATE = "bug_report.yml";
     /** The form's own title prefix; the reporter adds the rest. */
@@ -111,12 +109,7 @@ public final class ProblemReport {
         return model + ", Android " + facts.androidRelease + " (SDK " + facts.sdk + ")";
     }
 
-    /**
-     * The two lines the reporter fills in, at the end of the body. The link leaves the form's
-     * What went wrong box empty, where the form shows them as a hint: every report sent with them
-     * filled in came back with nothing typed under them (four by 2026-10-18), and two reporters
-     * said the box wouldn't take their text (#197, #201).
-     */
+    /** The two lines the reporter fills in. */
     static String whatHappened() {
         return WHAT_HAPPENED + "\n\n" + WHAT_EXPECTED + "\n";
     }
@@ -137,6 +130,7 @@ public final class ProblemReport {
                 + "&title=" + encode(TITLE)
                 + "&versions=" + encode(versions(facts))
                 + "&device=" + encode(device(facts))
+                + "&bug_description=" + encode(whatHappened())
                 + "&additional_context=";
         int fits = 0;
         int tooLong = BODY_LIMIT - head(facts).length() - tail().length() + 1;
@@ -154,7 +148,7 @@ public final class ProblemReport {
     }
 
     private static String head(Facts facts) {
-        return "Hushfeed and TikTok: " + versions(facts) + "\n" + "Phone: " + device(facts) + "\n\n";
+        return "Buwin and TikTok: " + versions(facts) + "\n" + "Phone: " + device(facts) + "\n\n";
     }
 
     private static String tail() {
@@ -173,8 +167,8 @@ public final class ProblemReport {
     static String switches(Facts facts, int room) {
         List<String> titles = facts.switchesOn;
         String heading = titles.isEmpty()
-                ? "Hushfeed switches that are on: none"
-                : "Hushfeed switches that are on (" + titles.size() + "):";
+                ? "Buwin switches that are on: none"
+                : "Buwin switches that are on (" + titles.size() + "):";
         StringBuilder text = new StringBuilder(heading);
         for (int index = 0; index < titles.size(); index++) {
             String line = "\n- " + titles.get(index);

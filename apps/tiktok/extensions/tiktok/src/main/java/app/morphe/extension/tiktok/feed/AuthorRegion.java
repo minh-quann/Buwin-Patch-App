@@ -54,9 +54,6 @@ public final class AuthorRegion {
      */
     public static final String SEPARATOR = " · ";
 
-    private static final String FIRST_STRONG_ISOLATE = String.valueOf((char) 0x2068);
-    private static final String POP_DIRECTIONAL_ISOLATE = String.valueOf((char) 0x2069);
-
     private static int nameViewId;
     private static int postTimeViewId;
 
@@ -73,7 +70,6 @@ public final class AuthorRegion {
     /** What that text was asked to say, so a name shortened to fit still counts as settled. */
     private static String decoratedHandle;
     private static String decoratedRegion;
-    private static boolean decoratedIsolated;
 
     /** The row's width when the name was cut to fit, or -1 while no cut of ours is showing. */
     private static int fittedRowWidth = -1;
@@ -295,8 +291,7 @@ public final class AuthorRegion {
         boolean ours = name == decoratedName.get() && current != null && written != null
                 && current.toString().equals(written.toString());
 
-        if (ours && Objects.equals(handle, decoratedHandle) && Objects.equals(region, decoratedRegion)
-                && decoratedIsolated == (region != null && isolate(name, label(originalName, handle), region))) {
+        if (ours && Objects.equals(handle, decoratedHandle) && Objects.equals(region, decoratedRegion)) {
             // Already saying this. Every layout pass lands here, and the first one after the
             // write is when a name TikTok cut short can be fitted. A call before that pass, from
             // a video change posted ahead of it, still sees the width of the name the row had
@@ -312,7 +307,7 @@ public final class AuthorRegion {
         restore();
 
         CharSequence text = name.getText();
-        CharSequence updated = build(name, text, handle, region);
+        CharSequence updated = build(text, handle, region);
         if (text == null || updated == null || updated.toString().equals(text.toString())) {
             return;
         }
@@ -322,7 +317,6 @@ public final class AuthorRegion {
         decoratedText = updated;
         decoratedHandle = handle;
         decoratedRegion = region;
-        decoratedIsolated = region != null && isolate(name, label(text, handle), region);
         name.setText(updated);
         if (hasFixedWidth(name)) {
             // A row with a fixed width takes the new text without a layout pass, so no later pass
@@ -368,17 +362,16 @@ public final class AuthorRegion {
      * since the cut. A row that keeps its width widens the name instead, which counts the same.
      */
     private static void regrow(TextView name, CharSequence original, String handle, String region) {
-        CharSequence whole = build(name, original, handle, region);
+        CharSequence whole = build(original, handle, region);
         CharSequence label = label(original, handle);
         CharSequence shown = name.getText();
         if (whole == null || label == null || region == null || shown == null || fittedRowWidth < 0
                 || whole.toString().equals(shown.toString()) || !(name.getParent() instanceof View)) {
             return;
         }
-        boolean isolated = isolate(name, label, region);
-        String tail = tail(region, isolated);
+        String tail = SEPARATOR + region;
         if (!shown.toString().endsWith(tail)) return;
-        String cutName = shown.subSequence(isolated ? 1 : 0, shown.length() - tail.length()).toString();
+        String cutName = shown.subSequence(0, shown.length() - tail.length()).toString();
         int gaveUp = Math.max(0, fittedRowWidth - ((View) name.getParent()).getWidth());
         float room = name.getWidth() - name.getCompoundPaddingLeft() - name.getCompoundPaddingRight()
                 + gaveUp - name.getPaint().measureText(tail);
@@ -408,15 +401,14 @@ public final class AuthorRegion {
         if (layout == null || layout.getLineCount() != 1 || layout.getEllipsisCount(0) == 0) {
             return null;
         }
-        boolean isolated = isolate(name, label, region);
-        String tail = tail(region, isolated);
+        String tail = SEPARATOR + region;
         float room = name.getWidth() - name.getCompoundPaddingLeft() - name.getCompoundPaddingRight()
                 - name.getPaint().measureText(tail);
         if (room <= 0) {
             return null;
         }
         CharSequence shortened = TextUtils.ellipsize(label, name.getPaint(), room, TextUtils.TruncateAt.END);
-        return shortened.length() == 0 ? null : join(shortened, tail, isolated);
+        return shortened.length() == 0 ? null : TextUtils.concat(shortened, tail);
     }
 
     /**
@@ -424,57 +416,12 @@ public final class AuthorRegion {
      * follows whichever of the two is showing. concat rather than string addition, so a
      * styled name keeps its spans.
      */
-    private static CharSequence build(TextView name, CharSequence original, String handle, String region) {
+    private static CharSequence build(CharSequence original, String handle, String region) {
         CharSequence text = label(original, handle);
         if (text == null) {
             return null;
         }
-        if (region == null) return text;
-        boolean isolated = isolate(name, text, region);
-        return join(text, tail(region, isolated), isolated);
-    }
-
-    /** Keep names and suffixes separate, letting their separator follow TikTok's paragraph direction. */
-    private static boolean isolate(TextView name, CharSequence label, String region) {
-        if (hasRtl(label) || hasRtl(region)) return true;
-        switch (name.getTextDirection()) {
-            case View.TEXT_DIRECTION_RTL:
-            case View.TEXT_DIRECTION_FIRST_STRONG_RTL:
-                return true;
-            case View.TEXT_DIRECTION_LOCALE:
-                return TextUtils.getLayoutDirectionFromLocale(Locale.getDefault()) == View.LAYOUT_DIRECTION_RTL;
-            case View.TEXT_DIRECTION_INHERIT:
-            case View.TEXT_DIRECTION_FIRST_STRONG:
-                return name.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-            default:
-                return false;
-        }
-    }
-
-    private static boolean hasRtl(CharSequence text) {
-        for (int at = 0; at < text.length();) {
-            int point = Character.codePointAt(text, at);
-            at += Character.charCount(point);
-            byte direction = Character.getDirectionality(point);
-            if (direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT
-                    || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
-                    || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING
-                    || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE || point == 0x2067) return true;
-        }
-        return false;
-    }
-
-    private static String tail(String region, boolean isolated) {
-        String text = SEPARATOR + region;
-        // Country and rate are separate fields. Their own directions keep localized numbers
-        // intact, while the paragraph puts the country nearest the name in either direction.
-        return isolated ? POP_DIRECTIONAL_ISOLATE + SEPARATOR + FIRST_STRONG_ISOLATE
-                + region.replace(SEPARATOR, POP_DIRECTIONAL_ISOLATE + SEPARATOR + FIRST_STRONG_ISOLATE)
-                + POP_DIRECTIONAL_ISOLATE : text;
-    }
-
-    private static CharSequence join(CharSequence label, String tail, boolean isolated) {
-        return isolated ? TextUtils.concat(FIRST_STRONG_ISOLATE, label, tail) : TextUtils.concat(label, tail);
+        return region == null ? text : TextUtils.concat(text, SEPARATOR + region);
     }
 
     /** The name part of the row: the handle when asked for, otherwise TikTok's own name. */
@@ -504,8 +451,7 @@ public final class AuthorRegion {
 
         regionValue = regionCode(Reflect.string(aweme, "getRegion", "region"));
         regionAweme = new WeakReference<>(aweme);
-        Object author = Reflect.property(aweme, "getAuthor", "author");
-        rememberSeen(Reflect.string(author, "getUid", "uid"), handle(aweme), regionValue);
+        rememberSeen(handle(aweme), regionValue);
         return regionValue;
     }
 
@@ -541,71 +487,14 @@ public final class AuthorRegion {
         return key.isEmpty() ? null : key.toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * The same countries by account id (#201). A uid never changes spelling or owner, so it
-     * answers for a commenter whose handle is missing or was changed since the video was bound.
-     * Bounded and access ordered like the handle cache, under its own lock.
-     */
-    private static final Map<String, String> SEEN_BY_UID = new LinkedHashMap<String, String>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > MAX_SEEN;
-        }
-    };
-
     public static void rememberSeen(String handle, String region) {
-        rememberSeen(null, handle, region);
-    }
-
-    /** Remembers a country under the account's id and its handle, whichever of the two is known. */
-    public static void rememberSeen(String uid, String handle, String region) {
+        String key = handleKey(handle);
         String code = regionCode(region);
-        if (code == null) {
+        if (key == null || code == null) {
             return;
         }
-        String key = handleKey(handle);
-        if (key != null) {
-            synchronized (SEEN_AT_BIND) {
-                SEEN_AT_BIND.put(key, code);
-            }
-        }
-        String id = uid == null ? null : uid.trim();
-        if (id != null && !id.isEmpty()) {
-            synchronized (SEEN_BY_UID) {
-                SEEN_BY_UID.put(id, code);
-            }
-        }
-    }
-
-    /**
-     * What a comment's own account carried, kept for the same person's later comments: the uid
-     * always, the handle only when the feed hasn't already remembered one, so a country the
-     * feed bound is never replaced by a comment's.
-     */
-    public static void learnFromComment(String uid, String handle, String region) {
-        String code = regionCode(region);
-        if (code == null) {
-            return;
-        }
-        String key = handleKey(handle);
-        if (key != null) {
-            synchronized (SEEN_AT_BIND) {
-                if (!SEEN_AT_BIND.containsKey(key)) {
-                    SEEN_AT_BIND.put(key, code);
-                }
-            }
-        }
-        rememberSeen(uid, null, code);
-    }
-
-    /** The country last remembered for this account id, or null. */
-    public static String seenRegionByUid(String uid) {
-        String id = uid == null ? null : uid.trim();
-        if (id == null || id.isEmpty()) {
-            return null;
-        }
-        synchronized (SEEN_BY_UID) {
-            return SEEN_BY_UID.get(id);
+        synchronized (SEEN_AT_BIND) {
+            SEEN_AT_BIND.put(key, code);
         }
     }
 
@@ -628,15 +517,12 @@ public final class AuthorRegion {
         synchronized (SEEN_AT_BIND) {
             SEEN_AT_BIND.clear();
         }
-        synchronized (SEEN_BY_UID) {
-            SEEN_BY_UID.clear();
-        }
         regionAweme = new WeakReference<>(null);
         regionValue = null;
     }
 
     /**
-     * A country code the way Hushfeed shows one, trimmed and upper case, or null when there's
+     * A country code the way Buwin shows one, trimmed and upper case, or null when there's
      * none. The feed's row and a comment's time both go through this.
      */
     public static String regionCode(String raw) {
@@ -713,7 +599,6 @@ public final class AuthorRegion {
         decoratedText = null;
         decoratedHandle = null;
         decoratedRegion = null;
-        decoratedIsolated = false;
         fittedRowWidth = -1;
 
         if (name == null || previous == null || written == null) {

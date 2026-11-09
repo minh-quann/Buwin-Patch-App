@@ -5,7 +5,6 @@
 package app.morphe.patches.tiktok.captchapopup
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.PatchException
 import app.morphe.util.addInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
@@ -90,8 +89,8 @@ private object BdTuringCaptchaPopupFingerprint : Fingerprint(
 
 /** What each callback is told when its request is dropped, checked before it is called. */
 private const val SEC_DISMISS = "LIZJ"
-// LIZIZ until 47.4.3, whose LIVE callback (`LX/1Uei`) dismisses through LIZLLL; 47.7.2 uses LIZJ.
-private val LIVE_DISMISS_NAMES = listOf("LIZLLL", "LIZJ", "LIZIZ")
+// LIZIZ until 47.4.3, whose LIVE callback (`LX/1Uei`) dismisses through LIZLLL.
+private const val LIVE_DISMISS = "LIZLLL"
 
 /**
  * The whole `invoke-... {p3 .. p3}, type->name()V`, having checked that the class in this build
@@ -103,13 +102,8 @@ private val LIVE_DISMISS_NAMES = listOf("LIZLLL", "LIZJ", "LIZIZ")
  * 46.2.3 and an unrelated final class on the two builds since, and invoke-interface against a
  * class is the same class-load failure the name check exists to prevent.
  */
-private fun BytecodePatchContext.dismissCall(type: String, vararg names: String): String {
-    for (name in names) {
-        try {
-            return captchaDismissCall(type, name) { classDefByOrNull(it) }
-        } catch (_: PatchException) {}
-    }
-    return captchaDismissCall(type, names.first()) { classDefByOrNull(it) }
+private fun BytecodePatchContext.dismissCall(type: String, name: String): String {
+    return captchaDismissCall(type, name) { classDefByOrNull(it) }
 }
 
 @Suppress("unused")
@@ -187,7 +181,7 @@ val hideCaptchaPopupsPatch = bytecodePatch(
 
         LiveHostCaptchaPopupFingerprint.method.apply {
             requireLocals("Hide CAPTCHA popups", 1)
-            val dismiss = dismissCall(parameterTypes[2].toString(), *LIVE_DISMISS_NAMES.toTypedArray())
+            val dismiss = dismissCall(parameterTypes[2].toString(), LIVE_DISMISS)
             guardAtEntry(
                 "popCaptchaV2",
                 "invoke-static/range {p1 .. p2}, $CAPTCHA_GATE_CLASS_DESCRIPTOR->shouldHideCaptchaPopup(Landroid/app/Activity;Ljava/lang/String;)Z",

@@ -201,7 +201,7 @@ public final class ContentMarkerFilters {
 
     /**
      * TikTok 47.0.3 builds the visible Paid partnership label from AwemeCommerceStruct.
-     * Earlier Hushfeed releases only read its generic isCommerce flag, which stays false on
+     * Earlier Buwin releases only read its generic isCommerce flag, which stays false on
      * branded posts and let the label through. The struct itself also exists on ordinary posts,
      * so each accepted signal must be non-default.
      */
@@ -342,23 +342,6 @@ public final class ContentMarkerFilters {
             }
             return Reflect.string(mix, "getMixId", "mixId") != null
                     || Reflect.string(mix, "getMixName", "mixName") != null;
-        }
-    }
-
-    /**
-     * TikTok Subs posts only a creator's subscribers can watch, the ones with a lock on the grid
-     * (#219). Aweme's is_sub_only_video flag (isSubOnlyVideo on 47.4.3) is the whole test. These
-     * mostly sit on creator profiles, so the profile routes run this rule too.
-     */
-    public static class SubscriberOnlyFilter implements IFilter {
-        @Override
-        public boolean getEnabled() {
-            return Settings.HIDE_SUBSCRIBER_ONLY.get();
-        }
-
-        @Override
-        public boolean getFiltered(Aweme item) {
-            return Boolean.TRUE.equals(Reflect.property(item, "isSubOnlyVideo", "isSubOnlyVideo"));
         }
     }
 

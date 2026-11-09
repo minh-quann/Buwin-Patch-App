@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.download;
 
@@ -59,7 +57,7 @@ import java.util.WeakHashMap;
  * has loaded (see {@link #pickAll}), so a whole Liked, Favorites or Reposts list saves in runs of
  * {@link #MAX_PICKED}, each one picking up where the last stopped. TikTok's own tap and long press on a cell are
  * never replaced: the circle and the cover are views of ours laid over the cell, and they go
- * (GONE, then removed on the next bind) when the switch is off or Hushfeed is paused.
+ * (GONE, then removed on the next bind) when the switch is off or Buwin is paused.
  *
  * <p>Main thread only: binds and taps both arrive there.
  */
@@ -337,11 +335,11 @@ public final class GridPicker {
             showBar(cell);
             if (full) {
                 Utils.showToastLong(L10n.f(cell.getContext(),
-                        "Picked %1$s. Save, then tap Pick all for more.",
+                        "Picked the first %1$s. Save them, then tap Pick all again for the rest.",
                         String.valueOf(MAX_PICKED)));
             } else if (added == 0) {
                 Utils.showToastLong(L10n.t(cell.getContext(),
-                        "All loaded items are picked or saved. Scroll for more."));
+                        "Everything this list has loaded is picked or saved. Scroll down to load more."));
             }
         } catch (Throwable failure) {
             Logger.printException(() -> "Could not pick a whole grid", failure);

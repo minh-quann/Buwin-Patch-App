@@ -3,6 +3,7 @@
  * https://github.com/minh-quann/buwin-tiktok-patches
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Follows eduardo3677-ai/tiktok-patches-for-morphe.
  */
 package app.morphe.extension.tiktok.ghostmode;
 
@@ -10,9 +11,8 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.DiagnosticCategory;
 import app.morphe.extension.shared.diagnostics.HookStatus;
-import app.morphe.extension.shared.settings.BooleanSetting;
-import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.tiktok.settings.Settings;
+import app.morphe.extension.shared.settings.Setting;
 import com.ss.android.ugc.aweme.feed.model.Aweme;
 import java.util.Map;
 import java.lang.ref.WeakReference;
@@ -119,15 +119,15 @@ public final class GhostMode {
     }
 
     public static boolean shouldBlockStoryView() {
-        return answer(STORY_VIEW, Settings.GHOST_HIDE_STORY_VIEWS);
+        return answer(STORY_VIEW);
     }
 
     public static boolean shouldBlockProfileView() {
-        return answer(PROFILE_VIEW, Settings.GHOST_HIDE_PROFILE_VISITS);
+        return answer(PROFILE_VIEW);
     }
 
     public static boolean shouldBlockTypingStatus() {
-        return answer(TYPING_STATUS, Settings.GHOST_HIDE_TYPING);
+        return answer(TYPING_STATUS);
     }
 
     /**
@@ -139,8 +139,7 @@ public final class GhostMode {
      */
     public static boolean shouldBlockStoryStats(Aweme aweme) {
         if (!isStory(aweme)) return false;
-        // Either call alone puts you on the viewer list, so both follow the story views switch.
-        return answer(STORY_PLAY_STATS, Settings.GHOST_HIDE_STORY_VIEWS);
+        return answer(STORY_PLAY_STATS);
     }
 
     /**
@@ -150,7 +149,7 @@ public final class GhostMode {
      * at the next one. A paused process answers false through both settings.
      */
     public static boolean shouldBlockOnlineStatus() {
-        return answer(ONLINE_STATUS, Settings.GHOST_HIDE_ONLINE_STATUS);
+        return answer(ONLINE_STATUS, Settings.GHOST_MODE.get() && Settings.GHOST_HIDE_ONLINE_STATUS.get());
     }
 
     static boolean isStory(Aweme aweme) {
@@ -172,9 +171,9 @@ public final class GhostMode {
         }
     }
 
-    /** Ghost mode and the report's own switch, recorded against the call site that asked for it. */
-    private static boolean answer(String callSite, BooleanSetting report) {
-        return answer(callSite, Settings.GHOST_MODE.get() && report.get());
+    /** The setting, recorded against the call site that asked for it. */
+    private static boolean answer(String callSite) {
+        return answer(callSite, Settings.GHOST_MODE.get());
     }
 
     private static boolean answer(String callSite, boolean blocked) {

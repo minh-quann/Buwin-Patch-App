@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.wellbeing;
 
@@ -10,9 +8,9 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.tiktok.settings.Settings;
-import app.morphe.extension.tiktok.spoof.region.RegionSpoof;
 
 import java.util.Calendar;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -294,7 +292,7 @@ public final class SessionBudget {
     public static boolean claimNotice() {
         // Asked on every video change. Paused, both budgets read zero through get(), which looked
         // like a raised budget and wiped a running hold out of the record. The budget is off with
-        // everything else, and the record waits for Hushfeed to come back, as lockRemainingMs has it.
+        // everything else, and the record waits for Buwin to come back, as lockRemainingMs has it.
         if (Setting.isPaused()) return false;
         synchronized (LOCK) {
             load();
@@ -373,7 +371,7 @@ public final class SessionBudget {
 
     /**
      * How much of the hold is left, or zero when there is none. Paused, the budget is off with
-     * everything else: the hold stays in the record for when Hushfeed comes back, and answers
+     * everything else: the hold stays in the record for when Buwin comes back, and answers
      * zero meanwhile, which is also what {@link #isLocked()} goes by.
      */
     public static long lockRemainingMs() {
@@ -641,8 +639,7 @@ public final class SessionBudget {
             dayComputations++;
             // The one place the zone is read, which is what makes this a miss rather than a
             // question asked several times a second.
-            // The phone's own zone, so the day ends on the phone's clock with Region spoof on too.
-            Calendar calendar = Calendar.getInstance(RegionSpoof.phoneTimeZone());
+            Calendar calendar = Calendar.getInstance(TimeZone.getDefault());
             calendar.setTimeInMillis(now);
             if (calendar.get(Calendar.HOUR_OF_DAY) < resetHour) {
                 calendar.add(Calendar.DAY_OF_YEAR, -1);
@@ -681,7 +678,7 @@ public final class SessionBudget {
      */
     static long dayEndAfter(long now) {
         int resetHour = Settings.SESSION_BUDGET_RESET_HOUR.get();
-        Calendar calendar = Calendar.getInstance(RegionSpoof.phoneTimeZone());
+        Calendar calendar = Calendar.getInstance(TimeZone.getDefault());
         calendar.setTimeInMillis(now);
         calendar.set(Calendar.HOUR_OF_DAY, resetHour);
         calendar.set(Calendar.MINUTE, 0);

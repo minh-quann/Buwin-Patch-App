@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.seen;
 
@@ -26,7 +24,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Hushfeed's own seen-history file: one account's seen videos and when each was last seen,
+ * Buwin's own seen-history file: one account's seen videos and when each was last seen,
  * written by Save seen history and read back by Restore seen history.
  *
  * <pre>
@@ -42,7 +40,7 @@ import java.util.regex.Pattern;
  * this leaves alone.
  *
  * <p>A file is read whole and checked before anything changes: its size, its nesting, its row
- * count, every id and every time. The header is read first, so a file from a newer Hushfeed is
+ * count, every id and every time. The header is read first, so a file from a newer Buwin is
  * named as one even when its rows have a shape this version doesn't know. Rejections never carry
  * the file's values, so an id can't reach a log through one.
  */

@@ -1,22 +1,15 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.featuregatelab;
 
 import android.app.Activity;
-import app.morphe.extension.shared.settings.preference.AbstractPreferenceFragment;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.shared.Utils;
 
 public final class FeatureGateLabSession {
-    /**
-     * The Lab's restart debt lives in the settings pages' own set, as one change, so the
-     * restart row on those pages counts it and the Lab's row and theirs never disagree.
-     */
-    static final String RESTART_KEY = "hushfeed_feature_gate_lab";
+    private static volatile boolean restartNeeded;
     private static boolean noticeShown;
 
     private FeatureGateLabSession() {}
@@ -26,21 +19,21 @@ public final class FeatureGateLabSession {
     }
 
     static void resetForTests() {
-        AbstractPreferenceFragment.restartPending.remove(RESTART_KEY);
+        restartNeeded = false;
         noticeShown = false;
     }
 
     public static void markRestartNeeded() {
-        AbstractPreferenceFragment.restartPending.add(RESTART_KEY);
+        restartNeeded = true;
     }
 
     public static boolean restartNeeded() {
-        return AbstractPreferenceFragment.restartPending.contains(RESTART_KEY);
+        return restartNeeded;
     }
 
     /**
-     * Retained entry point for callers leaving the Lab. The Lab page shows a restart row once
-     * a change owes one, and the settings pages show it after leaving.
+     * Retained entry point for callers leaving the Lab. Every action already toasts
+     * "Restart TikTok to apply this." so the exit toast was a duplicate.
      */
     public static void showRestartDialog(Activity activity) {
     }

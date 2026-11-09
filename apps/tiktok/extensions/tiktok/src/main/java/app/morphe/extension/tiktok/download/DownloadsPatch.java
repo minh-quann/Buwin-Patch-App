@@ -1,9 +1,9 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Forked from:
+ * https://github.com/ReVanced/revanced-patches/blob/377d4e15016296b45d809697f7f69bce74badd3a/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/download/DownloadsPatch.java
+ * Mirror, since GitHub blocks the original: https://gitlab.com/ReVanced/revanced-patches/-/blob/main/extensions/tiktok/src/main/java/app/revanced/extension/tiktok/download/DownloadsPatch.java
  */
+
 package app.morphe.extension.tiktok.download;
 
 import app.morphe.extension.shared.Logger;
@@ -61,11 +61,6 @@ public class DownloadsPatch {
             Logger.printInfo(() -> "[Morphe Downloads] remove_watermark=" + removeWatermark);
         }
         return removeWatermark;
-    }
-
-    /** True to leave TikTok's post-save Share to sheet unbuilt; the save and its notice are untouched. */
-    public static boolean skipPostDownloadShareSheet() {
-        return Settings.SKIP_POST_DOWNLOAD_SHARE_SHEET.get();
     }
 
     public static void patchVideoObject(Video video) {

@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.accountmanagement;
 
@@ -66,9 +64,6 @@ public final class AccountManagement {
         body.addView(scope);
         TextView progress = label(context, ""); progress.setTag("account_list_progress");
         TextView status = label(context, ""); status.setTag("account_list_status");
-        // The one line that says a page landed, loading stopped or the account changed, so a
-        // screen reader hears it without having to find it.
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         TextView metadata = label(context, ""); metadata.setTag("account_list_metadata");
         body.addView(progress); body.addView(status); body.addView(metadata);
         Rows adapter = new Rows(context, kind);
@@ -80,8 +75,7 @@ public final class AccountManagement {
                 SettingsUi.dialogListHeight(context, 360)));
         AlertDialog dialog = new AlertDialog.Builder(context).setView(body)
                 .setPositiveButton(L10n.t(context, "Load more"), null)
-                // It stops the page loads and keeps the list; Close is the button that leaves.
-                .setNeutralButton(L10n.t(context, "Stop loading"), null)
+                .setNeutralButton(L10n.t(context, "Cancel"), null)
                 .setNegativeButton(L10n.t(context, "Close"), null).create();
         AccountListSession.Dispatch dispatch = new AccountListSession.Dispatch() {
             @Override public long now() { return SystemClock.uptimeMillis(); }

@@ -1,8 +1,8 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Thanks to lyyako for the original implementation and help with this patch.
  *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Originally adapted for TikTok 43.8.3; ported to TikTok 46.2.3:
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.externalbrowser;
 

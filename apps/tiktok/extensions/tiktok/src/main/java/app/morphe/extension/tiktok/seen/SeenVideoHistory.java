@@ -267,7 +267,7 @@ public final class SeenVideoHistory {
      * clear or an undo started for the account before is left to finish on disk and no longer
      * touches memory, and the way back from a clear stays with the account that cleared.
      */
-    static String account() {
+    private static String account() {
         String id = SignedInUser.id();
         String account = id == null ? SIGNED_OUT : id;
         if (account.equals(partition)) return account;
@@ -309,9 +309,6 @@ public final class SeenVideoHistory {
             if (!normalizedAid.equals(keptAid)) keptAid = null;
         }
 
-        // Its own switch, so the list can run with the filter off.
-        LocalWatchHistory.onProgress(account, normalizedAid, positionMs, durationMs, nowMs);
-
         if (!Settings.HIDE_SEEN_VIDEOS.get() || callbackAidMarked) {
             return;
         }
@@ -351,17 +348,6 @@ public final class SeenVideoHistory {
             deleteAsync(account, normalizedAid, lastSeen);
         }
         return false;
-    }
-
-    /**
-     * Starts reading the account's record without waiting for it. The feed fetch reads a new
-     * page before handing it over, and asking then gives the read a head start, so the first
-     * page of a start is less likely to be judged against a record still empty (#172).
-     */
-    public static void warmUp() {
-        if (!Settings.HIDE_SEEN_VIDEOS.get()) return;
-        account();
-        ensureLoaded();
     }
 
     /**

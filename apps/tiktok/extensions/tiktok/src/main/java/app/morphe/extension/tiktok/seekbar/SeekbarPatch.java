@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.seekbar;
 
@@ -59,16 +57,6 @@ public final class SeekbarPatch {
     public static int overrideDraftProgressBar(int value) {
         if (!Settings.SHOW_SEEKBAR.get()) return value;
         return value != 0 ? value : 1;
-    }
-
-    /**
-     * TikTok's "video has mask" answer, as its list of reasons for keeping the bar off reads it.
-     * A video with a sensitive content warning keeps that answer after it's tapped through, so
-     * the bar never showed on it (#208). Only this one read changes: the warning screen and the
-     * rest of TikTok ask the same check on their own.
-     */
-    public static boolean overrideVideoMask(boolean hasMask) {
-        return hasMask && !Settings.SHOW_SEEKBAR.get();
     }
 
     public static int overrideThumbnailGate(String key, int value) {

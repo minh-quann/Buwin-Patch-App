@@ -124,10 +124,7 @@
    },
    {
     "id": "accent-visible",
-    "what": "Review: on a build patched with the Blue accent, TikTok's main red buttons and red text show Blue #2D7FF9.",
-    "buildOptions": [
-     "Accent color|accentColor=#2D7FF9"
-    ],
+    "what": "Review: TikTok's main red buttons and red text show the accent chosen in the patch options (or the wallpaper color on Android 12+ with Follow the wallpaper).",
     "steps": [
      {
       "open": "feed"
@@ -137,7 +134,7 @@
      },
      {
       "shot": "accent-feed",
-      "review": "Feed: red buttons and red text show Blue #2D7FF9 instead of TikTok red #FE2C55. Warnings stay red, and the patch leaves the follow plus under the avatar red; the patch doesn't claim the Inbox unread badge either. Failing looks like the stock red on primary buttons."
+      "review": "Feed: red buttons and red text show the chosen color instead of TikTok red #FE2C55. Warnings stay red, and the patch leaves the follow plus under the avatar red; the patch doesn't claim the Inbox unread badge either. Failing looks like the stock red on primary buttons."
      },
      {
       "open": "profile"
@@ -147,47 +144,13 @@
      },
      {
       "shot": "accent-profile",
-      "review": "Own profile: the Upload / Follow style buttons and links use Blue #2D7FF9, not TikTok red."
+      "review": "Own profile: the Upload / Follow style buttons and links use the accent, not TikTok red."
      }
     ],
     "auto": false
    }
   ],
-  "notes": "The lane file lists TikTok original #FE2C55 (no change), Blue #2D7FF9, Green #1DA153, Purple #8B5CF6, Orange #F26411, Teal #0F9E8E or a typed code, plus Follow the wallpaper. With the default option the patch changes nothing visible, so accent-visible names the Blue option in buildOptions and runs only on a build patched with it (scripts/patch-for-device.ps1 -Option 'Accent color|accentColor=#2D7FF9'), into tiktok-<version>-options.json. Icons with the red drawn into a PNG are recolored for solid colors only; the follow plus under an avatar and soft see-through reds are documented as unchanged."
- },
- {
-  "name": "Account cleanup",
-  "category": "Privacy",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/privacy/AccountCleanupPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/privacy/AccountCleanup.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/privacy/AccountCleanupSources.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/privacy/CleanupRunner.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/privacy/TikTokCalls.java"
-  ],
-  "settings": [],
-  "surface": "settings",
-  "checks": [
-   {
-    "id": "patch-applied",
-    "what": "SettingsStatus.accountCleanupEnabled is true, so the patch is in this APK and the extension loaded it.",
-    "steps": [
-     {
-      "probe": "fields",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "accountCleanupEnabled"
-      },
-      "expect": "\\baccountCleanupEnabled=true\\b",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "The three rows (Remove all reposts, Remove all likes, Clear Favorites) change the signed-in account, so no automatic check presses them. Run them by hand on the S22 test account after seeding a few reposts, likes and Favorites: each shows a five second countdown with Cancel, then a running count with Stop, then the count it reached, and the profile tabs come back empty."
+  "notes": "The lane file lists TikTok original #FE2C55 (no change), Blue #2D7FF9, Green #1DA153, Purple #8B5CF6, Orange #F26411, Teal #0F9E8E or a typed code, plus Follow the wallpaper. With the default option the patch changes nothing visible, so the review needs a build made with a non-default color. Icons with the red drawn into a PNG are recolored for solid colors only; the follow plus under an avatar and soft see-through reds are documented as unchanged."
  },
  {
   "name": "Advanced downloads",
@@ -205,12 +168,6 @@
   ],
   "settings": [
    {
-    "key": "download_button",
-    "default": false,
-    "type": "bool",
-    "row": "Show the save button on videos"
-   },
-   {
     "key": "download_video_quality",
     "default": "auto",
     "type": "string",
@@ -227,12 +184,6 @@
     "default": false,
     "type": "bool",
     "row": "Download original photos"
-   },
-   {
-    "key": "keep_photos_as_sent",
-    "default": false,
-    "type": "bool",
-    "row": "Keep photos as TikTok sent them"
    },
    {
     "key": "download_audio_track",
@@ -714,7 +665,7 @@
     "auto": true
    }
   ],
-  "notes": "SecurePopupProbe builds one of TikTok's own Compose popups with its obfuscated classes (X.011Y, X.01o5, X.011W, X.01sv on 47.7.2), so a TikTok build that renames them makes the action fail with an exception line instead of 'ok'; that means the probe needs updating, not that the patch is broken. The popup is shown on top of the feed for a moment and removed by secure-popup-close; it is a controlled test view, not a screen capture. Circle to Search itself is a system gesture and is a review item."
+  "notes": "SecurePopupProbe builds one of TikTok's own Compose popups with its obfuscated classes (X.011R, X.01oO, X.011P, X.01tC), so a TikTok build that renames them makes the action fail with an exception line instead of 'ok'; that means the probe needs updating, not that the patch is broken. The popup is shown on top of the feed for a moment and removed by secure-popup-close; it is a controlled test view, not a screen capture. Circle to Search itself is a system gesture and is a review item."
  },
  {
   "name": "Always show publish date",
@@ -762,24 +713,6 @@
     "default": false,
     "type": "bool",
     "row": "Show video length on profile grids"
-   },
-   {
-    "key": "profile_grid_sort",
-    "default": "off",
-    "type": "string",
-    "row": "Sort loaded videos on profile grids"
-   },
-   {
-    "key": "liked_grid_sort",
-    "default": "profile",
-    "type": "string",
-    "row": "Sort loaded videos on Liked grids"
-   },
-   {
-    "key": "sound_grid_sort",
-    "default": "off",
-    "type": "string",
-    "row": "Sort loaded videos on sound pages"
    }
   ],
   "surface": "feed",
@@ -1143,21 +1076,15 @@
       "open": "feed"
      },
      {
-      "probe": "videoinfo",
-      "expect": "photo=false durationMs=([3-9]\\d{3}|[1-3]\\d{4})\\b(?!.*\\bad=true\\b)(?=.*\\blive=false\\b)",
-      "waitMs": 1500,
-      "retrySwipe": 8,
-      "precondition": true
-     },
-     {
       "probe": "startwatch",
       "extras": {
+       "holder": "X.037t",
+       "getter": "LJIILIIL",
        "seconds": "45"
       },
-      "expect": "\\badvanceObserved=true\\b",
+      "expect": "video 2 current@",
       "until": "^ok startwatch done",
-      "waitMs": 50000,
-      "preconditionExpect": "\\bconclusive=true\\b"
+      "waitMs": 50000
      }
     ],
     "auto": true
@@ -1181,18 +1108,20 @@
      {
       "probe": "startwatch",
       "extras": {
+       "holder": "X.037t",
+       "getter": "LJIILIIL",
        "seconds": "45"
       },
-      "expect": "\\binitialCurrentUnchanged=true\\b.*\\bloopObserved=true\\b.*\\badvanceObserved=false\\b",
+      "expect": "video 1 current@",
+      "expectNot": "video 2 current@",
       "until": "^ok startwatch done",
-      "waitMs": 50000,
-      "preconditionExpect": "\\bconclusive=true\\b"
+      "waitMs": 50000
      }
     ],
     "auto": true
    }
   ],
-  "notes": "The watcher reads the visible native feed pager and its existing player. It never creates a global player or emits video labels. A loop, stopped-at-end heuristic, or source-bound advance must follow stable native progress before the check is conclusive. A longer clip, unavailable owner or unfocused window stays inconclusive. Use a public video that can finish inside the 45-second window: the advance check swipes up to 8 times to a plain video of 3 to 40 seconds before its watch starts, since on 47.6.3 the watch started on whatever video followed the restart and never established its observation (2026-11-04). Search results and the native Auto scroll panel are separate checks."
+  "notes": "Both runtime checks depend on the first feed video ending inside the 45 second watch window; a longer video makes the on-check fail without the patch being at fault (rerun, or lengthen \"seconds\"). The probe answers \"ok startwatch until +45000ms\" at once and the real answer after \"ok startwatch done\", so the steps carry \"until\" (run-audit.ps1 reads step.until) or the runner would stop on the first line. \"Auto-advance in search results\" (auto_advance_search, restart) and the hide-panel switch are not exercised: the first needs a search feed whose video ends in time, the second needs TikTok's Auto scroll panel entry (opened from the video panel). The component logs \"Auto scroll component built in <activity>\" at debug level, but only at start-up before the runner's marker."
  },
  {
   "name": "Block P2P video relay",
@@ -1412,7 +1341,7 @@
    },
    {
     "id": "blocks-contacts-query",
-    "what": "The blocker TikTok's rewired contact queries go through answers the contacts provider with an empty cursor and logs it while the switch is on, and passes the query to the provider when it's off. TikTok reads contacts on its own schedule, so the check calls that entry point with the arguments those call sites pass.",
+    "what": "With the switch on, opening the Friends tab makes TikTok query the contacts provider and the blocker logs that it answered with an empty cursor.",
     "steps": [
      {
       "set": {
@@ -1420,44 +1349,29 @@
       }
      },
      {
+      "restart": true
+     },
+     {
       "open": "feed"
      },
      {
-      "probe": "privacy-call",
-      "extras": {
-       "which": "contacts"
-      },
-      "expect": "^ok privacy-call contacts rows=0 cursor=MatrixCursor$",
-      "waitMs": 2000
+      "open": "friends"
      },
      {
-      "log": "Contact list blocker: blocked a query to \\[url omitted\\]",
-      "fromStep": 3,
-      "within": 3000
+      "wait": 8000
      },
      {
-      "set": {
-       "block_contact_list": "false"
-      }
-     },
-     {
-      "probe": "privacy-call",
-      "extras": {
-       "which": "contacts"
-      },
-      "expect": "^ok privacy-call contacts rows=\\d+ cursor=(?!MatrixCursor$)\\w+$",
-      "waitMs": 2000
-     },
-     {
-      "logNot": "Contact list blocker: blocked",
-      "within": 2000
+      "log": "Contact list blocker: blocked a query to content://com\\.android\\.contacts",
+      "fromStep": 2,
+      "within": 3000,
+      "precondition": true
      }
     ],
     "auto": true
    },
    {
     "id": "lets-media-queries-through",
-    "what": "The blocker only refuses the contacts authority: with the switch on, a media store query through the same entry point reaches the provider (its own cursor, or a SecurityException without a media permission, never the blocker's empty MatrixCursor) and nothing is logged as blocked.",
+    "what": "The blocker only refuses the contacts authority: a media store query is not logged as blocked while the feed plays.",
     "steps": [
      {
       "set": {
@@ -1468,23 +1382,14 @@
       "open": "feed"
      },
      {
-      "probe": "privacy-call",
-      "extras": {
-       "which": "media"
-      },
-      "expect": "^ok privacy-call media rows=-?\\d+ cursor=(?!MatrixCursor$)\\w+$",
-      "waitMs": 2000
-     },
-     {
-      "logNot": "Contact list blocker: blocked",
-      "fromStep": 3,
-      "within": 1500
+      "logNot": "Contact list blocker: blocked a query to content://media",
+      "within": 6000
      }
     ],
     "auto": true
    }
   ],
-  "notes": "The 2026-09-17 device audit saw the contact blocker fire when the Friends tab opened. On TikTok 47.1.4 (2026-10-16) the Friends tab showed \"From your contacts\" cards matched on TikTok's server and made no local read in 15 seconds, so the check now turns the switch on before a restart and reads the log from the restart's marker (fromStep), which counts a read at start-up as well as one on Friends. On 47.5.3 (2026-10-23) Android's app-op record on the S22 showed one contacts read, at 09:15:55Z, while Hide inbox items' conversation-rows check had TikTok freshly restarted on the Inbox, and none during this check, then none in a rerun that opened Friends and the Inbox after a restart. TikTok syncs contacts on its own clock, so the check opens both and stays inconclusive between syncs. A process that never reads the contacts provider is inconclusive, not a failure: the patch log's intercepted site count is then the proof. Never open Find friends or a contacts page to force a read, since that's where TikTok asks to upload them. The log line is Logger.printInfo, which logs only with morphe_debug on (the runner turns it on for the run), and the logger replaces every URL with [url omitted], so the line can't name the authority: lets-media-queries-through reads the cursor type of a media query instead (2026-10-28). On 47.5.3 'blocks-contacts-query' read inconclusive twice (2026-10-23, S22): TikTok made its one contacts read of the session outside the check, as above."
+  "notes": "The 2026-09-17 device audit saw the contact blocker fire when the Friends tab opened. On TikTok 47.1.4 (2026-10-16) the Friends tab showed \"From your contacts\" cards matched on TikTok's server and made no local read in 15 seconds, so the check now turns the switch on before a restart and reads the log from the restart's marker (fromStep), which counts a read at start-up as well as one on Friends. A process that never reads the contacts provider is inconclusive, not a failure: the patch log's intercepted site count is then the proof. Never open Find friends or a contacts page to force a read, since that's where TikTok asks to upload them. The log line is Logger.printInfo so it needs no debug."
  },
  {
   "name": "Block installed app scanning",
@@ -1523,7 +1428,7 @@
    },
    {
     "id": "blocks-package-listing",
-    "what": "The blocker TikTok's rewired app-list calls go through answers the package list, the application list and the launcher enumeration empty while the switch is on, and still finds the share targets the share sheet needs. With it off the same calls see the phone's apps. TikTok scans on its own schedule, so the check calls those entry points with the arguments the call sites pass.",
+    "what": "With the switch on from the start, the diagnostic export records that TikTok's package-list calls were answered empty.",
     "steps": [
      {
       "set": {
@@ -1531,43 +1436,31 @@
       }
      },
      {
+      "restart": true
+     },
+     {
       "open": "feed"
      },
      {
-      "probe": "privacy-call",
-      "extras": {
-       "which": "apps"
-      },
-      "expect": "^ok privacy-call apps packages=0 applications=0 launcher=0 share=[1-9]\\d*$",
-      "waitMs": 2000
+      "wait": 8000
      },
      {
-      "log": "Installed apps blocker: blocked the launcher enumeration",
-      "fromStep": 3,
-      "within": 3000
+      "open": "profile"
      },
      {
-      "set": {
-       "block_installed_apps": "false"
-      }
+      "wait": 4000
      },
      {
-      "probe": "privacy-call",
-      "extras": {
-       "which": "apps"
-      },
-      "expect": "^ok privacy-call apps packages=[1-9]\\d* applications=[1-9]\\d* launcher=[1-9]\\d* share=[1-9]\\d*$",
-      "waitMs": 2000
-     },
-     {
-      "logNot": "Installed apps blocker: blocked",
-      "within": 2000
+      "probe": "report",
+      "expect": "Installed apps blocker: blocked (getInstalledPackages|getInstalledApplications|the launcher enumeration)",
+      "waitMs": 10000,
+      "precondition": true
      }
     ],
     "auto": true
    }
   ],
-  "notes": "Reads the export (probe report) instead of logcat because TikTok scans at start-up, before the runner's log marker. The scan happens only when TikTok asks (ad SDKs, app-link checks), so the check also opens the own profile, and a session that still lists nothing reads inconclusive (the patch log's intercepted site count is the proof then, 2026-10-16). The description says opening another app from TikTok still works: that is not exercised (the runner cannot leave TikTok). Logged at Logger.printInfo, buffered by LogBufferManager.appendEvent. On 47.5.3 (2026-10-23, S22) 'blocks-package-listing' read inconclusive: the report's blocked lines stayed empty after the profile visit, so TikTok listed no packages that session."
+  "notes": "Reads the export (probe report) instead of logcat because TikTok scans at start-up, before the runner's log marker. The scan happens only when TikTok asks (ad SDKs, app-link checks), so the check also opens the own profile, and a session that still lists nothing reads inconclusive (the patch log's intercepted site count is the proof then, 2026-10-16). The description says opening another app from TikTok still works: that is not exercised (the runner cannot leave TikTok). Logged at Logger.printInfo, buffered by LogBufferManager.appendEvent."
  },
  {
   "name": "Block popups",
@@ -1611,7 +1504,7 @@
   "checks": [
    {
     "id": "live-bubble",
-    "what": "The LIVE bubble's check starts with Hushfeed's hook: with Hide the LIVE bubble on the hook answers true (skip the bubble) and logs 'Block popups: skipped the LIVE bubble', with it off it answers false. TikTok only runs that check when its server sends a bubble, so the check calls the hook directly.",
+    "what": "With Hide the LIVE bubble on, the bubble's check returns early (debug line 'Block popups: skipped the LIVE bubble'). TikTok only runs that check when its server sends a bubble, so no line in 20 seconds is inconclusive.",
     "steps": [
      {
       "set": {
@@ -1619,35 +1512,17 @@
       }
      },
      {
-      "open": "feed"
-     },
-     {
-      "probe": "call",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.popups.PopupSwitches",
-       "method": "hideLiveBubble"
-      },
-      "expect": "^ok call hideLiveBubble -> true$",
-      "waitMs": 1500
+      "restart": true
      },
      {
       "log": "Block popups: skipped the LIVE bubble",
-      "fromStep": 3,
-      "within": 3000
+      "within": 20000,
+      "precondition": true
      },
      {
       "set": {
        "hide_live_bubble": "false"
       }
-     },
-     {
-      "probe": "call",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.popups.PopupSwitches",
-       "method": "hideLiveBubble"
-      },
-      "expect": "^ok call hideLiveBubble -> false$",
-      "waitMs": 1500
      }
     ],
     "auto": true
@@ -1700,7 +1575,7 @@
     "auto": true
    }
   ],
-  "notes": "A popup is recorded in the checklist only after TikTok first raises it, and it is dropped only once its box is ticked, so the catalog check can fail on a quiet session (no popup raised) without the patch being broken. Safety prompts (CAPTCHA, verification, sign-in, age, ban, appeal, consent) are never recorded or dropped (PopupLabels.isSafety); that classifier takes a string and is covered by unit tests. The LIVE bubble only appears when someone TikTok knows about is live. Wind-down screens appear only on TikTok's own screen-time triggers, which the audit cannot cause (hide_wind_down_screens logs 'Block popups: kept back <trigger>' when one is held back). On 47.5.3 (2026-10-23, S22) 'live-bubble' read inconclusive because no followed account was live, so TikTok raised no bubble to skip."
+  "notes": "A popup is recorded in the checklist only after TikTok first raises it, and it is dropped only once its box is ticked, so the catalog check can fail on a quiet session (no popup raised) without the patch being broken. Safety prompts (CAPTCHA, verification, sign-in, age, ban, appeal, consent) are never recorded or dropped (PopupLabels.isSafety); that classifier takes a string and is covered by unit tests. The LIVE bubble only appears when someone TikTok knows about is live. Wind-down screens appear only on TikTok's own screen-time triggers, which the audit cannot cause (hide_wind_down_screens logs 'Block popups: kept back <trigger>' when one is held back)."
  },
  {
   "name": "Block suggested video notifications",
@@ -1942,30 +1817,15 @@
   "checks": [
    {
     "id": "manifest-label",
-    "what": "The application label and every launcher entry carry the chosen name (default Hushfeed) instead of TikTok.",
+    "what": "The application label and every launcher entry carry the chosen name (default Buwin) instead of TikTok.",
     "steps": [
      {
       "apk": "manifest",
-      "expect": "android:label\\(0x01010001\\)=\\\"Hushfeed\\\""
+      "expect": "android:label\\(0x01010001\\)=\\\"Buwin\\\""
      },
      {
       "probe": "report",
       "expect": "patch_time\\.resource_patches: [^\\n]*changeAppName"
-     }
-    ],
-    "auto": true
-   },
-   {
-    "id": "manifest-label-option",
-    "what": "On a build patched with the app name Hush, the application label and the launcher entry say Hush, not the default Hushfeed.",
-    "buildOptions": [
-     "Change app name|appName=Hush"
-    ],
-    "steps": [
-     {
-      "apk": "manifest",
-      "expect": "android:label\\(0x01010001\\)=\\\"Hush\\\"",
-      "expectNot": "android:label\\(0x01010001\\)=\\\"Hushfeed\\\""
      }
     ],
     "auto": true
@@ -1982,7 +1842,7 @@
      },
      {
       "shot": "app-info-label",
-      "review": "App info page: the title under the icon is the patch option's name (default Hushfeed), not TikTok. Nothing on the page is tapped."
+      "review": "App info page: the title under the icon is the patch option's name (default Buwin), not TikTok. Nothing on the page is tapped."
      },
      {
       "back": true
@@ -1991,7 +1851,7 @@
     "auto": false
    }
   ],
-  "notes": "The expected name is the patch option the build was made with (appName, default Hushfeed, 50 characters at most): manifest-label reads the default on a plain build, and manifest-label-option names Hush in buildOptions, so it runs only on a build patched with it (scripts/patch-for-device.ps1 -Option 'Change app name|appName=Hush'), into tiktok-<version>-options.json. The manifest check runs against the patched APK with aapt2, no device. 'Inside the app it still says TikTok' is by design: only android:label changes."
+  "notes": "The expected name is the patch option the build was made with (appName, default Buwin, 50 characters at most); adjust the regex if the build used another. The manifest check runs against the patched APK with aapt2, no device. 'Inside the app it still says TikTok' is by design: only android:label changes."
  },
  {
   "name": "Comment publish diagnostics",
@@ -2233,115 +2093,7 @@
     "auto": true
    }
   ],
-  "notes": "Known 47.1.4 limit (learned.md, 2026-09-23): the S22 test account is already served the full sort sheet with the switch off, so forcing style 2 changes nothing visible there. The log line proves the hook ran; the cut-down-to-full conversion needs an account TikTok serves the cut-down row to (Roadmap_Blocked.md 'Comment sort full-sheet proof'). The style is read through a Kotlin lazy, so every phase restarts before it opens comments. Hushfeed's own compact_comment_header hides the sort glyph, which is why the review check turns it off."
- },
- {
-  "name": "Open the comments at full height",
-  "category": "Comments",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/comment/CommentSheetHeightPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/comment/CommentSheetHeight.java"
-  ],
-  "settings": [
-   {
-    "key": "comments_full_height",
-    "default": false,
-    "type": "bool",
-    "row": "Open the comments at full height"
-   }
-  ],
-  "surface": "comments",
-  "checks": [
-   {
-    "id": "patch-applied",
-    "what": "SettingsStatus.commentsFullHeightEnabled is true, so the patch is in this APK and the extension loaded it.",
-    "steps": [
-     {
-      "probe": "fields",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "commentsFullHeightEnabled"
-      },
-      "expect": "\\bcommentsFullHeightEnabled=true\\b",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   },
-   {
-    "id": "height-asked",
-    "what": "With the switch on, opening the comments sizes the sheet to the screen (debug line 'Open the comments at full height: sheet sized to the screen'); with it off, no such line.",
-    "steps": [
-     {
-      "set": {
-       "comments_full_height": "false"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "probe": "videoinfo",
-      "expect": "likes=over1000",
-      "retrySwipe": 8,
-      "precondition": true
-     },
-     {
-      "probe": "comments",
-      "expect": "openComments\\([^)]*\\)=true",
-      "waitMs": 2500
-     },
-     {
-      "logNot": "Open the comments at full height: sheet sized",
-      "within": 6000
-     },
-     {
-      "back": true
-     },
-     {
-      "set": {
-       "comments_full_height": "true"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "probe": "videoinfo",
-      "expect": "likes=over1000",
-      "retrySwipe": 8,
-      "precondition": true
-     },
-     {
-      "probe": "comments",
-      "expect": "openComments\\([^)]*\\)=true",
-      "waitMs": 2500
-     },
-     {
-      "log": "Open the comments at full height: sheet sized",
-      "within": 8000
-     },
-     {
-      "back": true
-     },
-     {
-      "set": {
-       "comments_full_height": "false"
-      }
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Issue #191. TikTok sizes the sheet from a server mode: 68 or 73 percent of the content view, a config ratio, or a fixed dimen when the mode is 0. The patch answers the height method with the content view's full height and lifts a mode of 0 to 1 so the panel asks for it. The height is cached in a static field, which the switch bypasses rather than clears, so flipping it needs no restart. Whether the sheet reaches the top and still drags down to close is a look on the phone, which the log line stands in for."
+  "notes": "Known 47.1.4 limit (learned.md, 2026-09-23): the S22 test account is already served the full sort sheet with the switch off, so forcing style 2 changes nothing visible there. The log line proves the hook ran; the cut-down-to-full conversion needs an account TikTok serves the cut-down row to (Roadmap_Blocked.md 'Comment sort full-sheet proof'). The style is read through a Kotlin lazy, so every phase restarts before it opens comments. Buwin's own compact_comment_header hides the sort glyph, which is why the review check turns it off."
  },
  {
   "name": "Comment tools",
@@ -2393,12 +2145,6 @@
     "row": "Hide picture comments"
    },
    {
-    "key": "hide_spam_comments",
-    "default": false,
-    "type": "bool",
-    "row": "Hide spam comments"
-   },
-   {
     "key": "hide_comment_polls",
     "default": false,
     "type": "bool",
@@ -2440,20 +2186,6 @@
     "default": false,
     "type": "bool",
     "row": "Thumbs down blocks the commenter"
-   },
-   {
-    "key": "hide_comment_like_count",
-    "default": false,
-    "type": "bool",
-    "row": "Hide like counts on comments",
-    "restart": true
-   },
-   {
-    "key": "hide_comment_dislike",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the thumbs down on comments",
-    "restart": true
    }
   ],
   "surface": "comments",
@@ -2465,7 +2197,7 @@
      {
       "set": {
        "comment_keyword_filter": "true",
-       "comment_blocked_keywords": "the,you,and,this,love,lol,for,que,de,kk,haha,jaja"
+       "comment_blocked_keywords": "the,you,and,this,love,lol,for"
       }
      },
      {
@@ -2473,8 +2205,8 @@
      },
      {
       "probe": "videoinfo",
-      "expect": "comments=(?:1000orFewer|over1000)",
-      "retrySwipe": 12,
+      "expect": "likes=over1000",
+      "retrySwipe": 8,
       "precondition": true
      },
      {
@@ -2499,8 +2231,8 @@
      },
      {
       "probe": "videoinfo",
-      "expect": "comments=(?:1000orFewer|over1000)",
-      "retrySwipe": 12,
+      "expect": "likes=over1000",
+      "retrySwipe": 8,
       "precondition": true
      },
      {
@@ -2563,13 +2295,12 @@
    },
    {
     "id": "hooks-bound",
-    "what": "The comment row hooks found their anchors (HookStatus 'comments' bound, no missing view id). That family records when a row's thumbs down or like count is looked up, so Thumbs down blocks the commenter is on; nothing is tapped. 'comment links' records only on a comment holding a web address, so it isn't asked for here.",
+    "what": "The comment hooks found their anchors (HookStatus 'comments' and 'comment links' bound, no missing view id).",
     "steps": [
      {
       "set": {
        "comment_links": "true",
-       "comment_search": "true",
-       "block_from_comment": "true"
+       "comment_search": "true"
       }
      },
      {
@@ -2603,8 +2334,7 @@
      {
       "set": {
        "comment_links": "false",
-       "comment_search": "false",
-       "block_from_comment": "false"
+       "comment_search": "false"
       }
      }
     ],
@@ -2626,7 +2356,7 @@
     "auto": true
    }
   ],
-  "notes": "The keyword filter works on the comment page as TikTok parses it, so it must be switched on before the sheet opens, and the video must already have comments. The matching words are 'the', 'you', 'and', 'this', 'love', 'lol', 'for', plus 'que', 'de', 'kk', 'haha' and 'jaja' since the S22 account is served Portuguese and Spanish videos too (47.5.3's first audit failed on a page of Portuguese comments). KeywordRules matches them anywhere in a comment. A video with only emoji comments would remove nothing, in which case pick another video. Block from comment (the thumbs-down block) and Export comments act on a person or write a file and are not exercised. Poll results and surveys need a video with a poll or survey (naturally served only)."
+  "notes": "The keyword filter works on the comment page as TikTok parses it, so it must be switched on before the sheet opens, and the video must already have comments. The matching words are 'the', 'you', 'and', 'this', 'love', 'lol', 'for' (KeywordRules); a video with only emoji comments would remove nothing, in which case pick another video. Block from comment (the thumbs-down block) and Export comments act on a person or write a file and are not exercised. Poll results and surveys need a video with a poll or survey (naturally served only)."
  },
  {
   "name": "Confirm feed interactions",
@@ -2780,7 +2510,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -2872,7 +2602,7 @@
     "auto": true
    }
   ],
-  "notes": "The share sheet is opened with the probe click on the rail's Share button by its 47.6.3 view id w_q (SHARE_BUTTON_IDS in view-id-anchors.txt); no recipient or app is tapped and Back closes the sheet. If click answers \"no shown view matches\" the feed was not on a video cell yet; \"N shown views match\" means two cells are on screen (add -e index). A video's sheet gets only Copy video ID (seen 2026-10-16), and a profile's sheet gets Copy username and Copy user ID (CopyIds.targetsOf, itemType user), so the second half opens Share profile. On 47.1.4 the own profile has no Share profile button; the row is in Settings and privacy under Account, so the check goes Profile menu > Settings and privacy > Share profile (2026-10-16). That sheet has only Send to and the apps row, no action panel, so the row goes at the bottom of the apps panel (0IQ2 on 47.1.4, found by share_panel_channel); before 2026-10-16 it never showed there. Nothing on either sheet is tapped. The bio long-press half (profile bio copyable, \"Bio copied\" toast) is not automated: it needs a long press on the bio text of the own profile. Settings and privacy is a Compose page whose rows carry their words in the content description with an empty text, so its rows are tapped by label, which matches either (2026-10-16)."
+  "notes": "The share sheet is opened with the probe click on the rail's Share button by its 47.1.4 view id wct (SHARE_BUTTON_IDS in view-id-anchors.txt); no recipient or app is tapped and Back closes the sheet. If click answers \"no shown view matches\" the feed was not on a video cell yet; \"N shown views match\" means two cells are on screen (add -e index). A video's sheet gets only Copy video ID (seen 2026-10-16), and a profile's sheet gets Copy username and Copy user ID (CopyIds.targetsOf, itemType user), so the second half opens Share profile. On 47.1.4 the own profile has no Share profile button; the row is in Settings and privacy under Account, so the check goes Profile menu > Settings and privacy > Share profile (2026-10-16). That sheet has only Send to and the apps row, no action panel, so the row goes at the bottom of the apps panel (0IQ2 on 47.1.4, found by share_panel_channel); before 2026-10-16 it never showed there. Nothing on either sheet is tapped. The bio long-press half (profile bio copyable, \"Bio copied\" toast) is not automated: it needs a long press on the bio text of the own profile. Settings and privacy is a Compose page whose rows carry their words in the content description with an empty text, so its rows are tapped by label, which matches either (2026-10-16)."
  },
  {
   "name": "Copy comments without username",
@@ -2981,41 +2711,6 @@
   "notes": "The audit's step language has no long press, so the Copy gesture on a comment is a manual action; the injected-hook check is automatic and the copy check needs a person to long-press a comment and choose Copy, after which 'hookdetails family comment copy' answers 'menu prefix blanked'. With the switch off the same Copy puts 'username: text' on the clipboard (the clipboard is local; nothing is sent)."
  },
  {
-  "name": "Create stickers",
-  "category": "Comments",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/comment/StickerCreatorPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/comment/StickerCreator.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/share/ShareMakeSticker.java"
-  ],
-  "settings": [],
-  "surface": "comments",
-  "checks": [
-   {
-    "id": "injected",
-    "what": "The patched dex carries the sticker creator and the share sheet's Make sticker, and the patch registered itself. (The dex-string steps show the extension classes are shipped; the registered-switch step is what shows the patch ran and wrote the bridges.)",
-    "steps": [
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/comment/StickerCreator;"
-     },
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/share/ShareMakeSticker;"
-     },
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bstickerCreator\\b"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Issues #156 and #88. TikTok's full sticker panel is the on-demand df_im_bootfinish module, which a patched install can't download, so patched TikTok shows the basic panel, whose Saved page has no Create of its own. The patch adds a red Create pill level with its Saved heading. Tapping it opens the photo picker; the photo is shrunk to 512 px on its longest side, uploaded to ImageX with the token im/upload_config hands the comment sticker uploader (scene 2), saved through StickerApiV2's im/sticker/save as type 9 and added to the sticker store, so it shows in Saved without a reload. Make sticker (#88) sits in a video's share sheet after Save cover, or after Download when Save cover is off, with a smiling sticker glyph in Report's frame. Tapping it toasts 'Making your sticker', fetches the largest still cover (a HEIF or WebP one rewritten as a JPEG), sends it through the same upload and save and toasts 'Sticker added to Saved'. Photo posts have no cover, so the button stays off their sheet. The natural check is on a signed-in account: pick a photo, or tap Make sticker on a video, wait for 'Sticker added to Saved', and the new sticker sits first in Saved and sends in a comment. Remove it afterwards from Saved's own edit mode."
- },
- {
   "name": "Custom launcher icon",
   "category": "Interface",
   "default": false,
@@ -3042,24 +2737,6 @@
     "auto": true
    },
    {
-    "id": "icon-style-option",
-    "what": "On a build patched with the Black on white style, the launcher icon's background layer is filled white and its note black.",
-    "buildOptions": [
-     "Custom launcher icon|iconStyle=black-on-white"
-    ],
-    "steps": [
-     {
-      "apk": "icon-xml",
-      "expect": "(?s)^\\s*E: background\\b(?:(?!^\\s*E: (?:foreground|monochrome)\\b).)*fillColor\\(0x01010404\\)=#ffffffff"
-     },
-     {
-      "apk": "icon-xml",
-      "expect": "(?s)^\\s*E: foreground\\b(?:(?!^\\s*E: (?:background|monochrome)\\b).)*fillColor\\(0x01010404\\)=#ff000000"
-     }
-    ],
-    "auto": true
-   },
-   {
     "id": "icon-visible",
     "what": "Review: Android's App info page shows the icon in the chosen style (TikTok colors, black, white on black or black on white, or the picture).",
     "steps": [
@@ -3080,7 +2757,7 @@
     "auto": false
    }
   ],
-  "notes": "Options: iconStyle tiktok (default), black, white-on-black, black-on-white, material-you (hushfeed_launcher_background and hushfeed_launcher_glyph colors: white on black in values, system_neutral2_700 on system_accent1_100 in values-v31, system_accent1_100 on system_neutral1_800 in values-night-v31); iconBackground an optional #RRGGBB that replaces any style's background, picture included; iconPicture an optional 432-1024 pixel square PNG (then no themed icon). The monochrome check only proves the themed layer exists. icon-style-option names Black on white in buildOptions, so it runs only on a build patched with it (scripts/patch-for-device.ps1 -Option 'Custom launcher icon|iconStyle=black-on-white'), and reads the inline vectors the style draws into the background and foreground layers: every path white behind, the note black in front. Themed icons need Android 13+ and the launcher's themed-icons switch on (Samsung One UI has it under Wallpaper and style). The App info page shows the full-color icon; the themed (wallpaper-tinted) look only shows on the home screen with the launcher's themed icons on, and the monochrome layer check covers what it draws."
+  "notes": "Options: iconStyle tiktok (default), black, white-on-black, black-on-white; iconPicture an optional 432-1024 pixel square PNG (then no themed icon). The resources dump only proves an icon resource exists; which style the build used is visible by eye. Themed icons need Android 13+ and the launcher's themed-icons switch on (Samsung One UI has it under Wallpaper and style). The App info page shows the full-color icon; the themed (wallpaper-tinted) look only shows on the home screen with the launcher's themed icons on, and the monochrome layer check covers what it draws."
  },
  {
   "name": "Custom offline videos limit",
@@ -3379,7 +3056,7 @@
      },
      {
       "probe": "report",
-      "expect": "target_version: 47\\.6\\.3"
+      "expect": "target_version: 47\\.1\\.4"
      }
     ],
     "auto": true
@@ -3761,36 +3438,6 @@
     "default": "default",
     "type": "string",
     "row": "Double tap"
-   },
-   {
-    "key": "double_tap_split_zones",
-    "default": false,
-    "type": "bool",
-    "row": "Double tap by corner"
-   },
-   {
-    "key": "double_tap_top_left_action",
-    "default": "default",
-    "type": "string",
-    "row": "Top left double tap"
-   },
-   {
-    "key": "double_tap_top_right_action",
-    "default": "default",
-    "type": "string",
-    "row": "Top right double tap"
-   },
-   {
-    "key": "double_tap_bottom_left_action",
-    "default": "default",
-    "type": "string",
-    "row": "Bottom left double tap"
-   },
-   {
-    "key": "double_tap_bottom_right_action",
-    "default": "default",
-    "type": "string",
-    "row": "Bottom right double tap"
    }
   ],
   "surface": "feed",
@@ -3893,12 +3540,6 @@
     "default": false,
     "type": "bool",
     "row": "Show download progress"
-   },
-   {
-    "key": "skip_post_download_share_sheet",
-    "default": false,
-    "type": "bool",
-    "row": "Skip the Share to sheet after a save"
    }
   ],
   "surface": "downloads",
@@ -4460,7 +4101,7 @@
    },
    {
     "id": "gate-forced",
-    "what": "A stored override changes what TikTok reads: with favorite_reverse forced to 1 and Keep the Favorites tab on, opening the share sheet reads the gate as 1, which Hushfeed's answer records ('refused favorite_reverse').",
+    "what": "A stored override changes what TikTok reads: with favorite_reverse forced to 1 and Keep the Favorites tab on, opening the share sheet reads the gate as 1, which Buwin's answer records ('refused favorite_reverse').",
     "steps": [
      {
       "set": {
@@ -4496,7 +4137,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -4569,7 +4210,7 @@
   "checks": [
    {
     "id": "record-and-report",
-    "what": "A recording starts, TikTok's gate reads during a few feed swipes are captured, and the report names the 47.6.3 target with at least one gate.",
+    "what": "A recording starts, TikTok's gate reads during a few feed swipes are captured, and the report names the 47.1.4 target with at least one gate.",
     "steps": [
      {
       "open": "feed"
@@ -4607,7 +4248,7 @@
       "extras": {
        "op": "stop"
       },
-      "expect": "\\\"target\\\": \\\"TikTok 47\\.6\\.3\\\"[\\s\\S]*\\\"gate_count\\\": [1-9]"
+      "expect": "\\\"target\\\": \\\"TikTok 47\\.1\\.4\\\"[\\s\\S]*\\\"gate_count\\\": [1-9]"
      }
     ],
     "auto": true
@@ -4747,19 +4388,6 @@
     "restart": true
    },
    {
-    "key": "hide_subscriber_only",
-    "default": false,
-    "type": "bool",
-    "row": "Hide subscriber-only videos",
-    "restart": true
-   },
-   {
-    "key": "hide_ai_cast",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the AI Cast button"
-   },
-   {
     "key": "hide_paid_partnership",
     "default": false,
     "type": "bool",
@@ -4827,13 +4455,6 @@
     "default": false,
     "type": "bool",
     "row": "Hide unpersonalized For You videos"
-   },
-   {
-    "key": "following_latest_first",
-    "default": false,
-    "type": "bool",
-    "row": "Latest first on Following",
-    "restart": true
    },
    {
     "key": "feed_filter_count_pill",
@@ -5083,11 +4704,11 @@
    },
    {
     "id": "length-limit",
-    "what": "With Maximum video length 3, the filter removes the videos over 3 seconds from what TikTok sends (its own item line says FILTER(QualityFilter)). Nearly every video runs longer, so the line doesn't depend on which videos the feed happens to serve.",
+    "what": "With Maximum video length 20, the filter removes videos over 20 seconds from what TikTok sends (its own item line says FILTER(QualityFilter)).",
     "steps": [
      {
       "set": {
-       "max_video_seconds": "3",
+       "max_video_seconds": "20",
        "morphe_debug": "true"
       }
      },
@@ -5202,22 +4823,8 @@
       "wait": 2500
      },
      {
-      "probe": "call",
-      "extras": {
-       "class": "app.morphe.extension.shared.diagnostics.FeedFilterCounters",
-       "method": "sessionRemoved"
-      },
-      "expect": "^ok call sessionRemoved -> [1-9]",
-      "precondition": true,
-      "retrySwipe": 8,
-      "waitMs": 1500
-     },
-     {
-      "wait": 2000
-     },
-     {
       "shot": "filter-count-pill",
-      "review": "The session has removed at least one video by now, so a small pill under the top tabs shows how many were filtered out. No pill is a fail."
+      "review": "A small pill over the feed shows how many videos were filtered out. A feed where nothing was removed shows no pill, so a quiet session is inconclusive."
      },
      {
       "set": {
@@ -5244,7 +4851,7 @@
     "auto": true
    }
   ],
-  "notes": "The baseline is not asserted: whether a photo, verified, AI-labelled or LIVE item would have appeared in ten swipes is up to the For You feed, so a pass can be vacuous. Read the [FEED FILTER] lines in the export (probe report) for 'removed' counts to see the filter did work. The ads check is the most reliable because ads are served in nearly every session; if no ad is served in eight videos it is vacuous too. Keyword, creator, sound, region, language, view/like/comment/share ranges and Creator exceptions use text and numbers the probe does not expose per video, so they are not exercised; the unit tests in extensions/tiktok/src/test cover the rules. The settings rows are on Hushfeed settings > Feed filter. The restart is needed after changing a restart-flagged switch (remove_ads, hide_image, hide_ai_generated, hide_verified, hide_live). Maximum video length is soft by design: when everything one response sent would go, the video closest to the limit stays (the setting's summary says so), and 47.1.4's For You responses are often a single video, so a long one can still play. The length check reads the filter's own removals from the log (Log diagnostics on) instead of the durations on screen (2026-10-16)."
+  "notes": "The baseline is not asserted: whether a photo, verified, AI-labelled or LIVE item would have appeared in ten swipes is up to the For You feed, so a pass can be vacuous. Read the [FEED FILTER] lines in the export (probe report) for 'removed' counts to see the filter did work. The ads check is the most reliable because ads are served in nearly every session; if no ad is served in eight videos it is vacuous too. Keyword, creator, sound, region, language, view/like/comment/share ranges and Creator exceptions use text and numbers the probe does not expose per video, so they are not exercised; the unit tests in extensions/tiktok/src/test cover the rules. The settings rows are on Buwin settings > Feed filter. The restart is needed after changing a restart-flagged switch (remove_ads, hide_image, hide_ai_generated, hide_verified, hide_live). Maximum video length is soft by design: when everything one response sent would go, the video closest to the limit stays (the setting's summary says so), and 47.1.4's For You responses are often a single video, so a long one can still play. The length check reads the filter's own removals from the log (Log diagnostics on) instead of the durations on screen (2026-10-16)."
  },
  {
   "name": "Feed tab navigation",
@@ -5290,19 +4897,7 @@
     "key": "home_tab_opens_settings",
     "default": true,
     "type": "bool",
-    "row": "Long-press Home for Hushfeed settings"
-   },
-   {
-    "key": "inbox_tab_flips_read_receipts",
-    "default": false,
-    "type": "bool",
-    "row": "Long-press Inbox for read receipts"
-   },
-   {
-    "key": "search_instead_of_home",
-    "default": false,
-    "type": "bool",
-    "row": "Search instead of Home"
+    "row": "Long-press Home for Buwin settings"
    },
    {
     "key": "keep_for_you_on_tab_tap",
@@ -5584,18 +5179,6 @@
     "default": 0,
     "type": "int",
     "row": "Author text size"
-   },
-   {
-    "key": "feed_text_color",
-    "default": "off",
-    "type": "string",
-    "row": "Video text color"
-   },
-   {
-    "key": "feed_text_backdrop",
-    "default": "off",
-    "type": "string",
-    "row": "Backdrop behind video text"
    }
   ],
   "surface": "feed",
@@ -5720,9 +5303,7 @@
   "kind": "runtime",
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videofit/VideoFitPatch.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videofit/PhotoSlideFit.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/interaction/VideoFit.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/interaction/PhotoSlideFit.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/interaction/VideoFit.java"
   ],
   "settings": [
    {
@@ -5758,7 +5339,7 @@
    },
    {
     "id": "fit-decision-recorded",
-    "what": "With Fit on, the feed cell sizing goes through VideoFit and the export records a Fit decision with TikTok's size, the space and the outcome. It swipes three times, since a photo post records no decision.",
+    "what": "With Fit on, the feed cell sizing goes through VideoFit and the export records a Fit decision with TikTok's size, the space and the outcome.",
     "steps": [
      {
       "set": {
@@ -5776,18 +5357,6 @@
       "wait": 2000
      },
      {
-      "swipe": "up"
-     },
-     {
-      "wait": 2000
-     },
-     {
-      "swipe": "up"
-     },
-     {
-      "wait": 2000
-     },
-     {
       "probe": "report",
       "expect": "Fit, feed: TikTok\\'s size \\d+x\\d+, space \\d+x\\d+, (left as it was|made \\d+x\\d+)",
       "waitMs": 10000
@@ -5797,25 +5366,13 @@
    },
    {
     "id": "fill-decision-recorded",
-    "what": "With Fill on (and Fit off) the export records a Fill decision instead. It swipes three times, since a photo post records no decision.",
+    "what": "With Fill on (and Fit off) the export records a Fill decision instead.",
     "steps": [
      {
       "set": {
        "fit_video_to_screen": "false",
        "fill_video_to_screen": "true"
       }
-     },
-     {
-      "swipe": "up"
-     },
-     {
-      "wait": 2000
-     },
-     {
-      "swipe": "up"
-     },
-     {
-      "wait": 2000
      },
      {
       "swipe": "up"
@@ -6053,24 +5610,6 @@
     "default": false,
     "type": "bool",
     "row": "Hide online status"
-   },
-   {
-    "key": "ghost_hide_story_views",
-    "default": true,
-    "type": "bool",
-    "row": "Hide story views"
-   },
-   {
-    "key": "ghost_hide_profile_visits",
-    "default": true,
-    "type": "bool",
-    "row": "Hide profile visits"
-   },
-   {
-    "key": "ghost_hide_typing",
-    "default": true,
-    "type": "bool",
-    "row": "Hide typing"
    }
   ],
   "surface": "other-profile",
@@ -6297,7 +5836,6 @@
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/seen/HideSeenVideosPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/seen/SeenVideoHistory.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/seen/LocalWatchHistory.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feedfilter/SeenVideoFilter.java"
   ],
   "settings": [
@@ -6319,18 +5857,6 @@
     "default": 0,
     "type": "int",
     "row": "Count a video as seen after"
-   },
-   {
-    "key": "local_watch_history",
-    "default": false,
-    "type": "bool",
-    "row": "Keep my own watch history"
-   },
-   {
-    "key": "for_you_hold_opens_watch_history",
-    "default": false,
-    "type": "bool",
-    "row": "Long press on For You opens my watch history"
    }
   ],
   "surface": "feed",
@@ -6665,8 +6191,7 @@
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/feedtoolbar/HideFeedLiveButtonPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/featurecontrols/FeatureControls.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/featurecontrols/LiveButtonReport.java",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/feedtoolbar/SidebarSwipe.kt"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/featurecontrols/LiveButtonReport.java"
   ],
   "settings": [
    {
@@ -6681,12 +6206,6 @@
     "type": "bool",
     "row": "Hide the side menu button",
     "restart": true
-   },
-   {
-    "key": "disable_feed_sidebar_swipe",
-    "default": false,
-    "type": "bool",
-    "row": "Turn off the swipe to the side menu"
    }
   ],
   "surface": "feed",
@@ -6741,9 +6260,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "k_r"
+       "find": "kam"
       },
-      "expectNot": "id=k_r\\b[^\\n]* shown=true"
+      "expectNot": "id=kam\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -6880,7 +6399,7 @@
     "auto": true
    }
   ],
-  "notes": "Roadmap_Blocked.md (#128): the S22 account is not served TikTok's side menu arrow (LIVE sits alone at top left), so 'side-menu-gate' may find no 'side menu button' family at all; if the toolbar never asks the question on this account, mark that sub-check inconclusive rather than failed. The LIVE button check depends on the account being served a LIVE button (it was on the S22 on 2026-10-10). The k_r view is the older overlay-hider route for the same switch; the LIVE button report is the stronger proof. Both switches act when the toolbar is built, so every phase restarts."
+  "notes": "Roadmap_Blocked.md (#128): the S22 account is not served TikTok's side menu arrow (LIVE sits alone at top left), so 'side-menu-gate' may find no 'side menu button' family at all; if the toolbar never asks the question on this account, mark that sub-check inconclusive rather than failed. The LIVE button check depends on the account being served a LIVE button (it was on the S22 on 2026-10-10). The kam view is the older overlay-hider route for the same switch; the LIVE button report is the stronger proof. Both switches act when the toolbar is built, so every phase restarts."
  },
  {
   "name": "Hide feed follow button",
@@ -6923,9 +6442,9 @@
      {
       "probe": "hasids",
       "extras": {
-       "names": "iy0,iws"
+       "names": "ixq,iwi"
       },
-      "expect": "(iy0|iws)=\\d+/[1-9]",
+      "expect": "(ixq|iwi)=\\d+/[1-9]",
       "retrySwipe": 6,
       "precondition": true
      },
@@ -6946,10 +6465,10 @@
      {
       "probe": "hasids",
       "extras": {
-       "names": "iy0,iws"
+       "names": "ixq,iwi"
       },
-      "expect": "iy0=\\d+/0\\b",
-      "expectNot": "iws=\\d+/[1-9]"
+      "expect": "ixq=\\d+/0\\b",
+      "expectNot": "iwi=\\d+/[1-9]"
      },
      {
       "set": {
@@ -7005,7 +6524,7 @@
     "auto": false
    }
   ],
-  "notes": "The + under the avatar has no content description on 47.1.4; the only 'Follow' match on the feed is the Following tab at the top (seen 2026-10-16). The check counts the plus views by id instead: iy0 is the TuxIconView plus and iws the icon-res one, both in ixi under user_avatar (from dumpsys activity top on 47.5.3, 2026-10-23, and the same names in 47.6.3's dex; 47.1.4 called them ixq, iwi and ix9). Ids are renamed every build, so a retarget takes them from a fresh windowviews of the feed: the views just below user_avatar in the avatar column. hasids counts a view as shown only when every parent is visible, so it reads 0 whichever of them the patch sets GONE."
+  "notes": "The + under the avatar has no content description on 47.1.4; the only 'Follow' match on the feed is the Following tab at the top (seen 2026-10-16). The check counts the plus views by id instead: ixq is the TuxIconView plus and iwi the icon-res one, both in ix9 under user_avatar (from the probe's windowviews on 47.1.4). Ids are renamed every build, so a retarget takes them from a fresh windowviews of the feed: the views just below user_avatar in the avatar column. hasids counts a view as shown only when every parent is visible, so it reads 0 whichever of them the patch sets GONE."
  },
  {
   "name": "Hide feed save button",
@@ -7029,7 +6548,7 @@
   "checks": [
    {
     "id": "save-button-gone",
-    "what": "The Save (bookmark) button in the right column (i_4) is shown with the switch off and gone with it on.",
+    "what": "The Save (bookmark) button in the right column (i93) is shown with the switch off and gone with it on.",
     "steps": [
      {
       "set": {
@@ -7049,9 +6568,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "i_4"
+       "find": "i93"
       },
-      "expect": "id=i_4\\b[^\\n]* size=\\d+x[1-9]\\d*\\b[^\\n]* shown=true"
+      "expect": "id=i93\\b[^\\n]* size=\\d+x[1-9]\\d*\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -7070,9 +6589,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "i_4"
+       "find": "i93"
       },
-      "expectNot": "id=i_4\\b[^\\n]* size=\\d+x[1-9]\\d*\\b[^\\n]* shown=true"
+      "expectNot": "id=i93\\b[^\\n]* size=\\d+x[1-9]\\d*\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -7098,7 +6617,7 @@
     "auto": true
    }
   ],
-  "notes": "i_4 is the favorite button id the overlay hider also uses for the Save entry of the right column list (hide_rail_favourite), so a failed 'on' phase can be the rail switch rather than this one; the check forces hide_rail_favourite off first. The patch targets VideoFavoriteAssem's root LinearLayout, which may be the parent of i_4: if i_4 stays shown=true with the switch on, read its 'under=' chain in the views output and check the parent's vis= is 8. Seen 2026-10-16 on 47.1.4: with the switch on, i93 stays vis=0 and shown=true but is 0 pixels high, since its child i94 (the assem's root) is GONE, and the bookmark is gone from the column. So the check reads 'drawn' as shown with a height above 0."
+  "notes": "i93 is the favorite button id the overlay hider also uses for the Save entry of the right column list (hide_rail_favourite), so a failed 'on' phase can be the rail switch rather than this one; the check forces hide_rail_favourite off first. The patch targets VideoFavoriteAssem's root LinearLayout, which may be the parent of i93: if i93 stays shown=true with the switch on, read its 'under=' chain in the views output and check the parent's vis= is 8. Seen 2026-10-16 on 47.1.4: with the switch on, i93 stays vis=0 and shown=true but is 0 pixels high, since its child i94 (the assem's root) is GONE, and the bookmark is gone from the column. So the check reads 'drawn' as shown with a height above 0."
  },
  {
   "name": "Hide feed search button",
@@ -7122,12 +6641,6 @@
     "default": false,
     "type": "bool",
     "row": "Also on opened videos"
-   },
-   {
-    "key": "hide_opened_video_back",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the Back button there too"
    }
   ],
   "surface": "feed",
@@ -7155,7 +6668,7 @@
       "extras": {
        "desc": "Search"
       },
-      "expect": "finddesc found[\\s\\S]* at=\\d+,(\\d{1,2}|1\\d\\d) size="
+      "expect": "finddesc found"
      },
      {
       "set": {
@@ -7176,7 +6689,7 @@
       "extras": {
        "desc": "Search"
       },
-      "expectNot": " at=\\d+,(\\d{1,2}|1\\d\\d) size="
+      "expectNot": "finddesc found"
      },
      {
       "set": {
@@ -7232,7 +6745,7 @@
     "auto": false
    }
   ],
-  "notes": "The automatic check assumes the magnifier's content description is exactly 'Search' in an English UI, and counts only a match in the top bar (y under 200): the 'Search · ...' bar TikTok puts under some videos has a 'Search' icon of its own near the bottom, which failed 47.5.3's first audit with the top magnifier gone. Hide opened-video search (hide_opened_video_search) is a child switch for the search bar under a video opened from search or a profile; it needs a search-opened video and is not covered here."
+  "notes": "The automatic check assumes the magnifier's content description is exactly 'Search' in an English UI. Hide opened-video search (hide_opened_video_search) is a child switch for the search bar under a video opened from search or a profile; it needs a search-opened video and is not covered here."
  },
  {
   "name": "Hide floating promotions",
@@ -7386,13 +6899,9 @@
   "kind": "runtime",
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/inbox/InboxFilterPatch.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/inbox/InboxFilterTabs.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/inbox/MessageSearchRebuild.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/InboxFilter.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/InboxModelFilter.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/InboxControls.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/InboxFilterTabs.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/MessageSearchRebuild.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/InboxControls.java"
   ],
   "settings": [
    {
@@ -7496,19 +7005,13 @@
     "default": false,
     "type": "bool",
     "row": "Search loaded activity"
-   },
-   {
-    "key": "show_inbox_filters",
-    "default": false,
-    "type": "bool",
-    "row": "Show inbox filters"
    }
   ],
   "surface": "inbox",
   "checks": [
    {
     "id": "header-buttons",
-    "what": "The three Inbox header controls (search kpb, add people fhp, activity status l7m) are on screen with their switches off and gone from the layout with them on.",
+    "what": "The three Inbox header controls (search kqj, add people fhi, activity status l93) are on screen with their switches off and gone from the layout with them on.",
     "steps": [
      {
       "set": {
@@ -7529,23 +7032,23 @@
      {
       "probe": "views",
       "extras": {
-       "find": "kpb"
+       "find": "kqj"
       },
-      "expect": "id=kpb\\b[^\\n]* shown=true"
+      "expect": "id=kqj\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "fhp"
+       "find": "fhi"
       },
-      "expect": "id=fhp\\b[^\\n]* shown=true"
+      "expect": "id=fhi\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "l7m"
+       "find": "l93"
       },
-      "expect": "id=l7m\\b[^\\n]* shown=true"
+      "expect": "id=l93\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -7566,23 +7069,23 @@
      {
       "probe": "views",
       "extras": {
-       "find": "kpb"
+       "find": "kqj"
       },
-      "expectNot": "id=kpb\\b[^\\n]* shown=true"
+      "expectNot": "id=kqj\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "fhp"
+       "find": "fhi"
       },
-      "expectNot": "id=fhp\\b[^\\n]* shown=true"
+      "expectNot": "id=fhi\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "l7m"
+       "find": "l93"
       },
-      "expectNot": "id=l7m\\b[^\\n]* shown=true"
+      "expectNot": "id=l93\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -7674,7 +7177,7 @@
       "extras": {
        "family": "inbox"
       },
-      "expect": "bound=\\[.*l7k.*\\]",
+      "expect": "bound=\\[.*l91.*\\]",
       "expectNot": "missed="
      },
      {
@@ -7800,7 +7303,7 @@
     "auto": true
    }
   ],
-  "notes": "Row-level hiding is checked against the English labels 'Activity' and 'New followers' (the model-level category is FOLLOWER/ACTIVITY/SHOP, the label is only how the probe finds the row). Chat rows, Message requests, TikTok Shop, Bulletin board, Tako and the archive entrance depend on what the test account has, so conversations are a review check and the chat row ids (w22, tv_request_unread_count, uz0, on0) are named in InboxFilter.java for a person to look up with the views action. The header probe lines print shown=true/false for ids kpb, fhp and l7m; the hide path sets those views GONE. Chat-screen switches (Hide call buttons, Hide suggested replies, Hide sticker suggestions) need an open chat; opening a chat to look is allowed but writing is not, and a test account with no chats cannot show them. Search loaded activity (inbox_loaded_search) adds a search box to Activity and is a visual check only. The hide runs on layout passes, which is why every phase leaves and re-enters the Inbox before reading. 'group-banner' binds only when TikTok draws its group chat prompt in the Inbox, which the S22 account wasn't shown on 47.5.3 (2026-10-23), so the check read inconclusive."
+  "notes": "Row-level hiding is checked against the English labels 'Activity' and 'New followers' (the model-level category is FOLLOWER/ACTIVITY/SHOP, the label is only how the probe finds the row). Chat rows, Message requests, TikTok Shop, Bulletin board, Tako and the archive entrance depend on what the test account has, so conversations are a review check and the chat row ids (w54, tv_request_unread_count, v1m, oom) are named in InboxFilter.java for a person to look up with the views action. The header probe lines print shown=true/false for ids kqj, fhi and l93; the hide path sets those views GONE. Chat-screen switches (Hide call buttons, Hide suggested replies, Hide sticker suggestions) need an open chat; opening a chat to look is allowed but writing is not, and a test account with no chats cannot show them. Search loaded activity (inbox_loaded_search) adds a search box to Activity and is a visual check only. The hide runs on layout passes, which is why every phase leaves and re-enters the Inbox before reading."
  },
  {
   "name": "Hide inbox stories",
@@ -7823,7 +7326,7 @@
   "checks": [
    {
     "id": "tray-hidden",
-    "what": "With the switch on the stories tray (title id wrs, inside the tray row) is not shown in the Inbox; the baseline line shows whether the tray was served at all.",
+    "what": "With the switch on the stories tray (title id wuh, inside the tray row) is not shown in the Inbox; the baseline line shows whether the tray was served at all.",
     "steps": [
      {
       "set": {
@@ -7842,7 +7345,7 @@
      {
       "probe": "views",
       "extras": {
-       "find": "wrs"
+       "find": "wuh"
       }
      },
      {
@@ -7862,9 +7365,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "wrs"
+       "find": "wuh"
       },
-      "expectNot": "id=wrs\\b[^\\n]* shown=true"
+      "expectNot": "id=wuh\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -7886,7 +7389,7 @@
     "auto": true
    }
   ],
-  "notes": "The tray exists only when accounts the test account follows have stories, and the test account has no real followers, so the first (baseline) probe line will often print no wrs view and the expectNot passes vacuously. Read the baseline in the log: a wrs line with shown=true means the check is meaningful. Nothing is tapped in the tray (the audit never opens a stranger's story). With only this patch installed, the tray is the one thing InboxFilter touches (applyStoriesOnly); with Hide inbox items also installed the full filter runs and uses the same setting."
+  "notes": "The tray exists only when accounts the test account follows have stories, and the test account has no real followers, so the first (baseline) probe line will often print no wuh view and the expectNot passes vacuously. Read the baseline in the log: a wuh line with shown=true means the check is meaningful. Nothing is tapped in the tray (the audit never opens a stranger's story). With only this patch installed, the tray is the one thing InboxFilter touches (applyStoriesOnly); with Hide inbox items also installed the full filter runs and uses the same setting."
  },
  {
   "name": "Hide profile shortcuts",
@@ -7896,9 +7399,7 @@
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/promobanners/HideProfileShortcutsPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/profile/ProfileShortcuts.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/settings/preference/ProfileShortcutChecklistPreference.java",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/promobanners/ThoughtsGates.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/profile/ThoughtsGate.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/settings/preference/ProfileShortcutChecklistPreference.java"
   ],
   "settings": [
    {
@@ -7925,25 +7426,6 @@
     "type": "bool",
     "row": "Hide Thoughts on profiles",
     "restart": true
-   },
-   {
-    "key": "enable_thoughts",
-    "default": false,
-    "type": "bool",
-    "row": "Turn on Thoughts",
-    "restart": true
-   },
-   {
-    "key": "hide_profile_menu_balance",
-    "default": false,
-    "type": "bool",
-    "row": "Hide Balance in the profile menu"
-   },
-   {
-    "key": "hide_profile_menu_minis_icons",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the TikTok Minis icons in the profile menu"
    }
   ],
   "surface": "profile",
@@ -8021,10 +7503,6 @@
      {
       "probe": "report",
       "expect": "registered_switches:[^\\n]*\\bprofileThoughts\\b"
-     },
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bprofileMenuCells\\b"
      }
     ],
     "auto": true
@@ -8039,8 +7517,7 @@
   "kind": "runtime",
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/searchsuggestions/HideSearchSuggestionsPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/search/SearchSuggestions.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/search/DiscoverSearchBarOnly.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/search/SearchSuggestions.java"
   ],
   "settings": [
    {
@@ -8055,12 +7532,6 @@
     "type": "bool",
     "row": "Hide search rewards",
     "restart": true
-   },
-   {
-    "key": "discover_search_bar_only",
-    "default": false,
-    "type": "bool",
-    "row": "Show only the search bar on Discover"
    },
    {
     "key": "hide_search_shop",
@@ -8124,7 +7595,7 @@
    },
    {
     "id": "search-page",
-    "what": "Search page before typing: with the switch off a suggested word sits in the search box, so the only 'Search' label is the red button; with it on the box is back to its plain 'Search' placeholder (two labels) and the shot shows no 'You may like' list. History stays. The list is drawn outside the view tree (47.1.4 and 47.5.3), so findtext can't see it and only the shot judges it.",
+    "what": "Search page before typing: TikTok's own 'You may like' list and the trending word in the search box show with the switch off (47.1.4 draws the list natively for some accounts) and are gone with it on; the box keeps its plain 'Search' placeholder and history stays.",
     "steps": [
      {
       "set": {
@@ -8155,9 +7626,9 @@
      {
       "probe": "findtext",
       "extras": {
-       "text": "Search"
+       "text": "You may like"
       },
-      "expect": "ok findtext found [^\\n]*\\(1 matches ",
+      "expect": "ok findtext found",
       "precondition": true
      },
      {
@@ -8192,9 +7663,9 @@
      {
       "probe": "findtext",
       "extras": {
-       "text": "Search"
+       "text": "You may like"
       },
-      "expect": "ok findtext found [^\\n]*\\(2 matches "
+      "expect": "ok findtext none"
      },
      {
       "shot": "search-no-suggestions",
@@ -8248,7 +7719,7 @@
   "checks": [
    {
     "id": "inbox-section",
-    "what": "In the Inbox, the Suggested accounts header (q4m/u35) and account rows (remove button fza) and 'Say hi to' rows (on0) are not shown with the switch on.",
+    "what": "In the Inbox, the Suggested accounts header (q6c/u4x) and account rows (remove button fyd) and 'Say hi to' rows (oom) are not shown with the switch on.",
     "steps": [
      {
       "set": {
@@ -8267,19 +7738,19 @@
      {
       "probe": "views",
       "extras": {
-       "find": "q4m"
+       "find": "q6c"
       }
      },
      {
       "probe": "views",
       "extras": {
-       "find": "fza"
+       "find": "fyd"
       }
      },
      {
       "probe": "views",
       "extras": {
-       "find": "on0"
+       "find": "oom"
       }
      },
      {
@@ -8299,23 +7770,23 @@
      {
       "probe": "views",
       "extras": {
-       "find": "q4m"
+       "find": "q6c"
       },
-      "expectNot": "id=q4m\\b[^\\n]* shown=true"
+      "expectNot": "id=q6c\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "fza"
+       "find": "fyd"
       },
-      "expectNot": "id=fza\\b[^\\n]* shown=true"
+      "expectNot": "id=fyd\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "on0"
+       "find": "oom"
       },
-      "expectNot": "id=on0\\b[^\\n]* shown=true"
+      "expectNot": "id=oom\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -8521,9 +7992,7 @@
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videooverlays/HideVideoOverlaysPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/VideoOverlayHider.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/FeedOverlayControls.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/MusicDiscSpin.java",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videooverlays/StoryRowButtons.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/StoryRowButtons.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/MusicDiscSpin.java"
   ],
   "settings": [
    {
@@ -8555,30 +8024,6 @@
     "default": false,
     "type": "bool",
     "row": "Hide Footnotes"
-   },
-   {
-    "key": "hide_following_live_row",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the LIVE row on Following"
-   },
-   {
-    "key": "hide_following_all_button",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the All button on Following"
-   },
-   {
-    "key": "hide_story_create",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the Create circle in story rows"
-   },
-   {
-    "key": "hide_repost_chip",
-    "default": false,
-    "type": "bool",
-    "row": "Hide the repost chip"
    },
    {
     "key": "hide_feed_report_button",
@@ -8667,19 +8112,13 @@
     "default": false,
     "type": "bool",
     "row": "Hide the comment bar on opened videos"
-   },
-   {
-    "key": "see_through_bottom_bar",
-    "default": false,
-    "type": "bool",
-    "row": "See-through bottom bar"
    }
   ],
   "surface": "feed",
   "checks": [
    {
     "id": "right-column-hidden",
-    "what": "Hide the right column removes the whole rail (view ljl) from the feed, and switching it off brings it back.",
+    "what": "Hide the right column removes the whole rail (view llj) from the feed, and switching it off brings it back.",
     "steps": [
      {
       "set": {
@@ -8695,9 +8134,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "ljl"
+       "find": "llj"
       },
-      "expect": "id=ljl\\b[^\\n]* shown=true"
+      "expect": "id=llj\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -8713,9 +8152,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "ljl"
+       "find": "llj"
       },
-      "expectNot": "id=ljl\\b[^\\n]* shown=true"
+      "expectNot": "id=llj\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -8731,9 +8170,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "ljl"
+       "find": "llj"
       },
-      "expect": "id=ljl\\b[^\\n]* shown=true"
+      "expect": "id=llj\\b[^\\n]* shown=true"
      }
     ],
     "auto": true
@@ -8788,7 +8227,7 @@
    },
    {
     "id": "music-line-hidden",
-    "what": "Hide the music line removes the music title container (o7p).",
+    "what": "Hide the music line removes the music title container (o97).",
     "steps": [
      {
       "set": {
@@ -8804,9 +8243,9 @@
      {
       "probe": "views",
       "extras": {
-       "find": "o7p"
+       "find": "o97"
       },
-      "expect": "id=o7p\\b[^\\n]* shown=true",
+      "expect": "id=o97\\b[^\\n]* shown=true",
       "retrySwipe": 8,
       "precondition": true
      },
@@ -8824,10 +8263,10 @@
      {
       "probe": "views",
       "extras": {
-       "find": "o7p"
+       "find": "o97"
       },
-      "expectNot": "id=o7p\\b[^\\n]* shown=true",
-      "expect": "id=o7p vis=8 [^\\n]*under=ey3\\(vis=0",
+      "expectNot": "id=o97\\b[^\\n]* shown=true",
+      "expect": "id=o97 vis=8 [^\\n]*under=exn\\(vis=0",
       "retrySwipe": 4
      },
      {
@@ -8840,7 +8279,7 @@
    },
    {
     "id": "rail-buttons-hidden",
-    "what": "Ticking Like and Share in the right column list hides those two buttons (g9f, w_q) and leaves the comment button (eqi).",
+    "what": "Ticking Like and Share in the right column list hides those two buttons (g85, wct) and leaves the comment button (eq5).",
     "steps": [
      {
       "set": {
@@ -8858,16 +8297,16 @@
      {
       "probe": "views",
       "extras": {
-       "find": "g9f"
+       "find": "g85"
       },
-      "expect": "id=g9f\\b[^\\n]* shown=true"
+      "expect": "id=g85\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
-      "expect": "id=w_q\\b[^\\n]* shown=true"
+      "expect": "id=wct\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -8884,23 +8323,23 @@
      {
       "probe": "views",
       "extras": {
-       "find": "g9f"
+       "find": "g85"
       },
-      "expectNot": "id=g9f\\b[^\\n]* shown=true"
+      "expectNot": "id=g85\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
-      "expectNot": "id=w_q\\b[^\\n]* shown=true"
+      "expectNot": "id=wct\\b[^\\n]* shown=true"
      },
      {
       "probe": "views",
       "extras": {
-       "find": "eqi"
+       "find": "eq5"
       },
-      "expect": "id=eqi\\b[^\\n]* shown=true"
+      "expect": "id=eq5\\b[^\\n]* shown=true"
      },
      {
       "set": {
@@ -9055,7 +8494,7 @@
    },
    {
     "id": "opened-video-like-count-clear",
-    "what": "An opened video with the comment bar hidden and only the avatar and Like left on the right: the heart's count ends above the progress bar and the time beside it (#145). The count is a row of its own under the heart (g9h), not inside g9f the way the other buttons carry theirs.",
+    "what": "An opened video with the comment bar hidden and only the avatar and Like left on the right: the heart's count ends above the progress bar and the time beside it (#145). The count is a row of its own under the heart (g87), not inside g85 the way the other buttons carry theirs.",
     "steps": [
      {
       "set": {
@@ -9079,7 +8518,7 @@
      },
      {
       "tap": {
-       "id": "id/cover$"
+       "id": "id/f2x$"
       }
      },
      {
@@ -9088,7 +8527,7 @@
      {
       "probe": "overlap",
       "extras": {
-       "a": "g9h",
+       "a": "g87",
        "b": "video_seek_bar"
       },
       "expect": "shownA=[1-9]\\d* shownB=[1-9]\\d* crossing=0\\b"
@@ -9152,55 +8591,6 @@
     "auto": true
    },
    {
-    "id": "see-through-fills-to-bottom",
-    "what": "See-through bottom bar grows the playing video until it reaches the bottom of its player, so the tabs sit on the picture and not on black, and switching it off gives back TikTok's own size.",
-    "steps": [
-     {
-      "set": {
-       "see_through_bottom_bar": "true"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "wait": 2500
-     },
-     {
-      "probe": "fill",
-      "expect": "ok fill players=\\d+ pictures=\\d+ covers=true",
-      "retrySwipe": 2
-     },
-     {
-      "shot": "see-through-bottom-on",
-      "review": "The band above the tabs shows the video, not black."
-     },
-     {
-      "set": {
-       "see_through_bottom_bar": "false"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "wait": 2500
-     },
-     {
-      "probe": "fill",
-      "expect": "scale=1\\.0 ",
-      "expectNot": "scale=1\\.[0-9]*[1-9]"
-     }
-    ],
-    "auto": true
-   },
-   {
     "id": "registered",
     "what": "The patch registered its three switches in the APK.",
     "steps": [
@@ -9220,7 +8610,7 @@
     "auto": true
    }
   ],
-  "notes": "Nineteen switches in one patch; the checks above cover the ones with a view id or a HookStatus line. Not automated: Hide surveys (f98) and location labels / effect tags only exist on videos that carry them (naturally served; Roadmap_Blocked lists the visual-search and survey surfaces as unserved), and Hide full screen button needs a landscape video. Both are covered only by the registered check and the hookdetails 'overlay' family. View ids are 47.1.4 names read from VideoOverlayHider's id lists (obfuscated, they change every TikTok build). A hider acts on layout passes, so each 'on' phase swipes once and waits before it reads. 'morphe_debug' is the Log diagnostics setting; the Music disc log line only prints with it on. The right column list rows (hide_rail_*) have no row title of their own, they are items in the Right column checklist. Some videos have no music line (TikTok puts a search suggestion bar there and collapses ey3), so the music check first swipes to a video that shows one, and the hidden state it asks for is o7p GONE under a visible ey3 (2026-10-16; o97 under exn on 47.1.4). Keep the music disc still records 'held the disc' only when TikTok's music_animation_close_exp would let the disc turn; an account that gets 1 or 3 (the S22's gets 3, which the spin phase's log line names) is already held, so its hold phase shows installed alone (2026-10-16). music-line-hidden is inconclusive on 47.1.4 when TikTok shows no music line at all: on 2026-10-16 every video in eight swipes had `exn` (the music line's parent) gone and `o97` at 0x0 with the switch off, and the caption ran into a Search bar where the line used to be. That says nothing about the patch; rerun it on another day. opened-video-like-count-clear opens the first video on the official @tiktok profile and asks the probe's overlap action whether the like count row (g9h) crosses the progress row (video_seek_bar) where they're drawn; the heart's count sits beside g9f rather than inside it, as it sat beside g85 on 47.1.4, which is what put it on the time before the rail's lift counted it (2026-10-16, #145). see-through-fills-to-bottom reads the probe's fill action, which maps each surface through its own matrix the way SurfaceFlinger frames the layer; a view's getTop alone misses TikTok's translation, and on 47.6.3 the S22's surface sat 70.5 px high, so the picture stopped 70 px short of the tabs with every view measurement saying it fit (2026-11-05, #218)."
+  "notes": "Nineteen switches in one patch; the checks above cover the ones with a view id or a HookStatus line. Not automated: Hide surveys (f98) and location labels / effect tags only exist on videos that carry them (naturally served; Roadmap_Blocked lists the visual-search and survey surfaces as unserved), and Hide full screen button needs a landscape video. Both are covered only by the registered check and the hookdetails 'overlay' family. View ids are 47.1.4 names read from VideoOverlayHider's id lists (obfuscated, they change every TikTok build). A hider acts on layout passes, so each 'on' phase swipes once and waits before it reads. 'morphe_debug' is the Log diagnostics setting; the Music disc log line only prints with it on. The right column list rows (hide_rail_*) have no row title of their own, they are items in the Right column checklist. Some videos have no music line (TikTok puts a search suggestion bar there and collapses exn), so the music check first swipes to a video that shows one, and the hidden state it asks for is o97 GONE under a visible exn (2026-10-16). Keep the music disc still records 'held the disc' only when TikTok's music_animation_close_exp would let the disc turn; an account that gets 1 or 3 (the S22's gets 3, which the spin phase's log line names) is already held, so its hold phase shows installed alone (2026-10-16). music-line-hidden is inconclusive on 47.1.4 when TikTok shows no music line at all: on 2026-10-16 every video in eight swipes had `exn` (the music line's parent) gone and `o97` at 0x0 with the switch off, and the caption ran into a Search bar where the line used to be. That says nothing about the patch; rerun it on another day. opened-video-like-count-clear opens the first video on the official @tiktok profile and asks the probe's overlap action whether the like count row (g87) crosses the progress row (video_seek_bar) where they're drawn; the heart's count sits under g85 rather than inside it on 47.1.4, which is what put it on the time before the rail's lift counted it (2026-10-16, #145)."
  },
  {
   "name": "Hold-and-slide 2x lock",
@@ -9313,7 +8703,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1200"
       },
@@ -9376,7 +8766,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1200"
       },
@@ -9698,7 +9088,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1500"
       },
@@ -9785,36 +9175,6 @@
   "notes": "keepStatus(int) and keepMuted(boolean) take arguments, so only keepInSearch can be called; all three share keep() so one proves the switch. A real pulled sound (a copyright-muted video) is not something the audit can find on demand."
  },
  {
-  "name": "Keep recent stickers",
-  "category": "Comments",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/comment/StickerRecentsPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/comment/StickerRecents.java"
-  ],
-  "settings": [],
-  "surface": "comments",
-  "checks": [
-   {
-    "id": "injected",
-    "what": "The patched dex carries the recent sticker store and the patch registered itself. (The dex-string step shows the extension class is shipped; the registered-switch step is what shows the patch ran and hooked the add, the reset and the Saved page's rows.)",
-    "steps": [
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/comment/StickerRecents;"
-     },
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bstickerRecents\\b"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Issue #156. TikTok's full sticker panel is the on-demand df_im_bootfinish module, which a patched install can't download, so patched TikTok shows its basic panel, whose Saved page has no Recently used row. The patch puts up to four of the store's newest stickers and a Recently used heading above Saved each time the page builds its rows (StickerRecents.addRow). TikTok also keeps that list in memory only and empties it the first time its sticker store is used in each process and on every account result, so the row is blank after every restart. The patch hands each new list to StickerRecents.save as a sticker goes on it (one list per account in hushfeed_sticker_recents, tied to the app version) and puts this account's list back right after the reset. The natural check is on a signed-in account: send a sticker in a comment, reopen the sticker panel and it's first under Recently used, then force-stop and reopen TikTok and it's still there. A sticker whose image links have all expired is left out."
- },
- {
   "name": "Keep the Favorites tab",
   "category": "Settings",
   "default": true,
@@ -9896,7 +9256,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -9981,7 +9341,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -10049,7 +9409,7 @@
     "auto": false
    }
   ],
-  "notes": "Whether a real account is in the server experiment that empties the tab is TikTok's decision; the Feature Gate Lab forces the gate on the S22 exactly as the Roadmap's issue #4 notes did. The 'gate-left-alone' check relies on HookStatus being per process; if a future build persists hook records across restarts it can fail spuriously, so read the line order. Always finishes with labclear. The gate is read as the Favorites tab builds its pages, so the checks tap the profile's Favorites tab (content-desc 'Favorites') after a lab recording starts; opening the profile alone reads nothing on 47.1.4 (seen 2026-10-16). On 47.1.4 TikTok reads favorite_reverse as the share sheet opens (caller X.034M#LIZ), not on the profile or its Favorites tab, so both gate checks open the share sheet on the feed (w_q) and back out; nothing on the sheet is tapped (2026-10-16)."
+  "notes": "Whether a real account is in the server experiment that empties the tab is TikTok's decision; the Feature Gate Lab forces the gate on the S22 exactly as the Roadmap's issue #4 notes did. The 'gate-left-alone' check relies on HookStatus being per process; if a future build persists hook records across restarts it can fail spuriously, so read the line order. Always finishes with labclear. The gate is read as the Favorites tab builds its pages, so the checks tap the profile's Favorites tab (content-desc 'Favorites') after a lab recording starts; opening the profile alone reads nothing on 47.1.4 (seen 2026-10-16). On 47.1.4 TikTok reads favorite_reverse as the share sheet opens (caller X.034M#LIZ), not on the profile or its Favorites tab, so both gate checks open the share sheet on the feed (wct) and back out; nothing on the sheet is tapped (2026-10-16)."
  },
  {
   "name": "Keep the app language",
@@ -10123,73 +9483,6 @@
   "notes": "The visible bug (issue #61) shows only after a phone reboot with a language picked in TikTok that differs from the phone's, which the audit does not change. If TikTok has no language picked (the test account follows the phone), the line is 'nothing picked in TikTok, <locale> from the phone stays'. The line is written in Application.onCreate, so it depends on the log buffer being ready that early; if it is missing, the dex check still proves the hook. EarlySwitch reads the saved file, so set (probe) writes it before the restart."
  },
  {
-  "name": "Freeze TikTok's experiments",
-  "category": "Settings",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/remoteconfig/FreezeRemoteConfigPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/misc/RemoteConfigFreeze.java"
-  ],
-  "settings": [
-   {
-    "key": "freeze_remote_config",
-    "default": false,
-    "type": "bool",
-    "row": "Freeze TikTok's experiments"
-   }
-  ],
-  "surface": "app-start",
-  "checks": [
-   {
-    "id": "store-held",
-    "what": "With the switch on, a server settings store after a restart is held, or on a phone that never stored one with the patch in, that whole start goes through once.",
-    "steps": [
-     {
-      "set": {
-       "freeze_remote_config": "true"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "wait": 8000
-     },
-     {
-      "probe": "report",
-      "expect": "Freeze TikTok's experiments: (skipped a store|nothing stored yet)"
-     },
-     {
-      "set": {
-       "freeze_remote_config": "false"
-      }
-     }
-    ],
-    "auto": true
-   },
-   {
-    "id": "injected",
-    "what": "The patched dex carries the store switch and the patch registered itself. (The dex-string steps show the extension class or constant is shipped, the whole extension is kept in the dex; the registered-switch step is what shows the patch ran.)",
-    "steps": [
-     {
-      "apk": "dex-string",
-      "expect": "holdsStore"
-     },
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bremoteConfigFreeze\\b"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "TikTok asks for its A/B settings at each start, so the store line shows within seconds of the feed opening; a phone whose first start with the freeze on is this one prints 'nothing stored yet' and every later start prints 'skipped a store'. The feed must still load with the switch on: a held store is a parse of a response that already arrived, so nothing retries. The Feature Gate Recorder is the manual check that values stay put across restarts."
- },
- {
   "name": "Keep the screen's refresh rate",
   "category": "Playback",
   "default": true,
@@ -10257,165 +9550,7 @@
     "auto": true
    }
   ],
-  "notes": "highest stays 0.0 until TikTok asks the window for a rate above zero with the switch on, so a feed where TikTok never caps reads inconclusive after ten swipes. On the S22 at 2026-10-16 no TikTok window asked for one: `dumpsys window windows` prints preferredRefreshRate only when it's set, and it was nowhere, so TikTok 47.1.4 may only cap some videos or none. The fingerprint check at patch time is what shows the hook is in place. On 47.5.3 (2026-10-23, S22) 'highest-rate-read-on-video-start' read inconclusive the same way: no TikTok window asked for a rate."
- },
- {
-  "name": "Keep the screen's brightness in the camera",
-  "category": "Interface",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/camerabrightness/CameraBrightnessPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/misc/CameraBrightness.java"
-  ],
-  "settings": [
-   {
-    "key": "keep_camera_brightness",
-    "default": false,
-    "type": "bool",
-    "row": "Keep the screen's brightness in the camera"
-   }
-  ],
-  "surface": "other",
-  "checks": [
-   {
-    "id": "patch-applied",
-    "what": "SettingsStatus.cameraBrightnessEnabled is true, so the patch is in this APK and the extension loaded it.",
-    "steps": [
-     {
-      "probe": "fields",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "cameraBrightnessEnabled"
-      },
-      "expect": "\\bcameraBrightnessEnabled=true\\b",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Issue #200. The camera is a page inside SplashActivity, opened from the + tab, and Back doesn't close it (its X does). With the switch off, `dumpsys window windows` shows sbrt= on TikTok's window while the camera is open (0.39 on the S22 at system brightness 50: the phone's level plus TikTok's step, over 255); with it on there's no sbrt. The front flash and fill light (47.5.3: the record screen's fill light and front flash, the flash button's screen flash, the Tako AI camera's flash and the avatar camera's flash) store their own full brightness: with the switch off, flash on with the front camera shows sbrt=1.0, and with it on the white overlay still comes up while sbrt stays where it was. Opening the camera needs a tap the audit doesn't script, so the device check is by hand."
- },
- {
-  "name": "Hide read receipts",
-  "category": "Inbox",
-  "default": true,
-  "kind": "infrastructure",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/inbox/HideReadReceiptsPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/HideReadReceipts.java"
-  ],
-  "settings": [
-   {
-    "key": "hide_read_receipts",
-    "default": false,
-    "type": "bool",
-    "row": "Hide read receipts"
-   }
-  ],
-  "surface": "apk",
-  "checks": [
-   {
-    "id": "registered",
-    "what": "The patch registered its switch and its extension class is shipped. (The dex-string step shows the class is in the dex, the whole extension is kept; the registered-switch step is what shows the patch ran.)",
-    "steps": [
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bhideReadReceipts\\b"
-     },
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/inbox/HideReadReceipts;"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Only a second account can see whether Seen shows up, and the audit has none, so only its registration is checked. Owed natural check with a controlled sender: the switch on, open their new message, their chat doesn't show Seen while your own unread badge clears; switch off, Seen comes back."
- },
- {
-  "name": "Keep unsent messages",
-  "category": "Inbox",
-  "default": true,
-  "kind": "infrastructure",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/inbox/KeepUnsentPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/KeepUnsent.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/inbox/KeptUnsentStore.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/settings/preference/ClearKeptMessagesPreference.java"
-  ],
-  "settings": [
-   {
-    "key": "keep_unsent_messages",
-    "default": false,
-    "type": "bool",
-    "row": "Keep unsent messages"
-   },
-   {
-    "key": "mark_kept_unsent_messages",
-    "default": true,
-    "type": "bool",
-    "row": "Mark kept messages"
-   }
-  ],
-  "surface": "apk",
-  "checks": [
-   {
-    "id": "registered",
-    "what": "The patch registered its switch and its extension class is shipped. (The dex-string step shows the class is in the dex, the whole extension is kept; the registered-switch step is what shows the patch ran.)",
-    "steps": [
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bkeepUnsent\\b"
-     },
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/inbox/KeepUnsent;"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Only the other person unsending a message to the test account shows the patch at work, and the audit has no second account to send and unsend one, so only its registration is checked. Owed natural check with a controlled sender: the switch on, the sender unsends a message, it stays in the chat with \"(unsent)\" after it while Mark kept messages is on, survives a restart, and Clear kept messages turns it into TikTok's unsent notice. The contributor's 2026-10-30 phone run on 47.5.3 covered those; group chats and an unsend that arrives while TikTok is closed were not tried."
- },
- {
-  "name": "Report a newer phone to effects",
-  "category": "Interface",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/effectdevice/EffectDevicePatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/misc/EffectDeviceSpoof.java"
-  ],
-  "settings": [
-   {
-    "key": "report_newer_phone_to_effects",
-    "default": false,
-    "type": "bool",
-    "row": "Report a newer phone to effects"
-   }
-  ],
-  "surface": "other",
-  "checks": [
-   {
-    "id": "patch-applied",
-    "what": "SettingsStatus.effectDeviceSpoofEnabled is true, so the patch is in this APK and the extension loaded it.",
-    "steps": [
-     {
-      "probe": "fields",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "effectDeviceSpoofEnabled"
-      },
-      "expect": "\\beffectDeviceSpoofEnabled=true\\b",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Issue #176, an experiment. The effect platform sends Build.MODEL as device_type in two configs (EffectConfiguration and DownloadableModelConfig), and the server's API error 2003 (\"The current device is not supported\") is what shows \"This effect doesn't work on this device\". With the switch on the three build sites send SM-S928B instead. Whether the server's verdict moves is unproven: it may also key on the device id. Check on a phone that gets the message (a Redmi A3), with the switch on, by opening an effect that was refused."
+  "notes": "highest stays 0.0 until TikTok asks the window for a rate above zero with the switch on, so a feed where TikTok never caps reads inconclusive after ten swipes. On the S22 at 2026-10-16 no TikTok window asked for one: `dumpsys window windows` prints preferredRefreshRate only when it's set, and it was nowhere, so TikTok 47.1.4 may only cap some videos or none. The fingerprint check at patch time is what shows the hook is in place."
  },
  {
   "name": "LIVE controls",
@@ -10454,8 +9589,7 @@
    {
     "key": "dark_live_panels",
     "default": false,
-    "type": "bool",
-    "row": "Dark LIVE panels in dark mode"
+    "type": "bool"
    },
    {
     "key": "remember_live_quality",
@@ -10468,18 +9602,6 @@
     "default": false,
     "type": "bool",
     "row": "Record LIVEs you watch"
-   },
-   {
-    "key": "live_auto_tap",
-    "default": false,
-    "type": "bool",
-    "row": "Auto tap in LIVE rooms"
-   },
-   {
-    "key": "live_audio_only",
-    "default": false,
-    "type": "bool",
-    "row": "Offer Audio only in LIVE quality"
    }
   ],
   "surface": "live-room",
@@ -10591,7 +9713,7 @@
      },
      {
       "tap": {
-       "text": "^(Hushfeed test account|\\+ Add bio)$"
+       "text": "^(Buwin test account|\\+ Add bio)$"
       }
      },
      {
@@ -10631,7 +9753,7 @@
      },
      {
       "tap": {
-       "text": "^(Hushfeed test account|\\+ Add bio)$"
+       "text": "^(Buwin test account|\\+ Add bio)$"
       }
      },
      {
@@ -10749,7 +9871,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1500"
       },
@@ -10760,37 +9882,7 @@
     "auto": true
    }
   ],
-  "notes": "The decision hook is PerformanceSwitches.limitBackgroundTraffic(). Prefetching has no stable on-screen sign. The startwatch probe observes native ownership and player state, not rendered first-frame latency. Network counters or separate source-bound rendering instrumentation are needed to measure the effect on a cold cache."
- },
- {
-  "name": "Load all saved stickers",
-  "category": "Comments",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/comment/SavedStickersPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/comment/SavedStickers.java"
-  ],
-  "settings": [],
-  "surface": "comments",
-  "checks": [
-   {
-    "id": "injected",
-    "what": "The patched dex carries the saved stickers count seam and the patch registered itself. (The dex-string step shows the extension class is shipped; the registered-switch step is what shows the patch ran.)",
-    "steps": [
-     {
-      "apk": "dex-string",
-      "expect": "Lapp/morphe/extension/tiktok/comment/SavedStickers;"
-     },
-     {
-      "probe": "report",
-      "expect": "registered_switches:[^\\n]*\\bsavedStickers\\b"
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "The effect shows only on an account with more saved stickers than the server's first page (refreshCount, 100 by default): the comment sticker panel never pages, so without the patch its Saved tab stops at 100. Natural check: with about 113 saved, a cold start's Saved tab ends on a row of 1 (113 cells) instead of a full row at 100."
+  "notes": "The effect (TikTok stops loading upcoming videos ahead of time, \"videos may take a moment longer to start\") has no stable on-screen sign; a data counter or the startwatch probe's first-frame delay on a cold cache would show it. The decision hook is PerformanceSwitches.limitBackgroundTraffic()."
  },
  {
   "name": "Location access governor",
@@ -10855,7 +9947,7 @@
     "auto": true
    }
   ],
-  "notes": "Fires only when TikTok asks the system for a location. The 2026-09-17 device pass (Local tab, Copy link, resume, search, inbox) never saw it fire, so this check is expected to stay inconclusive on most sessions; the SettingsStatus flag is the standing proof that the hooks are in the APK. Run it after opening anything that wants a location (nearby or Local feeds, a location sticker) on a phone with location permission granted to TikTok. On 47.5.3 (2026-10-23, S22) 'blocks-location-reads' read inconclusive with both location permissions granted: Android's app-op record put TikTok's last location access at 2026-09-27, so TikTok asked for no location during the run."
+  "notes": "Fires only when TikTok asks the system for a location. The 2026-09-17 device pass (Local tab, Copy link, resume, search, inbox) never saw it fire, so this check is expected to stay inconclusive on most sessions; the SettingsStatus flag is the standing proof that the hooks are in the APK. Run it after opening anything that wants a location (nearby or Local feeds, a location sticker) on a phone with location permission granted to TikTok."
  },
  {
   "name": "Long-press controls",
@@ -10884,12 +9976,6 @@
     "default": false,
     "type": "bool",
     "row": "Full long-press menu in search results"
-   },
-   {
-    "key": "long_press_compact_menu",
-    "default": false,
-    "type": "bool",
-    "row": "Compact long-press menu everywhere"
    },
    {
     "key": "long_press_full_menu_on_profiles",
@@ -11276,7 +10362,7 @@
   "checks": [
    {
     "id": "proxy-dialed",
-    "what": "With the proxy on and pointed at a closed port on the phone itself, the start-up reachability probe fails and Hushfeed says so (info line 'Network proxy: the ... didn't answer'); nothing leaves the phone.",
+    "what": "With the proxy on and pointed at a closed port on the phone itself, the start-up reachability probe fails and Buwin says so (info line 'Network proxy: the ... didn't answer'); nothing leaves the phone.",
     "steps": [
      {
       "set": {
@@ -11328,7 +10414,7 @@
     "auto": true
    }
   ],
-  "notes": "127.0.0.1 port 9 is the discard port and refuses connections, so TikTok will not load its feed while the check runs; the final step switches the proxy off and restarts. No traffic goes to a third party. The 'answered' case needs a real proxy and is owed by whoever owns one: debug line 'Network proxy: the HTTP proxy ... answered' with the switch on. Videos, LIVE and Hushfeed's own downloads bypass the proxy by design."
+  "notes": "127.0.0.1 port 9 is the discard port and refuses connections, so TikTok will not load its feed while the check runs; the final step switches the proxy off and restarts. No traffic goes to a third party. The 'answered' case needs a real proxy and is owed by whoever owns one: debug line 'Network proxy: the HTTP proxy ... answered' with the switch on. Videos, LIVE and Buwin's own downloads bypass the proxy by design."
  },
  {
   "name": "Network request report",
@@ -11492,12 +10578,6 @@
     "default": false,
     "type": "bool",
     "row": "Hide message streaks"
-   },
-   {
-    "key": "hide_streak_popups",
-    "default": false,
-    "type": "bool",
-    "row": "Hide streak pop-ups"
    },
    {
     "key": "turn_off_push_notifications",
@@ -11701,7 +10781,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1500"
       },
@@ -11780,7 +10860,7 @@
     "auto": true
    }
   ],
-  "notes": "Most videos have no HDR gear, so the check swipes up to fifteen times for one and reads inconclusive on a feed without (not a patch failure). It reads the \"SDR playback\" family through hookdetails, which SdrPlayback binds on every drop from SimVideo or SimVideoUrlModel setBitRate, rather than the once-per-process log line (\"SDR playback dropped N HDR gear(s) of M from ...\"), which a log step could only see if it landed after the step in front of it (2026-10-16). The switch is on before the restart so every gear list in the process passes the filter. The filter shares its entry with Prefer H.264 (SdrPlayback.filter calls H264Playback.keepH264 first), so an H.264-only list passes through unchanged. 'hdr-gears-dropped' binds only when TikTok serves a video with HDR gears; none came up on 47.5.3 (2026-10-23, S22), so it read inconclusive."
+  "notes": "Most videos have no HDR gear, so the check swipes up to fifteen times for one and reads inconclusive on a feed without (not a patch failure). It reads the \"SDR playback\" family through hookdetails, which SdrPlayback binds on every drop from SimVideo or SimVideoUrlModel setBitRate, rather than the once-per-process log line (\"SDR playback dropped N HDR gear(s) of M from ...\"), which a log step could only see if it landed after the step in front of it (2026-10-16). The switch is on before the restart so every gear list in the process passes the filter. The filter shares its entry with Prefer H.264 (SdrPlayback.filter calls H264Playback.keepH264 first), so an H.264-only list passes through unchanged."
  },
  {
   "name": "Playback quality",
@@ -11987,7 +11067,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1000"
       },
@@ -12016,7 +11096,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "1000"
       },
@@ -12256,12 +11336,6 @@
     "restart": true
    },
    {
-    "key": "simspoof_feed_real",
-    "default": false,
-    "type": "bool",
-    "row": "Keep the For You feed on your real SIM"
-   },
-   {
     "key": "region_store_spoof",
     "default": false,
     "type": "bool",
@@ -12280,12 +11354,6 @@
     "default": "us",
     "type": "string",
     "row": "Country code"
-   },
-   {
-    "key": "simspoof_time_zone",
-    "default": "",
-    "type": "string",
-    "row": "Time zone"
    }
   ],
   "surface": "app-start",
@@ -12341,49 +11409,6 @@
     "auto": true
    },
    {
-    "id": "app-zone",
-    "what": "With Match locale and timezone on and the SIM preset Serbia, the whole app's default time zone is Belgrade's from start-up (debug line 'App time zone set to Europe/Belgrade').",
-    "steps": [
-     {
-      "set": {
-       "simspoof": "true",
-       "simspoof_iso": "rs",
-       "simspoof_mccmnc": "22003",
-       "simspoof_op_name": "mt:s",
-       "region_spoof": "true",
-       "region_request_spoof": "false",
-       "region_store_spoof": "false"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     },
-     {
-      "wait": 2500
-     },
-     {
-      "probe": "report",
-      "expect": "App time zone set to Europe/Belgrade"
-     },
-     {
-      "set": {
-       "simspoof": "false",
-       "region_spoof": "false"
-      }
-     },
-     {
-      "restart": true
-     },
-     {
-      "open": "feed"
-     }
-    ],
-    "auto": true
-   },
-   {
     "id": "registered",
     "what": "The patch registered its switch.",
     "steps": [
@@ -12422,12 +11447,6 @@
     "default": 1000,
     "type": "int",
     "row": "Clear display delay"
-   },
-   {
-    "key": "remember_clear_display_on_scroll",
-    "default": true,
-    "type": "bool",
-    "row": "Keep Clear display across videos"
    },
    {
     "key": "keep_captions_clear_display",
@@ -12687,9 +11706,7 @@
   "kind": "runtime",
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videooverlays/AvatarRingsPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/AvatarRings.java",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/videooverlays/StoryOverLive.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/StoryOverLive.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/feed/AvatarRings.java"
   ],
   "settings": [
    {
@@ -12703,12 +11720,6 @@
     "default": false,
     "type": "bool",
     "row": "Remove the LIVE ring"
-   },
-   {
-    "key": "open_story_over_live",
-    "default": false,
-    "type": "bool",
-    "row": "Open the Story when a creator is LIVE"
    }
   ],
   "surface": "feed",
@@ -13018,72 +12029,6 @@
   "notes": "With the default option (\"all\", the patch keeps every language) nothing is removed, so the audit APK shows kept_all (reviewed language set) or unverified (an unreviewed set, where the patch keeps everything). To test removal, patch a second APK with locales \"en,es\" and expect stripped plus native_locales_retained listing exactly those; the repo records no per-language file paths short of the 64 assets/lang_* directories, which the runner cannot enumerate. Strings in TikTok's UI staying in the phone's language is the visible check for a wrongly emptied pack (learned note #125)."
  },
  {
-  "name": "Remove voice tools",
-  "category": "Performance",
-  "default": false,
-  "kind": "static",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/optimizer/ResourceOptimizerPatches.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/optimizer/SpeechEngineGuardPatch.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/optimizer/VerifiedResourceStripper.kt"
-  ],
-  "settings": [],
-  "surface": "apk",
-  "checks": [
-   {
-    "id": "build-record-voice-tools",
-    "what": "The build details baked into the APK list voiceToolsDebloat among the applied resource patches.",
-    "steps": [
-     {
-      "probe": "report",
-      "expect": "^patch_time\\.resource_patches: .*\\bvoiceToolsDebloat\\b",
-      "waitMs": 10000
-     }
-    ],
-    "auto": true
-   },
-   {
-    "id": "voice-files-emptied",
-    "what": "The four speech libraries named by the strip are zero-length in the APK.",
-    "steps": [
-     {
-      "apk": "entry-empty",
-      "path": "lib/arm64-v8a/libspeechengine.so"
-     },
-     {
-      "apk": "entry-empty",
-      "path": "lib/arm64-v8a/libspeechepg.so"
-     },
-     {
-      "apk": "entry-empty",
-      "path": "lib/arm64-v8a/libspeechsdk.so"
-     },
-     {
-      "apk": "entry-empty",
-      "path": "lib/arm64-v8a/libspeechspg.so"
-     }
-    ],
-    "auto": true
-   },
-   {
-    "id": "tiktok-runs",
-    "what": "TikTok started and sits on the For You feed with the patch built in.",
-    "steps": [
-     {
-      "open": "feed"
-     },
-     {
-      "probe": "feed",
-      "expect": "isOnFeed=true",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "The strip empties libspeechengine, libspeechepg, libspeechsdk and libspeechspg for both ABIs (about 16.2 MiB); the split-bundle profile lacks the armeabi-v7a libspeechepg and libspeechspg, so only arm64 files are asserted. libaudio_fingerprint_sdk, which all four list in DT_NEEDED, stays. The bytecode guard (SpeechEngineGuardPatch) stops the engine class initializer's load, leaves the bridge null and answers createEngine, getVersion and isEngineSupported (engine and generator) and the generator's initMonitor up front; every other engine method already returns on the -1 handle. Voice search, song recognition from search, AI assistant dictation and the music check while posting are not scripted: each needs the microphone or a post, and posting is never done from the audit phone."
- },
- {
   "name": "Repost diagnostics",
   "category": "Interaction",
   "default": true,
@@ -13226,7 +12171,7 @@
     "auto": true
    }
   ],
-  "notes": "The benchmark switch is applied by BenchmarkRuns.onAppOpened at every start, and PackageManager keeps the component state across restarts, so the check first forces default, then disables, so \"disabled\" is logged (it is only logged on a change). The runner restores the switch and restarts TikTok after the patch, which puts the service back. The sensor check passes only when TikTok registers an accelerometer, gyroscope, magnetometer or rotation listener in the first seconds; shake-to-skip and ad SDKs do, but a quiet session may log nothing (inconclusive, not a failure). On 47.5.3 (2026-10-23, S22) 'sensor-registrations-refused' read inconclusive: TikTok registered no sensor listener in the window."
+  "notes": "The benchmark switch is applied by BenchmarkRuns.onAppOpened at every start, and PackageManager keeps the component state across restarts, so the check first forces default, then disables, so \"disabled\" is logged (it is only logged on a change). The runner restores the switch and restarts TikTok after the patch, which puts the service back. The sensor check passes only when TikTok registers an accelerometer, gyroscope, magnetometer or rotation listener in the first seconds; shake-to-skip and ad SDKs do, but a quiet session may log nothing (inconclusive, not a failure)."
  },
  {
   "name": "Resume videos after scrolling",
@@ -13340,7 +12285,7 @@
      {
       "probe": "playerspeed",
       "extras": {
-       "holder": "X.03Yl",
+       "holder": "X.037t",
        "getter": "LJIILIIL",
        "gap": "300"
       },
@@ -13548,7 +12493,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -13607,7 +12552,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -13641,7 +12586,7 @@
     "auto": true
    }
   ],
-  "notes": "Copy link only writes the clipboard (no recipient is touched; the share sheet's contact row is never tapped). The Share button is clicked by its 47.6.3 view id w_q (view-id-anchors.txt SHARE_BUTTON_IDS); the English \"Copy link\" label is unverified on a phone: if probe click answers \"no shown view matches\" read the rail with probe views, and note the copy happens at the sheet cell's click. On 47.1.4 Copy link gives a short vt.tiktok.com link with no query (seen 2026-10-16), so both checks turn on expand_short_share_links (Copy the full link for short links), which swaps in the full link through the same sanitizer. A full link proves the expander, its query the sanitize switch. video-link answers \"not-a-tiktok-video-url host=... query=... path=<shape>\" when the swap didn't happen (shape is video, photo, t-short, short, root or other-N-segments, never the link), and \"clip=empty\" when nothing was copied. The setting key is the shared morphe_sanitize_sharing_links (BaseSettings), not in Settings.java. The swap domain (custom_share_domain) must be empty for the plain-URL expectation, which is its default; the checks do not touch it because the runner cannot send an empty value (an empty -e value is dropped by the shell). 47.1.4 also hands out the tiktok.com/t/<code>/ short form, which the expander didn't take until 2026-10-16: the switch-off check then read host=www.tiktok.com query=false with no /video/. Why the switch-off check reads a short link: TikTok's share sheet sends a link that still has its query to its server to be made short (AwemeChannelShareProtocol, getPreShareLinkShortenUrl, only when the first link has query parameters), after the tracker method this patch rewrites. With Clean up shared links on the query is gone and the link goes out full; with it off the server's short link reaches the clipboard without passing the rewrite, so the expander has to wait for it there (ShortLinkExpander.watchShortened, 2026-10-16). Each copy check picks a video first: on 2026-10-16 the feed served a photo post, whose cleaned link is /photo/<id> and which the probe reports as not-a-tiktok-video-url (path=photo, query=false), so the /video/ expectation failed with the cleanup working."
+  "notes": "Copy link only writes the clipboard (no recipient is touched; the share sheet's contact row is never tapped). The Share button is clicked by its 47.1.4 view id wct (view-id-anchors.txt SHARE_BUTTON_IDS); the English \"Copy link\" label is unverified on a phone: if probe click answers \"no shown view matches\" read the rail with probe views, and note the copy happens at the sheet cell's click. On 47.1.4 Copy link gives a short vt.tiktok.com link with no query (seen 2026-10-16), so both checks turn on expand_short_share_links (Copy the full link for short links), which swaps in the full link through the same sanitizer. A full link proves the expander, its query the sanitize switch. video-link answers \"not-a-tiktok-video-url host=... query=... path=<shape>\" when the swap didn't happen (shape is video, photo, t-short, short, root or other-N-segments, never the link), and \"clip=empty\" when nothing was copied. The setting key is the shared morphe_sanitize_sharing_links (BaseSettings), not in Settings.java. The swap domain (custom_share_domain) must be empty for the plain-URL expectation, which is its default; the checks do not touch it because the runner cannot send an empty value (an empty -e value is dropped by the shell). 47.1.4 also hands out the tiktok.com/t/<code>/ short form, which the expander didn't take until 2026-10-16: the switch-off check then read host=www.tiktok.com query=false with no /video/. Why the switch-off check reads a short link: TikTok's share sheet sends a link that still has its query to its server to be made short (AwemeChannelShareProtocol, getPreShareLinkShortenUrl, only when the first link has query parameters), after the tracker method this patch rewrites. With Clean up shared links on the query is gone and the link goes out full; with it off the server's short link reaches the clipboard without passing the rewrite, so the expander has to wait for it there (ShortLinkExpander.watchShortened, 2026-10-16). Each copy check picks a video first: on 2026-10-16 the feed served a photo post, whose cleaned link is /photo/<id> and which the probe reports as not-a-tiktok-video-url (path=photo, query=false), so the /video/ expectation failed with the cleanup working."
  },
  {
   "name": "Settings",
@@ -13658,14 +12603,14 @@
     "key": "home_tab_opens_settings",
     "default": true,
     "type": "bool",
-    "row": "Long-press Home for Hushfeed settings"
+    "row": "Long-press Home for Buwin settings"
    }
   ],
   "surface": "settings",
   "checks": [
    {
     "id": "home-page",
-    "what": "Hushfeed's settings open and the home page lists the section rows the installed patches ask for (Feed filter, Feed tabs, Downloads, Inbox, Diagnostics) and the Backup and restore and About rows.",
+    "what": "Buwin's settings open and the home page lists the section rows the installed patches ask for (Feed filter, Feed tabs, Downloads, Inbox, Diagnostics) and the Backup and restore and About rows.",
     "steps": [
      {
       "open": "settings"
@@ -13700,11 +12645,6 @@
     "what": "A section row opens its page: Inbox lists its Hide new followers row.",
     "steps": [
      {
-      "set": {
-       "settings_as_list": "false"
-      }
-     },
-     {
       "open": "settings"
      },
      {
@@ -13724,8 +12664,7 @@
        "text": "Hide new followers"
       },
       "expect": "ok findtext found",
-      "retrySwipe": 4,
-      "slowSwipe": true
+      "retrySwipe": 4
      },
      {
       "back": true
@@ -13753,7 +12692,7 @@
    },
    {
     "id": "home-long-press",
-    "what": "Holding the Home tab opens Hushfeed's settings (home_tab_opens_settings, on by default), and the Hushfeed row in TikTok's Settings and privacy opens them too.",
+    "what": "Holding the Home tab opens Buwin's settings (home_tab_opens_settings, on by default), and the Buwin row in TikTok's Settings and privacy opens them too.",
     "steps": [
      {
       "set": {
@@ -13809,7 +12748,7 @@
      },
      {
       "tap": {
-       "label": "^Hushfeed$"
+       "label": "^Buwin$"
       }
      },
      {
@@ -13836,7 +12775,7 @@
     "auto": true
    }
   ],
-  "notes": "The probe's settings action starts the same activity the row does, so the first three checks prove the page, its sections and the registration; the two entry points a person uses (the row inside Settings and privacy and the Home long press) need the real gesture. Section rows show only when their patches' status flags are set (Section.isAvailable in TikTokPreferenceFragment.java), which makes the home page a second applied-patch proof. Labels are English. 'Hide new followers' is an Inbox row title near the top of that page. Settings and privacy is a Compose screen on 47.1.4 (SettingContainerActivity), which the probe's findtext can't see into, so the check taps the Hushfeed row through the dump and reads Hushfeed's own page (2026-10-16). Settings and privacy is a Compose page whose rows carry their words in the content description with an empty text, so its rows are tapped by label, which matches either (2026-10-16)."
+  "notes": "The probe's settings action starts the same activity the row does, so the first three checks prove the page, its sections and the registration; the two entry points a person uses (the row inside Settings and privacy and the Home long press) need the real gesture. Section rows show only when their patches' status flags are set (Section.isAvailable in TikTokPreferenceFragment.java), which makes the home page a second applied-patch proof. Labels are English. 'Hide new followers' is an Inbox row title near the top of that page. Settings and privacy is a Compose screen on 47.1.4 (SettingContainerActivity), which the probe's findtext can't see into, so the check taps the Buwin row through the dump and reads Buwin's own page (2026-10-16). Settings and privacy is a Compose page whose rows carry their words in the content description with an empty text, so its rows are tapped by label, which matches either (2026-10-16)."
  },
  {
   "name": "Share sheet tools",
@@ -13941,7 +12880,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -13971,7 +12910,7 @@
      {
       "probe": "click",
       "extras": {
-       "find": "w_q"
+       "find": "wct"
       },
       "expect": "^ok click",
       "waitMs": 2000
@@ -14013,7 +12952,7 @@
     "auto": true
    }
   ],
-  "notes": "Nothing in the sheet is tapped except by Back: the contact row (suggested people) and the app row are never pressed. The Share button is clicked by its 47.6.3 view id w_q (SHARE_BUTTON_IDS in view-id-anchors.txt). The install log line is written once from MainActivity.onCreate (ShareSheetTools.install), not when a sheet opens, so it is read from the export after a restart. The sheet's own anchors on 47.1.4 are iql (contacts frame), v71 (contacts), dxb (channels row) and a5u (actions row). The English \"Copy link\" label is unverified on a phone; the hides check relies on the cell's TextView text being exactly \"Copy link\", and share_hidden_items is split on commas and newlines (ShareSheetTools.entries). If findtext answers \"none\" in the baseline too, the sheet had not opened. Adding apps (share_added_apps) and one-press copy (share_tap_copies_link) are not exercised because the second would copy on a press and the first needs a launcher app choice."
+  "notes": "Nothing in the sheet is tapped except by Back: the contact row (suggested people) and the app row are never pressed. The Share button is clicked by its 47.1.4 view id wct (SHARE_BUTTON_IDS in view-id-anchors.txt). The install log line is written once from MainActivity.onCreate (ShareSheetTools.install), not when a sheet opens, so it is read from the export after a restart. The sheet's own anchors on 47.1.4 are iql (contacts frame), v71 (contacts), dxb (channels row) and a5u (actions row). The English \"Copy link\" label is unverified on a phone; the hides check relies on the cell's TextView text being exactly \"Copy link\", and share_hidden_items is split on commas and newlines (ShareSheetTools.entries). If findtext answers \"none\" in the baseline too, the sheet had not opened. Adding apps (share_added_apps) and one-press copy (share_tap_copies_link) are not exercised because the second would copy on a press and the first needs a launcher app choice."
  },
  {
   "name": "Show LIVE search",
@@ -14091,7 +13030,7 @@
     "auto": false
    }
   ],
-  "notes": "TikTok has the control behind a server gate and only some regions and accounts have the LIVE search surface; the patch forces the gate on (FeatureControls.enableLiveSearch returns setting || original). The gate read could also be captured with the Feature Gate Recorder but the gate's name is not recorded in source, so the audit proves the seam and leaves the visual to a person. The click is the probe's findtext on the English 'LIVE' label and goes nowhere near a room. On 47.5.3 (2026-10-23, S22) 'search-in-live' read inconclusive: the 'cats' search never made TikTok read the LIVE search setting (no 'LIVE search' hook family), and the audit doesn't open a LIVE room to provoke it."
+  "notes": "TikTok has the control behind a server gate and only some regions and accounts have the LIVE search surface; the patch forces the gate on (FeatureControls.enableLiveSearch returns setting || original). The gate read could also be captured with the Feature Gate Recorder but the gate's name is not recorded in source, so the audit proves the seam and leaves the visual to a person. The click is the probe's findtext on the English 'LIVE' label and goes nowhere near a room."
  },
  {
   "name": "Show author region",
@@ -14386,7 +13325,7 @@
    },
    {
     "id": "sheet-text",
-    "what": "Review: names read '@handle' and the time line carries a country after it. TikTok 47.5.3 sends comment accounts with no country, so the probe files AQ under each bound commenter in the feed's creator cache (as if their videos had played) and has the open sheet bind its rows again, which then show it from there.",
+    "what": "Review: names read '@handle' and the time line carries a country after it.",
     "steps": [
      {
       "set": {
@@ -14410,24 +13349,7 @@
       "waitMs": 2500
      },
      {
-      "wait": 3000
-     },
-     {
-      "probe": "seed-commenter-region",
-      "extras": {
-       "region": "clear"
-      },
-      "expect": "ok seed-commenter-region cleared"
-     },
-     {
-      "probe": "seed-commenter-region",
-      "extras": {
-       "region": "AQ"
-      },
-      "expect": "ok seed-commenter-region AQ for [1-9][0-9]* commenters, rebound 1 list"
-     },
-     {
-      "log": "Commenter region: remembered by (?:uid|handle) answered, showing (?-i:AQ)\\b",
+      "log": "Commenter region: the comment's account carried (one|none), showing [A-Z]{2}",
       "within": 4000
      },
      {
@@ -14435,17 +13357,10 @@
      },
      {
       "shot": "commenters",
-      "review": "Comment rows show '@username' in place of display names and a country (or flag) after each comment's time: AQ (Antarctica) on the rows whose account carried none. Failing looks like display names and times only."
+      "review": "Comment rows show '@username' in place of display names and a country (or flag) after each comment's time. Failing looks like display names and times only."
      },
      {
       "back": true
-     },
-     {
-      "probe": "seed-commenter-region",
-      "extras": {
-       "region": "clear"
-      },
-      "expect": "ok seed-commenter-region cleared"
      },
      {
       "set": {
@@ -14468,7 +13383,7 @@
     "auto": true
    }
   ],
-  "notes": "The commenter's country comes from the Show author region cache for creators seen in the feed, which is why Show author region is switched on. A commenter whose country is unknown shows no flag. TikTok 47.5.3 sends no country with any comment account (a heap check on 2026-10-23 found no other source in the client), so sheet-text clears the remembered UID and handle countries before seeding AQ through the probe's seed-commenter-region action, then clears them after. The action also has the open sheet's list bind its rows again, because closing and reopening a video's sheet shows TikTok's cached rows without binding them, so a reopen never reached the region code. Debug line for the seeded fallback: 'Commenter region: remembered by handle answered, showing AQ' (printDebug, CommenterDetails.regionOf)."
+  "notes": "The commenter's country comes from the Show author region cache for creators seen in the feed, which is why Show author region is switched on. A commenter whose country is unknown shows no flag. Debug line when a region is looked up: 'Commenter region: the comment's account ...' (printDebug, CommenterDetails.java:500)."
  },
  {
   "name": "Show engagement rate",
@@ -14603,7 +13518,7 @@
      {
       "probe": "textwords",
       "extras": {
-       "id": "g9g",
+       "id": "g86",
        "word": ",",
        "onscreen": "true"
       },
@@ -14641,7 +13556,7 @@
      {
       "probe": "textwords",
       "extras": {
-       "id": "g9g",
+       "id": "g86",
        "word": ",",
        "onscreen": "true"
       },
@@ -14673,7 +13588,7 @@
      {
       "probe": "countformat",
       "extras": {
-       "class": "X.0GCi",
+       "class": "X.0EYv",
        "method": "LIZIZ",
        "count": "123456"
       },
@@ -14682,7 +13597,7 @@
      {
       "probe": "countformat",
       "extras": {
-       "class": "X.0HJS",
+       "class": "X.0HAE",
        "method": "LIZ",
        "count": "123456"
       },
@@ -14696,7 +13611,7 @@
      {
       "probe": "countformat",
       "extras": {
-       "class": "X.0GCi",
+       "class": "X.0EYv",
        "method": "LIZIZ",
        "count": "123456"
       },
@@ -14705,7 +13620,7 @@
      {
       "probe": "countformat",
       "extras": {
-       "class": "X.0HJS",
+       "class": "X.0HAE",
        "method": "LIZ",
        "count": "123456"
       },
@@ -14773,7 +13688,7 @@
     "auto": true
    }
   ],
-  "notes": "Exact counts only differ for counts of 10,000 and up (TikTok already shows 1,234 whole), so the check needs a video with a big like count; videoinfo's 'likes=over10000' bucket picks one (2,447 is written whole by TikTok itself, seen 2026-10-16). textwords takes onscreen=true, since the feed keeps the next cell's g9g laid out. The rail count view is g9g (like), ekg (comment), i93 (save) and w6x (share) on 47.6.3. The comment sheet title, the likes list and the viewers list come from X/0HAE.LIZIZ(Aweme, long) on 47.1.4. For someone else's video it calls TikTok's general formatter with no compact style, which writes the count whole with the switch off too (123456 as 123,456 through probe countformat on the S22, 2026-10-16); your own video goes to X/0HAE.LIZ(J) and the flag-off path to X/0EYv.LIZIZ(J), both hooked. So it needs no hook of its own, and the one added that morning was reverted (a1a60d832). comment-title-exact picks its video by videoinfo's comments bucket (probe since 2026-10-16): with likes=over10000 the a8 run opened a video with 35 comments, whose title reads the same either way. Videos with 10,000 comments are rarer than ones with 10,000 likes, hence 30 swipes. A live flip reaches only cells bound after it: the next cell is already laid out with the old text, which is why pass 3 read 69.4K right after the flip. On 2026-10-16 the comma was there both after a restart and live three swipes on, so like-count-exact restarts for its off half and swipes three times after turning it on. formatters-exact calls the main formatter (CountFormatterFingerprint, X.0EV1.LIZIZ) and a compact one (CompactCountFormatterFingerprint, X.0FR0.LIZ) through probe countformat with a count of its own, so it reads the same on any feed (none of 31 videos had 10,000 comments on 2026-10-16, and like-count-exact went inconclusive once). The names are 47.1.4's obfuscated ones: on a new TikTok build put in what those two fingerprints match there (the anchors fixture test resolves them). The switch is read at each call, so the off half needs no restart."
+  "notes": "Exact counts only differ for counts of 10,000 and up (TikTok already shows 1,234 whole), so the check needs a video with a big like count; videoinfo's 'likes=over10000' bucket picks one (2,447 is written whole by TikTok itself, seen 2026-10-16). textwords takes onscreen=true, since the feed keeps the next cell's g86 laid out. The rail count view is g86 (like), ek5 (comment), i82 (save) and w_0 (share) on 47.1.4. The comment sheet title, the likes list and the viewers list come from X/0HAE.LIZIZ(Aweme, long) on 47.1.4. For someone else's video it calls TikTok's general formatter with no compact style, which writes the count whole with the switch off too (123456 as 123,456 through probe countformat on the S22, 2026-10-16); your own video goes to X/0HAE.LIZ(J) and the flag-off path to X/0EYv.LIZIZ(J), both hooked. So it needs no hook of its own, and the one added that morning was reverted (a1a60d832). comment-title-exact picks its video by videoinfo's comments bucket (probe since 2026-10-16): with likes=over10000 the a8 run opened a video with 35 comments, whose title reads the same either way. Videos with 10,000 comments are rarer than ones with 10,000 likes, hence 30 swipes. A live flip reaches only cells bound after it: the next cell is already laid out with the old text, which is why pass 3 read 69.4K right after the flip. On 2026-10-16 the comma was there both after a restart and live three swipes on, so like-count-exact restarts for its off half and swipes three times after turning it on. formatters-exact calls the main formatter (CountFormatterFingerprint, X.0EYv.LIZIZ) and a compact one (CompactCountFormatterFingerprint, X.0HAE.LIZ) through probe countformat with a count of its own, so it reads the same on any feed (none of 31 videos had 10,000 comments on 2026-10-16, and like-count-exact went inconclusive once). The names are 47.1.4's obfuscated ones: on a new TikTok build put in what those two fingerprints match there (the anchors fixture test resolves them). The switch is read at each call, so the off half needs no restart."
  },
  {
   "name": "Show follow status",
@@ -14790,12 +13705,6 @@
     "default": true,
     "type": "bool",
     "row": "Show follow status"
-   },
-   {
-    "key": "show_join_date",
-    "default": false,
-    "type": "bool",
-    "row": "Show when an account was made"
    },
    {
     "key": "local_profile_counts",
@@ -14961,8 +13870,7 @@
    {
     "key": "seekbar_time_placement",
     "default": "beside",
-    "type": "string",
-    "row": "Where the time goes"
+    "type": "string"
    },
    {
     "key": "seekbar_big_handle",
@@ -14981,12 +13889,6 @@
     "default": false,
     "type": "bool",
     "row": "Seek bar on video stories"
-   },
-   {
-    "key": "sound_seekbar",
-    "default": false,
-    "type": "bool",
-    "row": "Seek bar on sound previews"
    }
   ],
   "surface": "feed",
@@ -15067,7 +13969,7 @@
     "auto": true
    }
   ],
-  "notes": "TikTok only asks for show types 3 or 4 on videos it hides the bar for (short ones), so the first check can stay silent on a feed of long videos: inconclusive, not a failure, and the export shows it with Log diagnostics on (the runner turns it on for the run). The bar and its time are not found by id here because the repo records no stable id for the bar view; a screenshot review is the next step if the log lines do not settle it. The bigger handle, the full-width bar, the video story seek bar (story_seekbar, which needs a story and the audit never opens one) and the sound preview seek bar (sound_seekbar, which needs a sound page) are not exercised."
+  "notes": "TikTok only asks for show types 3 or 4 on videos it hides the bar for (short ones), so the first check can stay silent on a feed of long videos: inconclusive, not a failure, and the export shows it with Log diagnostics on (the runner turns it on for the run). The bar and its time are not found by id here because the repo records no stable id for the bar view; a screenshot review is the next step if the log lines do not settle it. The bigger handle, the full-width bar and the video story seek bar (story_seekbar, which needs a story and the audit never opens one) are not exercised."
  },
  {
   "name": "Show the progress bar thumbnail",
@@ -15566,44 +14468,6 @@
    }
   ],
   "notes": "One of the two tasks runs when the phone boots, which the audit cannot trigger. The in-app update prompt that the description says may stop is server-driven and not reproducible. skip_update_checks is restart-gated."
- },
- {
-  "name": "Keep the next videos in full screen",
-  "category": "Playback",
-  "default": true,
-  "kind": "runtime",
-  "source": [
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/looping/FullScreenNextVideosPatch.kt",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/interaction/FullScreenNextVideos.java"
-  ],
-  "settings": [
-   {
-    "key": "full_screen_next_videos",
-    "default": false,
-    "type": "bool",
-    "row": "Keep the next videos in full screen"
-   }
-  ],
-  "surface": "feed",
-  "checks": [
-   {
-    "id": "patch-applied",
-    "what": "SettingsStatus.fullScreenNextVideosEnabled is true, so the patch is in this APK and the extension loaded it.",
-    "steps": [
-     {
-      "probe": "fields",
-      "extras": {
-       "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "fullScreenNextVideosEnabled"
-      },
-      "expect": "\\bfullScreenNextVideosEnabled=true\\b",
-      "waitMs": 1500
-     }
-    ],
-    "auto": true
-   }
-  ],
-  "notes": "Needs a landscape video on a page with more videos after it. Whether the viewer then has a next page takes a look at the screen, which the audit can't do."
  },
  {
   "name": "Stay on the video in full screen",
@@ -16161,7 +15025,7 @@
    },
    {
     "id": "video-stops-at-end",
-    "what": "Native playback reaches the end window, then stays nonplaying and not paused at the same position for at least 500 ms. This is an observed-state heuristic.",
+    "what": "A short video that ends stays at its end: the position watcher sees no restart in 25 seconds.",
     "steps": [
      {
       "set": {
@@ -16185,20 +15049,21 @@
      {
       "probe": "startwatch",
       "extras": {
+       "holder": "X.037t",
+       "getter": "LJIILIIL",
        "seconds": "25"
       },
-      "expect": "\\bstoppedAtEndObserved=true\\b",
-      "expectNot": "\\b(?:loopObserved|advanceObserved)=true\\b",
+      "expect": "video 1 current@",
+      "expectNot": "restart@",
       "until": "^ok startwatch done",
-      "waitMs": 30000,
-      "preconditionExpect": "\\bconclusive=true\\b"
+      "waitMs": 30000
      }
     ],
     "auto": true
    },
    {
     "id": "video-loops-when-off",
-    "what": "With the switch off, the same source-stable native video progresses through its end window and starts over.",
+    "what": "With the switch off the same short video starts over.",
     "steps": [
      {
       "set": {
@@ -16222,18 +15087,19 @@
      {
       "probe": "startwatch",
       "extras": {
+       "holder": "X.037t",
+       "getter": "LJIILIIL",
        "seconds": "25"
       },
-      "expect": "\\binitialCurrentUnchanged=true\\b.*\\bloopObserved=true\\b.*\\badvanceObserved=false\\b",
+      "expect": "restart@",
       "until": "^ok startwatch done",
-      "waitMs": 30000,
-      "preconditionExpect": "\\bconclusive=true\\b"
+      "waitMs": 30000
      }
     ],
     "auto": true
    }
   ],
-  "notes": "Both checks need a public video between 1 and 20 seconds and wait up to 25 seconds. The stopped-at-end heuristic requires prior source-stable progress, a position within the final 1000 ms, then an unchanged nonplaying and nonpaused position for at least 500 ms, sampled no more than 250 ms apart. A pause, missing sample, owner or source change, or resumed playback cannot qualify that state. A native completion callback and rendered first-frame timing are not observed. Long clips and unavailable owners stay inconclusive. Stop video looping is restart-gated; Automatic video advance stays off for both checks."
+  "notes": "Both checks need the first feed video to be under 20 seconds, so the videoinfo step guards the duration (durationMs between 1000 and 19999) and fails first if the feed started on a longer one: that failure means \"no short video this run\", not a bad patch, and the pair can be rerun. stop_video_looping is restart-gated (hence the restarts). With Automatic video advance off the video neither loops nor moves on, so the position stops at the end; startwatch reports \"restart@\" when the position drops under 500 ms after a higher reading."
  },
  {
   "name": "Story controls",
@@ -16341,10 +15207,8 @@
   "kind": "runtime",
   "source": [
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/captions/SubtitleToolsPatch.kt",
-   "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/captions/CaptionsAvailable.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/captions/CaptionStyle.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/captions/CaptionTools.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/captions/CaptionsAvailable.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/captions/CaptionTools.java"
   ],
   "settings": [
    {
@@ -16360,41 +15224,16 @@
     "row": "Caption background"
    },
    {
-    "key": "caption_bottom_offset",
-    "default": 0,
-    "type": "int",
-    "row": "Caption height"
-   },
-   {
-    "key": "caption_landscape_offset",
-    "default": 0,
-    "type": "int",
-    "row": "Caption height in landscape"
-   },
-   {
-    "key": "caption_font_weight",
-    "default": "default",
-    "type": "string",
-    "row": "Caption boldness"
+    "key": "caption_regular_weight",
+    "default": false,
+    "type": "bool",
+    "row": "Normal-weight captions"
    },
    {
     "key": "keep_captions_clear_display",
     "default": false,
     "type": "bool",
     "row": "Keep captions in Clear display"
-   },
-   {
-    "key": "caption_clear_display_offset",
-    "default": 0,
-    "type": "int",
-    "row": "Caption height in Clear display"
-   },
-   {
-    "key": "keep_captions_available",
-    "default": false,
-    "type": "bool",
-    "row": "Keep captions available",
-    "restart": true
    },
    {
     "key": "download_subtitles",
@@ -16413,9 +15252,9 @@
       "probe": "fields",
       "extras": {
        "class": "app.morphe.extension.tiktok.settings.SettingsStatus",
-       "names": "subtitleToolsEnabled,captionsAvailableEnabled"
+       "names": "subtitleToolsEnabled"
       },
-      "expect": "\\bsubtitleToolsEnabled=true\\b[^\\n]*\\bcaptionsAvailableEnabled=true\\b",
+      "expect": "\\bsubtitleToolsEnabled=true\\b",
       "waitMs": 1500
      }
     ],
@@ -16578,7 +15417,6 @@
    "patches/src/main/kotlin/app/morphe/patches/tiktok/misc/translation/CommentTranslationPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/CommentBatchTranslator.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/DoNotAutoTranslate.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/VideoAutoTranslate.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/TranslateInto.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/CommentTranslateButton.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/translation/LanguagePageTranslations.java"
@@ -16595,12 +15433,6 @@
     "default": "",
     "type": "string",
     "row": "Don't auto translate these languages"
-   },
-   {
-    "key": "no_video_auto_translate",
-    "default": false,
-    "type": "bool",
-    "row": "Don't auto translate videos"
    },
    {
     "key": "translate_into",
@@ -17006,7 +15838,7 @@
    },
    {
     "id": "slide-gone",
-    "what": "Hushfeed's row on TikTok's Settings and privacy is tapped while the screen is filmed: with the switch off the clip passes through a run of frames between the two screens (the slide), with it on it jumps straight to Hushfeed's page.",
+    "what": "Buwin's row on TikTok's Settings and privacy is tapped while the screen is filmed: with the switch off the clip passes through a run of frames between the two screens (the slide), with it on it jumps straight to Buwin's page.",
     "steps": [
      {
       "animations": "on"
@@ -17044,7 +15876,7 @@
      },
      {
       "tap": {
-       "label": "^Hushfeed$"
+       "label": "^Buwin$"
       }
      },
      {
@@ -17091,7 +15923,7 @@
      },
      {
       "tap": {
-       "label": "^Hushfeed$"
+       "label": "^Buwin$"
       }
      },
      {
@@ -17108,7 +15940,7 @@
     "auto": true
    }
   ],
-  "notes": "There is no log line or state to read, since Android plays the slide, not TikTok's views. slide-gone films it instead: the runner's record step (screenrecord, then ffmpeg shrinks each frame to 54x116 grey) measures each frame against the last and counts the ones part way between the first screen and the last. A synthetic 0.3 s slide counted 14, a jump 0; the check wants 6 or more with the switch off (else inconclusive) and 3 or fewer with it on. The filmed step is the tap on Hushfeed's row in Settings and privacy, one screen of TikTok's opening another, which is the case the patch covers; the probe's settings action starts the page from the application context as a new task instead, and that launch faded the same way with the switch on and off (17 and 18 frames in between, 2026-10-16), so it isn't filmed. The setting is read each time a screen is created or paused, so no restart is needed. Swipes inside one screen follow the finger and are not touched. A phone with its animation scales at 0 (the S22's baseline) slides nothing, so the check turns them on first with an animations step and the runner puts the phone's values back afterwards; with them at 0 the switch-off half found no frames in between (2026-10-16)."
+  "notes": "There is no log line or state to read, since Android plays the slide, not TikTok's views. slide-gone films it instead: the runner's record step (screenrecord, then ffmpeg shrinks each frame to 54x116 grey) measures each frame against the last and counts the ones part way between the first screen and the last. A synthetic 0.3 s slide counted 14, a jump 0; the check wants 6 or more with the switch off (else inconclusive) and 3 or fewer with it on. The filmed step is the tap on Buwin's row in Settings and privacy, one screen of TikTok's opening another, which is the case the patch covers; the probe's settings action starts the page from the application context as a new task instead, and that launch faded the same way with the switch on and off (17 and 18 frames in between, 2026-10-16), so it isn't filmed. The setting is read each time a screen is created or paused, so no restart is needed. Swipes inside one screen follow the finger and are not touched. A phone with its animation scales at 0 (the S22's baseline) slides nothing, so the check turns them on first with an animations step and the runner puts the phone's values back afterwards; with them at 0 the switch-off half found no frames in between (2026-10-16)."
  },
  {
   "name": "Use non-personalized search",
@@ -17185,8 +16017,7 @@
    "patches/src/main/kotlin/app/morphe/patches/tiktok/interaction/systemfont/SystemFontPatch.kt",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/font/SystemFont.java",
    "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/font/SystemEmoji.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/font/ImportedFont.java",
-   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/font/WebFont.java"
+   "extensions/tiktok/src/main/java/app/morphe/extension/tiktok/font/ImportedFont.java"
   ],
   "settings": [
    {

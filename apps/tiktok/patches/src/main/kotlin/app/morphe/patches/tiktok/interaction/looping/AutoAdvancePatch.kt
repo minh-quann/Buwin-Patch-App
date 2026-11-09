@@ -379,23 +379,21 @@ val autoAdvancePatch = bytecodePatch(
             """,
         )
 
-        val panelGate = PanelGate.methodOrNull
-        if (panelGate != null) {
-            val panelReturns = panelGate.implementationOrPatchException("Auto advance").instructions.withIndex()
-                .filter { it.value.opcode == Opcode.RETURN }
-            check(panelReturns.isNotEmpty()) {
-                "Auto advance: ${panelGate.name} returns nothing this can answer for."
-            }
-            panelReturns.asReversed().forEach { (index, instruction) ->
-                val register = (instruction as OneRegisterInstruction).registerA
-                panelGate.addInstructionsAtControlFlowLabel(
-                    index,
-                    """
-                        invoke-static/range {v$register .. v$register}, $EXTENSION->panelAvailable(Z)Z
-                        move-result v$register
-                    """,
-                )
-            }
+        val panelGate = PanelGate.method
+        val panelReturns = panelGate.implementationOrPatchException("Auto advance").instructions.withIndex()
+            .filter { it.value.opcode == Opcode.RETURN }
+        check(panelReturns.isNotEmpty()) {
+            "Auto advance: ${panelGate.name} returns nothing this can answer for."
+        }
+        panelReturns.asReversed().forEach { (index, instruction) ->
+            val register = (instruction as OneRegisterInstruction).registerA
+            panelGate.addInstructionsAtControlFlowLabel(
+                index,
+                """
+                    invoke-static/range {v$register .. v$register}, $EXTENSION->panelAvailable(Z)Z
+                    move-result v$register
+                """,
+            )
         }
 
         // Search results' own flag, answered through the child switch. Their feed builds the

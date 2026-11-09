@@ -182,6 +182,9 @@ private object NativeGuessSearchFingerprint : Fingerprint(
 )
 
 private object SearchReentryFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/search/middle/DynamicSingleIntermediateFragmentNew;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
     strings = listOf("show_suggest_search_words", "searchTransferEnter"),
 )
 

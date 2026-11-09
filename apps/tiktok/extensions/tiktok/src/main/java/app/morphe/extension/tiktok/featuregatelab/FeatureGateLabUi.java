@@ -1,8 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
+ * Copyright 2026 icysymmetra/tiktok-patches-for-morphe contributors
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe
  */
 package app.morphe.extension.tiktok.featuregatelab;
 
@@ -33,7 +31,6 @@ import java.lang.reflect.Proxy;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
-import app.morphe.extension.tiktok.settings.preference.ShimmerTitle;
 
 final class FeatureGateLabUi {
     private FeatureGateLabUi() {
@@ -50,9 +47,7 @@ final class FeatureGateLabUi {
     }
 
     static TextView heading(Context context, String text) {
-        TextView heading = text(context, text, 20, SettingsUi.textPrimary(), Typeface.BOLD);
-        ShimmerTitle.wear(heading);
-        return heading;
+        return text(context, text, 20, SettingsUi.textPrimary(), Typeface.BOLD);
     }
 
     static FrameLayout header(Context context, String title, Runnable onBack) {
@@ -61,9 +56,30 @@ final class FeatureGateLabUi {
 
     static FrameLayout header(Context context, String title, Runnable onBack, Runnable onMenu) {
         FrameLayout frame = new FrameLayout(context);
-        frame.setPadding(0, 0, 0, dp(context, 8));
+        frame.setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 24));
         LinearLayout header = app.morphe.extension.tiktok.settings.preference.SettingsHeaderPreference.createHeader(context, title, onBack);
+        ((TextView) header.findViewWithTag("hushfeed_page_title")).setTextSize(
+                app.morphe.extension.tiktok.settings.preference.SettingsHeaderPreference.headingSizeSp(context));
         if (onMenu != null) {
+            // Keep the Lab's brand and title inside one toolbar so the gate list keeps its room.
+            TextView heading = header.findViewWithTag("hushfeed_page_title");
+            LinearLayout toolbar = header.findViewWithTag("hushfeed_toolbar");
+            TextView brand = (TextView) toolbar.getChildAt(1);
+            header.removeView(heading);
+            toolbar.removeView(brand);
+            LinearLayout titles = new LinearLayout(context);
+            titles.setOrientation(LinearLayout.VERTICAL);
+            titles.setGravity(Gravity.CENTER_VERTICAL);
+            if (context.getResources().getConfiguration().fontScale <= 1.3f) {
+                brand.setTextSize(SettingsUi.TEXT_CAPTION);
+                titles.addView(brand, matchWrap());
+            }
+            heading.setTextSize(SettingsUi.TEXT_HEADLINE);
+            titles.addView(heading, matchWrap());
+            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            titleParams.setMarginStart(dp(context, 12));
+            toolbar.addView(titles, titleParams);
+            frame.setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 8));
             View menu = iconButton(context, "icon_ellipsis_horizontal", android.R.drawable.ic_menu_more,
                     L10n.t(context, "More options"), onMenu);
             menu.setTag("feature_gate_menu");
@@ -120,7 +136,7 @@ final class FeatureGateLabUi {
         // The settings pages' press and focus, on the control radius. The platform's borderless
         // ripple drew a circle and had no focus state, so a d-pad or keyboard could land on an
         // icon button and leave nothing on screen to say so.
-        icon.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_FIELD,
+        icon.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_PILL,
                 new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)));
         icon.setContentDescription(description);
         icon.setFocusable(true);
@@ -225,10 +241,10 @@ final class FeatureGateLabUi {
     static void styleTab(View tab, boolean selected) {
         Context context = tab.getContext();
         android.graphics.drawable.GradientDrawable surface = SettingsUi.roundedSurface(
-                context, SettingsUi.RADIUS_SETTINGS_FIELD, selected);
+                context, SettingsUi.RADIUS_PILL, selected);
         surface.setStroke(Math.max(1, dp(context, 1)),
                 selected ? SettingsUi.accent() : SettingsUi.border());
-        tab.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_SETTINGS_FIELD, surface));
+        tab.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_PILL, surface));
     }
 
     static View notice(Context context, String text, int toneColor) {

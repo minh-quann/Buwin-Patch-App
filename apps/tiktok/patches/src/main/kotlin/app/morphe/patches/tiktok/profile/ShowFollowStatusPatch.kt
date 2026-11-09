@@ -127,10 +127,6 @@ val showFollowStatusPatch = bytecodePatch(
             )
         }
         hookLocalProfileCounts()
-        try {
-            hookLocalProfileAppearance()
-        } catch (e: Exception) {
-            // Local profile appearance hooks are optional for versions with refactored nickname protocols (47.7+)
-        }
+        hookLocalProfileAppearance()
     }
 }

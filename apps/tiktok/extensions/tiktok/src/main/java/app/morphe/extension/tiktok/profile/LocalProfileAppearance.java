@@ -1,8 +1,6 @@
 /*
  * Copyright 2026 Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
- *
- * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.extension.tiktok.profile;
 
@@ -31,7 +29,7 @@ public final class LocalProfileAppearance {
     public static final String RESTRICTION_NOTICE = "user_account_ags_warning";
     // The declared host's native blue verified icon, also used by its older nickname renderer.
     // LocalProfileAppearanceAnchorsTest holds it to the patch's NATIVE_BLUE_BADGE.
-    public static final int VERIFIED_BADGE = 0x7f01026f;
+    public static final int VERIFIED_BADGE = 0x7f01026c;
     private static final Map<Object, Binding> bindings = new WeakHashMap<>();
     private static final Map<Object, Binding> repaints = new WeakHashMap<>();
     private static final Map<Object, String> localTexts = new WeakHashMap<>();
