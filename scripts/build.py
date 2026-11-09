@@ -151,6 +151,10 @@ def main():
                 name=source.relative_to(resource).as_posix();data=source.read_bytes()
                 if name in payloads and payloads[name]!=data:raise RuntimeError('Resource collision: '+name)
                 payloads[name]=data
+                for old, new in [('app/morphe/patches', f'app/buwin/bundle/{app}/patches'),
+                                 ('app/morphe/util', f'app/buwin/bundle/{app}/util')]:
+                    if old in name:
+                        payloads[name.replace(old, new)] = data
     program=out/'patches-program.jar';jar_tree(classes,program)
     dex=out/'patch-dex';dex.mkdir(exist_ok=True)
     for stale in dex.glob('*.dex'):stale.unlink()
