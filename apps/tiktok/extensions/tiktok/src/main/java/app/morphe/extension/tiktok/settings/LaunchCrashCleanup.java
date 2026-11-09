@@ -33,6 +33,7 @@ public final class LaunchCrashCleanup {
             app.morphe.extension.tiktok.inbox.GroupChats.PREFS_NAME,
             app.morphe.extension.tiktok.comment.StickerRecents.PREFS_NAME,
     };
+    public static final String[] BUWIN_FILES = HUSHFEED_FILES;
 
     private LaunchCrashCleanup() {
     }
@@ -43,5 +44,9 @@ public final class LaunchCrashCleanup {
         String[] joined = Arrays.copyOf(kept, kept.length + HUSHFEED_FILES.length);
         System.arraycopy(HUSHFEED_FILES, 0, joined, kept.length, HUSHFEED_FILES.length);
         return joined;
+    }
+
+    public static String[] keepBuwinFiles(String[] kept) {
+        return keepHushfeedFiles(kept);
     }
 }
