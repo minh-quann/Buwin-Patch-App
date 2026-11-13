@@ -124,6 +124,7 @@ internal object NativeLiquidTabs {
             if (home == value) return
             home = value
             compact(false)
+            (barRef.get()?.parent as? View)?.requestLayout()
         }
         private var darkPage by mutableStateOf(initialHome)
         private val backdropBounds = Rect()

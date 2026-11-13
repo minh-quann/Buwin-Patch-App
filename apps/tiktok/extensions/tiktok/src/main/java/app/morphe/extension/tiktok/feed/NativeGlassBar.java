@@ -4,7 +4,10 @@ package app.morphe.extension.tiktok.feed;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
+import java.util.Map;
+import app.morphe.extension.shared.ResourceIdCache;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
@@ -20,6 +23,18 @@ public final class NativeGlassBar {
     private static final int HEIGHT_DP = 76;
     private static final WeakHashMap<View, Drawable> NATIVE_BACKGROUNDS = new WeakHashMap<>();
 
+    private static final ResourceIdCache FOOTER_IDS = new ResourceIdCache();
+    private static final Map<View, Footer> FOOTERS = new WeakHashMap<>();
+    private static final Map<View, Integer> FOOTER_PASSES = new WeakHashMap<>();
+    private static final Map<View, Boolean> OTHER_TABS = new WeakHashMap<>();
+    private static final Map<View, WeakReference<View>> FRIEND_LISTS = new WeakHashMap<>();
+    private static final Map<View, Integer> FRIEND_GAPS = new WeakHashMap<>();
+    private static final Map<View, Integer> SHOP_GAPS = new WeakHashMap<>();
+    private static final class Footer {
+        int height;
+        final float alpha;
+        Footer(View view) { height = view.getLayoutParams().height; alpha = view.getAlpha(); }
+    }
     private NativeGlassBar() {}
 
     public static boolean isGlass() {
@@ -56,14 +71,163 @@ public final class NativeGlassBar {
         }
     }
 
-    private static boolean isHome(View bar) {
-        if (!(bar instanceof ViewGroup)) return false;
+    static boolean isHome(View bar) {
+        View home = homeTab(bar);
+        return home != null && home.isSelected();
+    }
+
+    private static View homeTab(View bar) {
+        if (!(bar instanceof ViewGroup)) return null;
         ViewGroup tabs = (ViewGroup) bar;
         for (int index = 0; index < tabs.getChildCount(); index++) {
             View tab = tabs.getChildAt(index);
-            if (tab.isSelected() && "HOME".equals(BottomTabLabels.keyFor(tab))) return true;
+            if ("HOME".equals(BottomTabLabels.keyFor(tab))) return tab;
         }
-        return false;
+        return tabs.getChildCount() == 0 ? null : tabs.getChildAt(0);
+    }
+
+    /** Clear the actual native footer slots on other tabs, not the Home background. */
+    static boolean clearPageFooters(View mask) {
+        View bar = NativeBottomBar.tabs(mask);
+        if (!(mask instanceof ViewGroup) || !(bar instanceof ViewGroup) || bar.getParent() != mask) return false;
+        View home = homeTab(bar);
+        boolean selectedOther = false;
+        int selectedIndex = -1;
+        if (home != null && !home.isSelected()) {
+            ViewGroup tabs = (ViewGroup) bar;
+            for (int i = 0; i < tabs.getChildCount(); i++) if (tabs.getChildAt(i).isSelected()) { selectedOther = true; selectedIndex = i; }
+        }
+        boolean clear = false;
+        if (isGlass()) {
+            if (home != null && home.isSelected()) OTHER_TABS.put(mask, false);
+            else if (selectedOther) OTHER_TABS.put(mask, true);
+            // Selection can be briefly empty during a native tab transaction. Keep the
+            // last confirmed mode; only an explicit Home selection restores its slots.
+            clear = Boolean.TRUE.equals(OTHER_TABS.get(mask));
+        } else OTHER_TABS.remove(mask);
+        boolean changed = clearFriendsGap(mask, clear);
+        changed |= clearShopGap(mask, clear);
+        if (!clear) {
+            FOOTER_PASSES.remove(mask);
+            for (View view : new java.util.ArrayList<>(FOOTERS.keySet())) {
+                boolean belongs = false;
+                for (android.view.ViewParent p = view.getParent(); p instanceof View; p = p.getParent())
+                    if (p == mask) { belongs = true; break; }
+                if (!belongs) continue;
+                Footer before = FOOTERS.remove(view);
+                ViewGroup.LayoutParams params = view.getLayoutParams();
+                if (params != null && params.height == 0) {
+                    params.height = before.height; view.setLayoutParams(params); changed = true;
+                }
+                if (view.getAlpha() == 0f) view.setAlpha(before.alpha);
+            }
+            return changed;
+        }
+        // Children can write layout params after the mask's onMeasure, then clear the
+        // parent's layout-request flag before pre-draw. Recheck owned slots even when
+        // the discovery cache is still valid.
+        for (View view : new java.util.ArrayList<>(FOOTERS.keySet())) {
+            boolean belongs = false;
+            for (android.view.ViewParent parent = view.getParent(); parent instanceof View; parent = parent.getParent())
+                if (parent == mask) { belongs = true; break; }
+            if (!belongs) continue;
+            Footer before = FOOTERS.get(view);
+            ViewGroup.LayoutParams params = view.getLayoutParams();
+            if (params != null && params.height != 0) {
+                if (params.height > 0) before.height = params.height;
+                params.height = 0; view.setLayoutParams(params); changed = true;
+            }
+            if (view.getAlpha() != 0f) view.setAlpha(0f);
+        }
+        Integer pass = FOOTER_PASSES.get(mask);
+        if (pass != null && pass == selectedIndex && !mask.isLayoutRequested()) return changed;
+        FOOTER_PASSES.put(mask, selectedIndex);
+        int wrapper = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:wr4", false);
+        int slot = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:ch4", false);
+        if (wrapper == 0 && slot == 0) return changed;
+        // Footer slots sit near page roots. Do not walk every feed cell or list item.
+        java.util.ArrayDeque<View> queue = new java.util.ArrayDeque<>(); queue.add(mask);
+        for (int depth = 0; depth < 8 && !queue.isEmpty(); depth++) {
+            int count = queue.size();
+            while (count-- > 0) {
+                View view = queue.removeFirst();
+                if (view == bar) continue;
+                if ((wrapper != 0 && view.getId() == wrapper) || (slot != 0 && view.getId() == slot)) {
+                    ViewGroup.LayoutParams params = view.getLayoutParams();
+                    if (params == null) continue;
+                    Footer before = FOOTERS.get(view);
+                    if (before == null && params.height <= 0) continue;
+                    if (before == null) { before = new Footer(view); FOOTERS.put(view, before); }
+                    else if (params.height > 0) before.height = params.height;
+                    if (view.getAlpha() != 0f) view.setAlpha(0f);
+                    if (params.height != 0) { params.height = 0; view.setLayoutParams(params); changed = true; }
+                } else if (view instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) view;
+                    for (int i = 0; i < group.getChildCount(); i++) queue.add(group.getChildAt(i));
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** Friends' recommendation list has its own 58dp bottom margin, independently of
+     * wr4. Let its native background/content continue behind the capsule; retain its
+     * existing scroll padding so the final follow button can still scroll clear of it.
+     */
+    private static boolean clearFriendsGap(View mask, boolean clear) {
+        if (!clear && FRIEND_GAPS.isEmpty()) return false;
+        View list = FRIEND_LISTS.containsKey(mask) ? FRIEND_LISTS.get(mask).get() : null;
+        if (list == null || list.getRootView() != mask.getRootView() || list.getParent() == null) {
+            int id = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:hj6", false);
+            list = id == 0 ? null : mask.findViewById(id);
+            if (list != null) FRIEND_LISTS.put(mask, new WeakReference<>(list));
+        }
+        if (list == null || !(list.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) list.getLayoutParams();
+        Integer previous = FRIEND_GAPS.get(list);
+        if (clear && params.height == ViewGroup.LayoutParams.MATCH_PARENT) {
+            if (params.bottomMargin > 0) FRIEND_GAPS.put(list, params.bottomMargin);
+            if (params.bottomMargin == 0) return false;
+            params.bottomMargin = 0; list.setLayoutParams(params); return true;
+        }
+        if (previous == null) return false;
+        FRIEND_GAPS.remove(list);
+        if (params.bottomMargin != 0) return false;
+        params.bottomMargin = previous; list.setLayoutParams(params); return true;
+    }
+
+    /** Mall reserves the native tab height on oln, independently of the hybrid list.
+     * Its height varies with native tab configuration (49dp on the observed device),
+     * so do not infer it from a fixed dp value or remove margins on product ancestors.
+     */
+    private static boolean clearShopGap(View mask, boolean clear) {
+        boolean changed = false;
+        for (View view : new java.util.ArrayList<>(SHOP_GAPS.keySet())) {
+            if (view.getRootView() != mask.getRootView()) continue;
+            ViewGroup.LayoutParams lp = view.getLayoutParams();
+            if (!(lp instanceof ViewGroup.MarginLayoutParams)) continue;
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)lp;
+            if (!clear) {
+                int previous = SHOP_GAPS.remove(view);
+                if (params.bottomMargin == 0) {
+                    params.bottomMargin = previous; view.setLayoutParams(params); changed = true;
+                }
+            } else if (params.bottomMargin > 0) {
+                SHOP_GAPS.put(view, params.bottomMargin);
+                params.bottomMargin = 0; view.setLayoutParams(params); changed = true;
+            }
+        }
+        if (!clear) return changed;
+        int id = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:oln", false);
+        View page = id == 0 ? null : mask.findViewById(id);
+        if (page == null || !(page.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return changed;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)page.getLayoutParams();
+        View bar = NativeBottomBar.tabs(mask);
+        if (bar == null || params.height != ViewGroup.LayoutParams.MATCH_PARENT
+                || params.bottomMargin <= 0 || params.bottomMargin > bar.getMeasuredHeight()) return changed;
+        SHOP_GAPS.put(page, params.bottomMargin);
+        params.bottomMargin = 0; page.setLayoutParams(params); changed = true;
+        return changed;
     }
 
     public static boolean consumeTouch(View bar, MotionEvent event) {

@@ -15,8 +15,9 @@ public final class NativeBottomBar {
     private NativeBottomBar() {}
 
     public static void measureFeed(ViewGroup mask) {
-        View bar = find(mask, "47.7.3:opn");
-        boolean active = NativeGlassBar.isGlass() && bar != null
+        View bar = tabs(mask);
+        NativeGlassBar.clearPageFooters(mask);
+        boolean active = NativeGlassBar.isGlass() && bar != null && NativeGlassBar.isHome(bar)
                 && bar.getParent() == mask && bar.getVisibility() == View.VISIBLE;
         int reserved = active ? NativeGlassBar.reservedHeight(bar) : 0;
         int nativeHeight = active ? bar.getLayoutParams().height : 0;
@@ -50,6 +51,12 @@ public final class NativeBottomBar {
             int base = original(chrome, params.bottomMargin);
             params.bottomMargin = owned(chrome, base, base + lift, active);
         }
+    }
+
+    static View tabs(View mask) {
+        if (!(mask instanceof ViewGroup)) return null;
+        View bar = find((ViewGroup) mask, "47.7.3:opn");
+        return bar != null && bar.getParent() == mask ? bar : null;
     }
 
     private static View find(ViewGroup mask, String name) {
