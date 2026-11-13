@@ -3,6 +3,8 @@ package app.morphe.extension.tiktok.feed;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import java.util.WeakHashMap;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
@@ -16,6 +18,7 @@ import app.morphe.extension.tiktok.settings.SettingsStatus;
 
 public final class NativeGlassBar {
     private static final int HEIGHT_DP = 76;
+    private static final WeakHashMap<View, Drawable> NATIVE_BACKGROUNDS = new WeakHashMap<>();
 
     private NativeGlassBar() {}
 
@@ -25,7 +28,11 @@ public final class NativeGlassBar {
     }
 
     static int heightSpec(View bar, int spec) {
-        if (!isGlass()) return spec;
+        if (!isGlass()) {
+            restoreBackground(bar);
+            return spec;
+        }
+        clearBackground(bar);
         return View.MeasureSpec.makeMeasureSpec(reservedHeight(bar), View.MeasureSpec.EXACTLY);
     }
 
@@ -35,6 +42,7 @@ public final class NativeGlassBar {
 
     static void draw(View bar, Canvas canvas) {
         if (isGlass()) {
+            clearBackground(bar);
             boolean home = isHome(bar);
             if (home) {
                 int save = canvas.save();
@@ -70,7 +78,20 @@ public final class NativeGlassBar {
         return isGlass() && NativeGlassRenderer.fade(bar, percent);
     }
 
+    private static void clearBackground(View bar) {
+        Drawable background = bar.getBackground();
+        if (background == null) return;
+        NATIVE_BACKGROUNDS.put(bar, background);
+        bar.setBackground(null);
+    }
+
+    private static void restoreBackground(View bar) {
+        Drawable background = NATIVE_BACKGROUNDS.remove(bar);
+        if (background != null && bar.getBackground() == null) bar.setBackground(background);
+    }
+
     public static void release(View bar) {
+        restoreBackground(bar);
         NativeGlassRenderer.release(bar);
     }
 }

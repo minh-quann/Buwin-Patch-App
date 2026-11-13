@@ -2,6 +2,7 @@
 package app.morphe.extension.tiktok.glass
 
 import app.buwin.glass.NativeTabSelection
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -62,7 +63,7 @@ internal object NativeLiquidTabs {
     private val fadeLevels = WeakHashMap<View, Float>()
     fun prepare(bar: View, home: Boolean) {
         if (bar !is ViewGroup) return
-        hosts[bar]?.let { it.home = home; it.hideNativeTabs(); return }
+        hosts[bar]?.let { it.setHomeTab(home); it.hideNativeTabs(); return }
         if (queued.containsKey(bar)) return
         val token = Any(); queued[bar] = token
         bar.post {
@@ -110,7 +111,20 @@ internal object NativeLiquidTabs {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean = if (mirror) super.dispatchTouchEvent(event) else false
     }
     private class Host(bar: ViewGroup, initialHome: Boolean) : ViewTreeObserver.OnPreDrawListener, NativeGlassTouchDispatcher.Receiver {
+        private var compactProgress by mutableFloatStateOf(0f)
+        private var compactTarget = false
+        private var compactAnimator: ValueAnimator? = null
+        private var scrollStartX = 0f
+        private var scrollStartY = 0f
+        private var observeScroll = false
         var home by mutableStateOf(initialHome)
+            private set
+
+        fun setHomeTab(value: Boolean) {
+            if (home == value) return
+            home = value
+            compact(false)
+        }
         private var darkPage by mutableStateOf(initialHome)
         private val backdropBounds = Rect()
         private val backdropLocation = IntArray(2)
@@ -218,11 +232,18 @@ internal object NativeLiquidTabs {
                     backdrop = backdrop,
                     tabsCount = tabs.size,
                     isDark = darkPage,
+                    floating = !home,
                     blurRadiusDp = 1f,
                     tintActiveContent = false,
                     activeContent = { tabContent(true) },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .graphicsLayer { alpha = foregroundAlpha }
+                        .graphicsLayer {
+                            alpha = foregroundAlpha
+                            val scale = 1f - 0.22f * compactProgress
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                        }
                         .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)
                 ) {
                     tabContent(false)
@@ -306,6 +327,44 @@ internal object NativeLiquidTabs {
             }
             return true
         }
+        override fun observe(event: MotionEvent) {
+            val bar = barRef.get() ?: return
+            if (home || !bar.isShown || !bar.hasWindowFocus()) return
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    observeScroll = !NativeGlassTouchDispatcher.covered(bar) &&
+                        bar.getGlobalVisibleRect(touchVisible) && event.rawY < touchVisible.top
+                    scrollStartX = event.rawX
+                    scrollStartY = event.rawY
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!observeScroll) return
+                    val deltaY = event.rawY - scrollStartY
+                    val slop = ViewConfiguration.get(bar.context).scaledTouchSlop * 2
+                    if (kotlin.math.abs(deltaY) > slop &&
+                        kotlin.math.abs(deltaY) > kotlin.math.abs(event.rawX - scrollStartX)) {
+                        compact(deltaY < 0)
+                        scrollStartX = event.rawX
+                        scrollStartY = event.rawY
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN -> observeScroll = false
+            }
+        }
+
+        private fun compact(value: Boolean) {
+            if (compactTarget == value) return
+            compactTarget = value
+            compactAnimator?.cancel()
+            compactAnimator = ValueAnimator.ofFloat(compactProgress, if (value) 1f else 0f).apply {
+                duration = 200L
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { compactProgress = it.animatedValue as Float }
+                start()
+            }
+        }
+
         override fun dispatch(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 if (!app.morphe.extension.tiktok.feed.NativeGlassBar.isGlass()) return false
@@ -336,14 +395,23 @@ internal object NativeLiquidTabs {
                 copied.offsetLocation(-compose.left.toFloat(), -compose.top.toFloat())
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     val d = bar.resources.displayMetrics.density
-                    ownsTouch = copied.x >= 16*d && copied.x < compose.width-16*d
-                        && copied.y >= 8*d && copied.y < 64*d
+                    val scale = 1f - 0.22f * compactProgress
+                    val inset = (compose.width - (compose.width - 32*d) * scale) / 2f
+                    val bottom = compose.height - 12*d * scale
+                    ownsTouch = copied.x >= inset && copied.x < compose.width - inset
+                        && copied.y >= bottom - 56*d * scale && copied.y < bottom
                     if (ownsTouch && fromWindow && NativeGlassTouchDispatcher.covered(bar)) ownsTouch = false
                     if (ownsTouch) bar.parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 if (!ownsTouch) return false
                 // The original Compose detector receives DOWN first and owns the entire
                 // stream, including moves outside the pill. The seek bar never sees it.
+                val scale = 1f - 0.22f * compactProgress
+                if (scale != 1f) {
+                    val inverse = android.graphics.Matrix()
+                    inverse.setScale(1f / scale, 1f / scale, compose.width / 2f, compose.height.toFloat())
+                    copied.transform(inverse)
+                }
                 compose.mirror = true
                 try { compose.dispatchTouchEvent(copied) }
                 finally { compose.mirror = false }
@@ -356,6 +424,7 @@ internal object NativeLiquidTabs {
         }
         fun close() {
             closed = true
+            compactAnimator?.cancel()
             if (ownsTouch) barRef.get()?.parent?.requestDisallowInterceptTouchEvent(false)
             ownsTouch = false
             val bar = barRef.get()

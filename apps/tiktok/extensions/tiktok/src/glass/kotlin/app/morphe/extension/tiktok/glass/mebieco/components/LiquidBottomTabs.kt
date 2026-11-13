@@ -73,6 +73,7 @@ fun LiquidBottomTabs(
     onTabSelected: (index: Int) -> Unit,
     backdrop: Backdrop,
     tabsCount: Int,
+    floating: Boolean = false,
     isDark: Boolean = isSystemInDarkTheme(),
     liquidGlassEnabled: Boolean = true,
     activeTabColor: String? = null,
@@ -103,7 +104,8 @@ fun LiquidBottomTabs(
     // ponytail: opacity higher than Kyant original (0.4f) because canvas capture
     // may not fully capture RN Fabric content. Upgrade: use PixelCopy with SurfaceControl API.
     val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
+        if (floating) Color.Transparent
+        else if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
         else Color(0xFF121212).copy(0.4f)
 
     val tabsBackdrop = rememberLayerBackdrop()
