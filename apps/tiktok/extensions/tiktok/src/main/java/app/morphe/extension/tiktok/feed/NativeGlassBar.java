@@ -226,29 +226,30 @@ public final class NativeGlassBar {
      * Its height varies with native tab configuration (49dp on the observed device),
      * so do not infer it from a fixed dp value or remove margins on product ancestors.
      */
-    /** The inbox list is weighted inside j0d and keeps its own bottom-tab margin. */
+    /** Inbox's weighted list expands when its separate native footer collapses. */
     private static boolean clearInboxGap(View mask, boolean clear) {
-        int inbox = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(),
-                "47.7.3:l8i", false);
-        int column = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(),
-                "47.7.3:j0d", false);
+        String packageName = mask.getContext().getPackageName();
+        int inbox = FOOTER_IDS.resolve(mask.getResources(), packageName, "47.7.3:l8i", false);
+        int column = FOOTER_IDS.resolve(mask.getResources(), packageName, "47.7.3:j0d", false);
+        int footer = FOOTER_IDS.resolve(mask.getResources(), packageName, "47.7.3:cid", false);
         View frame = inbox == 0 ? null : mask.findViewById(inbox);
-        if (frame == null || column == 0 || !(frame.getParent() instanceof View)
-                || ((View) frame.getParent()).getId() != column
-                || !(frame.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) frame.getLayoutParams();
-        if (clear) {
-            View bar = NativeBottomBar.tabs(mask);
-            if (bar == null || !frame.isShown() || params.bottomMargin <= 0
-                    || params.bottomMargin > bar.getMeasuredHeight()) return false;
-            INBOX_GAPS.put(frame, params.bottomMargin);
-            params.bottomMargin = 0;
-        } else {
-            Integer original = INBOX_GAPS.remove(frame);
-            if (original == null || params.bottomMargin != 0) return false;
-            params.bottomMargin = original;
+        View spacer = footer == 0 ? null : mask.findViewById(footer);
+        if (frame == null || spacer == null || !(frame.getParent() instanceof View)
+                || spacer.getParent() != frame.getParent() || ((View) frame.getParent()).getId() != column) {
+            return false;
         }
-        frame.setLayoutParams(params);
+        ViewGroup.LayoutParams params = spacer.getLayoutParams();
+        if (params == null) return false;
+        if (clear && frame.isShown()) {
+            if (params.height <= 0) return false;
+            INBOX_GAPS.put(spacer, params.height);
+            params.height = 0;
+        } else {
+            Integer original = INBOX_GAPS.remove(spacer);
+            if (original == null || params.height != 0) return false;
+            params.height = original;
+        }
+        spacer.setLayoutParams(params);
         return true;
     }
 

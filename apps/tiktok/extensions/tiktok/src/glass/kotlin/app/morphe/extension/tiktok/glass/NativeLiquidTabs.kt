@@ -310,7 +310,7 @@ internal object NativeLiquidTabs {
                        ) {
                         val bitmap = if (view == null) Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
                         else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
-                        val image = if (index == tabs.size / 2) tabArtwork(tab, false) ?: trimIcon(bitmap) else bitmap
+                        val image = if (index == tabs.size / 2) trimIcon(bitmap) else bitmap
                         val next = changed ?: icons.toMutableList().also { changed = it }
                         if (index < next.size) next[index] = image else next.add(image)
                         artwork[index] = Artwork(drawable, state, width, height)
@@ -462,32 +462,6 @@ internal object NativeLiquidTabs {
             }
             owner.close()
             recomposer.cancel(); scope.cancel()
-        }
-        // MEBIECO supplies a separate activeTabIcons set to activeContent. An outline
-        // bitmap tinted white is still an outline: waiting for TikTok's actual selection
-        // to replace it cannot fill the icon while the finger is still down.
-        private fun tabArtwork(tab: View, filled: Boolean): Bitmap? {
-            val key = app.morphe.extension.tiktok.navigation.BottomTabLabels.keyFor(tab)
-            val middle = tab === tabs.getOrNull(tabs.size / 2)
-            val name = if (middle) "color_create" else when (key) {
-                "HOME" -> "home"
-                "FRIENDS" -> "friends"
-                "INBOX" -> "inbox"
-                "PROFILE" -> "profile"
-                "MALL" -> "bag"
-                else -> return null
-            }
-            val resources = tab.resources
-            val suffix = if (filled && !middle) "_fill" else ""
-            val theme = "dark" // Neutral white artwork follows the shared bar ink on GPU.
-            // A side-by-side install can rename the manifest package while the native
-            // resource table keeps TikTok's package. Resolve from the original bar ID.
-            val resourcePackage = try { resources.getResourcePackageName(barRef.get()?.id ?: tab.id) }
-                catch (_: Resources.NotFoundException) { tab.context.packageName }
-            val id = resources.getIdentifier("icon_bitmap_exp_02_icon_${name}${suffix}_${theme}", "raw", resourcePackage)
-            if (id == 0) return null
-            return try { resources.openRawResource(id).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { if (middle) trimIcon(it) else it } }
-            catch (_: Resources.NotFoundException) { null }
         }
         private fun label(view: View): String {
             if (view.visibility != View.VISIBLE || nativeBadges.any { it.isBadge(view) }) return ""
