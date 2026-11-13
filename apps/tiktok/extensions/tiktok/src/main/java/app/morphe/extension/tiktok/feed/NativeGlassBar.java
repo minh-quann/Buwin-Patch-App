@@ -23,6 +23,7 @@ public final class NativeGlassBar {
     private static final int HEIGHT_DP = 76;
     private static final WeakHashMap<View, Drawable> NATIVE_BACKGROUNDS = new WeakHashMap<>();
 
+    private static final Map<View, Float> DIVIDER_ALPHA = new WeakHashMap<>();
     private static final ResourceIdCache FOOTER_IDS = new ResourceIdCache();
     private static final Map<View, Footer> FOOTERS = new WeakHashMap<>();
     private static final Map<View, Integer> FOOTER_PASSES = new WeakHashMap<>();
@@ -30,6 +31,7 @@ public final class NativeGlassBar {
     private static final Map<View, WeakReference<View>> FRIEND_LISTS = new WeakHashMap<>();
     private static final Map<View, Integer> FRIEND_GAPS = new WeakHashMap<>();
     private static final Map<View, Integer> SHOP_GAPS = new WeakHashMap<>();
+    private static final Map<View, Integer> SHOP_HEIGHTS = new WeakHashMap<>();
     private static final class Footer {
         int height;
         final float alpha;
@@ -87,6 +89,28 @@ public final class NativeGlassBar {
     }
 
     /** Clear the actual native footer slots on other tabs, not the Home background. */
+    public static boolean prepareFrame(View bar) {
+        if (!(bar.getParent() instanceof View)) return true;
+        View parent = (View) bar.getParent();
+        if (NativeBottomBar.tabs(parent) != bar || !bar.isShown()) return true;
+        boolean changed = clearPageFooters(parent);
+        int dividerId = FOOTER_IDS.resolve(parent.getResources(), parent.getContext().getPackageName(),
+                "47.7.3:cos", false);
+        View divider = dividerId == 0 ? null : parent.findViewById(dividerId);
+        if (divider != null && divider.getParent() == parent) {
+            if (isGlass() && !isHome(bar)) {
+                if (divider.getAlpha() != 0f) {
+                    DIVIDER_ALPHA.put(divider, divider.getAlpha());
+                    divider.setAlpha(0f);
+                }
+            } else {
+                Float original = DIVIDER_ALPHA.remove(divider);
+                if (original != null && divider.getAlpha() == 0f) divider.setAlpha(original);
+            }
+        }
+        return !changed;
+    }
+
     static boolean clearPageFooters(View mask) {
         View bar = NativeBottomBar.tabs(mask);
         if (!(mask instanceof ViewGroup) || !(bar instanceof ViewGroup) || bar.getParent() != mask) return false;
@@ -217,17 +241,37 @@ public final class NativeGlassBar {
                 params.bottomMargin = 0; view.setLayoutParams(params); changed = true;
             }
         }
-        if (!clear) return changed;
-        int id = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:oln", false);
+        int id = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(), "47.7.3:onl", false);
         View page = id == 0 ? null : mask.findViewById(id);
         if (page == null || !(page.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return changed;
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)page.getLayoutParams();
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) page.getLayoutParams();
+        if (!clear) {
+            Integer height = SHOP_HEIGHTS.remove(page);
+            if (height == null || params.height != ViewGroup.LayoutParams.MATCH_PARENT) return changed;
+            params.height = height;
+            page.setLayoutParams(params);
+            return true;
+        }
         View bar = NativeBottomBar.tabs(mask);
-        if (bar == null || params.height != ViewGroup.LayoutParams.MATCH_PARENT
-                || params.bottomMargin <= 0 || params.bottomMargin > bar.getMeasuredHeight()) return changed;
-        SHOP_GAPS.put(page, params.bottomMargin);
-        params.bottomMargin = 0; page.setLayoutParams(params); changed = true;
-        return changed;
+        if (bar == null) return changed;
+        boolean update = false;
+        if (params.bottomMargin > 0 && params.bottomMargin <= bar.getMeasuredHeight()) {
+            SHOP_GAPS.put(page, params.bottomMargin);
+            params.bottomMargin = 0;
+            update = true;
+        }
+        // Some Shop layouts reserve the tab height by writing an exact page height.
+        if (page.getParent() instanceof View && params.height > 0) {
+            View container = (View) page.getParent();
+            int gap = container.getHeight() - page.getTop() - params.height;
+            if (gap > 0 && gap <= bar.getMeasuredHeight()) {
+                SHOP_HEIGHTS.put(page, params.height);
+                params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                update = true;
+            }
+        }
+        if (update) page.setLayoutParams(params);
+        return changed || update;
     }
 
     public static boolean consumeTouch(View bar, MotionEvent event) {

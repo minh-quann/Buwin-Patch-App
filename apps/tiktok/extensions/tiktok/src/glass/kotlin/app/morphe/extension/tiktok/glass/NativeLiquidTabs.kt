@@ -321,6 +321,7 @@ internal object NativeLiquidTabs {
         override fun onPreDraw(): Boolean {
             layout(); sync()
             val bar = barRef.get()
+            if (bar != null && !app.morphe.extension.tiktok.feed.NativeGlassBar.prepareFrame(bar)) return false
             darkPage = home || (bar?.resources?.configuration?.uiMode?.and(0x30) == 0x20)
             if (!home && bar?.isShown == true && bar.rootView.isDirty) {
                 backdropVersion++
