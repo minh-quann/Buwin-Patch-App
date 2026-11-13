@@ -113,6 +113,10 @@ internal object NativeLiquidTabs {
     }
     private class Host(bar: ViewGroup, initialHome: Boolean) : ViewTreeObserver.OnPreDrawListener, NativeGlassTouchDispatcher.Receiver {
         private var compactProgress by mutableFloatStateOf(0f)
+        private val capsuleHeightDp: Float get() = 56f - 12f * compactProgress
+        private fun capsuleInsetPx(width: Int, density: Float): Float =
+            16f * density + (width - 32f * density).coerceAtLeast(0f) * 0.11f * compactProgress
+        private var sceneWidth by mutableIntStateOf(0)
         private var compactTarget = false
         private var compactAnimator: ValueAnimator? = null
         private var scrollStartX = 0f
@@ -234,18 +238,14 @@ internal object NativeLiquidTabs {
                     tabsCount = tabs.size,
                     isDark = darkPage,
                     floating = !home,
+                    barHeightDp = capsuleHeightDp,
                     blurRadiusDp = 1f,
                     tintActiveContent = false,
                     activeContent = { tabContent(true) },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = foregroundAlpha
-                            val scale = 1f - 0.22f * compactProgress
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                        }
-                        .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)
+                        .graphicsLayer { alpha = foregroundAlpha }
+                        .padding(horizontal = (capsuleInsetPx(sceneWidth, compose.resources.displayMetrics.density)
+                            / compose.resources.displayMetrics.density).dp).padding(top = 8.dp, bottom = 12.dp)
                 ) {
                     tabContent(false)
                 }
@@ -260,6 +260,7 @@ internal object NativeLiquidTabs {
         fun layout() {
             val bar = barRef.get() ?: return
             val width = bar.width.coerceAtLeast(1)
+            sceneWidth = width
             val height = bar.height.coerceAtLeast(1)
             // The original pill can grow beyond 56dp. Its Compose host owns the full 76dp
             // frame, including the source's shadow/press space, not just the capsule bounds.
@@ -416,23 +417,16 @@ internal object NativeLiquidTabs {
                 copied.offsetLocation(-compose.left.toFloat(), -compose.top.toFloat())
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     val d = bar.resources.displayMetrics.density
-                    val scale = 1f - 0.22f * compactProgress
-                    val inset = (compose.width - (compose.width - 32*d) * scale) / 2f
-                    val bottom = compose.height - 12*d * scale
+                    val inset = capsuleInsetPx(compose.width, d)
+                    val bottom = compose.height - 12*d
                     ownsTouch = copied.x >= inset && copied.x < compose.width - inset
-                        && copied.y >= bottom - 56*d * scale && copied.y < bottom
+                        && copied.y >= bottom - capsuleHeightDp*d && copied.y < bottom
                     if (ownsTouch && fromWindow && NativeGlassTouchDispatcher.covered(bar)) ownsTouch = false
                     if (ownsTouch) bar.parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 if (!ownsTouch) return false
                 // The original Compose detector receives DOWN first and owns the entire
                 // stream, including moves outside the pill. The seek bar never sees it.
-                val scale = 1f - 0.22f * compactProgress
-                if (scale != 1f) {
-                    val inverse = android.graphics.Matrix()
-                    inverse.setScale(1f / scale, 1f / scale, compose.width / 2f, compose.height.toFloat())
-                    copied.transform(inverse)
-                }
                 compose.mirror = true
                 try { compose.dispatchTouchEvent(copied) }
                 finally { compose.mirror = false }

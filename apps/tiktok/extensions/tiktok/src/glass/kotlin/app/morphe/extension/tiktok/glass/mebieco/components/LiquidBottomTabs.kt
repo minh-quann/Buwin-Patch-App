@@ -74,6 +74,7 @@ fun LiquidBottomTabs(
     backdrop: Backdrop,
     tabsCount: Int,
     floating: Boolean = false,
+    barHeightDp: Float = 56f,
     isDark: Boolean = isSystemInDarkTheme(),
     liquidGlassEnabled: Boolean = true,
     activeTabColor: String? = null,
@@ -227,7 +228,7 @@ fun LiquidBottomTabs(
                         onDrawSurface = { drawRect(containerColor) }
                     )
                     .then(interactiveHighlight.modifier)
-                    .height(56f.dp)
+                    .height(barHeightDp.dp)
                     .fillMaxWidth()
                     .padding(4f.dp)
             )
@@ -251,7 +252,7 @@ fun LiquidBottomTabs(
                     .background(solidContainerColor, ContinuousCapsule)
                     .border(0.5.dp, borderColor, ContinuousCapsule)
                     .then(interactiveHighlight.modifier)
-                    .height(56f.dp)
+                    .height(barHeightDp.dp)
                     .fillMaxWidth()
                     .padding(4f.dp)
             )
@@ -268,7 +269,7 @@ fun LiquidBottomTabs(
                     scaleX = scale
                     scaleY = scale
                 }
-                .height(56f.dp)
+                .height(barHeightDp.dp)
                 .fillMaxWidth()
                 .padding(4f.dp)
                 .drawWithContent {
@@ -366,7 +367,7 @@ fun LiquidBottomTabs(
                         }
                     )
                     .then(interactiveHighlight.modifier)
-                    .height(48f.dp)
+                    .height((barHeightDp - 8f).dp)
                     .fillMaxWidth()
                     .padding(horizontal = 4f.dp)
                     .graphicsLayer(colorFilter = if (tintActiveContent) ColorFilter.tint(accentColor) else null),
@@ -454,7 +455,7 @@ fun LiquidBottomTabs(
                         }
                     }
                 )
-                .height(48f.dp)
+                .height((barHeightDp - 8f).dp)
                 .fillMaxWidth(1f / tabsCount)
         )
 
