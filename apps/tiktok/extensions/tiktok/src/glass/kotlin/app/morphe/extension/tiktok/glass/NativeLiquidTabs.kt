@@ -155,6 +155,8 @@ internal object NativeLiquidTabs {
         var foregroundAlpha by mutableFloatStateOf(fadeLevels[bar] ?: 1f)
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
         private var icons by mutableStateOf<List<Bitmap>>(emptyList())
+        private val roundedIcons by lazy { tabs.map { tabArtwork(it, false) } }
+        private val filledRoundedIcons by lazy { tabs.map { tabArtwork(it, true) } }
         private data class Artwork(val drawable: android.graphics.drawable.Drawable?, val state: Int,
             val width: Int, val height: Int)
         private val artwork = arrayOfNulls<Artwork>(tabs.size)
@@ -206,7 +208,8 @@ internal object NativeLiquidTabs {
                                 translationX = shift.x; translationY = shift.y
                             }
                         ) {
-                            val artwork = icons.getOrNull(index)
+                            val rounded = if (active || selected == index) filledRoundedIcons else roundedIcons
+                            val artwork = rounded[index] ?: icons.getOrNull(index)
                             artwork?.let { bitmap ->
                                 Box((if (index == tabs.size / 2) Modifier.size(width = 48.dp, height = 34.dp) else Modifier.size(20.dp))
                                     .drawWithContent {
@@ -456,6 +459,29 @@ internal object NativeLiquidTabs {
             }
             owner.close()
             recomposer.cancel(); scope.cancel()
+        }
+        private fun tabArtwork(tab: View, filled: Boolean): Bitmap? {
+            val key = app.morphe.extension.tiktok.navigation.BottomTabLabels.keyFor(tab)
+            val middle = tab === tabs.getOrNull(tabs.size / 2)
+            val name = if (middle) "color_create" else when (key) {
+                "HOME" -> "home"
+                "FRIENDS" -> "friends"
+                "INBOX" -> "inbox"
+                "PROFILE" -> "profile"
+                "MALL" -> "bag"
+                else -> return null
+            }
+            val resources = tab.resources
+            val suffix = if (filled && !middle) "_fill" else ""
+            val theme = "dark" // Neutral white artwork follows the shared bar ink on GPU.
+            // A side-by-side install can rename the manifest package while the native
+            // resource table keeps TikTok's package. Resolve from the original bar ID.
+            val resourcePackage = try { resources.getResourcePackageName(barRef.get()?.id ?: tab.id) }
+                catch (_: Resources.NotFoundException) { tab.context.packageName }
+            val id = resources.getIdentifier("icon_bitmap_exp_02_icon_${name}${suffix}_${theme}", "raw", resourcePackage)
+            if (id == 0) return null
+            return try { resources.openRawResource(id).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { if (middle) trimIcon(it) else it } }
+            catch (_: Resources.NotFoundException) { null }
         }
         private fun label(view: View): String {
             if (view.visibility != View.VISIBLE || nativeBadges.any { it.isBadge(view) }) return ""
