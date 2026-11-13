@@ -174,9 +174,25 @@ internal object NativeLiquidTabs {
         ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener, NativeGlassTouchDispatcher.Receiver {
         private val barRef = WeakReference(bar)
         private val original = tabs.map { it.alpha to it.importantForAccessibility }
+        // 586 mounts the clickable row inside a separate native navigation host.
+        private val navigationHost = WeakReference(findNavigationHost(bar))
+        private val nativeHostAlpha = navigationHost.get()?.alpha
+        private val overlayLocation = IntArray(2)
+
+        private fun findNavigationHost(row: View): View {
+            var current: View? = row
+            while (current != null) {
+                if (current.id == 0x7f0b090f) return current
+                current = current.parent as? View
+            }
+            return row
+        }
+
+        private fun overlayAnchor(bar: View): View = navigationHost.get() ?: bar
+
         private val viewportState = NativeGlassViewport()
         private val originalBarAlpha = bar.alpha
-        private var overlayParent = WeakReference(bar.parent as? ViewGroup)
+        private var overlayParent = WeakReference(overlayAnchor(bar).parent as? ViewGroup)
         private val originalHeight = bar.layoutParams?.height
         private val reservedHeight = (80 * bar.resources.displayMetrics.density).toInt()
         private val touchVisible = Rect()
@@ -388,10 +404,6 @@ internal object NativeLiquidTabs {
             }
 
             bar.addOnAttachStateChangeListener(this)
-            bar.layoutParams?.let { params ->
-                params.height = reservedHeight
-                bar.layoutParams = params
-            }
             // A decoration must not become a native tab. Messenger's row can cast
             // or measure every child as a tab; its own overlay avoids changing that list.
             // Measure before attaching so Compose never receives zero-width constraints.
@@ -409,30 +421,25 @@ internal object NativeLiquidTabs {
             wake()
         }
 
-        private fun hideNativeRow(bar: View?) { bar?.alpha = 0f }
+        private fun hideNativeRow(bar: View?) {
+            if (bar != null) overlayAnchor(bar).alpha = 0f
+        }
 
         fun layout() {
             val bar = barRef.get() ?: return
-            val currentParent = bar.parent as? ViewGroup
+            val anchor = overlayAnchor(bar)
+            val currentParent = anchor.parent as? ViewGroup
             if (currentParent != null && currentParent !== overlayParent.get()) {
                 overlayParent.get()?.overlay?.remove(compose)
                 overlayParent = WeakReference(currentParent)
                 currentParent.overlay?.add(compose)
             }
-            // Messenger reapplies its native 56dp row height when changing tabs.
-            // Restore the whole 80dp host before Compose receives constraints:
-            // the capsule needs 56dp plus its 8dp/16dp floating margins.
-            bar.layoutParams?.let { params ->
-                if (params.height != reservedHeight) {
-                    params.height = reservedHeight
-                    bar.layoutParams = params
-                }
-            }
             hideNativeRow(bar)
-            viewportState.update(bar)
-            val width = bar.width.coerceAtLeast(1)
+            viewportState.update(anchor)
+            val width = anchor.width.coerceAtLeast(1)
             if (sceneWidth != width) sceneWidth = width
-            val height = bar.height.coerceAtLeast(1)
+            val height = reservedHeight
+            val top = anchor.bottom - height
             if (compose.measuredWidth != width || compose.measuredHeight != height) {
                 compose.measure(
                     View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -440,8 +447,8 @@ internal object NativeLiquidTabs {
                 )
                 backdropDirty = true
             }
-            if (compose.left != bar.left || compose.top != bar.top || compose.right != bar.left + width || compose.bottom != bar.top + height) {
-                compose.layout(bar.left, bar.top, bar.left + width, bar.top + height)
+            if (compose.left != anchor.left || compose.top != top || compose.right != anchor.left + width || compose.bottom != anchor.bottom) {
+                compose.layout(anchor.left, top, anchor.left + width, anchor.bottom)
                 wake()
             }
         }
@@ -601,9 +608,14 @@ internal object NativeLiquidTabs {
             val copied = MotionEvent.obtain(event)
             try {
                 if (fromWindow) {
-                    bar.getLocationInWindow(barAt)
+                    compose.getLocationInWindow(barAt)
                     copied.offsetLocation(-barAt[0].toFloat(), -barAt[1].toFloat())
-                } else copied.offsetLocation(-compose.left.toFloat(), -compose.top.toFloat())
+                } else {
+                    bar.getLocationInWindow(overlayLocation)
+                    compose.getLocationInWindow(barAt)
+                    copied.offsetLocation((overlayLocation[0] - barAt[0]).toFloat(),
+                        (overlayLocation[1] - barAt[1]).toFloat())
+                }
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     val density = bar.resources.displayMetrics.density
                     val bounds = NativeGlassGeometry.bounds(compose.width, compose.height, density, compactProgress)
@@ -617,7 +629,7 @@ internal object NativeLiquidTabs {
                     ownsTouch = right > left && copied.x >= left && copied.x < right
                         && copied.y >= top && copied.y < bottom
                         && (copied.x - cx) * (copied.x - cx) + (copied.y - cy) * (copied.y - cy) <= radius * radius
-                        && bar.getGlobalVisibleRect(touchVisible)
+                        && compose.getGlobalVisibleRect(touchVisible)
                         && touchVisible.contains(event.rawX.toInt(), event.rawY.toInt())
                         && (!fromWindow || !NativeGlassTouchDispatcher.covered(bar, event.rawX.toInt(), event.rawY.toInt()))
                 }
@@ -677,7 +689,7 @@ internal object NativeLiquidTabs {
                 backdropDirty = false
                 return
             }
-            bar.getLocationInWindow(barAt)
+            compose.getLocationInWindow(barAt)
             viewport.set(barAt[0], barAt[1], barAt[0] + compose.width, barAt[1] + compose.height)
             backdropNode.setPosition(0, 0, compose.width, compose.height)
             val canvas = backdropNode.beginRecording(compose.width, compose.height)
@@ -700,7 +712,7 @@ internal object NativeLiquidTabs {
 
         /** Find a native video layer whose visible pixels actually sit behind the glass. */
         private fun updateVideoSource(bar: ViewGroup): View? {
-            bar.getLocationInWindow(barAt)
+            compose.getLocationInWindow(barAt)
             viewport.set(barAt[0], barAt[1], barAt[0] + compose.width, barAt[1] + compose.height)
             val current = videoSource.get()
             if (!videoProbeDirty && current != null && current.isShown
@@ -869,6 +881,8 @@ internal object NativeLiquidTabs {
                 }
                 bar.removeOnAttachStateChangeListener(this)
                 viewportState.restore()
+                val anchor = overlayAnchor(bar)
+                if (anchor.alpha == 0f && nativeHostAlpha != null) anchor.alpha = nativeHostAlpha
                 bar.layoutParams?.let { params ->
                     if (params.height == reservedHeight && originalHeight != null) {
                         params.height = originalHeight

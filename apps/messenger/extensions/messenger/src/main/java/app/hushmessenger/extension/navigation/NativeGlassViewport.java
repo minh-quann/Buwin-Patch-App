@@ -30,7 +30,8 @@ public final class NativeGlassViewport {
         }
         if (params.bottomMargin != appliedMargin) nativeMargin = params.bottomMargin;
         if (params.height != appliedHeight) nativeHeight = params.height;
-        int reserve = Math.max(bar.getHeight(), Math.round(80 * bar.getResources().getDisplayMetrics().density));
+        int reserve = bar.getHeight();
+        if (reserve <= 0) return;
         appliedMargin = nativeMargin - reserve;
         // A 0dp weighted LinearLayout child ignores a negative margin in its first
         // measure pass. Give it the reserve as its base height so it actually fills
