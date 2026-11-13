@@ -31,6 +31,7 @@ public final class NativeGlassBar {
     private static final Map<View, WeakReference<View>> FRIEND_LISTS = new WeakHashMap<>();
     private static final Map<View, Integer> FRIEND_GAPS = new WeakHashMap<>();
     private static final Map<View, Integer> SHOP_GAPS = new WeakHashMap<>();
+    private static final Map<View, Integer> INBOX_GAPS = new WeakHashMap<>();
     private static final Map<View, Integer> SHOP_HEIGHTS = new WeakHashMap<>();
     private static final class Footer {
         int height;
@@ -131,6 +132,7 @@ public final class NativeGlassBar {
         } else OTHER_TABS.remove(mask);
         boolean changed = clearFriendsGap(mask, clear);
         changed |= clearShopGap(mask, clear);
+        changed |= clearInboxGap(mask, clear);
         if (!clear) {
             FOOTER_PASSES.remove(mask);
             for (View view : new java.util.ArrayList<>(FOOTERS.keySet())) {
@@ -224,6 +226,32 @@ public final class NativeGlassBar {
      * Its height varies with native tab configuration (49dp on the observed device),
      * so do not infer it from a fixed dp value or remove margins on product ancestors.
      */
+    /** The inbox list is weighted inside j0d and keeps its own bottom-tab margin. */
+    private static boolean clearInboxGap(View mask, boolean clear) {
+        int inbox = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(),
+                "47.7.3:l8i", false);
+        int column = FOOTER_IDS.resolve(mask.getResources(), mask.getContext().getPackageName(),
+                "47.7.3:j0d", false);
+        View frame = inbox == 0 ? null : mask.findViewById(inbox);
+        if (frame == null || column == 0 || !(frame.getParent() instanceof View)
+                || ((View) frame.getParent()).getId() != column
+                || !(frame.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return false;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) frame.getLayoutParams();
+        if (clear) {
+            View bar = NativeBottomBar.tabs(mask);
+            if (bar == null || !frame.isShown() || params.bottomMargin <= 0
+                    || params.bottomMargin > bar.getMeasuredHeight()) return false;
+            INBOX_GAPS.put(frame, params.bottomMargin);
+            params.bottomMargin = 0;
+        } else {
+            Integer original = INBOX_GAPS.remove(frame);
+            if (original == null || params.bottomMargin != 0) return false;
+            params.bottomMargin = original;
+        }
+        frame.setLayoutParams(params);
+        return true;
+    }
+
     private static boolean clearShopGap(View mask, boolean clear) {
         boolean changed = false;
         for (View view : new java.util.ArrayList<>(SHOP_GAPS.keySet())) {
