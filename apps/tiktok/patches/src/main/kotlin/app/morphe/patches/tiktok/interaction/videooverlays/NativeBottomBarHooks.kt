@@ -96,6 +96,15 @@ internal fun BytecodePatchContext.installNativeGlassBar() {
         invoke-super { p0 }, $parent->onDetachedFromWindow()V
         return-void
     """)
+    val mask = "Lcom/ss/android/ugc/aweme/feed/ui/seekbar/VideoSeekBarMaskView;"
+    val maskDefinition = classDefBy(mask)
+    val maskParent = checkNotNull(maskDefinition.superclass)
+    check(maskDefinition.methods.none { it.name == "onMeasure" && it.parameterTypes == listOf("I", "I") })
+    mutableClassDefBy(mask).methods.add(nativeOverride(mask, "onMeasure", listOf("I", "I"), 3, """
+        invoke-static { p0 }, $NATIVE_BOTTOM_BAR->measureFeed(Landroid/view/ViewGroup;)V
+        invoke-super { p0, p1, p2 }, $maskParent->onMeasure(II)V
+        return-void
+    """))
     val target = mutableClassDefBy(owner)
     listOf(measure, draw, touch, childCount, detach).forEach { target.methods.add(it) }
 }

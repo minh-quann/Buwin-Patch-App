@@ -25,8 +25,11 @@ public final class NativeGlassBar {
 
     static int heightSpec(View bar, int spec) {
         if (!isGlass()) return spec;
-        int height = Math.round(HEIGHT_DP * bar.getResources().getDisplayMetrics().density);
-        return View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY);
+        return View.MeasureSpec.makeMeasureSpec(reservedHeight(bar), View.MeasureSpec.EXACTLY);
+    }
+
+    static int reservedHeight(View bar) {
+        return Math.round(HEIGHT_DP * bar.getResources().getDisplayMetrics().density);
     }
 
     static void draw(View bar, Canvas canvas) {
