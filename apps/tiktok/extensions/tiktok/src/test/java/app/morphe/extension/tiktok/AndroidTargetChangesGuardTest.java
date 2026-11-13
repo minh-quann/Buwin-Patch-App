@@ -100,18 +100,36 @@ public class AndroidTargetChangesGuardTest {
             new ReviewedWrites("feed/SensitiveWarnings.java", 2,
                     "safe: writes the mask and the Aweme the host handed it, and already catches "
                             + "a refusal and reports it as a diagnostic row"),
+            new ReviewedWrites("feed/GridSort.java", 2,
+                    "safe: writes mmItems on the profile grid adapter the hook was given, an "
+                            + "instance field, with a sorted copy of the list TikTok last handed "
+                            + "that adapter, both when the order changes and when reshow() narrows "
+                            + "it to a grid search"),
             new ReviewedWrites("feedfilter/FeedItemsFilter.java", 3,
                     "safe: writes the search results' mItems, friendFeedData and, since #12, the "
                             + "Following feed's items field (mItems up to 46.8.3, items from "
-                            + "46.9.3), each an instance field on the response the hook was given"));
+                            + "46.9.3), each an instance field on the response the hook was given"),
+            new ReviewedWrites("live/LivePanelTheme.java", 2,
+                    "safe: writes a LIVE profile card label's background and that background's "
+                            + "colorCode, and lightLabel() skips either field when it's static"),
+            new ReviewedWrites("live/LiveAudioOnly.java", 4,
+                    "safe: writes sdkKey, name and level on a quality row this class just built "
+                            + "with newInstance, and the current-quality mark on the picker row it "
+                            + "just built; instanceField() drops a static field before any write"),
+            new ReviewedWrites("navigation/DiscoverTab.java", 2,
+                    "safe: writes bottomTab on the tab layout TikTok parsed and handed the hook, "
+                            + "and bottomTabKey on a bottom tab this class just built; findField() "
+                            + "skips a static field"));
 
     /**
      * Addresses written into the payload, and what is done with them.
      *
-     * <p>Nothing here is fetched. Every URL the transport opens arrives from TikTok's own model
-     * objects, is required to be https, and is re-resolved and re-checked on every redirect hop,
-     * so there is no host list in this repository to opt out of Certificate Transparency even if
-     * one were wanted. A CT refusal arrives as an SSLHandshakeException, which is not in
+     * <p>One is fetched: the opt-in update check's api.github.com address (#377), whose public
+     * certificates are logged like any public CA's, so it needs no Certificate Transparency
+     * opt-out. Every URL the media transport opens arrives from TikTok's own model objects, is
+     * required to be https, and is re-resolved and re-checked on every redirect hop, so there is
+     * no host list in this repository to opt out of Certificate Transparency even if one were
+     * wanted. A CT refusal arrives as an SSLHandshakeException, which is not in
      * MediaBudget.isRetryableTransport, so it is not retried, and RemoteMedia names the exception
      * class in the message a reader sees.
      */
@@ -125,15 +143,15 @@ public class AndroidTargetChangesGuardTest {
         REVIEWED_ADDRESSES.put("https://music.youtube.com/search?q=",
                 "not fetched: built for an ACTION_VIEW intent handed to the installed YouTube "
                         + "Music app, which opens it as its own search");
-        REVIEWED_ADDRESSES.put("https://github.com/minh-quann/buwin-tiktok-patches",
+        REVIEWED_ADDRESSES.put("https://github.com/SysAdminDoc/hushfeed",
                 "not fetched: the source link on the About row, opened in the reader's browser");
         REVIEWED_ADDRESSES.put("https://",
                 "not a host: the scheme itself, put in front of an address that arrived without "
                         + "one before a browser is asked to open it, and asked about before a "
                         + "share link is reused");
-        REVIEWED_ADDRESSES.put("https://github.com/minh-quann/buwin-tiktok-patches",
+        REVIEWED_ADDRESSES.put("https://github.com/SysAdminDoc/hushfeed/blob/main/CHANGELOG.md",
                 "not fetched: the full release history link, opened in the reader's browser");
-        REVIEWED_ADDRESSES.put("https://github.com/minh-quann/buwin-tiktok-patches",
+        REVIEWED_ADDRESSES.put("https://github.com/SysAdminDoc/hushfeed/blob/main/LICENSE",
                 "not fetched: the button beside the notice, opened in the reader's browser");
         REVIEWED_ADDRESSES.put("https://github.com/MorpheApp/morphe-patches",
                 "not fetched: printed inside the notice the Licenses row shows");
@@ -141,14 +159,23 @@ public class AndroidTargetChangesGuardTest {
                 "not fetched: printed inside the notice the Licenses row shows");
         REVIEWED_ADDRESSES.put("https://www.gnu.org/licenses/gpl-3.0.html",
                 "not fetched: printed inside the notice the Licenses row shows");
-        REVIEWED_ADDRESSES.put("https://github.com/minh-quann/buwin-tiktok-patches/issues/new",
+        REVIEWED_ADDRESSES.put("https://www.gnu.org/licenses/lgpl-2.1.txt",
+                "not fetched: printed inside the notice the Licenses row shows (jump3r's license)");
+        REVIEWED_ADDRESSES.put("https://github.com/SysAdminDoc/HushFeed/issues/new",
                 "not fetched: the bug form Report a problem fills in, opened in the reader's "
                         + "browser");
         REVIEWED_ADDRESSES.put("https://github.com/login?return_to=",
                 "not fetched or opened: only its length is counted, so Report a problem's link "
                         + "still fits once GitHub's sign-in page wraps it");
         REVIEWED_ADDRESSES.put("https://ko-fi.com/X8K126YVER",
-                "not fetched: the Support Buwin row, opened in the reader's browser");
+                "not fetched: the Support Hushfeed row, opened in the reader's browser");
+        REVIEWED_ADDRESSES.put("https://api.github.com/repos/SysAdminDoc/HushFeed/releases/latest",
+                "fetched: the update check, only with Check for Hushfeed updates on, at most "
+                        + "once a day, one GET with no redirect followed; GitHub's certificates "
+                        + "are publicly logged, so CT enforcement passes it (#377)");
+        REVIEWED_ADDRESSES.put("https://github.com/SysAdminDoc/HushFeed/releases/tag/",
+                "not fetched: the update card's release page, opened in the reader's browser "
+                        + "when Morphe Manager isn't installed");
         REVIEWED_ADDRESSES.put("https://(?:(?:vm|vt)\\\\.tiktok\\\\.com/[A-Za-z0-9]+|(?:www\\\\.|m\\\\.)?"
                         + "tiktok\\\\.com/t/[A-Za-z0-9]{4,20})/?",
                 "not a host: the pattern that finds a TikTok short link in copied text. The "
@@ -199,8 +226,11 @@ public class AndroidTargetChangesGuardTest {
         }
         int reviewed = REVIEWED_WRITES.stream().mapToInt(row -> row.writes).sum();
         assertEquals("the reviewed total no longer matches what the scan finds", reviewed, total);
-        // Nine on 2026-09-19; four comment-menu instance writes were added for #169.
-        assertEquals("the audit counted thirteen reflective writes on 2026-10-15", 13, total);
+        // Nine on 2026-09-19; four comment-menu instance writes were added for #169, and two
+        // LIVE profile card label writes for #159, and the grid sort chip's re-sort for #180.
+        // Four LIVE Audio only row writes for #265 on 2026-11-05, two Discover tab writes for #98.
+        // The grid search's reshow on 2026-11-10.
+        assertEquals("the audit counted twenty-three reflective writes on 2026-11-10", 23, total);
     }
 
     @Test
@@ -222,9 +252,9 @@ public class AndroidTargetChangesGuardTest {
         // Both directions. Asserting only that nothing unreviewed turned up would pass just as
         // happily if the scan found nothing at all, which is what a broken pattern looks like.
         assertEquals("the addresses written into the payload are not the ones that were read "
-                        + "against Certificate Transparency. Nothing here fetches a hardcoded host "
-                        + "today: every URL the transport opens comes from TikTok's own model "
-                        + "objects. The bundle ships no resources either, so a host that needed a "
+                        + "against Certificate Transparency. The only hardcoded host fetched is "
+                        + "the opt-in update check's api.github.com; every URL the media transport "
+                        + "opens comes from TikTok's own model objects. The bundle ships no resources either, so a host that needed a "
                         + "network security config opt-out would have nowhere to be opted out. "
                         + "Verdicts on the reviewed ones: " + REVIEWED_ADDRESSES,
                 new TreeSet<>(REVIEWED_ADDRESSES.keySet()), new TreeSet<>(found));

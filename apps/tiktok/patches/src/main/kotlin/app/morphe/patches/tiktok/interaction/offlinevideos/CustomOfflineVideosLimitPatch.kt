@@ -11,7 +11,7 @@ import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.shared.requireLocals
@@ -52,13 +52,13 @@ val customOfflineVideosLimitPatch = bytecodePatch(
     name = "Custom offline videos limit",
     description = "Lets you pick how many videos TikTok saves for watching offline, from 1 to " +
         "10,000, and keep them until you delete them. Handy when you're often without internet. " +
-        "Starts off. Turn it on in Buwin settings > Downloads.",
+        "Starts off. Turn it on in Hushfeed settings > Downloads.",
     default = true,
 ) {
     category("Feed")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Everything the writes below need is found and checked before the first of them, because

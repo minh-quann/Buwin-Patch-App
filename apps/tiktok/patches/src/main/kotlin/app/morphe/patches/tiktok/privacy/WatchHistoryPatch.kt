@@ -1,11 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -80,11 +80,11 @@ val watchHistoryPatch = bytecodePatch(
     name = "Stop recording watch history",
     description = "Stops TikTok adding the videos you watch to your Watch history. The catch: " +
         "your views stop counting, and For You learns less about what you like. Starts off. Turn " +
-        "it on in Buwin settings > Privacy.",
+        "it on in Hushfeed settings > Privacy.",
 ) {
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Both resolved before anything is written, so a build missing either one leaves the

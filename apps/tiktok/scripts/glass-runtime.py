@@ -32,7 +32,7 @@ def inputs(work, android, run):
                 ver=max(versions,key=lambda v:version_key(v.name)).name
             files=[p for p in (art/ver).glob('*/*') if p.suffix in ['.aar','.jar'] and not any(x in p.name for x in ['sources','javadoc','lint','samples'])]
             if files:picks.append((group,art.name,ver,files[0]))
-    for art,ver in [('backdrop-android','2.0.1'),('shapes-android','1.2.1'),('capsule','2.1.1')]:
+    for art,ver in [('shapes-android','1.2.1'),('capsule','2.1.1')]:
         picks.append(('io.github.kyant0',art,ver,next((CACHE/'io.github.kyant0'/art/ver).glob('*/*.aar'))))
     for art in ['kotlin-stdlib','kotlin-stdlib-jdk7','kotlin-stdlib-jdk8']:
         fs=[p for p in (CACHE/'org.jetbrains.kotlin'/art/'2.4.10').glob('*/*.jar') if not any(x in p.name for x in ['sources','javadoc'])]

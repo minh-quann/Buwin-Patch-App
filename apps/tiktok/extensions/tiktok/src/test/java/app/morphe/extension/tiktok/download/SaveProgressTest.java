@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -368,7 +368,7 @@ public class SaveProgressTest {
     }
 
     @Test public void theMessageNamesSkippedAndCancelledTogether() {
-        assertEquals("Saved 2 of 6, 1 skipped and the rest cancelled",
+        assertEquals("Saved 2 of 6, 1 skipped, rest cancelled",
                 SaveProgress.message(new SaveProgress.Outcome(6, 2, 1, 3), "all"));
         assertEquals("all", SaveProgress.message(new SaveProgress.Outcome(6, 6, 0, 0), "all"));
     }
@@ -593,7 +593,7 @@ public class SaveProgressTest {
         return rows;
     }
 
-    /** What the queue says in each language Buwin ships, with a count of one in each. */
+    /** What the queue says in each language Hushfeed ships, with a count of one in each. */
     private static final String[][] LOCALES = {
             {"en", "Waiting to save 3 files", "One more save waiting",
                     "Waiting to save video\nStarts after one other save",

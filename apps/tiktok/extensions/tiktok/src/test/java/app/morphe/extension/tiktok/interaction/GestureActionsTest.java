@@ -138,9 +138,9 @@ public class GestureActionsTest {
             ChoicePreference choice = (ChoicePreference) screen.findPreference("double_tap_action");
             assertNotNull(choice);
             // #136: it offered only nothing and comments, and Long press had all the rest.
-            assertArrayEquals(new String[]{"default", "nothing", "comments", "original_sound",
+            assertArrayEquals(new String[]{"default", "nothing", "like_toggle", "comments", "original_sound",
                     "copy_link", "copy_sound_link", "youtube_music", "sleep_timer", "save_frame",
-                    "save_cover"}, choice.getEntryValues());
+                    "save_cover", "open_search"}, choice.getEntryValues());
             assertEquals("every value needs a label to pick it by",
                     choice.getEntryValues().length, choice.getEntries().length);
             assertEquals("the row keeps its own name for TikTok's like",
@@ -185,8 +185,43 @@ public class GestureActionsTest {
     }
 
     /**
+     * #136: Clear display is a choice on both gestures where Remember clear display is in the
+     * bundle, and a tap set to it is always its own, even when nothing took the change.
+     */
+    @Test public void clearDisplayIsOnBothGesturesAndNeverFallsThroughToALike() {
+        try (var controller = Robolectric.buildActivity(TestActivity.class).setup()) {
+            var activity = controller.get();
+            Utils.setContext(activity);
+            SettingsStatus.doubleTapEnabled = true;
+            SettingsStatus.longPressEnabled = true;
+            SettingsStatus.automaticClearDisplayEnabled = true;
+            PreferenceScreen screen = activity.getPreferenceManager().createPreferenceScreen(activity);
+            new InterfacePreferenceCategory(activity, screen);
+            for (String key : new String[]{"double_tap_action", "long_press_action"}) {
+                ChoicePreference choice = (ChoicePreference) screen.findPreference(key);
+                CharSequence[] values = choice.getEntryValues();
+                assertEquals(key, "clear_display", String.valueOf(values[values.length - 1]));
+                assertEquals(key, values.length, choice.getEntries().length);
+                assertEquals(key, L10n.t("Turn Clear display on or off"),
+                        String.valueOf(choice.getEntries()[values.length - 1]));
+            }
+            assertTrue("the 2x hold would start under the press", GestureActions.takesLongPress("clear_display"));
+
+            // No patch posts the change here, which is what a LIVE or an ad on screen looks like.
+            Settings.DOUBLE_TAP_ACTION.save("clear_display");
+            ShadowToast.reset();
+            assertTrue("the tap went to TikTok's like", GestureActions.onDoubleTap());
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(L10n.t("Clear display isn't available for this video"), ShadowToast.getTextOfLatestToast());
+        } finally {
+            SettingsStatus.automaticClearDisplayEnabled = false;
+            Settings.DOUBLE_TAP_ACTION.resetToDefault();
+        }
+    }
+
+    /**
      * The two rows offer the same actions, each under its own TikTok default, but for the like:
-     * TikTok's own double tap already likes.
+     * TikTok's own double tap already likes, so Double tap offers Like or unlike instead (#248).
      */
     @Test public void doubleTapAndLongPressOfferTheSameActions() {
         try (var controller = Robolectric.buildActivity(TestActivity.class).setup()) {
@@ -201,7 +236,10 @@ public class GestureActionsTest {
             java.util.Set<String> longPressButTheLike = new java.util.TreeSet<>(longPress);
             assertTrue(longPressButTheLike.remove("like"));
             assertFalse(doubleTap.contains("like"));
-            assertEquals(longPressButTheLike, new java.util.TreeSet<>(doubleTap));
+            java.util.Set<String> doubleTapButTheToggle = new java.util.TreeSet<>(doubleTap);
+            assertTrue(doubleTapButTheToggle.remove("like_toggle"));
+            assertFalse(longPress.contains("like_toggle"));
+            assertEquals(longPressButTheLike, doubleTapButTheToggle);
         }
     }
 
@@ -217,6 +255,38 @@ public class GestureActionsTest {
      * Every Double tap choice but TikTok's own takes the tap from the like, as every Long press
      * choice but TikTok's takes the press. One the dispatch forgot would like the video instead.
      */
+    /**
+     * #239: with a double tap that does nothing there is nothing for a single tap to wait for, so
+     * the feed's tap timer gets a zero window. Any corner with an action keeps TikTok's window.
+     */
+    @Test public void aTapOnlyWaitsWhenADoubleTapDoesSomething() {
+        try {
+            assertEquals("TikTok's like still needs the window", 300, GestureActions.feedDoubleTapTimeout(300));
+            Settings.DOUBLE_TAP_ACTION.save("comments");
+            assertEquals(300, GestureActions.feedDoubleTapTimeout(300));
+            Settings.DOUBLE_TAP_ACTION.save("nothing");
+            assertEquals("nothing to wait for", 0, GestureActions.feedDoubleTapTimeout(300));
+
+            Settings.DOUBLE_TAP_SPLIT_ZONES.save(true);
+            Settings.DOUBLE_TAP_TOP_LEFT_ACTION.save("nothing");
+            Settings.DOUBLE_TAP_TOP_RIGHT_ACTION.save("nothing");
+            Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION.save("nothing");
+            Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.save("copy_link");
+            assertEquals("one corner still acts on a double tap", 300, GestureActions.feedDoubleTapTimeout(300));
+            Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.save("nothing");
+            assertEquals(0, GestureActions.feedDoubleTapTimeout(300));
+            Settings.DOUBLE_TAP_ACTION.save("default");
+            assertEquals("the plain row is set aside while corners are on", 0, GestureActions.feedDoubleTapTimeout(300));
+        } finally {
+            Settings.DOUBLE_TAP_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_SPLIT_ZONES.resetToDefault();
+            Settings.DOUBLE_TAP_TOP_LEFT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_TOP_RIGHT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.resetToDefault();
+        }
+    }
+
     @Test public void everyDoubleTapChoiceButTikToksTakesTheTap() {
         try (var controller = Robolectric.buildActivity(TestActivity.class).setup().visible()) {
             var activity = controller.get();
@@ -230,7 +300,7 @@ public class GestureActionsTest {
             for (String value : entryValues(screen, "double_tap_action")) {
                 Settings.DOUBLE_TAP_ACTION.save(value);
                 assertEquals(value, !"default".equals(value), GestureActions.onDoubleTap());
-                assertEquals(value + " is Buwin's on one gesture and TikTok's on the other",
+                assertEquals(value + " is Hushfeed's on one gesture and TikTok's on the other",
                         GestureActions.takesLongPress(value), !"default".equals(value));
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
             }
@@ -367,7 +437,7 @@ public class GestureActionsTest {
 
     /**
      * #63: a finger left down on a double tap's second touch got TikTok's long press as well, and
-     * its share panel opened over the comments the tap had opened. A tap Buwin takes keeps its
+     * its share panel opened over the comments the tap had opened. A tap Hushfeed takes keeps its
      * touch, on the detector's long press and the native timer's alike.
      */
     @Test public void aTakenDoubleTapKeepsItsSecondTouchFromTheLongPress() {
@@ -444,11 +514,11 @@ public class GestureActionsTest {
             // #136: a like, the one thing a double tap did that a long press couldn't.
             assertArrayEquals(new String[]{"default", "nothing", "like", "comments", "original_sound",
                     "copy_link", "copy_sound_link", "youtube_music", "sleep_timer", "save_frame",
-                    "save_cover"}, choice.getEntryValues());
+                    "save_cover", "open_search"}, choice.getEntryValues());
             assertEquals("every value needs a label to pick it by",
                     choice.getEntryValues().length, choice.getEntries().length);
             assertEquals(L10n.t("Like the video"), String.valueOf(choice.getEntries()[2]));
-            assertTrue("a like is Buwin's press, not TikTok's hold", GestureActions.takesLongPress("like"));
+            assertTrue("a like is Hushfeed's press, not TikTok's hold", GestureActions.takesLongPress("like"));
             // The edge seek rides on the same patch, so its two controls come with it.
             assertNotNull(screen.findPreference("edge_seek"));
             assertNotNull(screen.findPreference("edge_seek_seconds"));
@@ -501,7 +571,7 @@ public class GestureActionsTest {
     }
 
     /**
-     * Save the frame is Buwin's press, so TikTok's hold doesn't start under it, and it goes to
+     * Save the frame is Hushfeed's press, so TikTok's hold doesn't start under it, and it goes to
      * the frame saver, which says so when the screen holds no video to read.
      */
     @Test public void longPressSaveFrameTakesThePressAndSaysWhenThereIsNoVideo() {
@@ -526,7 +596,7 @@ public class GestureActionsTest {
         }
     }
 
-    /** Save the cover is Buwin's press too, and says so when the post on screen has no cover. */
+    /** Save the cover is Hushfeed's press too, and says so when the post on screen has no cover. */
     @Test public void longPressSaveCoverTakesThePressAndSaysWhenThereIsNoCover() {
         try (var controller = Robolectric.buildActivity(android.app.Activity.class).setup().visible()) {
             var activity = controller.get();
@@ -543,6 +613,44 @@ public class GestureActionsTest {
             assertEquals(L10n.t("This video has no cover to save"), ShadowToast.getTextOfLatestToast());
         } finally {
             Settings.LONG_PRESS_ACTION.resetToDefault();
+            Settings.EDGE_SEEK.resetToDefault();
+        }
+    }
+
+    /**
+     * #251: Open the search page is on both gestures and sends TikTok's own search link to
+     * TikTok itself, so it works with the feed's search button hidden.
+     */
+    @Test public void openSearchSendsTikToksSearchLinkFromEitherGesture() {
+        try (var controller = Robolectric.buildActivity(android.app.Activity.class).setup().visible()) {
+            var activity = controller.get();
+            Utils.setContext(activity);
+            Utils.setActivity(activity);
+            activity.setContentView(new FrameLayout(activity));
+            Settings.EDGE_SEEK.save(false);
+            var shadow = org.robolectric.Shadows.shadowOf(activity);
+
+            Settings.LONG_PRESS_ACTION.save("open_search");
+            assertTrue(GestureActions.takesLongPress("open_search"));
+            assertTrue(GestureActions.onLongPress(middleOf(activity)));
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            android.content.Intent pressed = shadow.getNextStartedActivity();
+            assertNotNull("a long press opened nothing", pressed);
+            assertEquals(android.content.Intent.ACTION_VIEW, pressed.getAction());
+            assertEquals(GestureActions.SEARCH_PAGE_URI, String.valueOf(pressed.getData()));
+            assertEquals("TikTok's own router, never a browser", activity.getPackageName(), pressed.getPackage());
+            assertTrue(String.valueOf(pressed.getData()).contains("enter_blank_page=1"));
+
+            Settings.LONG_PRESS_ACTION.save("default");
+            Settings.DOUBLE_TAP_ACTION.save("open_search");
+            assertTrue(GestureActions.onDoubleTap());
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            android.content.Intent tapped = shadow.getNextStartedActivity();
+            assertNotNull("a double tap opened nothing", tapped);
+            assertEquals(GestureActions.SEARCH_PAGE_URI, String.valueOf(tapped.getData()));
+        } finally {
+            Settings.LONG_PRESS_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_ACTION.resetToDefault();
             Settings.EDGE_SEEK.resetToDefault();
         }
     }
@@ -933,6 +1041,73 @@ public class GestureActionsTest {
             Settings.LONG_PRESS_ACTION.resetToDefault();
             Settings.EDGE_SEEK.resetToDefault();
             Settings.EDGE_SEEK_SECONDS.resetToDefault();
+        }
+    }
+
+    /** A double tap at {@code x}, {@code y}, with its own times so no earlier answer is reused. */
+    private static MotionEvent tapAt(float x, float y, long downTime) {
+        return MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_UP, x, y, 0);
+    }
+
+    /** #232: with Double tap by corner on, each quarter of the video runs its own choice. */
+    @Test public void doubleTapByCornerRunsEachQuartersOwnChoice() {
+        try (var controller = Robolectric.buildActivity(TestActivity.class).setup().visible()) {
+            var activity = controller.get();
+            Utils.setContext(activity);
+            Utils.setActivity(activity);
+            SettingsStatus.doubleTapEnabled = true;
+            int width = activity.getResources().getDisplayMetrics().widthPixels;
+            int height = activity.getResources().getDisplayMetrics().heightPixels;
+            MotionEvent topLeft = tapAt(width * 0.1f, height * 0.1f, 1_000L);
+            MotionEvent topRight = tapAt(width * 0.9f, height * 0.1f, 2_000L);
+            MotionEvent bottomLeft = tapAt(width * 0.1f, height * 0.9f, 3_000L);
+            MotionEvent bottomRight = tapAt(width * 0.9f, height * 0.9f, 4_000L);
+            Settings.DOUBLE_TAP_ACTION.save("copy_link");
+            Settings.DOUBLE_TAP_TOP_LEFT_ACTION.save("nothing");
+            Settings.DOUBLE_TAP_TOP_RIGHT_ACTION.save("comments");
+            Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION.save("save_frame");
+            Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.save("default");
+
+            // Off, where the tap lands changes nothing, and the corner rows wait greyed out.
+            Settings.DOUBLE_TAP_SPLIT_ZONES.save(false);
+            for (MotionEvent tap : new MotionEvent[]{topLeft, topRight, bottomLeft, bottomRight}) {
+                assertEquals("copy_link", GestureActions.doubleTapAction(tap));
+            }
+            assertTrue(Settings.DOUBLE_TAP_ACTION.isAvailable());
+            assertFalse(Settings.DOUBLE_TAP_TOP_LEFT_ACTION.isAvailable());
+            assertFalse(Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.isAvailable());
+
+            Settings.DOUBLE_TAP_SPLIT_ZONES.save(true);
+            assertEquals("nothing", GestureActions.doubleTapAction(topLeft));
+            assertEquals("comments", GestureActions.doubleTapAction(topRight));
+            assertEquals("save_frame", GestureActions.doubleTapAction(bottomLeft));
+            assertEquals("default", GestureActions.doubleTapAction(bottomRight));
+            assertEquals("a tap with nothing to place it by keeps the plain choice",
+                    "copy_link", GestureActions.doubleTapAction(null));
+            assertFalse(Settings.DOUBLE_TAP_ACTION.isAvailable());
+            assertTrue(Settings.DOUBLE_TAP_TOP_LEFT_ACTION.isAvailable());
+            assertTrue(Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.isAvailable());
+
+            // The dispatch follows the corner: Do nothing takes the tap, TikTok's default likes.
+            assertTrue(GestureActions.onDoubleTap(topLeft));
+            assertFalse(GestureActions.onDoubleTap(bottomRight));
+
+            // Every corner offers what Double tap offers.
+            PreferenceScreen screen = activity.getPreferenceManager().createPreferenceScreen(activity);
+            new InterfacePreferenceCategory(activity, screen);
+            java.util.List<String> plain = entryValues(screen, "double_tap_action");
+            for (String key : new String[]{"double_tap_top_left_action", "double_tap_top_right_action",
+                    "double_tap_bottom_left_action", "double_tap_bottom_right_action"}) {
+                assertEquals(key, plain, entryValues(screen, key));
+            }
+            assertNotNull(screen.findPreference("double_tap_split_zones"));
+        } finally {
+            Settings.DOUBLE_TAP_SPLIT_ZONES.resetToDefault();
+            Settings.DOUBLE_TAP_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_TOP_LEFT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_TOP_RIGHT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION.resetToDefault();
+            Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION.resetToDefault();
         }
     }
 }

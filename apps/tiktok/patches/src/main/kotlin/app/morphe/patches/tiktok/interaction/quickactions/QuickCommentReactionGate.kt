@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -70,7 +70,7 @@ internal fun Method.quickCommentVisibilityWrites(
     }
 }
 
-/** Forces every native show attempt for the reaction row through the Buwin setting. */
+/** Forces every native show attempt for the reaction row through the Hushfeed setting. */
 internal fun MutableMethod.hookQuickCommentVisibility(rowField: FieldReference): Int {
     val writes = quickCommentVisibilityWrites(rowField)
     if (writes.size < 2) {

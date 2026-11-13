@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.font;
 
@@ -43,7 +43,7 @@ public final class SystemEmoji {
     /**
      * Whether EmojiCompat should take the device's font as having the emoji it's checking. True
      * only while the switch is on; false, so TikTok's own check runs, while it's off, while
-     * Buwin is paused or on any failure. Called first thing in EmojiCompat's glyph check, from
+     * Hushfeed is paused or on any failure. Called first thing in EmojiCompat's glyph check, from
      * whichever thread lays out the text.
      */
     public static boolean leaveToDevice() {

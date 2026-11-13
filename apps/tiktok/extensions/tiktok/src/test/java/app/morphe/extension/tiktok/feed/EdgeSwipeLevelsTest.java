@@ -636,7 +636,7 @@ public class EdgeSwipeLevelsTest {
     }
 
     @Test
-    public void brightnessGoesBackWhileBuwinIsPaused() {
+    public void brightnessGoesBackWhileHushfeedIsPaused() {
         dragBrightness();
         setPaused(true);
         EdgeSwipeLevels.sync(activity);
@@ -646,7 +646,7 @@ public class EdgeSwipeLevelsTest {
         Below below = new Below();
         send(gesture, below, MotionEvent.ACTION_DOWN, 5f, 600f);
         send(gesture, below, MotionEvent.ACTION_MOVE, 5f, 300f);
-        assertFalse("paused Buwin takes nothing", gesture.taken());
+        assertFalse("paused Hushfeed takes nothing", gesture.taken());
     }
 
     @Test
@@ -670,8 +670,8 @@ public class EdgeSwipeLevelsTest {
         title.setId(0x7f0a1002);
         sheet.addView(title, new FrameLayout.LayoutParams(200, 80));
         content.addView(sheet, new FrameLayout.LayoutParams(500, 700));
-        FeedVisibility.resolveForTests(shown.getPackageName(), "47.4.3:pwm", sheet.getId());
-        FeedVisibility.resolveForTests(shown.getPackageName(), "47.4.3:wla", title.getId());
+        FeedVisibility.resolveForTests(shown.getPackageName(), "47.7.3:pyh", sheet.getId());
+        FeedVisibility.resolveForTests(shown.getPackageName(), "47.7.3:wqo", title.getId());
         sheetOut[0] = sheet;
         return shown;
     }

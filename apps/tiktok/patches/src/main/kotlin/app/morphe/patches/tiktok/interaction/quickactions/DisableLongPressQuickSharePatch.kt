@@ -7,7 +7,7 @@ package app.morphe.patches.tiktok.interaction.quickactions
 import app.morphe.util.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -25,13 +25,13 @@ private const val FEATURE_CONTROLS_DESCRIPTOR =
 val disableLongPressQuickSharePatch = bytecodePatch(
     name = "Disable the long press quick share",
     description = "Stops a long press on Share from opening TikTok's quick share, so you " +
-        "don't send a video by accident. Starts off. Turn it on in Buwin settings > Feed " +
+        "don't send a video by accident. Starts off. Turn it on in Hushfeed settings > Feed " +
         "screen.",
     default = true,
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

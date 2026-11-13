@@ -6,7 +6,7 @@ package app.morphe.patches.tiktok.interaction.speed
 
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -23,14 +23,14 @@ private const val FEATURE_CONTROLS_CLASS_DESCRIPTOR =
 val longPressSpeedLockPatch = bytecodePatch(
     name = "Hold-and-slide 2x lock",
     description = "Turns on TikTok's own gesture where you hold a video, slide down and let " +
-        "go to keep it playing fast without holding. Starts off. Turn it on in Buwin settings " +
+        "go to keep it playing fast without holding. Starts off. Turn it on in Hushfeed settings " +
         "> Feed screen.",
     default = true,
 ) {
     category("Playback")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

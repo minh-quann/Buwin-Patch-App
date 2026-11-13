@@ -2,7 +2,7 @@ package app.morphe.patches.tiktok.misc.inbox
 
 import app.morphe.Fixtures
 import app.morphe.takes
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.util.addInstructions
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -30,7 +30,7 @@ private const val PUSH_SERVICE = "Lcom/ss/android/ugc/awemepushlib/interaction/P
 class SuggestedVideoPushBlockFixturesTest {
     @Test
     fun `each declared host posts its 22 notifications through the filter, the push handler among them`() {
-        val expected = mapOf("47.4.3" to 22)
+        val expected = mapOf("47.7.3" to 22)
         assertEquals(Fixtures.declaredVersions().toSet(), expected.keys)
         Fixtures.forEachDeclared { apk ->
             val version = Fixtures.versionOf(apk)
@@ -62,7 +62,7 @@ class SuggestedVideoPushBlockFixturesTest {
     }
 
     @Test
-    fun `only NotificationManager's two notify calls are taken, and Buwin's own code is left alone`() {
+    fun `only NotificationManager's two notify calls are taken, and Hushfeed's own code is left alone`() {
         val notifying = method("LX/Poster;", """
             invoke-virtual {v0, v1, v2, v3}, Landroid/app/NotificationManager;->notify(Ljava/lang/String;ILandroid/app/Notification;)V
             invoke-virtual {v0, v2, v3}, Landroid/app/NotificationManager;->notify(ILandroid/app/Notification;)V

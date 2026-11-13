@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -10,13 +10,14 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.blockAuthorPatch
 import app.morphe.patches.tiktok.interaction.downloads.advancedDownloadsPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
+import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import app.morphe.util.cloneMutable
 import app.morphe.util.getReference
@@ -26,6 +27,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION = "Lapp/morphe/extension/tiktok/captions/"
+private const val PATCH_NAME = "Subtitle tools"
 private object CaptionViewFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/autocaption/refactor/CLACaptionAssemV2;",
     name = "onViewCreated", parameters = listOf("Landroid/view/View;"), returnType = "V",
@@ -40,8 +42,9 @@ private object ClearTransitionFingerprint : Fingerprint(
 val subtitleToolsPatch = bytecodePatch(
     name = "Subtitle tools",
     description = "Lets you make captions bigger, change their background and keep them in " +
-        "clear display, and save subtitle files with downloaded videos. Starts off. Turn it on in " +
-        "Buwin settings > Feed screen, and Downloads for subtitle files.",
+        "clear display, bring back TikTok's captions switch where it's missing, and save subtitle " +
+        "files with downloaded videos. Starts off. Turn it on in " +
+        "Hushfeed settings > Feed screen, and Downloads for subtitle files.",
 ) {
     category("Playback")
     compatibleWith(*AppCompatibilities.tiktok())
@@ -91,34 +94,6 @@ val subtitleToolsPatch = bytecodePatch(
             "Subtitle tools: the caption render calls setTextLayout(Layout) ${layoutCalls.size} " +
                 "times, not once.",
         )
-        // The expanded caption uses this shared Layout-drawing view, not the TextView used
-        // for its collapsed label. Fix its measurement where the native view commits it;
-        // a render-time resize misses remeasures and can still clip a later wrapped cue.
-        val layoutView = mutableClassDefBy(layoutCall.value.getReference<MethodReference>()!!.definingClass)
-        check(layoutView.methods.any {
-            it.name == "getTextLayout" && it.parameterTypes.isEmpty() && it.returnType == "Landroid/text/Layout;"
-        }) { "Subtitle tools: the caption layout view no longer exposes its drawn Layout." }
-        val measure = layoutView.methods.singleOrNull {
-            it.name == "onMeasure" && it.parameterTypes == listOf("I", "I") && it.returnType == "V"
-        } ?: throw PatchException("Subtitle tools: the caption layout view has no onMeasure(II)V.")
-        val dimensionCalls = measure.implementation!!.instructions.withIndex().filter { (_, instruction) ->
-            instruction.getReference<MethodReference>()?.let {
-                it.name == "setMeasuredDimension" && it.parameterTypes == listOf("I", "I")
-            } == true
-        }
-        check(dimensionCalls.size == 1) {
-            "Subtitle tools: expected one caption setMeasuredDimension call, found ${dimensionCalls.size}."
-        }
-        val dimensionCall = dimensionCalls.single()
-        val heightRegister = when (val call = dimensionCall.value) {
-            is FiveRegisterInstruction -> call.registerE
-            is RegisterRangeInstruction -> call.startRegister + 2
-            else -> throw PatchException("Subtitle tools: the caption measurement has no height register.")
-        }
-        measure.addInstructionsAtControlFlowLabel(dimensionCall.index, """
-            invoke-static { p0, v$heightRegister }, ${EXTENSION}CaptionStyle;->measuredHeight(Landroid/view/View;I)I
-            move-result v$heightRegister
-        """)
         val layoutRegister = when (val call = layoutCall.value) {
             is FiveRegisterInstruction -> call.registerD
             is RegisterRangeInstruction -> call.startRegister + 1
@@ -158,5 +133,19 @@ val subtitleToolsPatch = bytecodePatch(
         }
         SettingsStatusLoadFingerprint.method.addInstruction(0,
             "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableSubtitleTools()V")
+
+        // Keep captions available (#217), held to each declared build by CaptionsAvailableAnchorsTest.
+        val captionsAvailable = try {
+            hookCaptionsAvailable(PATCH_NAME)
+            true
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out Keep captions available on ${packageMetadata.versionName}: ${problem.message}")
+            false
+        }
+        if (captionsAvailable) {
+            SettingsStatusLoadFingerprint.method.addInstruction(0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableCaptionsAvailable()V")
+        }
     }
 }

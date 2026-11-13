@@ -77,15 +77,21 @@ public final class FeatureGateLabStore {
         return prefs != null && prefs.getBoolean(MASTER_KEY, false);
     }
 
+    /**
+     * Rules reach TikTok only while overrides are on, so every write below owes a restart only
+     * when overrides were on before it or are on after it. A preset saved with them off changes
+     * nothing TikTok has read.
+     */
     public static void setMasterEnabled(boolean enabled) {
         if (!canWrite()) return;
+        boolean wasLive = masterEnabled();
         SharedPreferences prefs = prefs();
         if (prefs != null) {
             prefs.edit().putBoolean(MASTER_KEY, enabled).apply();
         }
         FeatureGateLabRuntime.clearTriggered();
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (wasLive != enabled) FeatureGateLabSession.markRestartNeeded();
     }
 
     public static boolean warningAcknowledged() {
@@ -103,7 +109,7 @@ public final class FeatureGateLabStore {
 
     /**
      * How many rules were turned off because their gates could not be carried to this build,
-     * once, then zero until it happens again. A notice left by an older Buwin, which turned
+     * once, then zero until it happens again. A notice left by an older Hushfeed, which turned
      * off every rule on a change of build and kept no count, reads as all of them.
      */
     public static int consumeMigrationNotice() {
@@ -183,7 +189,7 @@ public final class FeatureGateLabStore {
                 .apply();
         FeatureGateLabRuntime.resetTriggered(id);
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (masterEnabled()) FeatureGateLabSession.markRestartNeeded();
         return true;
     }
 
@@ -193,6 +199,7 @@ public final class FeatureGateLabStore {
 
     public static void resetAllLabData() {
         if (!canWrite()) return;
+        boolean wasLive = masterEnabled();
         SettingsManagerObservationRecorder.clear();
         SharedPreferences prefs = prefs();
         if (prefs != null) {
@@ -203,7 +210,7 @@ public final class FeatureGateLabStore {
         }
         FeatureGateLabRuntime.clearTriggered();
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (wasLive) FeatureGateLabSession.markRestartNeeded();
     }
 
     public static String exportProfile() throws JSONException {
@@ -291,9 +298,19 @@ public final class FeatureGateLabStore {
         FeatureGateLabUndo.discardAfterSettingsChange();
     }
 
+    /** For a settings restore about to write its undo copy: the Lab's own undo is kept with it. */
+    public static void holdLabUndo() {
+        FeatureGateLabUndo.holdForSettingsUndo();
+    }
+
+    /** For the settings' Undo that put the Lab back: the Lab's own undo held with it returns. */
+    public static void swapLabUndoWithHeld() {
+        FeatureGateLabUndo.swapWithSettingsUndo();
+    }
+
     static String ruleLimitMessage(int resultingCount) {
         NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.getDefault());
-        return L10n.f("The Lab keeps at most %1$s rules. This change would make %2$s, so nothing was changed.",
+        return L10n.f("%2$s rules, but the limit is %1$s. Nothing changed.",
                 numbers.format(MAX_RULES), numbers.format(resultingCount));
     }
 
@@ -313,6 +330,7 @@ public final class FeatureGateLabStore {
         }
         SharedPreferences prefs = prefs();
         if (prefs == null) throw new java.io.IOException("Lab storage unavailable");
+        boolean wasLive = masterEnabled();
         boolean saved = prefs.edit()
                 .clear()
                 .putString(STORED_TARGET_VERSION_KEY, targetVersion())
@@ -321,7 +339,7 @@ public final class FeatureGateLabStore {
         SettingsManagerObservationRecorder.clear();
         FeatureGateLabRuntime.clearTriggered();
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (wasLive) FeatureGateLabSession.markRestartNeeded();
     }
 
     /**
@@ -419,6 +437,7 @@ public final class FeatureGateLabStore {
         }
         SharedPreferences prefs = prefs();
         if (prefs == null) throw new java.io.IOException("Lab storage unavailable");
+        boolean wasLive = masterEnabled();
         SharedPreferences.Editor editor = prefs.edit();
         for (String id : ruleIds(prefs)) removeRuleFields(editor, id);
         List<String> ids = new ArrayList<>();
@@ -441,7 +460,7 @@ public final class FeatureGateLabStore {
         if (!saved) throw new java.io.IOException("Could not save Lab settings");
         if (!puttingBack) FeatureGateLabRuntime.clearTriggered();
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (wasLive || master) FeatureGateLabSession.markRestartNeeded();
     }
 
     public static ImportReview reviewProfile(String text, Map<String, FeatureGateCatalog.Entry> catalog) throws JSONException {
@@ -621,9 +640,12 @@ public final class FeatureGateLabStore {
                     "feed_title_timestamp_trial:STRING:v3"),
             // Korea's one-line comments that scroll across a video (#98). Group 1 or 2 turns the
             // feature on once TikTok's own strategy switch allows it, and the landscape flag
-            // only counts after that. Each video still carries its own server flag for them.
+            // only counts after that. Each video still carries its own server flag for them
+            // (Aweme.isSupportDanmaku, read by DanmakuServiceImpl on 47.5.3), so the note says so:
+            // on the S22 a 30-minute landscape post showed no scrolling comments with both rules on.
             new Preset("scrolling_comments", "Scrolling comments on videos", CATALOG_BUILDS,
-                    "danmaku_exp:INT:1", "landscape_support_danmaku:INT:1"),
+                    "danmaku_exp:INT:1", "landscape_support_danmaku:INT:1")
+                    .note("Comments only scroll on videos TikTok has turned them on for, so most videos stay the same."),
             // Japan's LIVE chat auto-translate (#98). The audience setting is an INT in LIVE's own
             // settings, 0 by default. Anything above 0 counts as on for the audience, and above 1
             // also runs the buffered automatic translation, so 2 is the one that translates by
@@ -632,7 +654,7 @@ public final class FeatureGateLabStore {
             // SIM spoof on, Country Code JP and the NTT DOCOMO preset, after a restart or two (#98).
             new Preset("live_translate", "LIVE chat auto-translate", CATALOG_BUILDS,
                     LIVE_RULE + "live_auto_translate_model_audience:INT:2")
-                    .note("The Translate comments button in a LIVE room also needs a Japanese SIM. Turn on Override SIM details in Buwin settings > Region, set SIM country preset to Japan, NTT DOCOMO (44010), then restart TikTok."),
+                    .note("The Translate comments button in a LIVE room also needs a Japanese SIM. Turn on Override SIM details in Hushfeed settings > Region, set SIM country preset to Japan, NTT DOCOMO (44010), then restart TikTok."),
             // Disable the client check; changing its separate maximum to 0 would reject all tags.
             new Preset("hashtag_limit", "More hashtags per post", CATALOG_BUILDS,
                     "studio_publish_limit_hashtag_switch:BOOLEAN:false"),
@@ -752,7 +774,8 @@ public final class FeatureGateLabStore {
         if (MANAGER_SETTINGS_MANAGER.equals(manager)) {
             return "OBJECT".equals(normalizeType(type));
         }
-        if (MANAGER_LIVE.equals(manager) && "OBJECT".equals(normalizeType(type))) {
+        if ((MANAGER_LIVE.equals(manager) || MANAGER_ABMOCK.equals(manager))
+                && "OBJECT".equals(normalizeType(type))) {
             return true;
         }
         if (!MANAGER_ABMOCK.equals(manager)
@@ -799,7 +822,7 @@ public final class FeatureGateLabStore {
         editor.apply();
         FeatureGateLabRuntime.resetTriggered(id);
         FeatureGateLabRuntime.reloadRules();
-        FeatureGateLabSession.markRestartNeeded();
+        if (masterEnabled()) FeatureGateLabSession.markRestartNeeded();
     }
 
     private static void removeRuleFields(SharedPreferences.Editor editor, String id) {

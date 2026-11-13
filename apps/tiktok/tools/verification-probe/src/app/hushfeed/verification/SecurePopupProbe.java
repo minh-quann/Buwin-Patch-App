@@ -44,21 +44,22 @@ final class SecurePopupProbe {
                 throw new IllegalStateException("host decor did not receive FLAG_SECURE");
             }
 
-            Class<?> propertiesClass = loader.loadClass("X.011R");
+            String[] names = composeNames();
+            Class<?> propertiesClass = loader.loadClass(names[0]);
             Constructor<?> propertiesConstructor = propertiesClass.getConstructor(
                     boolean.class, boolean.class, boolean.class, int.class);
             Object properties = propertiesConstructor.newInstance(false, true, true, 0);
 
-            Class<?> densityClass = loader.loadClass("X.01oO");
+            Class<?> densityClass = loader.loadClass(names[1]);
             Object density = Proxy.newProxyInstance(loader, new Class<?>[]{densityClass},
                     (proxy, method, arguments) -> densityResult(
                             activity.getResources().getDisplayMetrics().density,
                             proxy, method, arguments));
-            Class<?> positionClass = loader.loadClass("X.011P");
+            Class<?> positionClass = loader.loadClass(names[2]);
             Object position = Proxy.newProxyInstance(loader, new Class<?>[]{positionClass},
                     (proxy, method, arguments) -> method.getReturnType() == long.class ? 0L : null);
             Class<?> functionClass = loader.loadClass("kotlin.jvm.functions.Function0");
-            Class<?> popupClass = loader.loadClass("X.01tC");
+            Class<?> popupClass = loader.loadClass(names[3]);
             Constructor<?> popupConstructor = popupClass.getConstructor(
                     functionClass, propertiesClass, String.class, View.class,
                     densityClass, positionClass, UUID.class);
@@ -77,13 +78,13 @@ final class SecurePopupProbe {
         view.setTextSize(24f);
         view.setGravity(Gravity.CENTER);
         view.setText("CONTROLLED TIKTOK POPUP\nFLAG_SECURE TEST");
-        view.setContentDescription("Buwin controlled secure popup");
+        view.setContentDescription("Hushfeed controlled secure popup");
         attributes.width = dp(activity, 300);
         attributes.height = dp(activity, 260);
         attributes.gravity = Gravity.CENTER;
         attributes.x = 0;
         attributes.y = 0;
-        attributes.setTitle("Buwin controlled secure popup");
+        attributes.setTitle("Hushfeed controlled secure popup");
 
         WindowManager windowManager = (WindowManager)
                 activity.getSystemService(Context.WINDOW_SERVICE);
@@ -109,21 +110,29 @@ final class SecurePopupProbe {
         }
     }
 
+    /**
+     * Compose's PopupProperties, Density, PopupPositionProvider and PopupLayout as TikTok 47.7.3's
+     * R8 named them.
+     */
+    private static String[] composeNames() {
+        return new String[]{"X.011b", "X.01o6", "X.011Z", "X.01t2"};
+    }
+
     private static int dp(Activity activity, int value) {
         return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
     private static Object densityResult(float density, Object proxy, Method method, Object[] args) {
         String name = method.getName();
-        if ("toString".equals(name)) return "BuwinDensityProxy";
+        if ("toString".equals(name)) return "HushfeedDensityProxy";
         if ("hashCode".equals(name)) return System.identityHashCode(proxy);
         if ("equals".equals(name)) return proxy == args[0];
         Class<?> type = method.getReturnType();
         if (type == float.class) {
             float value = args != null && args.length > 0 && args[0] instanceof Number
                     ? ((Number) args[0]).floatValue() : 0f;
-            if ("LJJJJL".equals(name)) return value * density;
-            if ("LLIIIJ".equals(name)) return value / density;
+            if ("LJJJJZI".equals(name)) return value * density;
+            if ("LLIIIILZ".equals(name)) return value / density;
             if ("getDensity".equals(name)) return density;
             return value;
         }

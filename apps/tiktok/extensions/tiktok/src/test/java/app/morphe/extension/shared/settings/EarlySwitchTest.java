@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.shared.settings;
 
@@ -14,6 +14,7 @@ import android.content.SharedPreferences;
 
 import app.morphe.extension.tiktok.SettingsContextRule;
 
+import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -25,8 +26,9 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 
-/** A switch read straight from the saved file, before Buwin's settings context exists. */
+/** A switch read straight from the saved file, before Hushfeed's settings context exists. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class EarlySwitchTest {
@@ -51,7 +53,7 @@ public class EarlySwitchTest {
 
     private void clear() {
         saved.edit().remove(KEY).remove(EarlySwitch.PAUSED_KEY).remove(EarlySwitch.SAFE_MODE_KEY).commit();
-        File marker = BuwinPause.markerFile(context);
+        File marker = HushfeedPause.markerFile(context);
         if (marker != null) marker.delete();
     }
 
@@ -69,6 +71,21 @@ public class EarlySwitchTest {
         assertFalse(EarlySwitch.isOn(KEY));
     }
 
+    @Test public void aSwitchNeverSavedReadsItsPatchOptionDefault() throws Exception {
+        Field defaults = PatchDefaults.class.getDeclaredField("defaults");
+        defaults.setAccessible(true);
+        defaults.set(null, new JSONObject().put(KEY, true));
+        try {
+            assertTrue("the default a patch option gave it", EarlySwitch.isOn(KEY));
+            saved.edit().putBoolean(KEY, false).commit();
+            assertFalse("a saved choice wins over the default", EarlySwitch.isOn(KEY));
+            saved.edit().remove(KEY).putBoolean(EarlySwitch.PAUSED_KEY, true).commit();
+            assertFalse("a paused start still reads off", EarlySwitch.isOn(KEY));
+        } finally {
+            defaults.set(null, null);
+        }
+    }
+
     @Test public void aStartThatRunsPausedReadsOff() throws IOException {
         saved.edit().putBoolean(KEY, true).commit();
 
@@ -80,7 +97,7 @@ public class EarlySwitchTest {
         assertFalse("safe mode", EarlySwitch.isOn(KEY));
         saved.edit().remove(EarlySwitch.SAFE_MODE_KEY).commit();
 
-        File marker = BuwinPause.markerFile(context);
+        File marker = HushfeedPause.markerFile(context);
         assertNotNull(marker);
         //noinspection ResultOfMethodCallIgnored
         marker.getParentFile().mkdirs();

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -102,7 +102,7 @@ final class SaveRecords {
     private static final ThreadLocal<Record> CURRENT = new ThreadLocal<>();
     private static final Random IDS = new Random();
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Buwin-SaveRecords");
+        Thread thread = new Thread(runnable, "Hushfeed-SaveRecords");
         thread.setDaemon(true);
         return thread;
     });

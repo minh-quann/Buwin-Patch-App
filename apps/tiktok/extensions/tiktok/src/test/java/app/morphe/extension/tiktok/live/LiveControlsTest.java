@@ -40,11 +40,13 @@ public class LiveControlsTest {
         setPaused(false);
         SettingsStatus.liveControlsEnabled = false;
         Settings.STOP_LIVE_AUTO_ENTER.save(Settings.STOP_LIVE_AUTO_ENTER.defaultValue);
+        Settings.HIDE_LIVE_SERVICE_PLUS.save(Settings.HIDE_LIVE_SERVICE_PLUS.defaultValue);
         Settings.SHOW_EXACT_LIVE_VIEWERS.save(Settings.SHOW_EXACT_LIVE_VIEWERS.defaultValue);
         Settings.OFFER_LIVE_QUALITY.save(Settings.OFFER_LIVE_QUALITY.defaultValue);
         Settings.REMEMBER_LIVE_QUALITY.save(Settings.REMEMBER_LIVE_QUALITY.defaultValue);
         Settings.REMEMBERED_LIVE_QUALITY.save(Settings.REMEMBERED_LIVE_QUALITY.defaultValue);
         Settings.OFFER_LIVE_CLEAR_SCREEN.save(Settings.OFFER_LIVE_CLEAR_SCREEN.defaultValue);
+        Settings.KEEP_LIVE_CLEAR_SCREEN.save(Settings.KEEP_LIVE_CLEAR_SCREEN.defaultValue);
         Settings.DARK_LIVE_PANELS.save(Settings.DARK_LIVE_PANELS.defaultValue);
         Settings.RECORD_LIVE.save(Settings.RECORD_LIVE.defaultValue);
         coldStart();
@@ -116,10 +118,49 @@ public class LiveControlsTest {
         assertFalse(LiveControls.offerClearScreen());
     }
 
-    /** #57: off by default, a cold start leaves the first rooms at TikTok's choice. */
-    @Test public void keepingTheQualityIsOffByDefault() {
-        assertFalse(Settings.REMEMBER_LIVE_QUALITY.defaultValue);
+    /**
+     * #354: off by default, so TikTok's server setting decides whether clear screen carries to the
+     * next room. On, it answers true on its own (rooms that offer clear screen natively need no
+     * other switch), and Pause or a build without the patch hands the answer back.
+     */
+    @Test public void keepingClearScreenFollowsItsSwitchAndPause() {
+        assertFalse(Settings.KEEP_LIVE_CLEAR_SCREEN.defaultValue);
+        assertFalse(LiveControls.keepClearScreen());
+        Settings.KEEP_LIVE_CLEAR_SCREEN.save(true);
+        assertTrue(LiveControls.keepClearScreen());
+        assertFalse("keeping turned the menu entry on", LiveControls.offerClearScreen());
+        setPaused(true);
+        assertFalse(LiveControls.keepClearScreen());
+        setPaused(false);
+        SettingsStatus.liveControlsEnabled = false;
+        assertFalse(LiveControls.keepClearScreen());
+        SettingsStatus.liveControlsEnabled = true;
+        Settings.KEEP_LIVE_CLEAR_SCREEN.save(false);
+        assertFalse("read at the call, so the next room follows", LiveControls.keepClearScreen());
+    }
+
+    /**
+     * #353: a pick went back to Auto after a restart because the keep switch started off under
+     * Offer LIVE quality. It's on by default now, so turning on Offer LIVE quality alone keeps a
+     * pick across a cold start; Offer LIVE quality off still keeps nothing.
+     */
+    @Test public void keepingTheQualityIsOnOnceOfferLiveQualityIsOn() {
+        assertTrue(Settings.REMEMBER_LIVE_QUALITY.defaultValue);
+        LiveControls.noteLiveQualityPick("ld");
+        assertEquals("a pick was saved with Offer LIVE quality off", "", Settings.REMEMBERED_LIVE_QUALITY.get());
+
         Settings.OFFER_LIVE_QUALITY.save(true);
+        LiveControls.noteLiveQualityPick("hd");
+        assertEquals("hd", Settings.REMEMBERED_LIVE_QUALITY.get());
+        coldStart();
+        assertEquals("the first room after a restart", "hd", LiveControls.liveQualityPick(null));
+        assertEquals("and the rooms after it", "hd", LiveControls.liveQualityPick(null));
+    }
+
+    /** Turned off, a cold start leaves the first rooms at TikTok's choice and nothing is saved. */
+    @Test public void keepingTheQualityTurnedOffKeepsNothing() {
+        Settings.OFFER_LIVE_QUALITY.save(true);
+        Settings.REMEMBER_LIVE_QUALITY.save(false);
         LiveControls.noteLiveQualityPick("hd");
         assertEquals("a pick was saved with the switch off", "", Settings.REMEMBERED_LIVE_QUALITY.get());
         Settings.REMEMBERED_LIVE_QUALITY.save("hd");
@@ -189,6 +230,7 @@ public class LiveControlsTest {
      */
     @Test public void thisRunsLastPickCarriesToTheNextRoom() {
         Settings.OFFER_LIVE_QUALITY.save(true);
+        Settings.REMEMBER_LIVE_QUALITY.save(false);
         LiveControls.noteLiveQualityPick("ld");
         assertEquals("a pick from the older picker", "ld", LiveControls.liveQualityPick(null));
         assertEquals("ahead of TikTok's older pick", "ld", LiveControls.liveQualityPick("hd"));
@@ -251,6 +293,20 @@ public class LiveControlsTest {
         assertTrue(LiveControls.offerQualityEverywhere());
         Settings.OFFER_LIVE_QUALITY.save(false);
         assertFalse("read at the call, so the next room follows", LiveControls.offerQualityEverywhere());
+    }
+
+    /** #37: gaming and football rooms keep TikTok's block unless Offer LIVE quality is on. */
+    @Test public void sheetBlocksLiftOnlyWithTheQualitySwitch() {
+        assertEquals(1, LiveControls.qualityEntryBlocked(1));
+        assertEquals(0, LiveControls.qualityEntryBlocked(0));
+        Settings.OFFER_LIVE_QUALITY.save(true);
+        assertEquals(0, LiveControls.qualityEntryBlocked(1));
+        assertEquals(0, LiveControls.qualityEntryBlocked(0));
+        setPaused(true);
+        assertEquals("paused leaves TikTok's answer", 1, LiveControls.qualityEntryBlocked(1));
+        setPaused(false);
+        SettingsStatus.liveControlsEnabled = false;
+        assertEquals("a build without the patch leaves it", 1, LiveControls.qualityEntryBlocked(1));
     }
 
     @Test public void pausedQualityLeavesTikToksSetting() {
@@ -372,7 +428,7 @@ public class LiveControlsTest {
      * #94: the For You LIVE preview's Service+ row showed under the next LIVE's name. A row still
      * showing as it's bound to a LIVE without a Service+ item is hidden first; a row TikTok has
      * hidden, or a LIVE that has its own Service+ item, is left to TikTok, and so is everything
-     * while Buwin is paused.
+     * while Hushfeed is paused.
      */
     @Test public void aServicePlusRowLeftFromTheLastLiveIsHidden() {
         Row showing = new Row(true);
@@ -388,6 +444,93 @@ public class LiveControlsTest {
 
         setPaused(true);
         assertFalse("paused, the row was hidden", LiveControls.hideStaleServicePlus(showing, null));
+    }
+
+    @Test public void aNullFirstServicePlusItemCannotKeepThePreviousLivesRow() {
+        Row showing = new Row(true);
+        assertTrue("native rendering returns without clearing a null first item",
+                LiveControls.hideStaleServicePlus(showing,
+                        new Preview(Collections.singletonList(null))));
+        List<Object> items = new ArrayList<>();
+        items.add(null);
+        items.add(new Object());
+        assertTrue("the native renderer only reads the first item",
+                LiveControls.hideStaleServicePlus(showing, new Preview(items)));
+        Collections.reverse(items);
+        assertFalse("a valid first item is left to the native renderer",
+                LiveControls.hideStaleServicePlus(showing, new Preview(items)));
+        Collections.reverse(items);
+        assertFalse("a hidden row needs no reset",
+                LiveControls.hideStaleServicePlus(new Row(false), new Preview(items)));
+        setPaused(true);
+        assertFalse("Pause leaves native handling in place",
+                LiveControls.hideStaleServicePlus(showing, new Preview(items)));
+    }
+
+    /**
+     * #94: the row's show runs without a bind too (a preview becoming visible, an overlay
+     * clearing, the recycle path), with the preview the last bind stored, which the recycle never
+     * clears. The show hook reads the current room's preview first. No room, or a room without a
+     * Service+ preview, answers null, which the next call hides. Paused, the stored one stays.
+     */
+    @Test public void theShowReadsTheCurrentRoomsServicePlusPreview() {
+        Row row = new Row(true);
+        Preview last = new Preview(Collections.singletonList(new Object()));
+        Preview current = new Preview(Collections.singletonList(new Object()));
+        assertSame("the current room's preview didn't replace the stored one", current,
+                LiveControls.servicePlusPreview(row, last, new Holder(new Room(current)), "room"));
+        assertNull("a room without a Service+ preview kept the last LIVE's",
+                LiveControls.servicePlusPreview(row, last, new Holder(new Room(null)), "room"));
+        assertNull("a holder without a room kept the last LIVE's",
+                LiveControls.servicePlusPreview(row, last, new Holder(null), "room"));
+        assertNull("no holder kept the last LIVE's", LiveControls.servicePlusPreview(row, last, null, "room"));
+        assertSame("no row changed the stored preview", last,
+                LiveControls.servicePlusPreview(null, last, new Holder(new Room(current)), "room"));
+        setPaused(true);
+        assertSame("paused, the stored preview changed", last,
+                LiveControls.servicePlusPreview(row, last, new Holder(new Room(current)), "room"));
+    }
+
+    /** #94: the show hides the row on the switch, or when the LIVE has no first Service+ item. */
+    @Test public void theShowHidesTheRowOnTheSwitchOrWithoutAnItem() {
+        Row row = new Row(true);
+        Preview own = new Preview(Collections.singletonList(new Object()));
+        assertTrue("a LIVE with its own Service+ item lost its row", LiveControls.showServicePlusRow(row, own));
+        assertFalse("no preview showed the row", LiveControls.showServicePlusRow(row, null));
+        assertFalse("no item list showed the row", LiveControls.showServicePlusRow(row, new Preview(null)));
+        assertFalse(LiveControls.showServicePlusRow(row, new Preview(new ArrayList<>())));
+        assertFalse("a null first item showed the row",
+                LiveControls.showServicePlusRow(row, new Preview(Collections.singletonList(null))));
+        assertTrue("no row changed TikTok's path", LiveControls.showServicePlusRow(null, null));
+
+        Settings.HIDE_LIVE_SERVICE_PLUS.save(true);
+        assertFalse("the switch left the row showing", LiveControls.showServicePlusRow(row, own));
+        SettingsStatus.liveControlsEnabled = false;
+        assertTrue("the switch counted without the patch", LiveControls.showServicePlusRow(row, own));
+        SettingsStatus.liveControlsEnabled = true;
+        setPaused(true);
+        assertTrue("paused, the switch hid the row", LiveControls.showServicePlusRow(row, own));
+        assertTrue("paused, a LIVE without an item hid the row", LiveControls.showServicePlusRow(row, null));
+    }
+
+    /** Stands in for the room holder the bind reads: one field, named by the patch. */
+    @SuppressWarnings("unused")
+    private static final class Holder {
+        private final Room room;
+
+        Holder(Room room) {
+            this.room = room;
+        }
+    }
+
+    /** Stands in for LiveRoomStruct: only {@code smbLivePreview} is read. */
+    @SuppressWarnings("unused")
+    private static final class Room {
+        private final Preview smbLivePreview;
+
+        Room(Preview preview) {
+            this.smbLivePreview = preview;
+        }
     }
 
     /** Stands in for TikTok's Widget: only {@code isShowing} is read. */

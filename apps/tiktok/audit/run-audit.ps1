@@ -4,17 +4,23 @@
 
 .DESCRIPTION
     The catalog holds one entry per patch with the checks that prove it does what its
-    description says. This script executes them and writes the results for the TikTok version
-    under test to audit/results/, so the next retarget can run the same checks and compare.
+    description says, in audit/catalog.json. This script executes them and writes the results for
+    the app version under test to audit/results/ (tiktok-<version>.json), so the next retarget can
+    run the same checks and compare.
 
     Steps are data. "apk" steps read the patched APK itself (emptied files, the manifest, the
     resource table, strings in the dex) and need no phone. Every other step drives the phone
     through adb and the verification probe (tools/verification-probe), which runs inside
-    TikTok and answers in logcat: "set" writes a Buwin setting, "probe" asks a question and
+    the patched app and answers in logcat: "set" writes a Hushfeed setting, "probe" asks a question and
     holds its answer to a regex, "log" waits for a logcat line, "shot" saves a screenshot for a
     person to judge against the check's review text. A check whose decisions are all
     expectations is marked auto; one with a "shot" ends as "review" until a verdict is merged
     with -ApplyVerdicts.
+
+    A check that names "buildOptions" ('Accent color|accentColor=#2D7FF9') needs a build patched
+    with them (scripts/patch-for-device.ps1 -Option), since on default options its patch changes
+    nothing to see. Such a build runs only those checks, into tiktok-<version>-options.json, and a
+    build with no options lists them as not judged instead of running them.
 
     -BuildReceipt and -Bundle verify the device builder's APK/source identity. Device checks
     also require the installed base APK to match -Apk and a shared -LeaseDir (or its environment
@@ -30,14 +36,14 @@
     tap anything labeled like an action that reaches other people (Follow, Message, Send,
     Post, Repost, Duet, Stitch, Go LIVE, Buy, Request).
 
-    Repeating it on a new TikTok version: patch the full catalog with scripts/patch-for-device.ps1
+    Repeating it on a new app version: patch the full catalog with scripts/patch-for-device.ps1
     (signed with the phone's key), build and install the probe with
     tools/verification-probe/build.ps1 -Install, run this with -Apk and -Install, review the
     screenshots, merge the verdicts, then diff the new results file against the previous one.
     concepts/patch-development.md has the whole routine.
 
 .EXAMPLE
-    audit/run-audit.ps1 -Apk C:\scratch\hushfeed-0.74.0-signed.apk -Serial $env:BUWIN_DEVICE_SERIAL -Install
+    audit/run-audit.ps1 -Apk C:\scratch\hushfeed-0.74.0-signed.apk -Serial $env:HUSHFEED_DEVICE_SERIAL -Install
 
 .EXAMPLE
     audit/run-audit.ps1 -Apk C:\scratch\hushfeed-0.74.0-signed.apk -NoDevice
@@ -46,12 +52,15 @@
     audit/run-audit.ps1 -Apk C:\scratch\hushfeed-0.74.0-signed.apk -Serial <serial> -Only 'Hide the LIVE button,category:Comments'
 
 .EXAMPLE
+    audit/run-audit.ps1 -Validate
+
+.EXAMPLE
     audit/run-audit.ps1 -ApplyVerdicts C:\scratch\verdicts.json -Results audit\results\tiktok-47.1.4.json -OutDir C:\scratch\evidence
 #>
 [CmdletBinding()]
 param(
     [string]$Apk,
-    [string]$Serial = $env:BUWIN_DEVICE_SERIAL,
+    [string]$Serial = $env:HUSHFEED_DEVICE_SERIAL,
     [switch]$Install,
     [string]$Catalog,
     [string]$Only,
@@ -60,27 +69,42 @@ param(
     [string]$Adb,
     [string]$Aapt2,
     [string]$Ffmpeg,
-    [string]$LeaseDir = $env:BUWIN_DEVICE_LEASE_DIR,
-    [string]$ChatIdentity = $env:BUWIN_CHAT_IDENTITY,
+    [string]$LeaseDir = $env:HUSHFEED_DEVICE_LEASE_DIR,
+    [string]$ChatIdentity = $env:HUSHFEED_CHAT_IDENTITY,
     [ValidateRange(1, 30)][int]$LeaseMinutes = 30,
     [switch]$NoDevice,
     [string]$ApplyVerdicts,
     [switch]$ValidateResults,
     [string]$BuildReceipt,
     [string]$Bundle,
-    [switch]$Validate
+    [switch]$Validate,
+    # The package whose catalog -Validate checks. A run reads it from -Apk.
+    [ValidateSet('com.zhiliaoapp.musically')][string]$CatalogPackage = 'com.zhiliaoapp.musically'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$package = 'com.zhiliaoapp.musically'
-if (-not $Catalog) { $Catalog = Join-Path $PSScriptRoot 'catalog.json' }
 . (Join-Path $PSScriptRoot 'evidence.ps1')
 . (Join-Path $root 'scripts/device-lease.ps1')
-$allCatalogEntries = Get-Content -LiteralPath $Catalog -Raw -Encoding UTF8 | ConvertFrom-Json
-$allCatalogEntries = @($allCatalogEntries)
-$catalogKeyProblems = @(Get-AuditCatalogProblems $allCatalogEntries)
-if ($catalogKeyProblems.Count) { throw ($catalogKeyProblems -join '; ') }
+. (Join-Path $root 'tools/verification-probe/profile.ps1')
+
+# The package decides the catalog, the results name, the probe build and the routes: the saved
+# run's app for -ApplyVerdicts and -ValidateResults, the APK's for a run, -Package for -Validate.
+function Import-AuditCatalog([string]$ForPackage) {
+    $script:auditProfile = Get-AuditPackageProfile $ForPackage
+    if ($null -eq $script:auditProfile) { throw "There is no audit profile for $ForPackage." }
+    $script:package = $ForPackage
+    $script:probeProfile = Get-VerificationProbeProfile
+    if (-not $script:Catalog) { $script:Catalog = Join-Path $root $script:auditProfile.Catalog }
+    $script:allCatalogEntries = @(Get-Content -LiteralPath $script:Catalog -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $keyProblems = @(Get-AuditCatalogProblems $script:allCatalogEntries)
+    if ($keyProblems.Count) { throw ($keyProblems -join '; ') }
+}
+if (($ApplyVerdicts -or $ValidateResults) -and $Results) {
+    Import-AuditCatalog ([string](Get-Content -LiteralPath $Results -Raw -Encoding UTF8 | ConvertFrom-Json).app.package)
+} elseif ($Validate) {
+    Import-AuditCatalog $CatalogPackage
+}
 
 # Words on a control that reaches other people. A tap whose target starts with one of these is
 # refused. "Following" is on the list because on someone else's profile that button unfollows.
@@ -109,10 +133,10 @@ if ($ApplyVerdicts) {
         throw '-Results were recorded for a different APK than -Apk. No verdict was applied.'
     }
     $verdicts = ConvertFrom-AuditVerdictJson (Get-Content -LiteralPath $ApplyVerdicts -Raw -Encoding UTF8)
-    Set-AuditVerdicts $allCatalogEntries $run $verdicts $OutDir
+    Set-AuditVerdicts $allCatalogEntries $run $verdicts $OutDir $root
     $applied = @($verdicts.PSObject.Properties).Count
     $counts = Write-Summary $run
-    $run | Add-Member -NotePropertyName qualification -NotePropertyValue (Get-AuditResultValidation $allCatalogEntries $run $OutDir) -Force
+    $run | Add-Member -NotePropertyName qualification -NotePropertyValue (Get-AuditResultValidation $allCatalogEntries $run $OutDir $root) -Force
     $run | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Results -Encoding utf8
     Write-Host "[audit] $applied verdicts merged: $(($counts.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', ')"
     exit 0
@@ -123,7 +147,7 @@ if ($ValidateResults) {
     if (-not $OutDir) { throw '-ValidateResults needs -OutDir, the evidence folder of the saved run.' }
     $saved = Get-Content -LiteralPath $Results -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($Apk) { $saved.apk.sha256 = (Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash.ToLowerInvariant() }
-    $validation = Get-AuditResultValidation $allCatalogEntries $saved $OutDir
+    $validation = Get-AuditResultValidation $allCatalogEntries $saved $OutDir $root
     $validation | ConvertTo-Json -Depth 8
     if ($validation.problems.Count) { exit 1 }
     exit 0
@@ -134,7 +158,10 @@ if ($Validate) {
     # every step is one the runner knows, and every probe action and setting key still exists.
     $problems = New-Object System.Collections.Generic.List[string]
     $entries = $allCatalogEntries
-    $declared = @((Get-Content -LiteralPath (Join-Path $root 'patches-list.json') -Raw | ConvertFrom-Json).patches | ForEach-Object { [string]$_.name })
+    $patchList = Get-Content -LiteralPath (Join-Path $root 'patches-list.json') -Raw | ConvertFrom-Json
+    . (Join-Path $root 'scripts/patch-target.ps1')
+    $declared = @($patchList.patches | ForEach-Object { [string]$_.name })
+    $targetVersions = @((Get-PatchTarget -PatchList $patchList).PackageVersions)
     $named = @($entries | ForEach-Object { [string]$_.name })
     foreach ($name in $declared) { if ($named -notcontains $name) { $problems.Add("no entry for the patch '$name'") } }
     foreach ($name in $named) { if ($declared -notcontains $name) { $problems.Add("'$name' is not a patch in patches-list.json") } }
@@ -166,7 +193,7 @@ if ($Validate) {
                     'probe' { if ($actions -notcontains [string]$step.probe) { & $bad "the probe has no action '$($step.probe)'" } }
                     'open' {
                         $surface = [string]$step.open
-                        if ($surface -notin 'feed', 'profile', 'inbox', 'friends', 'settings', 'appinfo' -and $surface -notlike 'search:*' -and $surface -notlike 'url:*') { & $bad "can't open '$surface'" }
+                        if ($surface -notin @($auditProfile.Tabs.Keys) + @('settings', 'appinfo') -and $surface -notlike 'search:*' -and $surface -notlike 'url:*') { & $bad "can't open '$surface' in $($auditProfile.Label)" }
                     }
                     'swipe' { if ([string]$step.swipe -notin 'up', 'down', 'left', 'right') { & $bad "swipes '$($step.swipe)'" } }
                     'night' { if ([string]$step.night -notin 'yes', 'no') { & $bad "sets night mode '$($step.night)'" } }
@@ -190,11 +217,26 @@ if ($Validate) {
                         }
                     }
                 }
-                foreach ($field in 'expect', 'expectNot', 'log', 'logNot') {
+                foreach ($field in 'expect', 'expectNot', 'preconditionExpect', 'log', 'logNot') {
                     $pattern = [string]$step.$field
                     if ($pattern -and $step.apk -ne 'dex-string') {
                         try { [void][regex]::new($pattern) } catch { & $bad "$field is not a valid regex: $pattern" }
                     }
+                    # A TikTok version a pattern spells out has to be a declared target. After a
+                    # retarget, a check still asking for the old one fails on every run: 47.5.3's
+                    # first audit had two still expecting 47.1.4 in the report.
+                    foreach ($spelled in [regex]::Matches($pattern, '(?<![\d.])(\d{2})\\?\.(\d{1,2})\\?\.(\d{1,3})(?!\d)')) {
+                        $version = '{0}.{1}.{2}' -f $spelled.Groups[1].Value, $spelled.Groups[2].Value, $spelled.Groups[3].Value
+                        if ($targetVersions -notcontains $version) { & $bad "$field names TikTok $version, not the declared $($targetVersions -join ', ')" }
+                    }
+                }
+            }
+            foreach ($wantedOption in @(Get-AuditCheckBuildOptions $check)) {
+                if ([string]$wantedOption -notmatch '^([^|]+)\|([^=]+)=') { continue }
+                $optionPatchName, $optionKey = $Matches[1], $Matches[2]
+                $optionPatch = @($patchList.patches | Where-Object { $_.name -ceq $optionPatchName })[0]
+                if ($null -eq $optionPatch -or @($optionPatch.options | Where-Object { $_.key -ceq $optionKey }).Count -eq 0) {
+                    $problems.Add("$at needs the build option $optionKey of '$optionPatchName', which patches-list.json doesn't have")
                 }
             }
             $decides = @($check.steps | Where-Object { $_.expect -or $_.expectNot -or $_.log -or $_.logNot -or $_.apk -or $_.shot -or $_.vibrations -or $_.record -eq 'stop' }).Count
@@ -214,18 +256,18 @@ $Apk = (Resolve-Path -LiteralPath $Apk).Path
 
 function Resolve-AuditAdb {
     if ($Adb) { return $Adb }
-    if ($env:BUWIN_ADB) { return $env:BUWIN_ADB }
+    if ($env:HUSHFEED_ADB) { return $env:HUSHFEED_ADB }
     $onPath = Get-Command adb -ErrorAction SilentlyContinue
     if ($onPath) { return $onPath.Source }
     $sdkAdb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
     if (Test-Path -LiteralPath $sdkAdb) { return $sdkAdb }
-    throw 'No adb found. Pass -Adb or set BUWIN_ADB.'
+    throw 'No adb found. Pass -Adb or set HUSHFEED_ADB.'
 }
 
 # Only a record step needs it, so a missing ffmpeg fails that step and nothing else.
 function Resolve-AuditFfmpeg {
     if ($Ffmpeg) { return $Ffmpeg }
-    if ($env:BUWIN_FFMPEG) { return $env:BUWIN_FFMPEG }
+    if ($env:HUSHFEED_FFMPEG) { return $env:HUSHFEED_FFMPEG }
     $onPath = Get-Command ffmpeg -ErrorAction SilentlyContinue
     if ($onPath) { return $onPath.Source }
     # winget's Gyan.FFmpeg package doesn't always reach PATH.
@@ -239,17 +281,23 @@ function Resolve-AuditFfmpeg {
 
 function Resolve-AuditAapt2 {
     if ($Aapt2) { return $Aapt2 }
-    if ($env:BUWIN_AAPT2) { return $env:BUWIN_AAPT2 }
+    if ($env:HUSHFEED_AAPT2) { return $env:HUSHFEED_AAPT2 }
     $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
     # Newest by version number: as text, 9.0.0 sorts above 37.0.0.
     $tools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^\d+(\.\d+)*$' -and (Test-Path (Join-Path $_.FullName 'aapt2.exe')) } |
         Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-    if (-not $tools) { throw 'No aapt2 found. Pass -Aapt2 or set BUWIN_AAPT2.' }
+    if (-not $tools) { throw 'No aapt2 found. Pass -Aapt2 or set HUSHFEED_AAPT2.' }
     return Join-Path $tools.FullName 'aapt2.exe'
 }
 
 $aapt2Exe = Resolve-AuditAapt2
+# What the APK is, read once.
+$badging = & $aapt2Exe dump badging $Apk 2>$null
+$apkPackage = if ("$badging" -match "package: name='([^']+)'") { $Matches[1] } else { '' }
+Import-AuditCatalog $apkPackage
+$versionName = if ("$badging" -match "versionName='([^']+)'") { $Matches[1] } else { 'unknown' }
+$versionCode = if ("$badging" -match "versionCode='([^']+)'") { $Matches[1] } else { 'unknown' }
 $catalogEntries = $allCatalogEntries
 $catalogOrder = @{}
 for ($i = 0; $i -lt $catalogEntries.Count; $i++) { $catalogOrder[[string]$catalogEntries[$i].name] = $i }
@@ -261,12 +309,19 @@ if ($Only) {
     })
     if ($catalogEntries.Count -eq 0) { throw "Nothing in the catalog matches -Only $Only." }
 }
+$auditBuild = Read-AuditBuildIdentity -ApkPath $Apk -ReceiptPath $BuildReceipt -BundlePath $Bundle -GitRoot $root `
+    -App ([pscustomobject]@{ package = $apkPackage; version = $versionName; versionCode = $versionCode })
+# A check with buildOptions runs only on a build patched with them, and that build runs nothing
+# else (Test-AuditCheckInScope), so its results get their own file.
+$scopedChecks = @{}
+foreach ($entry in $catalogEntries) { $scopedChecks[[string]$entry.name] = @($entry.checks | Where-Object { Test-AuditCheckInScope $_ $auditBuild }) }
+$catalogEntries = @($catalogEntries | Where-Object { $scopedChecks[[string]$_.name].Count -gt 0 })
+$optionBuild = @(if ($auditBuild.options -is [Array]) { $auditBuild.options }).Count -gt 0
+if ($catalogEntries.Count -eq 0) {
+    throw "No check$(if ($Only) { " in -Only $Only" }) runs on this build$(if ($optionBuild) { ", which is patched with options: $($auditBuild.options -join ', ')" })."
+}
 
-# What the APK is, read once.
-$badging = & $aapt2Exe dump badging $Apk 2>$null
-$versionName = if ("$badging" -match "versionName='([^']+)'") { $Matches[1] } else { 'unknown' }
-$versionCode = if ("$badging" -match "versionCode='([^']+)'") { $Matches[1] } else { 'unknown' }
-if (-not $Results) { $Results = Join-Path $PSScriptRoot "results\tiktok-$versionName.json" }
+if (-not $Results) { $Results = Join-Path $PSScriptRoot "results\$($auditProfile.ResultsPrefix)-$versionName$(if ($optionBuild) { '-options' }).json" }
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')
 if (-not $OutDir) { $OutDir = Join-Path ([IO.Path]::GetTempPath()) "hushfeed-audit\$stamp" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -337,9 +392,9 @@ if ($dexWanted.Count -gt 0) {
 $adbExe = $null
 $deviceUp = -not $NoDevice
 if ($deviceUp) {
-    if (-not $Serial) { throw 'Pass -Serial (or set BUWIN_DEVICE_SERIAL), or -NoDevice for the APK checks only.' }
-    if (-not $LeaseDir) { throw 'Device checks require -LeaseDir or BUWIN_DEVICE_LEASE_DIR for the shared device pool.' }
-    if (-not $ChatIdentity) { throw 'Device checks require -ChatIdentity or BUWIN_CHAT_IDENTITY.' }
+    if (-not $Serial) { throw 'Pass -Serial (or set HUSHFEED_DEVICE_SERIAL), or -NoDevice for the APK checks only.' }
+    if (-not $LeaseDir) { throw 'Device checks require -LeaseDir or HUSHFEED_DEVICE_LEASE_DIR for the shared device pool.' }
+    if (-not $ChatIdentity) { throw 'Device checks require -ChatIdentity or HUSHFEED_CHAT_IDENTITY.' }
     $adbExe = Resolve-AuditAdb
 }
 $auditLease = $null
@@ -380,19 +435,19 @@ function Invoke-DeviceShell([string]$Command) { Invoke-AuditAdb shell $Command }
 # asks logcat only for what was logged since (-T) instead of pulling the whole buffer each time.
 function Write-Marker {
     $id = "hushfeed-audit-$([guid]::NewGuid().ToString('N'))"
-    $clock = "$(Invoke-DeviceShell "date '+%m-%d %H:%M:%S'; log -t BuwinAudit $id")".Trim()
+    $clock = "$(Invoke-DeviceShell "date '+%m-%d %H:%M:%S'; log -t HushfeedAudit $id")".Trim()
     return [pscustomobject]@{ id = $id; since = "$clock.000" }
 }
 
-# The lines after a marker, in "-v tag" form ("D/morphe: FeedFilter: dropped ..."): Buwin's
+# The lines after a marker, in "-v tag" form ("D/morphe: FeedFilter: dropped ..."): Hushfeed's
 # logger names the class in the tag, and a raw read would lose it.
 function Get-LogAfter($Marker, [string[]]$Tags) {
     # The marker's own tag always comes along: without its line there is nowhere to start.
-    $filter = if ($Tags) { '-s ' + ((@($Tags) + 'BuwinAudit' | Select-Object -Unique | ForEach-Object { "${_}:V" }) -join ' ') } else { '' }
-    $lines = @(Invoke-DeviceShell "logcat -d -v tag -T $(ConvertTo-DeviceQuoted $Marker.since) $filter" | ForEach-Object { "$_".TrimEnd() })
+    $filter = if ($Tags) { '-s ' + ((@($Tags) + 'HushfeedAudit' | Select-Object -Unique | ForEach-Object { "${_}:V" }) -join ' ') } else { '' }
+    $lines = @(Invoke-DeviceShell "logcat -d -v tag -T $(ConvertTo-DeviceQuoted $Marker.since) $filter" | ForEach-Object { "$_".TrimEnd([char]13) })
     $at = -1
     # Only the marker's own line: adbd also logs the shell command that wrote it.
-    $own = "BuwinAudit\s*: $([regex]::Escape($Marker.id))$"
+    $own = "HushfeedAudit\s*: $([regex]::Escape($Marker.id))$"
     for ($i = $lines.Count - 1; $i -ge 0; $i--) { if ($lines[$i] -match $own) { $at = $i; break } }
     if ($at -lt 0) { return @() }
     return @($lines | Select-Object -Skip ($at + 1))
@@ -412,25 +467,44 @@ function Invoke-AuditProbe([string]$Action, $Extras, [int]$WaitMs = 3000, [strin
     }
     Invoke-DeviceShell ($parts -join ' ') | Out-Null
     $done = if ($Until) { $Until } else { "^(ok|failed) $([regex]::Escape($Action))\b" }
-    $deadline = [DateTime]::UtcNow.AddMilliseconds([Math]::Max($WaitMs, 800) + 4000)
+    # The report runs to dozens of pieces, and on a busy phone its completion line landed after
+    # a 7 second wait (two "registered" checks, S22 2026-10-27). The loop stops at that line, so a
+    # longer ceiling only costs time when the answer never comes.
+    $floorMs = if ($Action -eq 'report') { 20000 } else { 800 }
+    $deadline = [DateTime]::UtcNow.AddMilliseconds([Math]::Max($WaitMs, $floorMs) + 4000)
+    # A report still sending pieces at the deadline gets 4 more seconds after each new one, up
+    # to a minute in all: on 47.6.3 one ran past 24 seconds and its switch list never arrived
+    # (Hide read receipts/registered, S22 2026-11-04, passed on the rerun).
+    $cap = [DateTime]::UtcNow.AddMilliseconds(60000)
+    $seen = 0
     $answer = @()
     do {
         Start-Sleep -Milliseconds 400
-        # "I/BuwinProbe: text" opens each message; the message's other lines come bare.
-        $answer = @(Get-LogAfter $marker @('BuwinProbe') |
-            ForEach-Object { "$_" -replace '^[VDIWEF]/BuwinProbe\s*: ', '' })
+        # "I/HushfeedProbe: text" opens each message; the message's other lines come bare.
+        $answer = @(Get-LogAfter $marker @('HushfeedProbe') |
+            ForEach-Object { "$_" -replace '^[VDIWEF]/HushfeedProbe\s*: ?', '' })
         $finished = @($answer | Where-Object { "$_" -match $done }).Count -gt 0
+        if ($Action -eq 'report' -and $answer.Count -gt $seen) {
+            $seen = $answer.Count
+            $grace = [DateTime]::UtcNow.AddMilliseconds(4000)
+            if ($grace -gt $cap) { $grace = $cap }
+            if ($grace -gt $deadline) { $deadline = $grace }
+        }
     } until ($finished -or [DateTime]::UtcNow -gt $deadline)
     # "<action>[n] text" opens a piece; the lines after it belong to that piece. Pieces were cut
     # from one string, so they join with nothing between them.
     $pieces = New-Object System.Collections.Generic.List[string]
+    $pieceNumbers = New-Object System.Collections.Generic.List[string]
+    $pieceEncodings = New-Object System.Collections.Generic.List[bool]
     $plain = New-Object System.Collections.Generic.List[string]
     $current = $null
     foreach ($line in $answer) {
         [string]$text = $line
-        if ($text -match "^$([regex]::Escape($Action))\[\d+\] (.*)$") {
+        if ($text -match "^$([regex]::Escape($Action))(?<encoded>64)?\[(?<index>\d+)\] (?<payload>.*)$") {
             if ($null -ne $current) { $pieces.Add($current) }
-            $current = $Matches[1]
+            $pieceNumbers.Add($Matches['index'])
+            $pieceEncodings.Add([bool]$Matches['encoded'])
+            $current = $Matches['payload']
             continue
         }
         if ($null -ne $current -and $text -notmatch '^(ok|failed) ') { $current += "`n" + $text; continue }
@@ -438,7 +512,72 @@ function Invoke-AuditProbe([string]$Action, $Extras, [int]$WaitMs = 3000, [strin
         $plain.Add($text)
     }
     if ($null -ne $current) { $pieces.Add($current) }
-    return (($plain -join "`n") + "`n" + ($pieces -join '')).Trim()
+    $lf = [string][char]10
+    $payload = $pieces -join ''
+    if ($Action -eq 'report' -and -not (Test-Pattern ($plain -join $lf) '^failed report\b')) {
+        $completionLines = @($plain | Where-Object { $_ -match '^ok report\b' })
+        $completion = [regex]::Match(($plain -join $lf), '^ok report ([0-9]+) chars in ([0-9]+) pieces(?: encoding=base64-utf8 bytes=([0-9]+) sha256=([a-f0-9]{64}))?$', 'Multiline')
+        [long]$expectedCharacters = 0
+        [long]$expectedBytes = 0
+        [int]$expectedPieces = 0
+        $unavailable = ''
+        if (-not $completion.Success -or $completionLines.Count -ne 1) {
+            $unavailable = 'completion record missing or ambiguous'
+        } elseif (-not [long]::TryParse($completion.Groups[1].Value, [ref]$expectedCharacters) -or
+                -not [int]::TryParse($completion.Groups[2].Value, [ref]$expectedPieces)) {
+            $unavailable = 'completion counts invalid'
+        } elseif ($expectedCharacters -gt 1048576 -or $expectedPieces -gt 1865 -or $payload.Length -gt 5592408) {
+            $unavailable = 'report transport bound exceeded'
+        } elseif ($pieces.Count -ne $expectedPieces) {
+            $unavailable = "received $($pieces.Count) of $expectedPieces pieces"
+        } else {
+            $encodedReport = $completion.Groups[3].Success
+            for ($piece = 0; $piece -lt $pieceNumbers.Count; $piece++) {
+                if ($pieceNumbers[$piece] -cne [string]$piece) { $unavailable = 'piece sequence incomplete'; break }
+                if ($pieceEncodings[$piece] -ne $encodedReport) { $unavailable = 'piece transport disagrees with completion'; break }
+            }
+            if (-not $unavailable -and $encodedReport) {
+                if (-not [long]::TryParse($completion.Groups[3].Value, [ref]$expectedBytes) -or $expectedBytes -gt 4194304) {
+                    $unavailable = 'decoded byte bound exceeded'
+                } else {
+                    [int]$wireCharacters = 4 * [Math]::Ceiling($expectedBytes / 3.0)
+                    [int]$wirePieces = [Math]::Ceiling($wireCharacters / 3000.0)
+                    if ($payload.Length -ne $wireCharacters -or $expectedPieces -ne $wirePieces) {
+                        $unavailable = 'encoded payload dimensions mismatch'
+                    } else {
+                        for ($piece = 0; $piece -lt $pieces.Count; $piece++) {
+                            if ($pieces[$piece].Length -ne [Math]::Min(3000, $wireCharacters - $piece * 3000)) {
+                                $unavailable = 'encoded piece length mismatch'; break
+                            }
+                        }
+                    }
+                    if (-not $unavailable) {
+                        try {
+                            [byte[]]$bytes = [Convert]::FromBase64String($payload)
+                            if ([Convert]::ToBase64String($bytes) -cne $payload) {
+                                $unavailable = 'payload base64 not canonical'
+                            } else {
+                                $payload = ([Text.UTF8Encoding]::new($false, $true)).GetString($bytes)
+                                $sha = [Security.Cryptography.SHA256]::Create()
+                                try { $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant() }
+                                finally { $sha.Dispose() }
+                                if ($bytes.Length -ne $expectedBytes) { $unavailable = 'payload byte count mismatch' }
+                                elseif ($payload.Length -ne $expectedCharacters) { $unavailable = 'payload character count mismatch' }
+                                elseif ($digest -cne $completion.Groups[4].Value) { $unavailable = 'payload SHA-256 mismatch' }
+                            }
+                        } catch { $unavailable = 'payload base64 or UTF-8 invalid' }
+                    }
+                }
+            } elseif (-not $unavailable -and $payload.Length -ne $expectedCharacters) {
+                $unavailable = 'payload character count mismatch'
+            }
+        }
+        # Keep partial evidence, but never judge an absent switch from a damaged report.
+        if ($unavailable) { $plain.Insert(0, "unavailable report: $unavailable") }
+    }
+    $result = ($plain -join $lf) + $lf + $payload
+    if ($Action -eq 'report') { return $result }
+    return $result.Trim()
 }
 
 function Get-ScreenSize {
@@ -452,20 +591,23 @@ function Get-Focus { "$(Invoke-DeviceShell 'dumpsys window' | Select-String 'mCu
 function Restart-TikTok {
     $script:settingsOpen = $false
     Invoke-DeviceShell "am force-stop $package" | Out-Null
+    # A link check can leave a Chrome custom tab in the app's task (a first-run tooltip eats its
+    # Back). The tab outlives the app's force-stop, and the relaunch would bring it back on top.
+    Invoke-DeviceShell 'am force-stop com.android.chrome' | Out-Null
     Start-Sleep -Milliseconds 800
     $marker = Write-Marker
-    Invoke-DeviceShell 'am instrument app.hushfeed.verification/.Probe' 2>&1 | Out-Null
+    Invoke-DeviceShell "am instrument $($probeProfile.ProbePackage)/$($probeProfile.Instrumentation)" 2>&1 | Out-Null
     Invoke-DeviceShell "monkey -p $package -c android.intent.category.LAUNCHER 1" 2>&1 | Out-Null
     $deadline = [DateTime]::UtcNow.AddSeconds(40)
     do {
         Start-Sleep -Milliseconds 700
-        $ready = @(Get-LogAfter $marker @('BuwinProbe') | Where-Object { "$_" -match 'BuwinProbe\s*: ready$' }).Count -gt 0
+        $ready = @(Get-LogAfter $marker @('HushfeedProbe') | Where-Object { "$_" -match 'HushfeedProbe\s*: ready$' }).Count -gt 0
     } until ($ready -or [DateTime]::UtcNow -gt $deadline)
     if (-not $ready) { throw 'the probe never came up after the restart (is it installed and signed like TikTok?)' }
     Start-Sleep -Seconds 7
 }
 
-# A tap on the node a fresh uiautomator dump finds. On Buwin's settings pages a row below the
+# A tap on the node a fresh uiautomator dump finds. On Hushfeed's settings pages a row below the
 # fold is scrolled to, a few screens at most. Elsewhere nothing scrolls unless the target asks
 # ("scroll": n), since TikTok's lists run into suggested accounts.
 $script:settingsOpen = $false
@@ -521,7 +663,7 @@ function Invoke-DumpTapOnce($Target, [int]$HoldMs = 0) {
 
 function Open-Surface([string]$Where) {
     $script:settingsOpen = $Where -eq 'settings'
-    $tabs = @{ feed = '^Home'; friends = '^Friends'; inbox = '^Inbox'; profile = '^Profile' }
+    $tabs = $auditProfile.Tabs
     if ($tabs.ContainsKey($Where)) {
         # The tabs live on the main screen. Anything else in front (a search page a deep link
         # left on the back stack, a settings page, another app) costs a fresh start. On 47.1.4
@@ -538,10 +680,10 @@ function Open-Surface([string]$Where) {
         if (-not (Test-Pattern $answer '^ok click')) { throw "could not open $Where`: $answer" }
     } elseif ($Where -eq 'settings') {
         $answer = Invoke-AuditProbe 'settings' $null 2500
-        if (-not (Test-Pattern $answer '^ok settings')) { throw "could not open Buwin settings: $answer" }
+        if (-not (Test-Pattern $answer '^ok settings')) { throw "could not open Hushfeed settings: $answer" }
     } elseif ($Where -like 'search:*') {
         $keyword = [uri]::EscapeDataString($Where.Substring(7))
-        Invoke-DeviceShell "am start -a android.intent.action.VIEW -d $(ConvertTo-DeviceQuoted "snssdk1233://search?keyword=$keyword") -p $package" | Out-Null
+        Invoke-DeviceShell "am start -a android.intent.action.VIEW -d $(ConvertTo-DeviceQuoted "$($auditProfile.Scheme)://search?keyword=$keyword") -p $package" | Out-Null
     } elseif ($Where -like 'url:*') {
         Invoke-DeviceShell "am start -a android.intent.action.VIEW -d $(ConvertTo-DeviceQuoted $Where.Substring(4)) -p $package" | Out-Null
     } elseif ($Where -eq 'appinfo') {
@@ -664,9 +806,9 @@ function Clear-ScreenRecord {
 # opens still jumps from one to the other. screenrecord writes a frame only when the screen
 # changes, so a frame in between is the animation itself.
 function Measure-ScreenChange([string]$Clip) {
-    if (-not ('BuwinFrameDiff' -as [type])) {
+    if (-not ('HushfeedFrameDiff' -as [type])) {
         Add-Type -TypeDefinition @'
-public static class BuwinFrameDiff {
+public static class HushfeedFrameDiff {
     public static double[] FromLast(byte[] data, int size) {
         int count = data.Length / size;
         double[] distance = new double[count];
@@ -689,7 +831,7 @@ public static class BuwinFrameDiff {
     $data = [IO.File]::ReadAllBytes($raw)
     Remove-Item -LiteralPath $raw
     if ($data.Length -lt 2 * $width * $height) { throw 'the screen recording has fewer than two frames' }
-    $distance = [BuwinFrameDiff]::FromLast($data, $width * $height)
+    $distance = [HushfeedFrameDiff]::FromLast($data, $width * $height)
     $first = $distance[0]
     $between = 0
     $moving = $false
@@ -750,8 +892,15 @@ function Restore-TikTokTheme {
     return $true
 }
 
-function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted) {
+function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted, $Build) {
     $result = [ordered]@{ id = $Check.id; what = $Check.what; auto = [bool]$Check.auto; status = 'pass'; failures = @(); evidence = @(); review = @() }
+    if ($null -ne $Build -and $Build.status -ceq 'verified') {
+        $selectionProblem = Get-AuditPatchSelectionProblem $Entry $Check $Build
+        if ($selectionProblem) {
+            $result.status = 'error'; $result.failures = @($selectionProblem)
+            return $result
+        }
+    }
     $tag = "$($Entry.name)-$($Check.id)"
     $index = 0
     $lastMarker = $null
@@ -879,7 +1028,7 @@ function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted) {
                         Start-ScreenRecord $(if ($step.seconds) { [int]$step.seconds } else { 4 })
                     } else {
                         if (-not $script:ffmpegExe) { $script:ffmpegExe = Resolve-AuditFfmpeg }
-                        if (-not $script:ffmpegExe) { throw 'a record step needs ffmpeg: pass -Ffmpeg or set BUWIN_FFMPEG' }
+                        if (-not $script:ffmpegExe) { throw 'a record step needs ffmpeg: pass -Ffmpeg or set HUSHFEED_FFMPEG' }
                         $clipName = "$("$tag-$index-screen" -replace '[^\w.-]', '_')-$([Guid]::NewGuid().ToString('N')).mp4"
                         Stop-ScreenRecord (Join-Path $OutDir $clipName)
                         $result.evidence += $clipName
@@ -900,7 +1049,10 @@ function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted) {
                     $wait = if ($step.waitMs) { [int]$step.waitMs } else { 3000 }
                     # "retrySwipe": n moves the feed on to the next video up to n times until the
                     # answer matches, for a check that needs a certain kind of video in front.
+                    # "slowSwipe" makes each move a slow drag of under a screen instead: the feed's
+                    # quick swipe flings a settings list past whole sections between two looks.
                     $swipesLeft = if ($step.retrySwipe) { [int]$step.retrySwipe } else { 0 }
+                    $between = if ($step.slowSwipe) { "`n--- scrolled`n" } else { "`n--- next video`n" }
                     # Every attempt's answer goes into the one evidence file, so a precondition
                     # that never held shows each video it looked at.
                     $attempts = @()
@@ -908,10 +1060,19 @@ function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted) {
                         while ($true) {
                             $answer = Invoke-AuditProbe ([string]$step.probe) $step.extras $wait ([string]$step.until)
                             $attempts += $answer
+                            if ($step.probe -eq 'report' -and (Test-Pattern $answer '^unavailable report:')) {
+                                throw [System.InvalidOperationException]::new("precondition: $(($answer -split "`n")[0])")
+                            }
+                            if ($step.precondition -and $step.probe -eq 'videoinfo' -and
+                                    (Test-Pattern $answer '^failed videoinfo\r?\njava\.lang\.IllegalStateException: no current video(?:\r?\n|$)')) {
+                                throw [System.InvalidOperationException]::new('precondition: no current video is available for videoinfo')
+                            }
                             if (Test-Pattern $answer "^failed $([regex]::Escape([string]$step.probe))") {
                                 throw "probe $($step.probe) failed: $((($answer -split "`n") | Where-Object { $_ -match '^failed |Exception' } | Select-Object -First 2) -join ' ')"
                             }
                             if (-not $answer) { throw "probe $($step.probe) never answered" }
+                            $preconditionProblem = Get-AuditProbePreconditionProblem $step $answer
+                            if ($preconditionProblem) { throw [System.InvalidOperationException]::new("precondition: $preconditionProblem") }
                             $miss = if ($step.expect -and -not (Test-Pattern $answer $step.expect)) { "probe $($step.probe) answer has nothing matching $($step.expect)" }
                                 elseif ($step.expectNot -and (Test-Pattern $answer $step.expectNot)) { "probe $($step.probe) answer matches $($step.expectNot)" }
                             if (-not $miss) { break }
@@ -922,11 +1083,12 @@ function Invoke-Check($Entry, $Check, [hashtable]$Originals, [ref]$Restarted) {
                             }
                             $swipesLeft--
                             $w, $h = Get-ScreenSize
-                            Invoke-DeviceShell "input swipe $([int]($w / 2)) $([int]($h * 0.72)) $([int]($w / 2)) $([int]($h * 0.28)) 220" | Out-Null
+                            $move = if ($step.slowSwipe) { "$([int]($h * 0.70)) $([int]($w / 2)) $([int]($h * 0.30)) 1500" } else { "$([int]($h * 0.72)) $([int]($w / 2)) $([int]($h * 0.28)) 220" }
+                            Invoke-DeviceShell "input swipe $([int]($w / 2)) $move" | Out-Null
                             Start-Sleep -Milliseconds 2200
                         }
                     } finally {
-                        $result.evidence += Save-Evidence "$tag-$index-$($step.probe)" ($attempts -join "`n--- next video`n")
+                        $result.evidence += Save-Evidence "$tag-$index-$($step.probe)" ($attempts -join $between)
                     }
                 }
                 { $_ -in 'log', 'logNot' } {
@@ -992,7 +1154,7 @@ $run = [ordered]@{
     app = [ordered]@{ package = $package; version = $versionName; versionCode = $versionCode }
     apk = [ordered]@{ file = (Split-Path -Leaf $Apk); sha256 = (Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash.ToLowerInvariant() }
     runner = [ordered]@{ commit = "$(git -C $root rev-parse HEAD 2>$null)"; catalog = (Get-FileHash -LiteralPath $Catalog -Algorithm SHA256).Hash.ToLowerInvariant() }
-    build = Read-AuditBuildIdentity -ApkPath $Apk -ReceiptPath $BuildReceipt -BundlePath $Bundle
+    build = $auditBuild
     device = $null
     startedUtc = [DateTime]::UtcNow.ToString('o')
     finishedUtc = $null
@@ -1009,12 +1171,22 @@ if ($Only -and (Test-Path -LiteralPath $Results)) {
     $rerun = @($catalogEntries | ForEach-Object { [string]$_.name })
     $run.patches = @($previous.patches | Where-Object { $rerun -notcontains $_.name })
     foreach ($kept in $run.patches) {
+        # A check that has since moved to an option build's own file isn't carried here.
+        $keptEntry = @($allCatalogEntries | Where-Object { $_.name -ceq $kept.name })[0]
+        if ($null -ne $keptEntry) {
+            $kept.checks = @($kept.checks | Where-Object {
+                $keptId = $_.id
+                $catalogCheck = @($keptEntry.checks | Where-Object { $_.id -ceq $keptId })[0]
+                $null -eq $catalogCheck -or (Test-AuditCheckInScope $catalogCheck $auditBuild)
+            })
+        }
         $kept.evidence = ConvertTo-LeafName $kept.evidence
         foreach ($keptCheck in $kept.checks) {
             $keptCheck.evidence = @($keptCheck.evidence | ForEach-Object { ConvertTo-LeafName $_ })
             foreach ($shot in $keptCheck.review) { $shot.shot = ConvertTo-LeafName $shot.shot }
         }
     }
+    $run.patches = @($run.patches | Where-Object { @($_.checks).Count -gt 0 })
     $run.startedUtc = $previous.startedUtc
     $run.hooks = $previous.hooks
 }
@@ -1022,7 +1194,7 @@ function Save-Results {
     $run.patches = @($run.patches | Sort-Object { if ($catalogOrder.ContainsKey([string]$_.name)) { $catalogOrder[[string]$_.name] } else { 9999 } })
     $run.finishedUtc = [DateTime]::UtcNow.ToString('o')
     [void](Write-Summary $run)
-    $run.qualification = Get-AuditResultValidation $allCatalogEntries $run $OutDir
+    $run.qualification = Get-AuditResultValidation $allCatalogEntries $run $OutDir $root
     $run | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Results -Encoding utf8
 }
 
@@ -1053,7 +1225,7 @@ try {
         if ($installedApkHash -cne $run.apk.sha256) { throw 'Installed base APK hash differs from -Apk. No current-build device evidence can be collected.' }
         $deviceStarted = $true
         Restart-TikTok
-        # For the whole run: Buwin not paused, Log diagnostics on for the log steps, and no
+        # For the whole run: Hushfeed not paused, Log diagnostics on for the log steps, and no
         # error toasts over the screenshots. The phone's own values go back at the end.
         foreach ($pair in ([ordered]@{ hushfeed_paused = 'false'; morphe_debug = 'true'; morphe_debug_toast_on_error = 'false' }).GetEnumerator()) {
             $was = Invoke-AuditProbe 'get' ([pscustomobject]@{ key = $pair.Key }) 1200
@@ -1072,7 +1244,7 @@ try {
         $originals = @{}
         $restarted = $false
         $checks = @()
-        foreach ($check in $entry.checks) {
+        foreach ($check in $scopedChecks[[string]$entry.name]) {
             # A check starts with TikTok in front. Behind the home screen its process may be gone or
             # frozen, and no probe answers: on 47.1.4 that failed a patch-applied check with the
             # home screen up (2026-10-16). A fresh start then says nothing about this check's patch.
@@ -1080,7 +1252,7 @@ try {
                 Write-Host "  (TikTok wasn't in front, so it starts again before $($check.id))"
                 Restart-TikTok
             }
-            $checkResult = Invoke-Check $entry $check $originals ([ref]$restarted)
+            $checkResult = Invoke-Check $entry $check $originals ([ref]$restarted) $run.build
             $checkResult.definitionHash = Get-AuditDefinitionHash $entry $check
             $checkResult.apkSha256 = $run.apk.sha256
             $checkResult.installedApkSha256 = $installedApkHash
@@ -1159,4 +1331,7 @@ $counts = $run.summary
 Write-Host "[audit] $(($counts.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', ')"
 Write-Host "[audit] results $Results, evidence $OutDir"
 Write-Host "[audit] $($run.qualification.state): $($run.qualification.currentChecks)/$($run.qualification.catalogChecks) current bound checks; $($run.qualification.currentPass) pass"
+if ($run.qualification.needsOptions.Count) {
+    Write-Host "[audit] not judged here, they need a build patched with their buildOptions (scripts/patch-for-device.ps1 -Option): $($run.qualification.needsOptions -join ', ')"
+}
 if ($counts['fail'] -gt 0 -or $counts['error'] -gt 0) { exit 1 }

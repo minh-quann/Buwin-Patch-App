@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.searchsuggestions
 
@@ -11,9 +11,9 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.addInstructions
 import app.morphe.util.findMutableMethodOf
 import app.morphe.util.getReference
+import app.morphe.util.namedRegisters
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -21,6 +21,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val EXTENSION = "Lapp/morphe/extension/tiktok/search/SearchSuggestions;"
 private const val PLUGGABLE_SPI = "Lcom/ss/android/ugc/aweme/framework/services/PluggableExtentionKt;"
+/** TikTok's feature check takes (Fragment, String, Z). */
 private val FEATURE_CHECK_PARAMETERS = listOf("Landroidx/fragment/app/Fragment;", "Ljava/lang/String;", "Z")
 
 /** The two downloadable features the search rewards services live in. */
@@ -67,10 +68,15 @@ internal fun searchRewardsGetter(method: Method): SearchRewardsGetter? {
         } == true
     }
     if (checkIndex < 0 || instructions.getOrNull(checkIndex + 1)?.opcode != Opcode.MOVE_RESULT) return null
-    // The feature's name is the check's String argument, loaded just before it.
-    val keyRegister = (instructions[checkIndex] as FiveRegisterInstruction).registerE
+    // The feature's name is the check's String argument, loaded just before it. The receiver
+    // comes first and no parameter is wide, so it sits one register past its parameter's place.
+    val check = instructions[checkIndex]
+    val keyParameter = check.getReference<MethodReference>()!!.parameterTypes.map(CharSequence::toString)
+        .indexOf("Ljava/lang/String;")
+    val keyRegister = check.namedRegisters()[keyParameter + 1]
     val key = instructions.subList(0, checkIndex).lastOrNull {
-        it.opcode == Opcode.CONST_STRING && (it as OneRegisterInstruction).registerA == keyRegister
+        (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
+            (it as OneRegisterInstruction).registerA == keyRegister
     }?.getReference<StringReference>()?.string
     if (key !in SEARCH_REWARDS_FEATURES) return null
     return SearchRewardsGetter(placeholder, checkIndex + 1)

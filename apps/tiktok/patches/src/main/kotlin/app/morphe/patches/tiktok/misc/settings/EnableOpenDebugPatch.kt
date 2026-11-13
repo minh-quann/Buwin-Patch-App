@@ -1,6 +1,7 @@
 /*
  * Forked from:
- * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/patches/src/main/kotlin/app/revanced/patches/tiktok/misc/settings/EnableOpenDebugPatch.kt
+ * https://gitlab.com/ReVanced/revanced-patches/-/blob/377d4e15016296b45d809697f7f69bce74badd3a/patches/src/main/kotlin/app/revanced/patches/tiktok/misc/settings/EnableOpenDebugPatch.kt
+ * (the revision De-Vanced cites; ReVanced's main has since dropped the file)
  *
  * TikTok 43.6.2: ReVanced MR !6535. OpenDebug hooks use heavy obfuscation; names differ by APK variant.
  * State class: many short LX/… UI states reuse obfuscated field names like LLILLL—selection is driven by the
@@ -9,7 +10,7 @@
 package app.morphe.patches.tiktok.misc.settings
 
 import app.morphe.util.addInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -24,13 +25,13 @@ private const val CRASH_CAPTURE_INITIALIZER =
 val enableOpenDebugPatch = bytecodePatch(
     name = "Diagnostic tools",
     description = "Adds logs and reports you can save or share when something goes wrong, so " +
-        "a problem is easier to report and fix. Starts off. Turn it on in Buwin settings > " +
+        "a problem is easier to report and fix. Starts off. Turn it on in Hushfeed settings > " +
         "Diagnostics.",
 ) {
     category("Settings")
     dependsOn(sharedExtensionPatch, settingsPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

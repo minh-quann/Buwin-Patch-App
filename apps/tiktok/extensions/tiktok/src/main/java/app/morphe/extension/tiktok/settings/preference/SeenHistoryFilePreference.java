@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.settings.preference;
 
@@ -257,11 +257,11 @@ public final class SeenHistoryFilePreference extends Preference {
                 DocumentOperation.removeUnsaved(resolver, uri, false);
                 return;
             }
-            Logger.printException(() -> "Could not save the seen-history file", failure);
+            DocumentOperation.logFailure(file, () -> "Could not save the seen-history file", failure);
             String message = failure instanceof SeenVideoHistory.AccountChanged
                     ? L10n.t(context, ACCOUNT_CHANGED)
                     : file.stage() == DocumentOperation.Stage.STOPPED_WHILE_PUBLISHING
-                    ? L10n.t(context, "The export wasn't saved. Export again when the file app is ready.")
+                    ? L10n.t(context, "The export wasn't saved. Try again.")
                     : L10n.t(context, "Couldn't save the seen-history file. Try again.");
             if (!DocumentOperation.removeUnsaved(resolver, uri, opened)) {
                 message += " " + L10n.t(context,
@@ -345,15 +345,15 @@ public final class SeenHistoryFilePreference extends Preference {
         NumberFormat numbers = NumberFormat.getInstance();
         switch (((SeenHistoryFile.Rejected) failure).reason) {
             case TOO_LARGE: return L10n.f(context,
-                    "That file is larger than %1$s MB. Choose a seen-history file saved by Buwin.",
+                    "That file is larger than %1$s MB. Choose a seen-history file saved by Hushfeed.",
                     numbers.format(SeenHistoryFile.MAX_BYTES / (1024 * 1024)));
             case TOO_MANY: return L10n.f(context,
                     "That file lists more than %1$s videos. Nothing was restored.",
                     numbers.format(SeenHistoryFile.MAX_ROWS));
             case UNSUPPORTED: return L10n.t(context,
-                    "That isn't a seen-history file saved by Buwin. For TikTok's own data export, use Import watch history.");
+                    "That isn't a seen-history file saved by Hushfeed. For TikTok's own data export, use Import watch history.");
             case NEWER: return L10n.t(context,
-                    "That file was saved by a newer Buwin. Update Buwin, then try again.");
+                    "That file was saved by a newer Hushfeed. Update Hushfeed, then try again.");
             case DAMAGED: return L10n.t(context,
                     "That seen-history file is damaged or was edited. Nothing was restored.");
             default: return L10n.t(context, "Couldn't read that file. Choose it again.");
@@ -387,7 +387,7 @@ public final class SeenHistoryFilePreference extends Preference {
     private static void discardUnwritten(Context window, Uri uri) {
         Context context = window == null ? Utils.getContext() : window.getApplicationContext();
         ContentResolver resolver = context == null ? null : context.getContentResolver();
-        Utils.runOnOwnThread("Buwin-SeenHistoryCleanup",
+        Utils.runOnOwnThread("Hushfeed-SeenHistoryCleanup",
                 () -> DocumentOperation.removeUnsaved(resolver, uri, false));
     }
 
@@ -464,9 +464,9 @@ public final class SeenHistoryFilePreference extends Preference {
                             + "JSON file. Anyone who opens the file can see that viewing history.");
         }
         return handle != null
-                ? L10n.f(context, "Add a seen-history file saved by Buwin to the videos @%1$s has seen. "
+                ? L10n.f(context, "Add a seen-history file saved by Hushfeed to the videos @%1$s has seen. "
                         + "A video in both keeps the newer date.", handle)
-                : L10n.t(context, "Add a seen-history file saved by Buwin to this account's seen videos. "
+                : L10n.t(context, "Add a seen-history file saved by Hushfeed to this account's seen videos. "
                         + "A video in both keeps the newer date.");
     }
 

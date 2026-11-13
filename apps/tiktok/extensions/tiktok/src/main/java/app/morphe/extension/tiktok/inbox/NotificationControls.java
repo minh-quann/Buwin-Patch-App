@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -33,16 +33,33 @@ public final class NotificationControls {
      * when that switch asks.
      */
     public static boolean shouldDropPush(Object message) {
-        if (message == null) return false;
-        if (PushShutoff.isOn()) return true;
-        if (!Settings.HIDE_FOLLOWER_NOTIFICATIONS.get()) return false;
+        if (message == null) {
+            PushDeliveryReport.record(PushDeliveryReport.Stage.HANDLER_ALLOWED, PushDeliveryReport.Family.UNKNOWN);
+            return false;
+        }
+        if (PushShutoff.isOn()) {
+            PushDeliveryReport.record(PushDeliveryReport.Stage.HANDLER_PUSH_OFF, PushDeliveryReport.Family.UNKNOWN);
+            return true;
+        }
+        if (!Settings.HIDE_FOLLOWER_NOTIFICATIONS.get()) {
+            PushDeliveryReport.record(PushDeliveryReport.Stage.HANDLER_ALLOWED, PushDeliveryReport.Family.UNKNOWN);
+            return false;
+        }
         Object extra = Reflect.property(message, "getExtra", "extra");
         String channel = Reflect.string(extra, "getNotificationChannelId", "notificationChannelId");
-        return FOLLOWER_CHANNEL.equals(channel);
+        boolean drop = FOLLOWER_CHANNEL.equals(channel);
+        PushDeliveryReport.record(drop ? PushDeliveryReport.Stage.HANDLER_FOLLOWER
+                : PushDeliveryReport.Stage.HANDLER_ALLOWED, PushDeliveryReport.family(channel));
+        return drop;
     }
 
     /** True when the streak button and its reminder should not be offered. */
     public static boolean hideMessageStreaks() {
         return Settings.HIDE_MESSAGE_STREAKS.get();
+    }
+
+    /** True when streak pop-ups and the streak messages TikTok inserts into a chat should not appear. */
+    public static boolean hideStreakPopups() {
+        return Settings.HIDE_STREAK_POPUPS.get();
     }
 }

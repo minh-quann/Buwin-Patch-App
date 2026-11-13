@@ -21,7 +21,7 @@ import android.util.Log;
 
 /** Real external focus and playback, isolated from TikTok's process and UID. No network or UI. */
 public final class FocusFixtureService extends Service {
-    static final String TAG = "BuwinFocusFixture";
+    static final String TAG = "HushfeedFocusFixture";
     private static final String CHANNEL = "hushfeed_focus_fixture";
     private static final int NOTIFICATION = 47;
     private final Handler main = new Handler(Looper.getMainLooper());

@@ -44,11 +44,11 @@ public class InboxRowLanguageTest {
         Settings.HIDE_INBOX_CUSTOM_TITLES.save("");
         String packageName = RuntimeEnvironment.getApplication().getPackageName();
         InboxFilter.resolveForTests(packageName, "user_name", 102);
-        InboxFilter.resolveForTests(packageName, "47.4.3:uyv", 103);
-        InboxFilter.resolveForTests(packageName, "47.4.3:brh", 104);
-        InboxFilter.resolveForTests(packageName, "47.4.3:w24", 105);
-        InboxFilter.resolveForTests(packageName, "47.4.3:l92", 200);
-        FeedVisibility.resolveForTests(packageName, "47.4.3:oni", 201);
+        InboxFilter.resolveForTests(packageName, "47.7.3:v3k", 103);
+        InboxFilter.resolveForTests(packageName, "47.7.3:bss", 104);
+        InboxFilter.resolveForTests(packageName, "47.7.3:w79", 105);
+        InboxFilter.resolveForTests(packageName, "47.7.3:l8h", 200);
+        FeedVisibility.resolveForTests(packageName, "47.7.3:opg", 201);
         predicate = InboxFilter.class.getDeclaredMethod("shouldHideRow", Activity.class, View.class);
         predicate.setAccessible(true);
     }

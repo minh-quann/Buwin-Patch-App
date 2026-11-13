@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.feed;
 
@@ -101,8 +101,11 @@ public class FeedScreenCoverageTest {
     static final Set<String> WAITING_FOR_A_DEVICE = Set.of(
             "show_exact_counts", "hide_story_rings", "hide_live_ring", "hide_feed_search_button",
             "hide_playlist_bar", "hide_event_badge", "hide_inserted_cards", "hide_share_guide",
-            "caption_text_size", "caption_background", "keep_captions_clear_display", "caption_regular_weight",
-            "double_tap_action", "confirm_quick_repost");
+            "caption_text_size", "caption_background", "keep_captions_clear_display", "caption_font_weight",
+            "caption_bottom_offset", "caption_landscape_offset", "caption_clear_display_offset",
+            "double_tap_action", "double_tap_split_zones", "double_tap_top_left_action",
+            "double_tap_top_right_action", "double_tap_bottom_left_action", "double_tap_bottom_right_action",
+            "confirm_quick_repost");
 
     static final Map<String, Coverage> TABLE = new LinkedHashMap<>();
 
@@ -136,18 +139,29 @@ public class FeedScreenCoverageTest {
         put("show_exact_counts", YES, YES, UNCHECKED);
         put("hide_story_rings", YES, YES, UNCHECKED);
         put("hide_live_ring", YES, YES, UNCHECKED);
+        // Where the two ring switches reach (#351): the feed column and the comment sheet live in
+        // both feed windows, a LIVE room draws neither, and profiles are none of the three.
+        put("hide_rings_feed", YES, YES, NONE);
+        put("hide_rings_comments", YES, YES, NONE);
+        put("hide_rings_profiles", NONE, NONE, NONE);
+        // The picture at the top of a creator's profile, which none of the three windows draws (#233).
+        put("open_story_over_live", NONE, NONE, NONE);
 
-        // Buttons on videos: Buwin's own overlay, attached to whichever feed window is in
+        // Buttons on videos: Hushfeed's own overlay, attached to whichever feed window is in
         // front, main or detail. It isn't drawn in a LIVE room.
         for (String button : new String[]{"block_author_button", "local_hide_button",
-                "block_sound_button", "not_interested_button", "feed_mute_button"}) {
+                "block_sound_button", "not_interested_button", "feed_mute_button", "download_button"}) {
             put(button, YES, YES, NONE);
         }
+        // The chooser after a Not interested tap, so it reaches where that button does.
+        put("not_interested_also_filter", YES, YES, NONE);
 
         // Video info. The text sizes, the date and the creator row hook TikTok's own owners,
         // which both windows share.
         put("feed_description_text_size", YES, YES, NONE);
         put("feed_author_text_size", YES, YES, NONE);
+        put("feed_text_color", YES, YES, NONE);
+        put("feed_text_backdrop", YES, YES, NONE);
         put("always_show_publish_date", YES, YES, NONE);
         put("publish_date_exact_time", YES, YES, NONE);
         // Both only shape the exact time, so they reach where it does.
@@ -156,6 +170,15 @@ public class FeedScreenCoverageTest {
         // Profile grids only.
         put("publish_date_on_grid", NONE, NONE, NONE);
         put("video_length_on_grid", NONE, NONE, NONE);
+        // The order of the profile, Liked and sound page grids, which neither window draws (#180).
+        put("profile_grid_sort", NONE, NONE, NONE);
+        put("liked_grid_sort", NONE, NONE, NONE);
+        put("sound_grid_sort", NONE, NONE, NONE);
+        // Where the Liked grid's list starts, which neither window draws (#350).
+        put("liked_jump_to_date", NONE, NONE, NONE);
+        put("grid_search", NONE, NONE, NONE);
+        // Controls over the profile, Liked and sound grids, which neither window draws (#378).
+        put("grid_position_controls", NONE, NONE, NONE);
         put("show_author_region", YES, YES, NONE);
         // Only how the region label shows its code, so it reaches where the label does (#157).
         put("region_as_flag", YES, YES, NONE);
@@ -168,6 +191,8 @@ public class FeedScreenCoverageTest {
         // which an opened video doesn't have.
         put("hide_live_entrance", YES, NONE, NONE);
         put("hide_feed_sidebar_button", YES, NONE, NONE);
+        // The swipe to that same side menu, which an opened video doesn't have (#213).
+        put("disable_feed_sidebar_swipe", YES, NONE, NONE);
         // Whether an opened video shows a search button of its own is the open part.
         put("hide_feed_search_button", YES, UNCHECKED, NONE);
         put("hide_fullscreen_button", YES, YES, NONE);
@@ -176,12 +201,20 @@ public class FeedScreenCoverageTest {
         put("hide_creation_tags", YES, YES, NONE);
         put("hide_feed_surveys", YES, YES, NONE);
         put("hide_footnotes", YES, YES, NONE);
+        // The Following tab's LIVE row is the main feed's; an opened video has none (#262).
+        put("hide_following_live_row", YES, NONE, NONE);
+        // All and Create sit in the Following row (and the Inbox's, which is no video window).
+        put("hide_following_all_button", YES, NONE, NONE);
+        put("hide_story_create", YES, NONE, NONE);
+        // The chip is a cell component, and the feed and the detail pager build the same cell (#319).
+        put("hide_repost_chip", YES, YES, NONE);
         put("hide_visual_search", YES, YES, NONE);
         // The bar is an opened post's: the detail pager's videos and, on 47.1.4, a photo from
         // search in the main activity. The main feed has the tabs there.
         put("hide_detail_comment_bar", NONE, YES, NONE);
         // The search box in an opened video's top bar; the main feed has the home toolbar there (#158).
         put("hide_opened_video_search", NONE, YES, NONE);
+        put("hide_opened_video_back", NONE, YES, NONE);
         put("hide_bottom_search_bar", YES, YES, NONE);
         put("hide_playlist_bar", YES, UNCHECKED, NONE);
         put("hide_event_badge", YES, UNCHECKED, NONE);
@@ -206,19 +239,49 @@ public class FeedScreenCoverageTest {
         put("caption_text_size", YES, UNCHECKED, NONE);
         put("caption_background", YES, UNCHECKED, NONE);
         put("keep_captions_clear_display", YES, UNCHECKED, NONE);
-        // The same caption layout the size reaches (#158).
-        put("caption_regular_weight", YES, UNCHECKED, NONE);
+        // The same caption layout the size reaches (#158), and its container (#206).
+        put("caption_font_weight", YES, UNCHECKED, NONE);
+        put("caption_bottom_offset", YES, UNCHECKED, NONE);
+        put("caption_landscape_offset", YES, UNCHECKED, NONE);
+        // The kept line Hushfeed draws itself, beside keep_captions_clear_display.
+        put("caption_clear_display_offset", YES, UNCHECKED, NONE);
+        // One answer every caption control asks, wherever the video plays (#217).
+        put("keep_captions_available", YES, YES, NONE);
 
         // Clear display follows TikTok's own mode in either window (#84).
         put("automatic_clear_display", YES, YES, NONE);
         put("automatic_clear_display_delay", YES, YES, NONE);
+        put("remember_clear_display_on_scroll", YES, YES, NONE);
         put("hide_clear_display_controls", YES, YES, NONE);
+        put("keep_clear_display_seek_bar", YES, YES, NONE);
         put("fade_controls_opacity", YES, YES, NONE);
         put("fade_in_clear_display", YES, YES, NONE);
+        // The eye button sits on the main feed alone; an opened video keeps its controls (#374).
+        put("invisible_controls_button", YES, Reach.NO, NONE,
+                "Videos you open from a profile or search keep their controls.");
+        put("invisible_controls_keep_caption", YES, Reach.NO, NONE, "on the main feed");
         // The tab bar belongs to the main feed; an opened video has none (#145).
         put("see_through_bottom_bar", YES, NONE, NONE);
+        // How the video under that same bar is drawn (#232).
+        put("see_through_video_in_window", YES, NONE, NONE);
         // Only the look of that same bar (#124).
         put("floating_bottom_bar", YES, NONE, NONE);
+        // And of that pill (#218).
+        put("liquid_glass_bottom_bar", YES, NONE, NONE);
+        // And of the lens inside it (#231).
+        put("glass_tab_lens", YES, NONE, NONE);
+        // And of the blur behind that pill (#231).
+        put("glass_video_blur", YES, NONE, NONE);
+        // And of the bent edge of that blur (#231).
+        put("glass_refraction", YES, NONE, NONE);
+        // The pill's height, corners, opacity and blur strength, and the lens's slide and ticks.
+        put("glass_bar_height", YES, NONE, NONE);
+        put("glass_corners", YES, NONE, NONE);
+        put("glass_opacity", YES, NONE, NONE);
+        put("glass_blur_strength", YES, NONE, NONE);
+        put("glass_tab_slide", YES, NONE, NONE);
+        put("glass_haptics", YES, NONE, NONE);
+        put("glass_haptic_style", YES, NONE, NONE);
         // The main feed only: an opened video keeps the strip under its own top bar (#145).
         put("see_through_status_bar", YES, NONE, NONE);
         // The guard runs with the overlay pass, which walks both windows and no LIVE room.
@@ -230,6 +293,11 @@ public class FeedScreenCoverageTest {
         put("swipe_levels_right", YES, YES, NONE);
         put("swipe_levels_strip_percent", YES, YES, NONE);
         put("double_tap_action", YES, UNCHECKED, NONE);
+        // The same tap hook, read by where the tap landed (#232).
+        for (String corner : new String[]{"double_tap_split_zones", "double_tap_top_left_action",
+                "double_tap_top_right_action", "double_tap_bottom_left_action", "double_tap_bottom_right_action"}) {
+            put(corner, YES, UNCHECKED, NONE);
+        }
         put("swipe_left_action", YES, YES, NONE);
         put("long_press_action", YES, YES, NONE);
         // The same press hook as the choice it narrows, so it reaches the same windows (#136).
@@ -238,6 +306,9 @@ public class FeedScreenCoverageTest {
         put("long_press_full_menu_on_profiles", NONE, YES, NONE);
         // The same for a video opened from search, which opens in the detail pager (#120).
         put("long_press_full_menu_in_search", NONE, YES, NONE);
+        // For You gets the compact sheet, and it wins over the two full-menu switches on opened
+        // videos, so both windows follow it (#334).
+        put("long_press_compact_menu", YES, YES, NONE);
         put("edge_seek", YES, YES, NONE);
         put("edge_seek_seconds", YES, YES, NONE);
         put("rail_hold_comment", YES, YES, NONE);
@@ -397,14 +468,14 @@ public class FeedScreenCoverageTest {
         int cellId = 0x7f0a1c01;
         Map<String, Integer> ids = new LinkedHashMap<>();
         ids.put("desc", 0x7f0a1c02);
-        ids.put("47.4.3:o7a", 0x7f0a1c03);
-        ids.put("47.4.3:mud", 0x7f0a1c04);
-        ids.put("47.4.3:f92", 0x7f0a1c05);
+        ids.put("47.7.3:o93", 0x7f0a1c03);
+        ids.put("47.7.3:lkj", 0x7f0a1c04);
+        ids.put("47.7.3:f9j", 0x7f0a1c05);
         Map<BooleanSetting, String> switches = new LinkedHashMap<>();
         switches.put(Settings.HIDE_FEED_CAPTION, "desc");
-        switches.put(Settings.HIDE_FEED_MUSIC, "47.4.3:o7a");
-        switches.put(Settings.HIDE_FEED_ACTION_BAR, "47.4.3:mud");
-        switches.put(Settings.HIDE_FEED_SURVEYS, "47.4.3:f92");
+        switches.put(Settings.HIDE_FEED_MUSIC, "47.7.3:o93");
+        switches.put(Settings.HIDE_FEED_ACTION_BAR, "47.7.3:lkj");
+        switches.put(Settings.HIDE_FEED_SURVEYS, "47.7.3:f9j");
         for (BooleanSetting setting : switches.keySet()) {
             Coverage coverage = TABLE.get(setting.key);
             assertNotNull(setting.key, coverage);

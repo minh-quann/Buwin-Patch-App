@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.telemetry;
 
@@ -45,6 +45,14 @@ public class DisableTelemetryPatchTest {
     @Test
     public void telemetryIsEnabledWhenTheSettingIsOff() {
         assertFalse(DisableTelemetryPatch.isTelemetryDisabled());
+    }
+
+    /** Issue #379: the resolver lookup answers locally with the switch on, and only then. */
+    @Test
+    public void theResolverLookupStaysOnThePhoneOnlyWithTheSwitchOn() {
+        assertEquals("whoami.akamai.net", DisableTelemetryPatch.resolverLookupHost("whoami.akamai.net"));
+        Settings.DISABLE_ANALYTICS.save(true);
+        assertEquals("localhost", DisableTelemetryPatch.resolverLookupHost("whoami.akamai.net"));
     }
 
     @Test

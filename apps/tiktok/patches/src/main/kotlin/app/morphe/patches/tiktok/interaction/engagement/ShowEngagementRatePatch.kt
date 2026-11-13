@@ -1,12 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.engagement
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.authorregion.authorRowPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -144,6 +145,7 @@ internal object ProfileGridHolderBindFingerprint : Fingerprint(
     parameters = listOf(
         AWEME, "I", "Z", "Z", "I", "Ljava/lang/String;", "Ljava/lang/String;", "Z", "Z", "Ljava/util/Set;", "Ljava/util/Set;",
     ),
+    filters = listOf(methodCall(definingClass = STATISTICS, name = "getPlayCount")),
     custom = { method, _ -> method.viewCountReads().isNotEmpty() },
 )
 
@@ -322,7 +324,7 @@ val showEngagementRatePatch = bytecodePatch(
     name = "Show engagement rate",
     description = "Shows how many people liked, commented on, shared or saved a video " +
         "compared with how many watched it, next to the creator's name. Starts off. Turn it on in " +
-        "Buwin settings > Feed screen.",
+        "Hushfeed settings > Feed screen.",
 ) {
     category("Feed")
     // The author row install and the player's current video come with the row patch, the grid

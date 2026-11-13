@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -45,6 +45,31 @@ public final class OriginalPhotos {
     }
 
     /**
+     * The save button on the video. It runs the same steps as {@link #start}, but no TikTok save
+     * stands behind it: where that one hands the post back to TikTok, this one saves it here, so
+     * a tap is never a tap that did nothing.
+     */
+    public static void startFromButton(Object aweme, Context context) {
+        if (aweme == null || context == null) {
+            Utils.showToastShort(L10n.t("No video selected. Open a video first."));
+            return;
+        }
+        if (ExternalDownloader.handOff(aweme, context)) return;
+        if (QualityChoice.offer(aweme, context)) return;
+        if (!VideoDownloads.savesTheCover()) CoverSaver.beside(context, aweme);
+        if (VideoDownloads.start(aweme, context)) return;
+        boolean started;
+        if (Reflect.property(aweme, "getPhotoModeImageInfo", "photoModeImageInfo") != null) {
+            AudioDownloads.start(aweme, context);
+            started = savePhotos(aweme, context, null, false, true);
+        } else {
+            // TikTok's file by name, which saves the sound itself when that's wanted.
+            started = VideoDownloads.startPicked(aweme, context, VideoDownloads.AUTOMATIC);
+        }
+        if (!started) Utils.showToastShort(L10n.t("Couldn't save this one. Try again."));
+    }
+
+    /**
      * TikTok's own photo save job, which every photo save on 47.0.3 runs and the start above
      * never sees: "Download image" in the sheet a single photo asks with, a single photo saved
      * without asking, the photos picked in TikTok's selection sheet, and a TikTok Now save.
@@ -57,7 +82,7 @@ public final class OriginalPhotos {
      * So it only stands aside where it matters: a chosen photo that really is a live photo
      * would come down as a video, and that save stays TikTok's whole.
      *
-     * @return true when Buwin took the save, so TikTok's own must not run.
+     * @return true when Hushfeed took the save, so TikTok's own must not run.
      */
     public static boolean startPhotos(Object aweme, Set<?> indices, boolean video) {
         if (video && anyChosenIsLive(aweme, indices)) return false;
@@ -72,7 +97,7 @@ public final class OriginalPhotos {
      * video sharing, so the image job never calls it, including on failure or cancellation.
      * Live Photo video choices stay native. This entry carries no selected-photo indices.
      *
-     * <p>With Save photo posts as a video on, Buwin makes that video itself, without the
+     * <p>With Save photo posts as a video on, Hushfeed makes that video itself, without the
      * logo and end card TikTok's render adds. Otherwise Download original photos saves the image.
      */
     public static boolean startImageAsVideo(Object aweme) {
@@ -151,12 +176,12 @@ public final class OriginalPhotos {
         List<List<String>> photos = sources(aweme);
         if (photos.isEmpty()) {
             if (conversion) {
-                Utils.showToastShort(L10n.t("The original photos aren't available. No video was saved."));
+                Utils.showToastShort(L10n.t("No video saved. The original photos are missing."));
             } else if (asked) {
                 Utils.showToastLong(L10n.t("None of the photos could be saved. Try again."));
             } else {
                 Utils.showToastShort(L10n.t(
-                        "The original photos aren't available, so TikTok's own save runs instead"));
+                        "No original photos, so TikTok saves it instead"));
             }
             return owned;
         }
@@ -166,24 +191,31 @@ public final class OriginalPhotos {
         String id = Reflect.string(aweme, "getAid", "aid");
         if (id == null) return failedConversion(owned);
         List<List<String>> photoSnapshot = snapshot(photos);
-        String path = DownloadFilenameFormatter.destinationPath(aweme, true);
+        // With Save details beside the video on, the photos go where Android lets a text file
+        // sit beside them, as a video does.
+        boolean withDetails = Settings.DOWNLOAD_DETAILS.get();
+        String destination = DownloadFilenameFormatter.destinationPath(aweme, true);
+        String path = withDetails ? DownloadDetails.pairedPath(destination) : destination;
         List<String> names = new ArrayList<>();
         for (int i = 0; i < photos.size(); i++) {
             names.add(DownloadFilenameFormatter.formatOriginalPhotoName(aweme, i + 1, "tmp"));
         }
+        Sidecar details = withDetails ? Sidecar.of(aweme, Settings.DOWNLOAD_DETAILS_JSON.get(), chosen, path) : null;
         Retry run = new Retry(id, SignedInUser.id(), photoSnapshot, List.copyOf(names), path, chosen,
-                SystemClock.elapsedRealtime());
+                SystemClock.elapsedRealtime(), details);
         // The scheduler already reports a refusal. A requested image save must not become a
         // native converted video merely because the image queue is full.
-        return queue(context.getApplicationContext(), run) || owned;
+        return queue(context.getApplicationContext(), run, true) || owned;
     }
 
     /**
      * Queues the save of {@code run}'s photos, in the post's order. False only when the media
      * queue refused it, which the queue has already said; a save of the same post still running
-     * says so and counts as taken.
+     * says so and counts as taken. With Check for already-saved videos on, a post saved here
+     * before is offered Open or Save again first ({@code check}, false for Save again and Retry),
+     * and the first photo that lands is recorded under the post's id.
      */
-    private static boolean queue(Context app, Retry run) {
+    private static boolean queue(Context app, Retry run, boolean check) {
         String key = jobKey(run.id);
         if (!ACTIVE.add(run.id)) {
             Utils.showToastShort(MediaJobScheduler.busyMessage(key));
@@ -192,31 +224,70 @@ public final class OriginalPhotos {
         List<Integer> chosen = run.positions;
         // Every original-photo save has a file count and Cancel, including one chosen still.
         SaveProgress progress = SaveProgress.queuedFiles(chosen.size());
+        boolean checkSaved = Settings.CHECK_SAVED_VIDEOS.get();
+        // Read as the save is accepted: a forget in settings while it runs leaves it unrecorded.
+        long archiveGeneration = SavedVideoArchive.generation();
+        AtomicBoolean asking = new AtomicBoolean();
+        // With the check on, "Saving" waits for its answer, so it never shows just before an
+        // already-saved choice for photos that are never fetched (#356).
+        boolean checking = checkSaved && check;
+        String saying = L10n.quantity(app, chosen.size(), "Saving one original photo", "Saving %1$s original photos");
         MediaJobScheduler.Job job = progress.submit("original photos", key, () -> {
             // The banner's Open lands on the newest photo, which is where the gallery puts the rest.
             MediaFileWriter.Saved[] last = {null};
+            // The record's Open goes to the first photo that landed.
+            MediaFileWriter.Saved[] first = {null};
             try {
+                if (checking) {
+                    Runnable saveAgain = () -> {
+                        ACTIVE.remove(run.id);
+                        if (!queue(app, run, false)) Utils.showToastLong(L10n.t("None of the photos could be saved. Try again."));
+                    };
+                    asking.set(true);
+                    SavedVideoArchive.Check found = SavedVideoArchive.check(app, run.id, saveAgain,
+                            () -> ACTIVE.remove(run.id));
+                    if (found == SavedVideoArchive.Check.OFFERED) {
+                        progress.dismiss();
+                        return;
+                    }
+                    asking.set(false);
+                    if (found == SavedVideoArchive.Check.FAILED) return;
+                    Utils.showToastShort(saying);
+                }
                 // A photo that fails is skipped and the rest still land, and the result says what did.
+                List<Integer> landed = new ArrayList<>();
                 SaveProgress.Outcome outcome = progress.run(index -> {
                     MediaBudget.checkDiskSpace(app.getCacheDir(), -1L);
                     last[0] = savePhoto(app, run, chosen.get(index));
+                    if (first[0] == null) first[0] = last[0];
+                    landed.add(chosen.get(index));
                 });
+                if (checkSaved && first[0] != null) {
+                    SavedVideoArchive.rememberQuietly(app, run.id, first[0], archiveGeneration);
+                }
                 if (outcome.saved == 0 && outcome.cancelled == 0) {
                     Utils.showToastLong(L10n.t("None of the photos could be saved. Try again."));
                 } else {
+                    // Written once photos landed, and said apart from them: the photos are saved
+                    // whether or not their details file makes it.
+                    boolean detailsWritten = run.details == null || run.details.write(app, landed);
                     Retry failed = run.failed(outcome);
                     SaveNotice.saved(SaveProgress.message(outcome, L10n.quantity(Utils.getContext(), outcome.saved,
                             "Saved one original photo", "Saved %1$s original photos")), last[0],
                             failed == null ? null : () -> retry(failed));
+                    if (!detailsWritten) {
+                        Utils.showToastLong(L10n.t("Couldn't write the details file. Save the post again."));
+                    }
                 }
             } catch (RuntimeException exception) {
                 Logger.printException(() -> "Original photo download failed", exception);
                 Utils.showToastLong(L10n.t("None of the photos could be saved. Try again."));
             }
-        }, () -> ACTIVE.remove(run.id));
+        }, () -> {
+            if (!asking.get()) ACTIVE.remove(run.id);
+        });
         if (job == null) return false;
-        String saying = L10n.quantity(app, chosen.size(), "Saving one original photo", "Saving %1$s original photos");
-        progress.acknowledge(saying, saying);
+        progress.acknowledge(checking ? null : saying, saying);
         return true;
     }
 
@@ -251,11 +322,11 @@ public final class OriginalPhotos {
             return;
         }
         if (!failed.stillUsable()) {
-            Utils.showToastLong(L10n.t("Those photos can't be tried again now. Save the post again to get the rest."));
+            Utils.showToastLong(L10n.t("Can't retry those photos. Save the post again."));
             return;
         }
         Context context = Utils.getContext();
-        if (context == null || !queue(context.getApplicationContext(), failed)) failed.giveBack();
+        if (context == null || !queue(context.getApplicationContext(), failed, false)) failed.giveBack();
     }
 
     /** The media queue's key for a post's photo save. A key, never text the reader sees. */
@@ -290,10 +361,17 @@ public final class OriginalPhotos {
         final String path;
         final List<Integer> positions;
         final long madeAt;
+        /** The post's one details file, shared by the save and its Retry; null with the switch off. */
+        final Sidecar details;
         private final AtomicBoolean used = new AtomicBoolean();
 
         Retry(String id, String account, List<List<String>> photos, List<String> names, String path,
                 List<Integer> positions, long madeAt) {
+            this(id, account, photos, names, path, positions, madeAt, null);
+        }
+
+        Retry(String id, String account, List<List<String>> photos, List<String> names, String path,
+                List<Integer> positions, long madeAt, Sidecar details) {
             this.id = id;
             this.account = account;
             this.photos = photos;
@@ -301,6 +379,7 @@ public final class OriginalPhotos {
             this.path = path;
             this.positions = Collections.unmodifiableList(new ArrayList<>(positions));
             this.madeAt = madeAt;
+            this.details = details;
         }
 
         /**
@@ -312,7 +391,7 @@ public final class OriginalPhotos {
             if (outcome.unsaved.isEmpty()) return null;
             List<Integer> left = new ArrayList<>();
             for (int index : outcome.unsaved) left.add(positions.get(index));
-            return new Retry(id, account, photos, names, path, left, madeAt);
+            return new Retry(id, account, photos, names, path, left, madeAt, details);
         }
 
         /** Whether it may run now, which it can do once: same account, inside the window. */
@@ -325,6 +404,98 @@ public final class OriginalPhotos {
         /** Undoes {@link #stillUsable} when the run it allowed never started. */
         void giveBack() {
             used.set(false);
+        }
+    }
+
+    /** For the tests: stands in for writing the details file, given the one the last run wrote. */
+    interface DetailsStep {
+        MediaFileWriter.Saved write(String name, String path, String content, MediaFileWriter.Saved previous)
+                throws java.io.IOException;
+    }
+
+    static volatile DetailsStep detailsStepForTests;
+
+    /**
+     * One photo post's details file. The post's facts, the photos asked for and the file's name
+     * and folder are read when the save is queued, so a swipe, an account change or another
+     * post's save can't change what it says. A Retry carries the same one, adds the photos it
+     * lands and writes over the file the first run made rather than adding a second.
+     */
+    static final class Sidecar {
+        private final DownloadDetails facts;
+        /** Numbered from 1, like the photos' own names. */
+        private final List<Integer> requested;
+        final String name;
+        private final String path;
+        private final java.util.TreeSet<Integer> saved = new java.util.TreeSet<>();
+        private MediaFileWriter.Saved written;
+
+        Sidecar(DownloadDetails facts, List<Integer> positions, String name, String path) {
+            this.facts = facts;
+            List<Integer> numbers = new ArrayList<>(positions.size());
+            for (int position : positions) numbers.add(position + 1);
+            this.requested = Collections.unmodifiableList(numbers);
+            this.name = name;
+            this.path = path;
+        }
+
+        static Sidecar of(Object aweme, boolean json, List<Integer> positions, String path) {
+            DownloadDetails facts = new DownloadDetails(aweme, json, true);
+            String name = DownloadFilenameFormatter.formatPhotoDetailsName(aweme, facts.extension().substring(1));
+            return new Sidecar(facts, positions, name, path);
+        }
+
+        /**
+         * Adds the photos this run landed, by their place in the post, and writes the file. Nothing
+         * is written while no photo has landed. False when the file couldn't be written, which the
+         * caller says apart from the photos.
+         */
+        synchronized boolean write(Context app, List<Integer> landed) {
+            for (int position : landed) saved.add(position + 1);
+            if (saved.isEmpty()) return true;
+            String content = facts.content(requested, new ArrayList<>(saved));
+            try {
+                DetailsStep stand = detailsStepForTests;
+                written = stand != null ? stand.write(name, path, content, written) : publish(app, content);
+                return true;
+            } catch (java.io.IOException | RuntimeException failure) {
+                Logger.printException(() -> "Photo details file failed", failure);
+                return false;
+            }
+        }
+
+        private MediaFileWriter.Saved publish(Context app, String content) throws java.io.IOException {
+            byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (written != null) {
+                // A Retry rewrites the first run's file in place, so the name and the URI stay.
+                try {
+                    if (written.uri != null) {
+                        try (java.io.OutputStream output = app.getContentResolver().openOutputStream(written.uri, "wt")) {
+                            if (output == null) throw new java.io.IOException("Could not reopen the details file");
+                            output.write(bytes);
+                        }
+                        return written;
+                    }
+                    if (written.file != null && written.file.isFile()) {
+                        try (java.io.FileOutputStream output = new java.io.FileOutputStream(written.file)) {
+                            output.write(bytes);
+                        }
+                        return written;
+                    }
+                } catch (java.io.IOException | RuntimeException gone) {
+                    // Deleted between the runs: a fresh file still says what landed.
+                    Logger.printInfo(() -> "The photo details file from the first run is gone, writing it again");
+                }
+            }
+            File temporary = MediaCache.createTempFile(app, "photo-details-", facts.extension());
+            try {
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(temporary)) {
+                    output.write(bytes);
+                }
+                return MediaFileWriter.publishForResult(app, temporary, name, facts.mime(), path, false);
+            } finally {
+                if (!MediaCache.delete(temporary)) Logger.printInfo(() -> "Could not remove the details temporary file");
+            }
         }
     }
 
@@ -373,8 +544,13 @@ public final class OriginalPhotos {
      * it is. Next comes the WebP copy TikTok lists beside the HEIF, which {@link PhotoToJpeg} turns
      * into a JPEG on any phone. It couldn't do that with the HEIF on a Samsung, whose decoder turns
      * TikTok's HEIF down, so the HEIF only stays behind the others in case they fail.
+     *
+     * <p>With Keep photos as TikTok sent them on (#229) nothing gets converted, so a JPEG copy has
+     * no reason to jump the queue: the list stays in TikTok's own order, which leads with the copy
+     * TikTok itself shows.
      */
     static List<String> saveOrder(List<String> urls) {
+        if (Settings.KEEP_PHOTOS_AS_SENT.get()) return new ArrayList<>(urls);
         List<String> ordered = new ArrayList<>(urls.size());
         for (String url : urls) if (isJpeg(url)) ordered.add(url);
         for (String url : urls) if (!isJpeg(url) && !isHeifOrAvif(url)) ordered.add(url);

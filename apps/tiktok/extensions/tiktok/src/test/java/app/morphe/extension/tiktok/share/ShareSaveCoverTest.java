@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.share;
 
@@ -55,6 +55,8 @@ public class ShareSaveCoverTest {
 
     public static final class Post extends Aweme {
         public final Video video = new Video();
+        /** Shaped like TikTok's: interactPermission.allowCreateSticker.status, 0 when stickers are allowed. */
+        public Object interactPermission;
         private final String id;
 
         Post(String id, boolean withCover) {

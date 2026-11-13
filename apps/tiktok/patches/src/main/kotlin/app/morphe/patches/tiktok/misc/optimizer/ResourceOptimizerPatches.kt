@@ -12,26 +12,31 @@ import app.morphe.patches.tiktok.misc.diagnostics.BUILD_DETAILS_ASSET
 import app.morphe.patches.tiktok.misc.diagnostics.BuildChoice
 import app.morphe.patches.tiktok.misc.diagnostics.BuildDetails
 import app.morphe.patches.tiktok.misc.diagnostics.buildChoicePatch
+import app.morphe.patches.tiktok.misc.diagnostics.buildDetailsPatch
 import java.util.Locale
 
 @Suppress("unused")
 val p2pRelayBlockerPatch = rawResourcePatch(
     name = "Block P2P video relay",
     description = "Removes the files TikTok uses to pass videos on to other viewers through " +
-        "your phone's internet connection. The app gets about 3.5 MB smaller. It's built in while " +
+        "your phone's internet connection. The app gets about 4.5 MB smaller. It's built in while " +
         "patching, so only patching again without it brings them back.",
     default = false,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(buildChoicePatch(BuildChoice.P2P))
 
     execute {
         val nativeFiles = listOf(
             "lib/arm64-v8a/libavmdlp2pv2.so",
             "lib/arm64-v8a/libp2plivevdp.so",
+            "lib/arm64-v8a/libbase_live.so",
+            "lib/arm64-v8a/libpunch.so",
             "lib/armeabi-v7a/libavmdlp2pv2.so",
             "lib/armeabi-v7a/libp2plivevdp.so",
+            "lib/armeabi-v7a/libbase_live.so",
+            "lib/armeabi-v7a/libpunch.so",
         )
         val result = stripVerifiedResources(
             get("."),
@@ -57,7 +62,9 @@ val coreAssetDebloatPatch = rawResourcePatch(
 ) {
     category("Performance")
     compatibleWith(*AppCompatibilities.tiktok())
-    dependsOn(buildChoicePatch(BuildChoice.CORE))
+    // The guard keeps the content credential service from loading the emptied C2PA library
+    // when a comment reply opens the photo picker (#211).
+    dependsOn(buildChoicePatch(BuildChoice.CORE), c2paInitGuardPatch)
 
     execute {
         // Only libraries nothing else in the APK links against. An emptied .so that another
@@ -77,6 +84,7 @@ val coreAssetDebloatPatch = rawResourcePatch(
             "lib/arm64-v8a/libartlog_monitor.so",
             "lib/armeabi-v7a/libartlog_monitor.so",
         )
+        decode("assets/microblink")
         val result = stripVerifiedResources(
             get("."),
             "Core Asset De-bloat",
@@ -99,7 +107,7 @@ val languagePackPurgerPatch = rawResourcePatch(
     default = false,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(buildChoicePatch(BuildChoice.LANGUAGES))
     val targetLocales by stringOption(
         key = "locales",
@@ -112,12 +120,19 @@ val languagePackPurgerPatch = rawResourcePatch(
     )
 
     execute {
+        decode("assets/strings#lang_*")
         val result = stripVerifiedLanguagePacks(get("."), targetLocales, languageInventories)
         if (result.retainedLocales == null) {
             // Build details keep "unverified": nothing here was checked against a reviewed APK.
             println("[Language Pack Purger] Kept every language pack. This APK's set isn't a reviewed one, so none could be removed.")
         } else {
             BuildDetails.languages(get(BUILD_DETAILS_ASSET), result)
+            if (result.missingLocales.isNotEmpty()) {
+                println(
+                    "[Language Pack Purger] This TikTok has no pack for " +
+                        "${result.missingLocales.sorted().joinToString()}, so there was nothing to keep for it.",
+                )
+            }
             if (result.files == 0) {
                 println("[Language Pack Purger] Kept every reviewed language pack.")
             } else {
@@ -130,10 +145,9 @@ val languagePackPurgerPatch = rawResourcePatch(
 @Suppress("unused")
 val studioCreationDebloatPatch = rawResourcePatch(
     name = "Remove creation tools",
-    description = "Removes TikTok's camera, editing and effects files, saving about 38 MB of " +
-        "storage. The catch: the Create tab and every recording, editing and effects tool stop " +
-        "working, and opening one, like effect search, can close TikTok. Leave it out if you " +
-        "make videos.",
+    description = "Removes two effects engine libraries TikTok doesn't load for the camera, effects, " +
+        "Retouch or the video editor, saving about 45 MB. Those all keep working. If a creation " +
+        "tool ever closes TikTok, repatch without this one.",
     default = false,
 ) {
     category("Performance")
@@ -141,21 +155,15 @@ val studioCreationDebloatPatch = rawResourcePatch(
     dependsOn(buildChoicePatch(BuildChoice.CREATION))
 
     execute {
-        // The camera feature dex stays, like every lib/*/libdex_*.so: TikTok injects them all at
-        // start-up, and an empty one left its own strings in English on a Spanish phone (#125).
-        val nativeFiles = listOf(
-            "lib/arm64-v8a/libEffectCreatorJni.so",
-            "lib/arm64-v8a/libeffect_plugin.so",
-            "lib/arm64-v8a/libttvesdk_plugin.so",
-            "lib/armeabi-v7a/libEffectCreatorJni.so",
-            "lib/armeabi-v7a/libeffect_plugin.so",
-            "lib/armeabi-v7a/libttvesdk_plugin.so",
-        )
+        // The face model in assets/model/ttfacemodel stays on every build (#285). Emptied, it left
+        // face effects and Beauty unable to find a face while the camera and the rest of the
+        // effects kept working, and it is under 1 MB of the strip. libEffectCreatorJni stays
+        // too (see studioNativeFiles).
         val result = stripVerifiedResources(
             get("."),
             "Studio & Creation De-bloat",
-            listOf("assets/model/ttfacemodel"),
-            nativeFiles,
+            emptyList(),
+            studioNativeFiles,
             studioAssetProfiles,
             resolveStandaloneFile = { path -> get(path) },
         )
@@ -167,10 +175,9 @@ val studioCreationDebloatPatch = rawResourcePatch(
 @Suppress("unused")
 val liveStreamSuiteOptimizerPatch = rawResourcePatch(
     name = "Remove LIVE extras",
-    description = "Removes the files for LIVE co-hosting, joining a LIVE as a guest, matches, " +
-        "games and gift effects, so the app gets about 3 MB smaller. The catch: in LIVEs, battle " +
-        "scores and guest names can go missing, and joining someone's LIVE by voice or video, " +
-        "co-hosting, games or animated gifts may stop working.",
+    description = "Removes the script for games inside LIVEs and turns off animated gift effects. " +
+        "It saves very little space. The catch: LIVE games and animated gifts may stop working. " +
+        "Co-hosting, joining a LIVE as a guest, invitations and battle scores aren't touched.",
     default = false,
 ) {
     category("Performance")
@@ -178,18 +185,12 @@ val liveStreamSuiteOptimizerPatch = rawResourcePatch(
     dependsOn(buildChoicePatch(BuildChoice.LIVE), liveGiftEffectOptimizerPatch)
 
     execute {
-        val nativeFiles = listOf(
-            "lib/arm64-v8a/liblink_mic_sdk.so",
-            "lib/armeabi-v7a/liblink_mic_sdk.so",
-        )
+        decode(*liveAssetDirectories.toTypedArray())
         val result = stripVerifiedResources(
             get("."),
             "LIVE Stream Suite Optimizer",
-            listOf(
-                "assets/native_runtime_server/game",
-                "assets/offline/tiktok_live_tt_live_lynx_match_component_container",
-            ),
-            nativeFiles,
+            liveAssetDirectories,
+            emptyList(),
             liveAssetProfiles,
             resolveStandaloneFile = { path -> get(path) },
         )
@@ -197,6 +198,66 @@ val liveStreamSuiteOptimizerPatch = rawResourcePatch(
         result.report("LIVE Stream Suite Optimizer")
     }
 }
+
+@Suppress("unused")
+val voiceToolsDebloatPatch = rawResourcePatch(
+    name = "Remove voice tools",
+    description = "Removes TikTok's speech recognition files, saving about 16 MB of storage. The " +
+        "catch: voice search, naming a song by listening, talking to TikTok's AI assistant and " +
+        "TikTok's music check on videos you post all stop working. Only patching again without it " +
+        "brings them back.",
+    default = false,
+) {
+    category("Performance")
+    compatibleWith(*AppCompatibilities.tiktok())
+    // The guard keeps TikTok's speech engine from loading the emptied libraries the first time
+    // anything asks for it (#213).
+    dependsOn(buildDetailsPatch, speechEngineGuardPatch)
+
+    execute {
+        // The four libraries need only each other and libaudio_fingerprint_sdk, which stays, and
+        // nothing else in the APK names them in its DT_NEEDED list.
+        val nativeFiles = listOf(
+            "lib/arm64-v8a/libspeechengine.so",
+            "lib/arm64-v8a/libspeechepg.so",
+            "lib/arm64-v8a/libspeechsdk.so",
+            "lib/arm64-v8a/libspeechspg.so",
+            "lib/armeabi-v7a/libspeechengine.so",
+            "lib/armeabi-v7a/libspeechepg.so",
+            "lib/armeabi-v7a/libspeechsdk.so",
+            "lib/armeabi-v7a/libspeechspg.so",
+        )
+        val result = stripVerifiedResources(
+            get("."),
+            "Voice Tools De-bloat",
+            emptyList(),
+            nativeFiles,
+            voiceToolsProfiles,
+            resolveStandaloneFile = { path -> get(path) },
+        )
+        result.report("Voice Tools De-bloat")
+        BuildDetails.applied(get(BUILD_DETAILS_ASSET), "voiceToolsDebloat")
+    }
+}
+
+// The camera feature dex stays, like every lib/*/libdex_*.so: TikTok injects them all at
+// start-up, and an empty one left its own strings in English on a Spanish phone (#125).
+// libEffectCreatorJni stays too: All effects builds the effect editor context on open, and with
+// the library empty its static init threw UnsatisfiedLinkError and closed TikTok (#285). Nothing
+// links these two, and neither needs the other or libEffectCreatorJni.
+internal val studioNativeFiles = listOf(
+    "lib/arm64-v8a/libeffect_plugin.so",
+    "lib/arm64-v8a/libttvesdk_plugin.so",
+    "lib/armeabi-v7a/libeffect_plugin.so",
+    "lib/armeabi-v7a/libttvesdk_plugin.so",
+)
+
+// Only the script for games inside LIVEs is emptied. liblink_mic_sdk stays: every LIVE room loads
+// it for guest calls, and with the library empty MoltenFfiLinkMicSdk's static init threw
+// LibrarianUnsatisfiedLinkError, so friends' invitations, co-hosting and joining as a guest
+// stopped working (#382, #132). The LIVE match templates stay too: they draw the battle score bar
+// and the guest names (#107).
+internal val liveAssetDirectories = listOf("assets/native_runtime_server/game")
 
 private fun StripSummary.report(patchName: String) {
     if (files == 0) {
@@ -228,71 +289,73 @@ private val microblinkFiles = listOf(
 )
 
 // One reviewed path set per strip for the declared build, read off its universal APK and its
-// split bundle. The log monitor, camera, relay and link mic libraries are rebuilt from one
-// TikTok build to the next, so a strip refuses any other build's files ("no
-// reviewed path set matched"), and a build the bundle moves to needs its own sets read off its
-// fixtures. The Microblink files and the C2PA debug libraries have been byte-identical on every
-// build read so far, and 47.4.3 rebuilt the main C2PA library.
+// split bundle. The log monitor, camera and relay libraries are rebuilt from one TikTok build to
+// the next, so a strip refuses any other build's files ("no reviewed path set matched"), and a
+// build the bundle moves to needs its own sets read off its fixtures. The Microblink files and the
+// C2PA debug libraries have been byte-identical on every build read so far, and 47.4.3 rebuilt the
+// main C2PA library. 47.5.3 kept 47.4.3's C2PA, monitor, editor and speech libraries and rebuilt
+// the arm64 and armeabi-v7a P2P video relay. 47.6.3 kept the editor and speech libraries and
+// rebuilt the main C2PA, log monitor and avmdl relay libraries. 47.7.2 kept the C2PA, monitor,
+// editor and speech libraries and rebuilt the avmdl relay library. 47.7.3's universal APK changed
+// none of these files (read 2026-11-07).
+private const val REVIEWED_BUILD = "47.7.3"
+
 private val c2paArm64Files = listOf(
-    file("lib/arm64-v8a/libtt_c2pa_sdk.so", "930a55727f14497d1e4bbc2756282eae8e11140e2495ab8bbed8c10099e80c45"),
+    file("lib/arm64-v8a/libtt_c2pa_sdk.so", "4b4b8e8435f9d1786b5e54c13690ca7b728bd976abd10c3ccf67a257fcd9b763"),
     file("lib/arm64-v8a/libtt_c2pa_sdk_d.so", "a64ce0fb43e7c22e2d95d8bbfcaede522d585c5d51dbae87d24db1359c27a01a"),
 )
 
 private val c2paArmeabiFiles = listOf(
-    file("lib/armeabi-v7a/libtt_c2pa_sdk.so", "1dd736b9620a9a6e01dc7692ed8a7f141ca6e344bf632b2d93cd0e88e0251957"),
+    file("lib/armeabi-v7a/libtt_c2pa_sdk.so", "f509e6e46878b09df48d40d1322a1e23bb331b77e36a3fb6a1e596be4a063286"),
     file("lib/armeabi-v7a/libtt_c2pa_sdk_d.so", "a96af4a99de68503234e3ab658d9702ac436ae1e0650dc5551e4e29a89700b0c"),
 )
 
-// 47.4.3 (APKMirror's universal APK, read on 2026-10-17). Its split bundle holds the universal
-// APK's bytes for every file it carries.
+// 47.7.2 (APKMirror's universal APK, read on 2026-11-05, the same bytes as 47.6.3's). Its split
+// bundle holds the universal APK's bytes for every file it carries.
 private val monitorFiles = listOf(
-    file("lib/arm64-v8a/libartlog_monitor.so", "58ef4dc22fbbfae9ed1099ceba0f9c8549bdf6ecdb46c7a52b92ad0102fb19d3"),
-    file("lib/armeabi-v7a/libartlog_monitor.so", "2f5810cf024b209e0c6de883af8ca92325217571a39d4ad58035cb8c3ea0c251"),
+    file("lib/arm64-v8a/libartlog_monitor.so", "886bdb40824e3f2712c304a080f1b3e6d23ae0f760f834095004e248070d6b21"),
+    file("lib/armeabi-v7a/libartlog_monitor.so", "fa4961c5254836f8fb8e0041f7f795d6d1e6da0dad6113c25b7f07630b717efe"),
 )
 
-// APKMirror also sells TikTok as a split bundle (tiktok-47-4-3, "arm64-v8a + armeabi-v7a",
-// 120-640dpi, read on 2026-10-17). Morphe Manager and the desktop CLI merge every split in one,
-// and every file the merged APK shares with the universal APK is byte-identical: the arm64
-// libraries it carries, only part of the armeabi-v7a set, and some of the 64 language asset
-// directories, because those ship as language splits. Each bundle profile is the universal APK's
-// profile less the files the bundle doesn't have: besides that part of the armeabi-v7a set, the
-// arm64 C2PA debug library, both arm64 editor plugins and all four P2P relay libraries. It keeps
-// 25 languages.
+// APKMirror also sells TikTok as a split bundle (tiktok-47-7-3, "arm64-v8a + armeabi-v7a",
+// 120-640dpi, read on 2026-11-07, 107 splits). Morphe Manager and the desktop CLI merge every
+// split in one, and every file the merged APK shares with the universal APK is byte-identical.
+// 47.7.3's bundle carries every arm64 file of these groups, where 47.7.2's lacked the arm64 effect
+// libraries, C2PA debug library and P2P relay. It still lacks the armeabi-v7a copies of the C2PA
+// debug, editor, effect, speech epg and spg and P2P relay libraries. Each bundle profile is the
+// universal APK's profile less those files. It keeps 25 languages.
 
-/** [profile] without [absent], every one of which it must list: its build's split bundle. */
+/**
+ * [profile] without [absent], every one of which it must list: its build's split bundle. A bundle
+ * that ships none of the group is that build's empty set, so it can't match another build's.
+ */
 private fun bundleOf(profile: ResourceProfile, vararg absent: String): ResourceProfile {
     val paths = profile.files.map { it.path }.toSet()
     val missing = absent.filterNot { it in paths }
     check(missing.isEmpty()) { "${profile.label} does not list $missing, so it cannot be left out of the bundle profile" }
-    return ResourceProfile("${profile.label} split bundle", profile.files.filterNot { it.path in absent })
+    val kept = profile.files.filterNot { it.path in absent }
+    return ResourceProfile("${profile.label} split bundle", kept, REVIEWED_BUILD.takeIf { kept.isEmpty() })
 }
 
 private val coreAssets = ResourceProfile(
-    "TikTok 47.4.3",
+    "TikTok $REVIEWED_BUILD",
     microblinkFiles + c2paArm64Files + c2paArmeabiFiles + monitorFiles,
 )
 
 internal val coreAssetProfiles = listOf(
     coreAssets,
-    bundleOf(
-        coreAssets,
-        "lib/arm64-v8a/libtt_c2pa_sdk_d.so",
-        "lib/armeabi-v7a/libtt_c2pa_sdk_d.so",
-    ),
+    bundleOf(coreAssets, "lib/armeabi-v7a/libtt_c2pa_sdk_d.so"),
 )
 
 private val studioArm64Files = listOf(
-    file("assets/model/ttfacemodel/tt_face_v11.1.model", "c4b081d04f6829f7cd5849abca0941891f1a7f2cb250efd7f0e42fece5426610"),
-    file("lib/arm64-v8a/libEffectCreatorJni.so", "b7db28436aa1ccd85e3d52d1f916817397be6b35dfff40d1bb69d0d5251a3293"),
     file("lib/arm64-v8a/libeffect_plugin.so", "2990d5bf76d832b4a6c25bbd9540f3191e86aa8342c54a638fad26ada2806be3"),
     file("lib/arm64-v8a/libttvesdk_plugin.so", "0f1cc7737330f8a9b81e03f3ab15eecea197254c16c23b5492c5424aaf51d6c0"),
 )
 
 private val studioAssets = ResourceProfile(
-    "TikTok 47.4.3",
+    "TikTok $REVIEWED_BUILD",
     studioArm64Files +
         listOf(
-            file("lib/armeabi-v7a/libEffectCreatorJni.so", "d3ae58712413c2d1d06dcf508eb7850452f58c93b9befd57867cd029421c9482"),
             file("lib/armeabi-v7a/libeffect_plugin.so", "f89bd50e941392fee2e47d031711fdce3520dae7f3e531da59dd0afbbec9d91c"),
             file("lib/armeabi-v7a/libttvesdk_plugin.so", "42ab2be66f2b02622f52062fc3ff1b4862f44f0098faecfac3996afe3e7cf1f9"),
         ),
@@ -302,45 +365,71 @@ internal val studioAssetProfiles = listOf(
     studioAssets,
     bundleOf(
         studioAssets,
-        "lib/arm64-v8a/libeffect_plugin.so",
-        "lib/arm64-v8a/libttvesdk_plugin.so",
-        "lib/armeabi-v7a/libEffectCreatorJni.so",
         "lib/armeabi-v7a/libeffect_plugin.so",
         "lib/armeabi-v7a/libttvesdk_plugin.so",
     ),
 )
 
 internal val liveAssetProfiles = listOf(
-    // The universal APK and the split bundle carry these five files byte for byte.
+    // The universal APK and the split bundle carry this file byte for byte.
     ResourceProfile(
-        "TikTok 47.4.3",
+        "TikTok $REVIEWED_BUILD",
         listOf(
-            file("assets/native_runtime_server/game/scripts/ttmg-core.js.zip", "897d0f54569ea8c34b31652943f9abd7f89a842357078ea9bc78ca47fa0c8a14"),
-            file("assets/offline/tiktok_live_tt_live_lynx_match_component_container/mainV12/template.js", "d648b3e0ad779a0dde442ca381212661ea97eeddc255dbb92003aab5f4514460"),
-            file("assets/offline/tiktok_live_tt_live_lynx_match_component_container/match_invitee_v3/template.js", "8e84ec297249a771c9c9d56438f6c509d2a0f438c759ee65e212ab14ef7cb3eb"),
-            file("lib/arm64-v8a/liblink_mic_sdk.so", "5c5d258ecf9b42ed601c63ca6e745cbfc67922734b5f8f83f9711ec5c4f08dea"),
-            file("lib/armeabi-v7a/liblink_mic_sdk.so", "08b427a49d1d3dfd480de37fb56a4ac6956768a9b80b00a1ddf8cd9fa5b494d5"),
+            file("assets/native_runtime_server/game/scripts/ttmg-core.js.zip", "9727cb446d3caa26e853e43efeedba6269ed95936e661d393a55a5a4e28c6331"),
         ),
     ),
 )
 
-internal val p2pRelayProfiles = listOf(
-    ResourceProfile(
-        "TikTok 47.4.3",
-        listOf(
-            file("lib/arm64-v8a/libavmdlp2pv2.so", "0959e219573d27d3da85550150059c48bc7821776a42bc12fcf9b30ef345e823"),
-            file("lib/arm64-v8a/libp2plivevdp.so", "ed35b032fac7c169860d3f37bc3be1933df9bddc8ac6785413f9608945946337"),
-            file("lib/armeabi-v7a/libavmdlp2pv2.so", "584388b01c531adb6fc34665f30450cdeb8e5b1e76a52e53f5ba721e5db6d431"),
-            file("lib/armeabi-v7a/libp2plivevdp.so", "dd8a626f8b0efe36a883096923bed56ecb457e9408b26262c844442901dc1d09"),
-        ),
+private val p2pRelay = ResourceProfile(
+    "TikTok $REVIEWED_BUILD",
+    listOf(
+        file("lib/arm64-v8a/libavmdlp2pv2.so", "7b6e8848a03e590c41446918a79d4f1cbf4ceaf91e805e8b61d3a6e8245c54d5"),
+        file("lib/arm64-v8a/libp2plivevdp.so", "ed35b032fac7c169860d3f37bc3be1933df9bddc8ac6785413f9608945946337"),
+        file("lib/armeabi-v7a/libavmdlp2pv2.so", "1f3ac5a18eed8735e66a23e826baa3d9371a5cb1b69061c722f3d3253af1ec56"),
+        file("lib/armeabi-v7a/libp2plivevdp.so", "dd8a626f8b0efe36a883096923bed56ecb457e9408b26262c844442901dc1d09"),
+        // The LIVE relay's own base and NAT punch libraries (#70). Only libp2plivevdp needs
+        // libbase_live, and nothing links libpunch. libbase_live is also df_live_p2p's load probe,
+        // so an empty one reads that feature as not installed, which is how 47.7.2's split bundle
+        // (it shipped neither) ran.
+        file("lib/arm64-v8a/libbase_live.so", "33e4131d9702024042edd9026554da67a678145cf6c611bf198e367563cbc34f"),
+        file("lib/arm64-v8a/libpunch.so", "4432a15bc71ee40a43fd495b572b8bf86444ef4eae77d5003b4e717e9a7526ed"),
+        file("lib/armeabi-v7a/libbase_live.so", "4f2ac3c7ff004fba1ba9b1407c10987d19f8ffb40071f06bf3a4d6b7d62de320"),
+        file("lib/armeabi-v7a/libpunch.so", "835f3ad87eb0d4df69de4a6f1aa1cb33a3095a450c7e93806ebf3ac4aa295034"),
     ),
-    // The split bundle ships no relay library at all, so there is nothing to empty. Only on
-    // 47.4.3: another build without these files has renamed or moved them, and the strip must
-    // refuse it.
-    ResourceProfile("TikTok 47.4.3 split bundle", emptyList(), onlyVersion = "47.4.3"),
-    // PineDrama 47.1.4 (APKMirror's bundle, read on 2026-10-17) ships no relay library in its base
-    // or any ABI split, so the strip has nothing to empty there either.
-    ResourceProfile("PineDrama 47.1.4", emptyList(), onlyVersion = "47.1.4"),
+)
+
+internal val p2pRelayProfiles = listOf(
+    p2pRelay,
+    bundleOf(
+        p2pRelay,
+        "lib/armeabi-v7a/libavmdlp2pv2.so",
+        "lib/armeabi-v7a/libp2plivevdp.so",
+        "lib/armeabi-v7a/libbase_live.so",
+        "lib/armeabi-v7a/libpunch.so",
+    ),
+)
+
+private val voiceTools = ResourceProfile(
+    "TikTok $REVIEWED_BUILD",
+    listOf(
+        file("lib/arm64-v8a/libspeechengine.so", "66cdc8ec913a42e2e1c63531daff727a8bb09daf2a26f73dc6c1fd78c4c97a5e"),
+        file("lib/arm64-v8a/libspeechepg.so", "47027d80c045d7232e4859ab9416f3684b36eefdb616e725da5c797eb424ff1e"),
+        file("lib/arm64-v8a/libspeechsdk.so", "6077aa66c8ae0f05f7dd9cdd231c7b5b37173a8820033aa488483ab74c4a8839"),
+        file("lib/arm64-v8a/libspeechspg.so", "f521abde32911960bf935ea0ba97ed477575add1aa0cb3aee4fc7b847b0dd423"),
+        file("lib/armeabi-v7a/libspeechengine.so", "99c8941df82c357fd7560aa3ef26013b6186b1d708a56387dd59820d4404cc85"),
+        file("lib/armeabi-v7a/libspeechepg.so", "2b753ce19fa28fd0973ecb6751e58c1f7886c51114f8ba35ad14d5c203a96fde"),
+        file("lib/armeabi-v7a/libspeechsdk.so", "6bc593dd38bfc985202edefa1b161a071378ca6da754a3058f1e6056b2e2a248"),
+        file("lib/armeabi-v7a/libspeechspg.so", "2492ca89d1c73df7ad6da5c37eba62c0b08133f565ec6223273cdc9cceeaf578"),
+    ),
+)
+
+internal val voiceToolsProfiles = listOf(
+    voiceTools,
+    bundleOf(
+        voiceTools,
+        "lib/armeabi-v7a/libspeechepg.so",
+        "lib/armeabi-v7a/libspeechspg.so",
+    ),
 )
 
 internal val languageInventories = listOf(
@@ -353,15 +442,15 @@ internal val languageInventories = listOf(
             "ru", "sk", "sl", "sq", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "uz", "vi", "zh", "zu",
         ),
         pathManifestSha256 = "38f412319f00a31a025e03095ea9bf4266b412c2322d2a6b0b4a031a073b0c08",
-        contentManifestSha256 = setOf("f12d6e65efec082e1fba1a5144cb2ee9d6de29b6ab672f0934c5a41facbf581d"),
+        contentManifestSha256 = setOf("89f50764cefcb40ae44610f80259dd050d6dc6c3c0166fec96b73caf7c119e9b"),
     ),
     // The split bundle: 25 language splits and 102 files.
     LanguageInventoryContract(
         directories = setOf(
-            "ar", "de", "en", "es", "et", "fi", "fr", "hi", "hu", "id", "in", "it", "ja", "ko", "ms", "nl",
-            "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh",
+            "ar", "de", "en", "es", "et", "fi", "fr", "hi", "hu", "id", "in", "it", "ja", "ko",
+            "ms", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh",
         ),
         pathManifestSha256 = "33aad0753feebf540e226b415eecfc59323d40f7b52dfc70a06bd278e7acc9a6",
-        contentManifestSha256 = setOf("8688824360ce6e2a7ecf53fdd05f130435ab2f99f31aaec4ed796ed70eeeb619"),
+        contentManifestSha256 = setOf("0e7043ab92246960b5ee5757691726000bf3d092d00499e7acdfe309284773f2"),
     ),
 )

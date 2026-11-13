@@ -9,7 +9,7 @@ package app.morphe.patches.tiktok.misc.externalbrowser
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -26,14 +26,14 @@ private const val EXTENSION_CLASS_DESCRIPTOR =
 val openExternalLinksPatch = bytecodePatch(
     name = "Open external links directly",
     description = "Opens website links from profiles and stories in your phone's own browser " +
-        "instead of TikTok's built-in one. On by default. Turn it off in Buwin settings > " +
+        "instead of TikTok's built-in one. On by default. Turn it off in Hushfeed settings > " +
         "Privacy.",
     default = true,
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

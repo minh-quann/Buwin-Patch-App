@@ -1,12 +1,12 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.profile
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -78,8 +78,9 @@ internal fun ClassDef.itemViewField(): Field? = fields.singleOrNull {
 val showFollowStatusPatch = bytecodePatch(
     name = "Show follow status",
     description = "Shows on a profile whether that person follows you back, and marks " +
-        "accounts in your follow lists that don't. On by default. Turn it off in Buwin " +
-        "settings > App. Optional local counts and appearance controls apply to your own profile.",
+        "accounts in your follow lists that don't. On by default. Turn it off in Hushfeed " +
+        "settings > App. A separate switch adds the month an account was made. Optional local " +
+        "counts and appearance controls apply to your own profile.",
     default = true,
 ) {
     category("Interaction")

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -64,6 +64,16 @@ public final class SensitiveWarnings {
      */
     public static boolean hideUnverifiedNotices() {
         return SettingsStatus.unverifiedNoticesEnabled && Settings.HIDE_UNVERIFIED_NOTICES.get();
+    }
+
+    /**
+     * One label off a video shared into a chat ("Caution · May contain inaccurate information",
+     * or a policy title), read by the card as its cover loads. The sender's app writes these into
+     * the message, so they never pass through the risk model. A null is what a share without a
+     * label has, and the card then draws no strip.
+     */
+    public static Object chatCardLabel(Object label) {
+        return hideUnverifiedNotices() ? null : label;
     }
 
     /**

@@ -20,10 +20,10 @@ public final class CheckBundle {
    if(!id.equals(jar.getManifest().getMainAttributes().getValue("HushGram-Build-Identity")))throw new IllegalStateException("Build identity mismatch");
   }
   var loader=new PatchLoader.Jar(Set.of(new File(args[0])));
-  var named=loader.stream().toList();var seen=Collections.newSetFromMap(new IdentityHashMap<Patch<?>,Boolean>());
-  var queue=new ArrayDeque<Patch<?>>();queue.addAll(named);int extensions=0;
+  var named=loader.stream().toList();var seen=Collections.newSetFromMap(new IdentityHashMap<Patch,Boolean>());
+  var queue=new ArrayDeque<Patch>();queue.addAll(named);int extensions=0;
   Map<String,Integer> targets=new TreeMap<>();Map<String,Set<String>> names=new TreeMap<>();
-  for(Patch<?> patch:named) {
+  for(Patch patch:named) {
    if(patch.getName()==null)continue;
    if(patch.getCompatibility()==null)throw new IllegalStateException("Named patch has no package boundary: "+patch.getName());
    for(var c:patch.getCompatibility()) {

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  * Follows eduardo3677-ai/tiktok-patches-for-morphe.
@@ -10,14 +10,13 @@ package app.morphe.patches.tiktok.interaction.ghostmode
 import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.shared.guardAtEntry
-import app.morphe.util.matchAllInDefiningClasses
 import app.morphe.util.numberOfParameterRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -138,13 +137,14 @@ internal fun MutableMethod.returnBeforeReporting(guard: String): Boolean {
 val ghostModePatch = bytecodePatch(
     name = "Ghost mode",
     description = "Stops TikTok telling people you viewed their story or profile, or that " +
-        "you're typing. What TikTok already recorded stays. A separate switch hides your online " +
-        "status. Starts off. Turn it on in Buwin settings > Privacy.",
+        "you're typing. What TikTok already recorded stays. Each of the three has its own switch " +
+        "under it, and a separate one hides your online status. Starts off. Turn it on in " +
+        "Hushfeed settings > Privacy.",
 ) {
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -162,12 +162,13 @@ val ghostModePatch = bytecodePatch(
         )
 
         listOf(
-            Triple(StoryViewReportFingerprint, STORY_API, "shouldBlockStoryView"),
-            Triple(ProfileViewReportFingerprint, PROFILE_VIEWER_API, "shouldBlockProfileView"),
-            Triple(TypingStatusSenderFingerprint, TYPING_STATUS_SENDER, "shouldBlockTypingStatus"),
-        ).forEach { (fingerprint, suffix, guard) ->
+            StoryViewReportFingerprint to "shouldBlockStoryView",
+            ProfileViewReportFingerprint to "shouldBlockProfileView",
+            TypingStatusSenderFingerprint to "shouldBlockTypingStatus",
+        ).forEach { (fingerprint, guard) ->
             // Retrofit declarations have no body. Every concrete reporting method is mandatory.
-            val reporters = matchAllInDefiningClasses(fingerprint, suffix).map { it.method }.filter { it.implementation != null }
+            val matches = fingerprint.matchAll().filter { it.originalMethod.implementation != null }
+            val reporters = matches.map { it.method }
             if (reporters.isEmpty()) {
                 throw PatchException("Ghost mode: no concrete reporter for $guard.")
             }

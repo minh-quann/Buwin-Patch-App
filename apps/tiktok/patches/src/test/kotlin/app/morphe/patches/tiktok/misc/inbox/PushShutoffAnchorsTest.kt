@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.inbox
 
@@ -28,7 +28,7 @@ import org.junit.Test
 class PushShutoffAnchorsTest {
     @Test
     fun `every wake lock call TikTok makes is one the patch takes, on each build`() {
-        val expected = mapOf("47.4.3" to 5)
+        val expected = mapOf("47.7.3" to 5)
         assertEquals(Fixtures.declaredVersions().toSet(), expected.keys)
         Fixtures.forEachDeclared { apk ->
             val version = Fixtures.versionOf(apk)

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.feed;
 
@@ -45,7 +45,7 @@ import java.util.WeakHashMap;
  *
  * <p>Show a LIVE under the status bar takes only the strip away and leaves the bar showing, see
  * through, over the stream. That's how rooms looked until TikTok started keeping a black strip
- * for the bar in October 2026, with or without Buwin (#137). The black is two things: the
+ * for the bar in October 2026, with or without Hushfeed (#137). The black is two things: the
  * offset that holds the room a bar lower, and a plain view the bar's height that TikTok draws
  * over the top of the room. Both go while the room is in front, and the room's controls are held
  * a bar lower again on their own, so only the stream reaches up under the clock. TikTok's dark
@@ -118,6 +118,7 @@ public final class LiveStatusBar {
         application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityResumed(Activity resumed) {
                 boolean hideBar = Settings.HIDE_STATUS_BAR_IN_LIVE.get();
+                if (!hideBar && !Settings.LIVE_UNDER_STATUS_BAR.get()) return;
                 if (isLiveRoom(resumed)) hide(resumed, hideBar);
                 else if (isDetail(resumed)) watch(resumed, hideBar);
             }
@@ -127,9 +128,7 @@ public final class LiveStatusBar {
                 if (HIDDEN.containsKey(paused)) show(paused);
             }
 
-            @Override public void onActivityCreated(Activity created, Bundle state) {
-                SeeThroughStatusBar.enableEdgeToEdge(created);
-            }
+            @Override public void onActivityCreated(Activity created, Bundle state) { }
             @Override public void onActivityStarted(Activity started) { }
             @Override public void onActivityStopped(Activity stopped) { }
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
@@ -140,7 +139,7 @@ public final class LiveStatusBar {
         });
     }
 
-    static boolean isLiveRoom(Activity activity) {
+    public static boolean isLiveRoom(Activity activity) {
         return activity != null && LIVE_ROOM.equals(activity.getClass().getName());
     }
 
@@ -193,13 +192,13 @@ public final class LiveStatusBar {
             Room room = new Room(activity, decor, cutout, hideBar, window.getStatusBarColor(), stream);
             HIDDEN.put(activity, room);
             if (!hideBar) {
-                // See through, so the stream shows under the clock.
-                window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                // See through, so the stream shows under the clock. Android 15 draws every app's
+                // bar see through already and ignores this; the black there is TikTok's cover.
                 window.setStatusBarColor(Color.TRANSPARENT);
             }
-            // Allow the window into the display cutout so the stream reaches the screen edge
-            if (Build.VERSION.SDK_INT >= 28
+            // Only a room that stays out of the cutout is let in. 47.1.3's LIVE window already
+            // asks for ALWAYS (read off the S22), which SHORT_EDGES would narrow in landscape.
+            if (hideBar && Build.VERSION.SDK_INT >= 28
                     && (cutout == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
                     || cutout == WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER)) {
                 attributes.layoutInDisplayCutoutMode =
@@ -216,10 +215,6 @@ public final class LiveStatusBar {
                 } else {
                     decor.setSystemUiVisibility(decor.getSystemUiVisibility() | LEGACY_FLAGS);
                 }
-            } else {
-                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             }
             // The room's views are laid out after it resumes, and its insets are only known once
             // the window is attached, so the strip is looked for on the layout passes that follow.
@@ -290,9 +285,7 @@ public final class LiveStatusBar {
 
     private static boolean isBar(int offset, int[] bars) {
         if (offset <= 0) return false;
-        for (int bar : bars) {
-            if (bar > 0 && Math.abs(bar - offset) <= 8) return true;
-        }
+        for (int bar : bars) if (bar == offset) return true;
         return false;
     }
 
@@ -794,34 +787,12 @@ public final class LiveStatusBar {
                 keepStripAway();
                 keepPageCoversAway();
                 if (!barHidden) keepControlsBelowBar();
-                fillLiveStream();
             } catch (Throwable failure) {
                 searches = MAX_SEARCHES;
                 coverSearches = MAX_SEARCHES;
                 videoId = 0;
                 HookStatus.threw(HOOK_FAMILY, "top strip", failure);
                 Logger.printException(() -> "Could not take away the LIVE room's top strip", failure);
-            }
-        }
-
-        private void fillLiveStream() {
-            Activity room = activity.get();
-            if (room == null) return;
-            View content = room.findViewById(android.R.id.content);
-            if (content == null || content.getHeight() == 0) return;
-
-            View targetStream = stream != null ? stream.get() : null;
-            if (targetStream == null && videoId() > 0) {
-                targetStream = content.findViewById(videoId());
-            }
-            if (targetStream == null) {
-                targetStream = SeeThroughStatusBar.findLiveSurface(content);
-            }
-            if (targetStream != null) {
-                View player = (targetStream instanceof ViewGroup) ? targetStream : (View) targetStream.getParent();
-                if (player instanceof ViewGroup) {
-                    SeeThroughStatusBar.fill(player, true);
-                }
             }
         }
 
@@ -1124,17 +1095,8 @@ public final class LiveStatusBar {
             if (videoId < 0) {
                 Activity room = activity.get();
                 if (room == null) return 0;
-                if (videoContainerForTests != 0) {
-                    videoId = videoContainerForTests;
-                } else {
-                    videoId = room.getResources().getIdentifier(VIDEO_CONTAINER, "id", room.getPackageName());
-                    if (videoId == 0) {
-                        videoId = room.getResources().getIdentifier("user_live_video_container_layout", "id", room.getPackageName());
-                    }
-                    if (videoId == 0) {
-                        videoId = room.getResources().getIdentifier("ttlive_effect_engine_layout_video", "id", room.getPackageName());
-                    }
-                }
+                videoId = videoContainerForTests != 0 ? videoContainerForTests
+                        : room.getResources().getIdentifier(VIDEO_CONTAINER, "id", room.getPackageName());
                 if (videoId == 0) HookStatus.missingViewId(HOOK_FAMILY, VIDEO_CONTAINER);
             }
             return videoId;
@@ -1304,10 +1266,7 @@ public final class LiveStatusBar {
                 View content = page.findViewById(android.R.id.content);
                 View shown = content == null ? null : shownStream(content, videoId);
                 Room room = HIDDEN.get(page);
-                if (room != null && shown != null && room.stream != null && room.stream.get() == shown) {
-                    room.fillLiveStream();
-                    return;
-                }
+                if (room != null && shown != null && room.stream != null && room.stream.get() == shown) return;
                 if (room != null) show(page);
                 if (shown == null) return;
                 hide(page, hideBar, shown);

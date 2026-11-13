@@ -1,12 +1,12 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
 import app.morphe.util.addInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -19,12 +19,12 @@ private const val RESOLVER = "Landroid/content/ContentResolver;"
 val contactListBlockerPatch = bytecodePatch(
     name = "Block contact list access",
     description = "Gives TikTok an empty contact list when it tries to read your phone's " +
-        "contacts, so it can't use them to suggest friends. Starts off. Turn it on in Buwin " +
+        "contacts, so it can't use them to suggest friends. Starts off. Turn it on in Hushfeed " +
         "settings > Privacy.",
 ) {
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

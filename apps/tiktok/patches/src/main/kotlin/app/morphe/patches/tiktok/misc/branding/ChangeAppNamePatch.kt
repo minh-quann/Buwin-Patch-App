@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.branding
 
@@ -29,11 +29,11 @@ val changeAppNamePatch = resourcePatch(
     default = false,
 ) {
     category("Interface")
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(buildDetailsPatch)
     val appName by stringOption(
         key = "appName",
-        default = "Buwin",
+        default = "Hushfeed",
         title = "App name",
         description = "The name shown under the app icon, up to $MAX_APP_NAME characters.",
         required = true,

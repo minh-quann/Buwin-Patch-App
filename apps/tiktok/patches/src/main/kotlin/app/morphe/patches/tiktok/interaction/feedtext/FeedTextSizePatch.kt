@@ -1,12 +1,12 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.feedtext
 
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -153,7 +153,8 @@ internal fun BytecodePatchContext.installFeedText() {
 val feedTextSizePatch = bytecodePatch(
     name = "Feed text sizes",
     description = "Lets you make video descriptions, creator names and post dates bigger or smaller, " +
-        "so they're easier to read. Starts off. Pick a size in Buwin settings > Feed screen.",
+        "or give them a color and a backdrop, so they're easier to read. Starts off. " +
+        "Pick them in Hushfeed settings > Feed screen.",
 ) {
     category("Interface")
     compatibleWith(*AppCompatibilities.tiktok())

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.shared.diagnostics;
 
@@ -82,6 +82,16 @@ public final class BuildDetails {
             // Older patched APKs have no build asset. They must say unknown, not guess.
             return "";
         }
+    }
+
+    /**
+     * Whether the record says the resource patch [name] ran on this APK. A record that's missing,
+     * damaged or older than the list says no, so nothing is shown that the APK may not carry.
+     */
+    public static boolean resourcePatchApplied(String metadata, String name) {
+        String value = parse(metadata).get("resource_patches");
+        if (oneOf(value, "unknown", "none")) return false;
+        return Arrays.asList(value.split(",", -1)).contains(name);
     }
 
     public static String report() { return report(Utils.getBuildMetadata()); }
@@ -193,12 +203,11 @@ public final class BuildDetails {
         return names.equals(sorted);
     }
 
-    /** The builds the bundle declares: TikTok 47.4.3 and PineDrama 47.1.4 (#156), each with its own code. */
+    /** The build the bundle declares: TikTok 47.7.3. */
     private static boolean validTarget(Map<String, String> facts) {
         String name = facts.get("target_package"), version = facts.get("target_version"), code = facts.get("target_version_code");
         if (name.equals("unknown")) return version.equals("unknown") && code.equals("unknown");
-        return oneOf(name + "/" + version + "=" + code,
-                "com.zhiliaoapp.musically/47.4.3=2024704030", "com.ss.android.ttmd.video/47.1.4=2024701040");
+        return oneOf(name + "/" + version + "=" + code, "com.zhiliaoapp.musically/47.7.3=2024707030");
     }
 
     private static boolean matches(String value, String pattern, int max) {

@@ -1,4 +1,4 @@
-# The probe answers in logcat under BuwinProbe. The phones are shared, so the buffer is never
+# The probe answers in logcat under HushfeedProbe. The phones are shared, so the buffer is never
 # cleared: a unique marker line under the same tag starts each broadcast's answer, and only the
 # lines after its last copy are read.
 #
@@ -7,6 +7,7 @@
 # the log read stops the action there.
 
 . (Join-Path $PSScriptRoot '../../scripts/device-lease.ps1')
+. (Join-Path $PSScriptRoot 'profile.ps1')
 
 function Select-ProbeRun {
     param([string[]]$Lines, [Parameter(Mandatory = $true)][string]$Marker, [string]$Serial)
@@ -27,16 +28,17 @@ function Invoke-ProbeAction {
         # The fake-device fixtures name a command of their own here.
         [string]$Adb = 'adb'
     )
+    $target = Get-VerificationProbeProfile
     $marker = "hushfeed-probe-$([guid]::NewGuid().ToString('N'))"
     Assert-DeviceLease -Lease $Lease -Serial $Serial
-    & $Adb -s $Serial shell log -t BuwinProbe $marker
+    & $Adb -s $Serial shell log -t $target.LogTag $marker
     if ($LASTEXITCODE -ne 0) { throw "Could not mark logcat on $Serial before the $Action probe action." }
     Assert-DeviceLease -Lease $Lease -Serial $Serial
-    & $Adb -s $Serial shell am broadcast -a app.hushfeed.verification.PROBE -p com.zhiliaoapp.musically `
+    & $Adb -s $Serial shell am broadcast -a app.hushfeed.verification.PROBE -p $target.Package `
         -e action $Action @Extras | Out-Null
     Start-Sleep -Milliseconds $WaitMs
     Assert-DeviceLease -Lease $Lease -Serial $Serial
-    $lines = @(& $Adb -s $Serial logcat -d -s BuwinProbe:V -v raw)
+    $lines = @(& $Adb -s $Serial logcat -d -s "$($target.LogTag):V" -v raw)
     if ($LASTEXITCODE -ne 0) { throw "Could not read logcat on $Serial after the $Action probe action." }
     Select-ProbeRun -Lines $lines -Marker $marker -Serial $Serial
 }

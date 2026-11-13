@@ -7,7 +7,7 @@ package app.morphe.patches.tiktok.interaction.cleardisplay
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -29,14 +29,15 @@ private const val EXTENSION = "Lapp/morphe/extension/tiktok/cleardisplay/Remembe
 val rememberClearDisplayPatch = bytecodePatch(
     name = "Remember clear display",
     description = "Keeps clear display, TikTok's mode that hides the buttons over a video, on " +
-        "as you swipe to the next video. It can also turn on by itself after a delay you pick, " +
-        "which starts off in Buwin settings > Feed screen. When clear display ends, the " +
+        "as you swipe to the next video (`Keep Clear display across videos` turns that part off). " +
+        "It can also turn on by itself after a delay you pick, " +
+        "which starts off in Hushfeed settings > Feed screen. When clear display ends, the " +
         "Following stories bubble TikTok hid comes back too.",
     default = true,
 ) {
     category("Playback")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     execute {
         // Entering clear display by itself must not look to TikTok like the reader asked for
         // it, so the events its own code sends are stopped. Two of the three were written as bare
@@ -114,6 +115,23 @@ val rememberClearDisplayPatch = bytecodePatch(
             move-result v0
             return v0
         """)
+        // Double tap or Long press set to Clear display (#136): the same event without the
+        // native dispatch mark, so the hook below reads it as the reader's own change.
+        val readerOriginal = extension.methods.filter { it.name == "postAsReader" }
+            .singleOrPatchException("Remember clear display: extension postAsReader bridge")
+        val reader = readerOriginal.cloneMutable(additionalRegisters = 5)
+        extension.methods.remove(readerOriginal)
+        extension.methods.add(reader)
+        reader.addInstructions(0, """
+            new-instance v0, $eventClass
+            move/from16 v1, p0
+            const/4 v2, 0x0
+            const-string v3, ""
+            const-string v4, "long_press"
+            invoke-direct { v0, v1, v2, v3, v4 }, $eventClass-><init>(ZILjava/lang/String;Ljava/lang/String;)V
+            invoke-virtual { v0 }, $eventClass->post()Lcom/ss/android/ugc/governance/eventbus/IEvent;
+            return-void
+        """)
         val readOriginal = extension.methods.filter { it.name == "readCurrentAweme" }
             .singleOrPatchException("Remember clear display: extension readCurrentAweme bridge")
         val read = readOriginal.cloneMutable(additionalRegisters = 1)
@@ -131,6 +149,17 @@ val rememberClearDisplayPatch = bytecodePatch(
             "invoke-static/range { p0 .. p0 }, $EXTENSION->onFirstFrame(Ljava/lang/Object;)V")
         PlayerProgressAidFingerprint.method.addInstruction(0,
             "invoke-static/range { p0 .. p1 }, $EXTENSION->onPlaybackProgress(Ljava/lang/Object;Ljava/lang/String;)V")
+        // A new video picked as a swipe lets go: with Keep Clear display across videos off, a
+        // clear by hand ends there instead of after that video has settled (#232).
+        val pageSelected = if (packageMetadata.versionName in declaredVersions()) FeedPagerPageSelectedFingerprint.method
+            else FeedPagerPageSelectedFingerprint.methodOrNull
+        if (pageSelected != null) {
+            pageSelected.addInstruction(0,
+                "invoke-static/range { p0 .. p2 }, $EXTENSION->onFeedPageSelected(Ljava/lang/Object;IZ)V")
+        } else {
+            println("[Remember clear display] Left out ending a clear as the swipe lets go on " +
+                "${packageMetadata.versionName}: no video pager selection dispatch")
+        }
         // TikTok's Following stories bubble hides itself as clear display starts and stays gone
         // after it ends. Held to declared builds by FollowingStoriesBubbleAnchorsTest.
         try {

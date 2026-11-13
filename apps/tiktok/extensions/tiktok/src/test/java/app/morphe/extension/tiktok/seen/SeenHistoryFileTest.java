@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * Buwin's seen-history file: what Save writes reads back whole, and a file Restore can't trust
+ * Hushfeed's seen-history file: what Save writes reads back whole, and a file Restore can't trust
  * is refused for a reason the row can name, before anything changes.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -166,7 +166,7 @@ public class SeenHistoryFileTest {
         assertEquals(SeenHistoryFile.Reason.UNSUPPORTED, rejection(new byte[]{'{', (byte) 0xC3, '(', '}'}));
     }
 
-    @Test public void aFileFromANewerBuwinIsNamedAsNewerWhateverItsRowsLookLike() throws Exception {
+    @Test public void aFileFromANewerHushfeedIsNamedAsNewerWhateverItsRowsLookLike() throws Exception {
         assertEquals(SeenHistoryFile.Reason.NEWER, rejection("{\"format\":\"hushfeed-seen-history\",\"schema\":2,"
                 + "\"accounts\":{\"main\":{\"videos\":[[\"1\",{\"at\":[1,2]}]]}}}"));
         assertEquals(SeenHistoryFile.Reason.NEWER, rejection("{\"schema\":7,\"format\":\"hushfeed-seen-history\"}"));

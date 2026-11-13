@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.soundrestore
 
@@ -152,7 +152,7 @@ class KeepPulledSoundsAnchorsTest {
             CONTROLLER, "LLJZ",
             listOf(
                 ImmutableMethodParameter("Lcom/ss/android/ugc/aweme/feed/model/Aweme;", null, null),
-                ImmutableMethodParameter("LX/037s;", null, null),
+                ImmutableMethodParameter("LX/03Ji;", null, null),
                 ImmutableMethodParameter("Z", null, null),
             ),
             "V", AccessFlags.PUBLIC.value, null, null,

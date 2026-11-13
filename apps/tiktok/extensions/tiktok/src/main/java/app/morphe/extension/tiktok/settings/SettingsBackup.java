@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -55,7 +55,7 @@ public final class SettingsBackup {
      * Why a backup was refused.
      *
      * <p>Every one of these used to reach the user as "The settings backup was rejected", so a
-     * truncated download, a file from a newer Buwin and a perfectly good backup all read the
+     * truncated download, a file from a newer Hushfeed and a perfectly good backup all read the
      * same and there was nothing to act on.
      */
     public enum Reason {
@@ -223,7 +223,7 @@ public final class SettingsBackup {
             throw RestoreException.rejected(error);
         }
         SettingsOperationJournal.Operation operation = SettingsOperationJournal.acquire(context);
-        restoreWithOperation(context, text, saveUndo, next, operation);
+        restoreWithOperation(context, text, saveUndo, !holdRuleLists, next, operation);
     }
 
     public static void reset(Context context) throws Exception {
@@ -236,7 +236,7 @@ public final class SettingsBackup {
             } catch (Exception error) {
                 throw RestoreException.rejected(error);
             }
-            restoreWithOperation(context, text, true, next, operation);
+            restoreWithOperation(context, text, true, false, next, operation);
         } catch (Exception error) {
             operation.abort();
             throw error;
@@ -247,8 +247,10 @@ public final class SettingsBackup {
         Settings.NETWORK_PROXY_PASSWORD.resetToDefault();
     }
 
+    /** @param undoCopy the text is the device's own undo copy, put back by {@link #undo}. */
     private static void restoreWithOperation(Context context, String text, boolean saveUndo,
-            Snapshot next, SettingsOperationJournal.Operation operation) throws Exception {
+            boolean undoCopy, Snapshot next, SettingsOperationJournal.Operation operation)
+            throws Exception {
         boolean closed = false;
         try {
             // A budget change already due is applied before anything is read, so it is part of
@@ -263,7 +265,7 @@ public final class SettingsBackup {
                     Setting.preferences.preferences.getAll());
             if (saveUndo) {
                 writeUndo(context, previousText);
-                CalmFeedPreset.holdForUndo(context);
+                FeatureGateLabStore.holdLabUndo();
             }
             BudgetChanges.Split budget = BudgetChanges.forRestore(next.values, SessionBudget.now());
             Map<Setting<?>, Object> updates = budget.withWaiting();
@@ -287,11 +289,13 @@ public final class SettingsBackup {
                 }
                 operation.complete();
                 closed = true;
-                if (next.labIncluded) FeatureGateLabStore.discardLabUndo();
-                // The Calm feed card offered "Restore setup" from before a reset or an import,
-                // which would have put back values it had just replaced. Its copy went aside
-                // with the undo copy above, so the Undo below brings both back.
-                if (saveUndo) CalmFeedPreset.clearAfterRestore(context);
+                // The Lab's own undo held the rules from before its last change, which a restore
+                // just replaced. It went aside with the undo copy, so the Undo brings it back
+                // with the Lab it belongs to, and a second Undo sets it aside again.
+                if (next.labIncluded) {
+                    if (undoCopy) FeatureGateLabStore.swapLabUndoWithHeld();
+                    else FeatureGateLabStore.discardLabUndo();
+                }
             } catch (Exception error) {
                 try { Setting.saveAll(previous.values, true); } catch (Exception rollback) { error.addSuppressed(rollback); }
                 // Only put the Lab back when the apply above reached it. Writing the same
@@ -325,7 +329,6 @@ public final class SettingsBackup {
         BudgetChanges.applyDue(SessionBudget.now());
         String replaced = create(false);
         String text = restoreFrom(context, readableUndoFile(context).openRead(), false, false);
-        CalmFeedPreset.swapWithUndo(context);
         // What the undo replaced becomes the copy, once it has worked, so a second Undo brings
         // back whatever changed since the restore instead of losing it for good. Written after,
         // not before: a failed undo must leave the copy it was asked for in place.
@@ -553,6 +556,7 @@ public final class SettingsBackup {
         if (setting == Settings.LIVE_HIDDEN_CATEGORIES) return "Hidden LIVE categories";
         if (setting == Settings.BLOCKED_CREATORS) return "Blocked creators";
         if (setting == Settings.LOCAL_HIDDEN_CREATORS) return "Creators hidden on this phone";
+        if (setting == Settings.LIVE_KEPT_CREATORS) return "Keep LIVEs from these creators";
         return "Creator exceptions";
     }
 
@@ -632,7 +636,7 @@ public final class SettingsBackup {
         }
         String format = root.optString("format");
         if (!(FORMAT.equals(format) || LEGACY_FORMAT.equals(format))) {
-            throw new RejectedBackup(Reason.FORMAT, "Not a Buwin settings backup");
+            throw new RejectedBackup(Reason.FORMAT, "Not a Hushfeed settings backup");
         }
         // Absent is the first schema: a file written before the key existed still reads. Newer
         // is refused by both numbers, since applying a shape this build never saw field by field
@@ -713,6 +717,7 @@ public final class SettingsBackup {
             updates.put(Settings.SESSION_BUDGET_PENDING, pending);
         }
         absent -= migrateDownloadPath(values, updates);
+        absent -= migrateCaptionWeight(values, updates);
         List<DownloadDestination.Kind> keptFolders = holdRuleLists
                 ? keepUsableFolders(updates) : Collections.<DownloadDestination.Kind>emptyList();
         if (!labApplies) {
@@ -783,7 +788,8 @@ public final class SettingsBackup {
             return FeedRuleLimits.captionProblem(text);
         }
         if (setting == Settings.BLOCKED_CREATORS || setting == Settings.LOCAL_HIDDEN_CREATORS
-                || setting == Settings.CREATOR_FILTER_EXCEPTIONS) {
+                || setting == Settings.CREATOR_FILTER_EXCEPTIONS
+                || setting == Settings.LIVE_KEPT_CREATORS) {
             return FeedRuleLimits.creatorProblem(text);
         }
         return null;
@@ -812,6 +818,28 @@ public final class SettingsBackup {
             filled++;
         }
         return filled;
+    }
+
+    /**
+     * Turns a Normal-weight captions switch that a file has on into Caption boldness's Normal.
+     *
+     * <p>Settings' one-shot migration only runs as the app starts, so a file restored later would
+     * leave the switch on with nothing reading it, and the captions bold again. A file from the
+     * fork the picker came from may hold both keys, the picker at "default", and its captions drew
+     * at 400 then too, so that one is moved as well.
+     *
+     * @return 1 when the file had no picker value and this filled it in, so it isn't also counted as missing.
+     */
+    private static int migrateCaptionWeight(JSONObject values, Map<Setting<?>, Object> updates) {
+        if (!values.has(Settings.CAPTION_REGULAR_WEIGHT.key)
+                || !Boolean.TRUE.equals(updates.get(Settings.CAPTION_REGULAR_WEIGHT))
+                || !updates.containsKey(Settings.CAPTION_FONT_WEIGHT)) return 0;
+        boolean filled = !values.has(Settings.CAPTION_FONT_WEIGHT.key);
+        if (filled || "default".equals(updates.get(Settings.CAPTION_FONT_WEIGHT))) {
+            updates.put(Settings.CAPTION_FONT_WEIGHT, "400");
+        }
+        updates.put(Settings.CAPTION_REGULAR_WEIGHT, false);
+        return filled ? 1 : 0;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

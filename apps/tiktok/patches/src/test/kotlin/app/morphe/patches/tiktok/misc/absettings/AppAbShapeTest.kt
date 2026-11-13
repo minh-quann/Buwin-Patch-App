@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -79,7 +79,7 @@ class AppAbShapeTest {
     }
 
     private fun method(name: String, returnType: String, parameters: List<String>) = ImmutableMethod(
-        "LX/02z2;",
+        "LX/03JF;",
         name,
         parameters.map { ImmutableMethodParameter(it, null, null) },
         returnType,
@@ -91,7 +91,7 @@ class AppAbShapeTest {
 
     private fun classWith(vararg methods: ImmutableMethod) = MutableClass(
         ImmutableClassDef(
-            "LX/02z2;",
+            "LX/03JF;",
             AccessFlags.PUBLIC.value,
             "Ljava/lang/Object;",
             null,

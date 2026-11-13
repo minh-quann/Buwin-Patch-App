@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -12,14 +12,15 @@ import app.morphe.util.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
+import app.morphe.patches.tiktok.misc.navigation.branchTargets
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.privacy.targetNames
 import app.morphe.util.addInstructionsAtControlFlowLabel
-import app.morphe.util.classesCalling
+import app.morphe.util.classesCallingMethods
 import app.morphe.util.findInstructionIndicesReversedOrThrow
 import app.morphe.util.findMutableMethodOf
 import app.morphe.util.getReference
@@ -28,6 +29,7 @@ import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -37,6 +39,33 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val EXTENSION = "Lapp/morphe/extension/tiktok/capture/ScreenCapture;"
 private const val LAYOUT_PARAMS = "Landroid/view/WindowManager\$LayoutParams;"
 private data class CaptureSite(val owner: ClassDef, val method: Method, val index: Int, val replacement: String)
+private const val WINDOW_FLAG_SECURE = 0x2000
+private val INT_CONSTANTS = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16)
+
+/**
+ * Whether the Window addFlags or setFlags call at [index] could set the secure flag. One whose own
+ * block loads its flags as a constant without it can't, so it's left alone and its class isn't
+ * rewritten: on 47.7.3 that's 141 of the 267 classes with a Window flag call, and the classes
+ * rewritten set Simple mode's patching peak (#339). [targets] are the method's branch targets.
+ */
+internal fun mayAddSecure(instructions: List<Instruction>, index: Int, targets: Set<Int>): Boolean {
+    val flags = when (val call = instructions[index]) {
+        is FiveRegisterInstruction -> call.registerD
+        is RegisterRangeInstruction -> call.startRegister + 1
+        else -> return true
+    }
+    for (i in index - 1 downTo 0) {
+        if (i + 1 in targets) return true
+        val instruction = instructions[i]
+        if (!instruction.opcode.canContinue()) return true
+        if (!instruction.opcode.setsRegister()) continue
+        val written = (instruction as? OneRegisterInstruction)?.registerA ?: return true
+        if (written != flags && !(instruction.opcode.setsWideRegister() && written + 1 == flags)) continue
+        return instruction.opcode !in INT_CONSTANTS ||
+            ((instruction as NarrowLiteralInstruction).narrowLiteral and WINDOW_FLAG_SECURE) != 0
+    }
+    return true
+}
 
 private fun writesLayoutFlags(instruction: Instruction) =
     instruction.opcode == Opcode.IPUT &&
@@ -67,12 +96,12 @@ private object CircleSearchBlockFingerprint : Fingerprint(
 val allowScreenCapturePatch = bytecodePatch(
     name = "Allow screenshots and Circle to Search",
     description = "Lets screenshots, screen recordings and Circle to Search work on TikTok " +
-        "screens that would otherwise come out black. Starts off. Turn it on in Buwin settings " +
+        "screens that would otherwise come out black. Starts off. Turn it on in Hushfeed settings " +
         "> App, then restart TikTok.",
 ) {
     category("Downloads")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     execute {
         val signatures = mapOf(
             "Landroid/view/Window;->addFlags(I)V" to "addFlags(Landroid/view/Window;I)V",
@@ -81,11 +110,16 @@ val allowScreenCapturePatch = bytecodePatch(
                 "setAttributes(Landroid/view/Window;Landroid/view/WindowManager@LayoutParams;)V",
         ).mapKeys { it.key.replace('@', '$') }.mapValues { it.value.replace('@', '$') }
         val names = targetNames(signatures.keys)
-        val callers = classesCalling(signatures.keys.map { it.substringBefore("->") })
+        val callers = classesCallingMethods(signatures.keys)
         val sites = mutableListOf<CaptureSite>()
-        classDefForEach { owner ->
-            if (owner.type in callers && !owner.type.startsWith("Lapp/morphe/extension/")) owner.methods.forEach { method ->
-                method.implementation?.instructions?.forEachIndexed { index, instruction ->
+        val found = mutableSetOf<String>()
+        for (callerType in callers) {
+            if (callerType.startsWith("Lapp/morphe/extension/")) continue
+            val owner = classDefByOrNull(callerType) ?: continue
+            owner.methods.forEach { method ->
+                val instructions = method.implementation?.instructions?.toList() ?: return@forEach
+                val targets by lazy { method.branchTargets() }
+                instructions.forEachIndexed { index, instruction ->
                     // Opcode, then name, then the whole descriptor: every instruction of TikTok
                     // passes here, and a descriptor per instruction cost seconds a run (#54).
                     if (instruction.opcode != Opcode.INVOKE_VIRTUAL && instruction.opcode != Opcode.INVOKE_VIRTUAL_RANGE) {
@@ -95,6 +129,10 @@ val allowScreenCapturePatch = bytecodePatch(
                     if (reference.name !in names) return@forEachIndexed
                     val target = signatures[reference.toString()]
                     if (target != null) {
+                        found += reference.name
+                        if (reference.name != "setAttributes" && !mayAddSecure(instructions, index, targets)) {
+                            return@forEachIndexed
+                        }
                         val invoke = when (instruction) {
                             is FiveRegisterInstruction -> {
                                 val regs = listOf(instruction.registerC, instruction.registerD, instruction.registerE,
@@ -115,7 +153,7 @@ val allowScreenCapturePatch = bytecodePatch(
             }
         }
         listOf("addFlags", "setFlags", "setAttributes").forEach { name ->
-            if (sites.none { it.replacement.contains("->$name(") }) {
+            if (name !in found) {
                 throw PatchException(
                     "Allow screenshots and Circle to Search: no native Window.$name call was found.",
                 )

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -34,8 +34,7 @@ public final class SystemBarInsets {
         if (view == null) return;
         view.setOnApplyWindowInsetsListener((target, insets) -> {
             Rect bars = systemBarsAndCutout(insets);
-            int bottom = Math.max(bars.bottom,
-                    app.morphe.extension.tiktok.feed.NativeSafeArea.minimumBottom(target));
+            int bottom = bars.bottom;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
                 if (imeBottom > bottom) bottom = imeBottom;
@@ -48,10 +47,7 @@ public final class SystemBarInsets {
 
     /** Current bars and cutout for an app-owned overlay attached to {@code view}'s window. */
     public static Rect current(View view) {
-        if (view == null) return new Rect();
-        Rect bars = systemBarsAndCutout(view.getRootWindowInsets());
-        bars.bottom = Math.max(bars.bottom, app.morphe.extension.tiktok.feed.NativeSafeArea.minimumBottom(view));
-        return bars;
+        return view == null ? new Rect() : systemBarsAndCutout(view.getRootWindowInsets());
     }
 
     /**

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit;
 @RunWith(RobolectricTestRunner.class)
 @Config(manifest = Config.NONE, sdk = {23, 28}, qualifiers = "en")
 public class SaveRecordsLegacyFileTest {
-    private static final String FOLDER = "Pictures/Buwin";
+    private static final String FOLDER = "Pictures/Hushfeed";
     private static final byte[] PICTURE = "a whole picture".getBytes(StandardCharsets.UTF_8);
 
     private Context context;
@@ -231,21 +231,6 @@ public class SaveRecordsLegacyFileTest {
             }
         }
         assertEquals("something else can reach the records file", List.of(), readers);
-    }
-
-    /** The README says what the record keeps, the Android 9 path included, and claims nothing more. */
-    @Test public void theReadmeSaysWhatTheRecordKeeps() throws Exception {
-        File readme = new File("../../README.md");
-        if (!readme.isFile()) readme = new File("README.md");
-        assertTrue(readme.isFile());
-        String text = new String(Files.readAllBytes(readme.toPath()), StandardCharsets.UTF_8);
-        int at = text.indexOf("If TikTok closes while saves are still going");
-        assertTrue("the README lost its paragraph on unfinished saves", at >= 0);
-        String paragraph = text.substring(at, text.indexOf('\n', at));
-        assertFalse("the README says no video IDs are kept: " + paragraph, paragraph.contains("no video IDs"));
-        assertTrue("the README doesn't say a file being written is noted by its path: " + paragraph,
-                paragraph.contains("Android 9 and older") && paragraph.contains("path"));
-        assertTrue(paragraph.contains("no links or tokens"));
     }
 
     /** A file confirmed and deleted since is a file that was saved. */

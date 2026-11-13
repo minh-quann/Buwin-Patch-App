@@ -8,7 +8,7 @@ package app.morphe.patches.tiktok.misc.optimizer
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -45,11 +45,11 @@ private const val UPDATE_CHECKS = "Skip update checks"
 val instantLaunchSplashBlockerPatch = bytecodePatch(
     name = "Skip the splash ad",
     description = "Lets you stop the full-screen ad TikTok can show while it starts up. Starts " +
-        "off. Turn it on in Buwin settings > App.",
+        "off. Turn it on in Hushfeed settings > App.",
 ) {
     category("Performance")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         installSplashAdSwitch()
@@ -74,7 +74,7 @@ internal fun installSplashAdSwitch() {
         TopViewPreloadTaskFingerprint.method,
         RealTimeSplashTaskFingerprint.method,
     )
-    fun reviewedBooleanMethods(classDescriptor: String, expectedCounts: List<Int>, boundary: String) =
+    fun reviewedBooleanMethods(classDescriptor: String, reviewedCounts: Set<List<Int>>, boundary: String) =
         patchContext.mutableClassDefBy(classDescriptor).methods.filter { method ->
             method.returnType == "Z" && method.parameterTypes.isEmpty() &&
                 AccessFlags.PUBLIC.isSet(method.accessFlags) && AccessFlags.FINAL.isSet(method.accessFlags)
@@ -82,20 +82,24 @@ internal fun installSplashAdSwitch() {
             val counts = methods.map {
                 it.implementationOrPatchException("Instant Launch & Splash Blocker").instructions.count()
             }.sorted()
-            if (counts != expectedCounts.sorted()) {
+            if (reviewedCounts.none { it.sorted() == counts }) {
                 throw PatchException(
                     "Instant Launch & Splash Blocker: $boundary has unreviewed Boolean method shapes: $counts.",
                 )
             }
         }
 
+    // SplashSettingServiceImpl's two gates on 47.7.3: LIZIZ() (9) reads the AB key
+    // cold_start_upload_topview_cid_enabled, and LIZ() (11) reads the setting
+    // enable_force_skip_topview, answering true if that read throws. 47.7.2's LIZ() was 12, its
+    // catch handler calling TryCatchGuardChecker.doCheck before the same logger; 47.7.3 dropped it.
     val fixedBooleanMethods = reviewedBooleanMethods(
         SPLASH_SETTING_DESCRIPTOR,
-        listOf(9, 11),
+        setOf(listOf(9, 11)),
         "SplashSettingServiceImpl",
     ) + reviewedBooleanMethods(
         REALTIME_SPLASH_DESCRIPTOR,
-        listOf(3),
+        setOf(listOf(3)),
         "RealTimeSplashManagerImpl",
     )
     val splashService = patchContext.mutableClassDefBy(SPLASH_SERVICE_DESCRIPTOR)
@@ -122,19 +126,19 @@ val networkTrafficGovernorPatch = bytecodePatch(
     name = "Limit background traffic",
     description = "Lets you stop TikTok loading upcoming videos ahead of time, which uses less " +
         "data in the background, but videos may take a moment longer to start. Starts off. Turn " +
-        "it on in Buwin settings > App.",
+        "it on in Hushfeed settings > App.",
 ) {
     category("Performance")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     val skipPushSetup by booleanOption(
         "skipPushSetup",
         default = false,
         title = "Skip notification setup",
-        description = "With this on, the Limit background traffic switch in Buwin settings " +
+        description = "With this on, the Limit background traffic switch in Hushfeed settings " +
             "also stops TikTok setting up notifications, so you won't get any, messages included. " +
-            "Turn the switch off or pause Buwin to get them back.",
+            "Turn the switch off or pause Hushfeed to get them back.",
         required = false,
     )
 
@@ -173,11 +177,11 @@ val runtimeMemoryGovernorPatch = bytecodePatch(
     name = "Drop the animated image cache",
     description = "Lets you make TikTok decode animated stickers and GIFs one frame at a time as " +
         "they play, instead of a few frames ahead, so they use a little less memory. Starts off. " +
-        "Turn it on in Buwin settings > App.",
+        "Turn it on in Hushfeed settings > App.",
 ) {
     category("Performance")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         installAnimatedImageCacheSwitch()
@@ -237,11 +241,11 @@ val updatePromptSuppressorPatch = bytecodePatch(
     name = "Skip update checks",
     description = "Lets you stop two background tasks TikTok uses to check for updates, one of " +
         "them when your phone starts. Some in-app update prompts may stop. Play Store updates " +
-        "still work. Starts off. Turn it on in Buwin settings > App.",
+        "still work. Starts off. Turn it on in Hushfeed settings > App.",
 ) {
     category("Performance")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         installUpdateCheckSwitch()

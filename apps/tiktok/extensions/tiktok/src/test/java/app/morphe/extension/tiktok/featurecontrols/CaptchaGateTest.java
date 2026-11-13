@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -201,7 +201,7 @@ public class CaptchaGateTest {
      * a check has reached it.
      *
      * <p>A report of a comment that went nowhere carried no CAPTCHA line at all, so nobody
-     * could say whether Buwin had seen the publish request, whether a puzzle had been
+     * could say whether Hushfeed had seen the publish request, whether a puzzle had been
      * raised, or whether the gate was even in that build. A family that is simply absent says
      * all three.
      */
@@ -354,6 +354,7 @@ public class CaptchaGateTest {
                 {"/v2/conversation/create/", "message"},
                 {"/tiktok/v1/gift/send/", "gift"},
                 {"/webcast/gift/send/", "gift"},
+                {"/webcast/room/like/", "LIVE like"},
                 {"/api/v1/trade/order/create", "purchase"},
                 {"/api/v1/shop/cart/add_item_to_cart", "purchase"},
                 {"/payment/v1/pay", "purchase"},
@@ -513,6 +514,40 @@ public class CaptchaGateTest {
         CaptchaGate.noteSuppressed(CaptchaGate.checkId("risk", "{\"subtype\":\"slide_captcha\"}"));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(afterFirst, ShadowToast.shownToastCount());
+    }
+
+    /**
+     * #87: with the switch off, its default, a LIVE room's slide puzzle showed and nothing said
+     * Hushfeed could skip it. The first browsing puzzle of a session names the switch and still
+     * shows; one the switch would show anyway, or any while paused, names nothing.
+     */
+    @Test
+    public void aBrowsingPuzzleShownWithTheSwitchOffNamesItOnce() {
+        Settings.HIDE_CAPTCHA_POPUPS.save(false);
+        CaptchaGate.accountServiceForTests = new SignedInAccount();
+        ShadowToast.reset();
+
+        // An account check would show with the switch on too, so it says nothing.
+        assertFalse(CaptchaGate.shouldHideTuringCaptchaPopup(null, "sms"));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, ShadowToast.shownToastCount());
+
+        PausedProcess.set(true);
+        assertFalse(CaptchaGate.shouldHideTuringDialog(null, new VerifyRequest("slide")));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("paused, Hushfeed stays quiet", 0, ShadowToast.shownToastCount());
+        PausedProcess.set(false);
+
+        assertFalse("the switch is off, so the puzzle shows",
+                CaptchaGate.shouldHideTuringDialog(null, new VerifyRequest("slide")));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1, ShadowToast.shownToastCount());
+        assertEquals("Hide CAPTCHA popups in Hushfeed skips these", ShadowToast.getTextOfLatestToast());
+        assertNull("nothing was hidden", CaptchaGate.recentlySuppressedCheckId());
+
+        assertFalse(CaptchaGate.shouldHideCaptchaPopup(null, "{\"subtype\":\"slide\"}"));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("one hint a session", 1, ShadowToast.shownToastCount());
     }
 
     @Test

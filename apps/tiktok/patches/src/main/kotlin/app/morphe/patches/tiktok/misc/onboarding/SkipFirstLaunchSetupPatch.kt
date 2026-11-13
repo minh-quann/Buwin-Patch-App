@@ -1,13 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.onboarding
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -99,13 +99,13 @@ val skipFirstLaunchSetupPatch = bytecodePatch(
     name = "Skip first-launch setup",
     description = "Skips TikTok's setup screens on a fresh install, like the interest picker " +
         "and the swipe tutorial. Sign-in and age screens still show. Its switch is on once " +
-        "picked, since setup runs before you can reach settings. Turn it off in Buwin settings " +
+        "picked, since setup runs before you can reach settings. Turn it off in Hushfeed settings " +
         "> App.",
     default = false,
 ) {
     category("Settings")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         val decision = SetupStepDecisionFingerprint.method

@@ -5,7 +5,7 @@
 package app.morphe.patches.tiktok.misc.voicecomments
 
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -25,11 +25,11 @@ val enableVoiceCommentsPatch = bytecodePatch(
     name = "Enable voice comments",
     description = "Lets you turn on TikTok's voice comments, so you can record and post a " +
         "spoken comment, for accounts that don't have them yet. It hasn't been tried on a real " +
-        "account, so it may not work. Starts off. Turn it on in Buwin settings > Comments.",
+        "account, so it may not work. Starts off. Turn it on in Hushfeed settings > Comments.",
 ) {
     category("Comments")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         installVoiceCommentSwitch()

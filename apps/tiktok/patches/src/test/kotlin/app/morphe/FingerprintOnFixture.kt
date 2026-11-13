@@ -2,6 +2,7 @@ package app.morphe
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -21,13 +22,15 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
  * list hid the 46.x keep-list failure until a full apply). Instruction filters that may each sit
  * anywhere after the one before are judged by the filters' own `matches`, which is the patcher's
  * code: the method takes them when its instructions hold them in order, with gaps, and taking
- * each filter's earliest instruction is enough to know. Filters placed any other way and class
- * fingerprints are not modelled, and a fingerprint using either is refused rather than half
- * judged. [exactStrings] also checks the patcher 2.0 behavior used when a newer bundle is
- * selected alongside ours: raw string anchors must equal the loaded literal.
+ * each filter's earliest instruction is enough to know. Filters placed any other way are not
+ * modelled, and a fingerprint using them is refused rather than half judged. A class fingerprint
+ * is judged on [classDef]'s own methods, and patcher 2.0's `isStatic` on the method's flags and
+ * its `superclass` and `interfaces` on [classDef].
  */
-internal fun Fingerprint.takes(method: Method, classDef: ClassDef, exactStrings: Boolean = false): Boolean {
-    require(classFingerprint == null) { "class fingerprints are not modelled: $this" }
+internal fun Fingerprint.takes(method: Method, classDef: ClassDef): Boolean {
+    classFingerprint?.let { cf ->
+        if (classDef.methods.none { cf.takes(it, classDef) }) return false
+    }
     val ordered = filters.orEmpty().also { all ->
         require(all.all { it.location is InstructionLocation.MatchAfterAnywhere }) {
             "only instruction filters placed anywhere are modelled: $this"
@@ -36,22 +39,28 @@ internal fun Fingerprint.takes(method: Method, classDef: ClassDef, exactStrings:
     declaredDefiningClass?.let { if (!typeMatches(method.definingClass, it)) return false }
     declaredName?.let { if (method.name != it) return false }
     declaredAccessFlags?.let { if (method.accessFlags != it) return false }
+    declaredIsStatic?.let { if (AccessFlags.STATIC.isSet(method.accessFlags) != it) return false }
     declaredReturnType?.let { if (!typeMatches(method.returnType, it)) return false }
+    // Patcher 2.0's classMatches: a declared superclass needs one that compares, and each
+    // declared interface needs some interface of the class that compares with it.
+    declaredSuperclass?.let { wanted -> if (classDef.superclass?.let { typeMatches(it, wanted) } != true) return false }
+    declaredInterfaces?.let { wanted ->
+        if (wanted.any { want -> classDef.interfaces.none { typeMatches(it, want) } }) return false
+    }
     declaredParameters?.let { wanted ->
         val actual = method.parameterTypes.map(CharSequence::toString)
         if (actual.size != wanted.size || actual.zip(wanted).any { (have, want) -> !typeMatches(have, want) }) return false
     }
-    strings?.let { wanted ->
+    stringFilters?.let { wanted ->
         // The patcher walks the method's string loads in order and lets each one answer only the
-        // first still-wanted string it contains, then drops that one. Two wanted strings that sit
-        // inside one literal therefore never both match there. Checking each wanted string on its
-        // own passed #169's "CommentLongPressFragment@" plus ".loadLongPressItems", which are both
-        // pieces of one literal, and the real apply then failed.
+        // first still-wanted string filter it matches, then drops that one. Two wanted strings
+        // that sit inside one literal therefore never both match there. Checking each wanted
+        // string on its own passed #169's "CommentLongPressFragment@" plus ".loadLongPressItems",
+        // which are both pieces of one literal, and the real apply then failed.
         val remaining = wanted.toMutableList()
         method.implementation?.instructions?.forEach { instruction ->
             if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) return@forEach
-            val loaded = ((instruction as ReferenceInstruction).reference as StringReference).string
-            val answered = remaining.indexOfFirst { if (exactStrings) loaded == it else loaded.contains(it) }
+            val answered = remaining.indexOfFirst { it.matches(method, instruction) }
             if (answered >= 0) remaining.removeAt(answered)
         }
         if (remaining.isNotEmpty()) return false
@@ -77,8 +86,11 @@ internal fun Fingerprint.takes(method: Method, classDef: ClassDef, exactStrings:
 internal val Fingerprint.declaredDefiningClass: String? get() = declared("definingClass")
 internal val Fingerprint.declaredName: String? get() = declared("name")
 internal val Fingerprint.declaredAccessFlags: Int? get() = declared("accessFlags")
+internal val Fingerprint.declaredIsStatic: Boolean? get() = declared("isStatic")
 internal val Fingerprint.declaredReturnType: String? get() = declared("returnType")
 internal val Fingerprint.declaredParameters: List<String>? get() = declared("parameters")
+internal val Fingerprint.declaredSuperclass: String? get() = declared("superclass")
+internal val Fingerprint.declaredInterfaces: List<String>? get() = declared("interfaces")
 
 @Suppress("UNCHECKED_CAST")
 private fun <T> Fingerprint.declared(field: String): T? =

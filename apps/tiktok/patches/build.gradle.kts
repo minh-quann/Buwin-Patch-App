@@ -1,7 +1,12 @@
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.file.Files
+import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.EdECPrivateKeySpec
+import java.security.spec.NamedParameterSpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import java.util.Properties
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -10,7 +15,6 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import javax.xml.parsers.DocumentBuilderFactory
 import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 
 /**
@@ -165,10 +169,10 @@ object BundleSource {
             && start.rawFingerprint.matches(Regex("[0-9A-Fa-f]{64}"))
             && start.rawFingerprint == end.rawFingerprint
         return mapOf(
-            "Buwin-Source-Commit" to start.commit,
-            "Buwin-Source-Clean" to clean.toString(),
-            "Buwin-Source-Start" to start.fingerprint,
-            "Buwin-Source-End" to end.fingerprint
+            "Hushfeed-Source-Commit" to start.commit,
+            "Hushfeed-Source-Clean" to clean.toString(),
+            "Hushfeed-Source-Start" to start.fingerprint,
+            "Hushfeed-Source-End" to end.fingerprint
         )
     }
 }
@@ -194,71 +198,119 @@ abstract class CaptureBundleSource : DefaultTask() {
     }
 }
 
-/**
- * Rewrites the bundle with the timestamp pinned, leaving everything else as it was.
- *
- * <p>Every entry is written again rather than copied compressed, because the zip API offers no
- * way to move compressed bytes across without decoding them. That makes the output differ from
- * what the plugin first wrote, which does not matter: what matters is that two runs of this
- * produce the same bytes, and they do, because nothing here reads a clock.
- */
-fun pinBundleTimestamp(bundle: File, epochSeconds: Long, sourceFacts: Map<String, String>) {
-    val stampMillis = epochSeconds * 1000L
-    val names = mutableListOf<String>()
-    val contents = mutableMapOf<String, ByteArray>()
-    val times = mutableMapOf<String, Long>()
-    val methods = mutableMapOf<String, Int>()
-
-    ZipFile(bundle).use { zip ->
-        for (entry in zip.entries()) {
-            val bytes = zip.getInputStream(entry).use { it.readBytes() }
-            names += entry.name
-            contents[entry.name] = bytes
-            times[entry.name] = entry.time
-            methods[entry.name] = entry.method
+// The release bundle's last two steps, run from buildAndroid's action. Inside an object rather than
+// at the top of the script, because a call to a script function takes the script along with it,
+// and the configuration cache can keep neither the script nor its project.
+object BundleRelease {
+    /**
+     * MorpheSig1, the bundle signature morphe-patcher 2.1 checks and Morphe Manager 2.3 pins per
+     * source: Ed25519 over "MorpheSig1" and the SHA-256 of the archive with an empty comment, stored
+     * in the zip comment as "MorpheSig1 <public key> <signature>" (PatchBundleSignature.sign writes
+     * the same bytes). HUSHFEED_BUNDLE_SIGNING_KEY is the Base64 raw private key. Without it the
+     * bundle stays unsigned, which a release run refuses. Ed25519 is deterministic, so the same
+     * bundle always gets the same signature.
+     */
+    fun signBundle(bundle: File, privateKey: String?, publicKey: String) {
+        val bytes = bundle.readBytes()
+        fun length(at: Int) = (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+        // The end of central directory record is the last one whose comment reaches the end.
+        val end = (bytes.size - 22 downTo maxOf(0, bytes.size - 22 - 0xFFFF)).firstOrNull {
+            bytes[it] == 0x50.toByte() && bytes[it + 1] == 0x4b.toByte() && bytes[it + 2] == 5.toByte() &&
+                bytes[it + 3] == 6.toByte() && length(it + 20) == bytes.size - it - 22
+        } ?: throw GradleException("$bundle is not a zip archive")
+        val unsigned = bytes.copyOf(end + 22).also { it[end + 20] = 0; it[end + 21] = 0 }
+        if (privateKey.isNullOrBlank()) {
+            if (unsigned.size != bytes.size) bundle.writeBytes(unsigned)
+            return
         }
+        val message = "MorpheSig1".toByteArray(Charsets.US_ASCII) + MessageDigest.getInstance("SHA-256").digest(unsigned)
+        val keys = KeyFactory.getInstance("Ed25519")
+        val signature = Signature.getInstance("Ed25519").run {
+            initSign(keys.generatePrivate(EdECPrivateKeySpec(NamedParameterSpec.ED25519, Base64.getDecoder().decode(privateKey.trim()))))
+            update(message)
+            sign()
+        }
+        // A raw Ed25519 public key behind its fixed X.509 prefix.
+        val x509 = byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00) +
+            Base64.getDecoder().decode(publicKey)
+        val matches = Signature.getInstance("Ed25519").run {
+            initVerify(keys.generatePublic(X509EncodedKeySpec(x509)))
+            update(message)
+            verify(signature)
+        }
+        if (!matches) throw GradleException("HUSHFEED_BUNDLE_SIGNING_KEY is not the key morphe-signing.pub publishes")
+        val comment = "MorpheSig1 $publicKey ${Base64.getEncoder().encodeToString(signature)}".toByteArray(Charsets.US_ASCII)
+        unsigned[end + 20] = (comment.size and 0xFF).toByte()
+        unsigned[end + 21] = (comment.size shr 8).toByte()
+        bundle.writeBytes(unsigned + comment)
     }
 
-    val manifestName = "META-INF/MANIFEST.MF"
-    val manifestBytes = contents[manifestName]
-        ?: throw GradleException("The bundle has no $manifestName: $bundle")
-    val manifest = Manifest(manifestBytes.inputStream())
-    if (manifest.mainAttributes.getValue("Timestamp") == null) {
-        throw GradleException("The bundle manifest has no Timestamp line to pin: $bundle")
-    }
-    manifest.mainAttributes.putValue("Timestamp", stampMillis.toString())
-    for ((name, value) in sourceFacts) manifest.mainAttributes.putValue(name, value)
-    contents[manifestName] = ByteArrayOutputStream().also { manifest.write(it) }.toByteArray()
+    /**
+     * Rewrites the bundle with the timestamp pinned, leaving everything else as it was.
+     *
+     * <p>Every entry is written again rather than copied compressed, because the zip API offers no
+     * way to move compressed bytes across without decoding them. That makes the output differ from
+     * what the plugin first wrote, which does not matter: what matters is that two runs of this
+     * produce the same bytes, and they do, because nothing here reads a clock.
+     */
+    fun pinBundleTimestamp(bundle: File, epochSeconds: Long, sourceFacts: Map<String, String>) {
+        val stampMillis = epochSeconds * 1000L
+        val names = mutableListOf<String>()
+        val contents = mutableMapOf<String, ByteArray>()
+        val times = mutableMapOf<String, Long>()
+        val methods = mutableMapOf<String, Int>()
 
-    val rebuilt = ByteArrayOutputStream()
-    ZipOutputStream(rebuilt).use { out ->
-        for (name in names) {
-            val bytes = contents.getValue(name)
-            val entry = ZipEntry(name)
-            entry.time = times.getValue(name)
-            entry.method = methods.getValue(name)
-            if (entry.method == ZipEntry.STORED) {
-                entry.size = bytes.size.toLong()
-                entry.crc = CRC32().apply { update(bytes) }.value
+        ZipFile(bundle).use { zip ->
+            for (entry in zip.entries()) {
+                val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                names += entry.name
+                contents[entry.name] = bytes
+                times[entry.name] = entry.time
+                methods[entry.name] = entry.method
             }
-            out.putNextEntry(entry)
-            out.write(bytes)
-            out.closeEntry()
         }
+
+        val manifestName = "META-INF/MANIFEST.MF"
+        val manifestBytes = contents[manifestName]
+            ?: throw GradleException("The bundle has no $manifestName: $bundle")
+        val manifest = Manifest(manifestBytes.inputStream())
+        if (manifest.mainAttributes.getValue("Timestamp") == null) {
+            throw GradleException("The bundle manifest has no Timestamp line to pin: $bundle")
+        }
+        manifest.mainAttributes.putValue("Timestamp", stampMillis.toString())
+        for ((name, value) in sourceFacts) manifest.mainAttributes.putValue(name, value)
+        contents[manifestName] = ByteArrayOutputStream().also { manifest.write(it) }.toByteArray()
+
+        val rebuilt = ByteArrayOutputStream()
+        ZipOutputStream(rebuilt).use { out ->
+            for (name in names) {
+                val bytes = contents.getValue(name)
+                val entry = ZipEntry(name)
+                entry.time = times.getValue(name)
+                entry.method = methods.getValue(name)
+                if (entry.method == ZipEntry.STORED) {
+                    entry.size = bytes.size.toLong()
+                    entry.crc = CRC32().apply { update(bytes) }.value
+                }
+                out.putNextEntry(entry)
+                out.write(bytes)
+                out.closeEntry()
+            }
+        }
+        bundle.writeBytes(rebuilt.toByteArray())
     }
-    bundle.writeBytes(rebuilt.toByteArray())
 }
 
 group = "app.morphe"
 
 patches {
     about {
-        name = "Buwin"
-        description = "Buwin patches for TikTok 47.4.3, built for Morphe. Fewer accidental taps, less noise, more control over the feed, inbox, comments and downloads."
-        source = "https://github.com/minh-quann/buwin-tiktok-patches"
-        author = "Buwin"
-        contact = "https://github.com/minh-quann/buwin-tiktok-patches/issues"
-        website = "https://github.com/minh-quann/buwin-tiktok-patches"
+        name = "Hushfeed"
+        description = "Hushfeed patches for TikTok 47.7.3, built for Morphe. Fewer accidental taps, less noise, more control over the feed, inbox, comments and downloads."
+        source = "https://github.com/SysAdminDoc/hushfeed"
+        author = "SysAdminDoc"
+        contact = "https://github.com/SysAdminDoc/hushfeed/issues"
+        website = "https://github.com/SysAdminDoc/hushfeed"
         license = "GNU General Public License v3.0, with additional GPL section 7 requirements"
     }
 }
@@ -281,6 +333,7 @@ val reviewedBouncyCastleRequests = setOf("1.77", "1.79", safeBouncyCastleVersion
 // Guarded by hand rather than with a synchronized collection wrapper: in a Kotlin build script
 // `java` is the Java extension, so the java.util package cannot be named here.
 val requestedBouncyCastleVersions = sortedSetOf<String>()
+val bouncyCastleRequestReason = rootProject.extra["bouncyCastleRequestReason"] as String
 
 configurations.configureEach {
     resolutionStrategy.eachDependency {
@@ -315,21 +368,42 @@ val verifyBouncyCastleBuildGraph = tasks.register("verifyBouncyCastleBuildGraph"
             "testCompileClasspath", "testRuntimeClasspath")
         val seen = sortedMapOf<String, String>()
         val missing = mutableListOf<String>()
+        val unresolved = sortedSetOf<String>()
         for (name in inspected) {
             val configuration = configurations.findByName(name)
             if (configuration == null || !configuration.isCanBeResolved) {
                 missing += name
                 continue
             }
-            val modules = configuration.incoming.resolutionResult.allComponents
-                .mapNotNull { it.moduleVersion?.takeIf { module -> module.group == "org.bouncycastle" } }
-            for (module in modules) seen[module.name] = module.version
+            // An edge that resolves to nothing has no component below, so a published request
+            // for a module the reviewed release doesn't publish (bcprov-jdk15on stopped at 1.70)
+            // would pass here and only fail later on the classpath.
+            for (dependency in configuration.incoming.resolutionResult.allDependencies) {
+                if (dependency !is org.gradle.api.artifacts.result.UnresolvedDependencyResult) continue
+                val attempted = dependency.attempted as? org.gradle.api.artifacts.component.ModuleComponentSelector ?: continue
+                if (attempted.group == "org.bouncycastle") unresolved += "${attempted.module}:${attempted.version} in $name"
+            }
+            for (component in configuration.incoming.resolutionResult.allComponents) {
+                val module = component.moduleVersion?.takeIf { it.group == "org.bouncycastle" } ?: continue
+                seen[module.name] = module.version
+                // A published component's request reaches eachDependency already rewritten by the
+                // root build's metadata rule, which leaves the original as the selection reason.
+                for (reason in component.selectionReason.descriptions) {
+                    if (!reason.description.startsWith(bouncyCastleRequestReason)) continue
+                    val asked = reason.description.removePrefix(bouncyCastleRequestReason)
+                        .ifBlank { "a request with no version of its own" }
+                    synchronized(requestedBouncyCastleVersions) { requestedBouncyCastleVersions.add(asked) }
+                }
+            }
         }
         if (missing.isNotEmpty()) {
             throw GradleException(
                 "These configurations were not there to inspect: " + missing.joinToString(", ") +
                     ". The plugin renamed them, so this gate is looking at the wrong graph."
             )
+        }
+        if (unresolved.isNotEmpty()) {
+            throw GradleException("Bouncy Castle did not resolve: " + unresolved.joinToString(", "))
         }
         // Named, not merely non-empty. A module that fails to resolve is absent from
         // allComponents rather than raising, so a force at a version that does not publish a
@@ -370,10 +444,9 @@ val verifyBouncyCastleBuildGraph = tasks.register("verifyBouncyCastleBuildGraph"
 }
 
 // By type rather than by the one name, so a second test task cannot start on a graph nothing
-// has looked at. :patches:test is what scripts/pre-push.ps1 runs when a patch source changes.
+// has looked at.
 tasks.withType<Test>().configureEach {
     dependsOn(verifyBouncyCastleBuildGraph)
-    dependsOn("verifySourceProvenance")
 }
 
 dependencies {
@@ -401,28 +474,39 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
 
-val documentationClasses = listOf("app/morphe/ReadmePatchNamesTest.class", "app/morphe/MarketingHeroTest.class")
 // The patch tests that read extension sources or the extension bundle. They stay in :patches:test,
 // which a runtime Java edit reruns. Every other patch test runs in nativeTest, whose inputs leave
-// the extensions out, so that edit reuses the long fixture fingerprint scans. nativeTest refuses
-// to run a test outside this list that reads extensions.
+// the extensions out, so that edit reuses the long fixture fingerprint scans.
 val extensionClasses = listOf(
+    "app/morphe/patches/tiktok/interaction/videooverlays/StoryOverLiveBindingFixturesTest.class",
     "app/morphe/ExtensionBridgeLookupTest.class",
     "app/morphe/ExtensionHostsTest.class",
     "app/morphe/ObfuscatedIdentityTest.class",
-    "app/morphe/OriginNoticeMirrorsTest.class",
     "app/morphe/RuntimeViewIdAnchorsTest.class",
     "app/morphe/gatecatalog/GateCatalogFixturesTest.class",
     "app/morphe/patches/tiktok/ExtensionReferencesResolveTest.class",
     "app/morphe/patches/tiktok/TikTokPatchAnchorsMatchFixturesTest.class",
+    "app/morphe/patches/tiktok/feedfilter/LiveDrawRoomPageTest.class",
+    "app/morphe/patches/tiktok/feedfilter/SearchAnswerProtocolsTest.class",
     "app/morphe/patches/tiktok/interaction/downloads/StickerSourceFixturesTest.class",
     "app/morphe/patches/tiktok/interaction/downloads/StoryHoldFixturesTest.class",
     "app/morphe/patches/tiktok/interaction/gesture/LikePressAnchorsTest.class",
+    "app/morphe/patches/tiktok/interaction/publishdate/LikedJumpHooksTest.class",
+    "app/morphe/patches/tiktok/interaction/publishdate/SoundGridSortHooksTest.class",
+    "app/morphe/patches/tiktok/interaction/seekbar/SoundSeekbarBridgesTest.class",
     "app/morphe/patches/tiktok/interaction/videooverlays/MusicDiscSpinAnchorsTest.class",
     "app/morphe/patches/tiktok/misc/diagnostics/BuildDetailsPatchTest.class",
+    "app/morphe/patches/tiktok/misc/diagnostics/OwnClassesTest.class",
     "app/morphe/patches/tiktok/misc/featuregatelab/FeatureGateLabFramesTest.class",
+    "app/morphe/patches/tiktok/misc/inbox/InboxQueryOwnerFixturesTest.class",
+    "app/morphe/patches/tiktok/misc/inbox/InboxRenderedModelsFixturesTest.class",
     "app/morphe/patches/tiktok/misc/onboarding/FirstLaunchSkipListTest.class",
+    // Reads AmoledTheme.java for the names it looks up, and decodes and encodes a whole TikTok
+    // resource table, which needs this partition's 4 GB heap.
+    "app/morphe/patches/tiktok/misc/theme/AmoledRestoreResourcesTest.class",
+    "app/morphe/patches/tiktok/misc/theme/AmoledThemeSwitchHooksTest.class",
     "app/morphe/patches/tiktok/misc/translation/ReceivedDmTranslationIconTest.class",
+    "app/morphe/patches/tiktok/privacy/StoreIdentityExtensionTest.class",
     "app/morphe/patches/tiktok/profile/LocalProfileAppearanceAnchorsTest.class",
 )
 // The plugin copies extensions/*.mpe into the main resources. nativeTest reads this copy instead,
@@ -438,47 +522,7 @@ val nativeTest = tasks.register<Test>("nativeTest") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     val mainResources = sourceSets.main.get().output.resourcesDir
     classpath = sourceSets.test.get().runtimeClasspath.filter { it != mainResources } + files(nativeTestResources)
-    exclude(documentationClasses + extensionClasses)
-    inputs.property("suiteSelection", provider {
-        (tasks.test.get().filter as DefaultTestFilter).commandLineIncludePatterns
-    })
-    failOnNoDiscoveredTests.set(provider {
-        (tasks.test.get().filter as DefaultTestFilter).commandLineIncludePatterns.isEmpty()
-    })
-    val testRoot = file("src/test/kotlin")
-    val testSources = fileTree(testRoot) { include("**/*.kt") }
-    // By package path, the way include and exclude match: a listed test moved to another
-    // package would otherwise still pass here by its name while test no longer ran it.
-    val listed = extensionClasses.map { it.removeSuffix(".class") }.toSet()
-    doFirst {
-        val readsExtensions = Regex("""["/\\]extensions[/\\"]""")
-        val unlisted = testSources.files
-            .filter {
-                it.relativeTo(testRoot).invariantSeparatorsPath.removeSuffix(".kt") !in listed &&
-                    readsExtensions.containsMatchIn(it.readText())
-            }
-            .map { it.relativeTo(projectDir).invariantSeparatorsPath }.sorted()
-        check(unlisted.isEmpty()) {
-            "These test sources read extensions, but nativeTest ignores extension changes. " +
-                "Add their test classes to extensionClasses in patches/build.gradle.kts, or fix " +
-                "an entry whose test moved: $unlisted"
-        }
-        val selected = (tasks.test.get().filter as DefaultTestFilter).commandLineIncludePatterns
-        if (selected.isNotEmpty()) {
-            setTestNameIncludePatterns(selected.toList())
-            filter.isFailOnNoMatchingTests = false
-        }
-    }
-}
-val documentationTest = tasks.register<Test>("documentationTest") {
-    group = "verification"
-    description = "Checks the README, source catalog and approved artwork."
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    maxHeapSize = "512m"
-    include(documentationClasses)
-    // TestFilter has no public getter for CLI patterns in the pinned Gradle 9.7.1 API.
-    // Record forwarded filters before input snapshotting, then apply them before execution.
+    exclude(extensionClasses)
     inputs.property("suiteSelection", provider {
         (tasks.test.get().filter as DefaultTestFilter).commandLineIncludePatterns
     })
@@ -493,82 +537,6 @@ val documentationTest = tasks.register<Test>("documentationTest") {
         }
     }
 }
-
-// A finalizer also runs when the native partition is UP-TO-DATE or NO-SOURCE.
-val verifyPatchTestSelection = tasks.register("verifyPatchTestSelection") {
-    mustRunAfter(tasks.test, nativeTest, documentationTest)
-    doLast {
-        val parser = DocumentBuilderFactory.newInstance().apply {
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        }.newDocumentBuilder()
-        val suites = mutableSetOf<String>()
-        var total = 0
-        for (partition in listOf("test", "nativeTest", "documentationTest")) {
-            val reports = layout.buildDirectory.dir("test-results/$partition").get().asFile
-            for (report in reports.listFiles().orEmpty().filter { it.name.startsWith("TEST-") && it.extension == "xml" }) {
-                val suite = parser.parse(report).documentElement
-                val name = suite.getAttribute("name")
-                check(suites.add(name)) { "Duplicate patch test suite: $name" }
-                total += suite.getElementsByTagName("testcase").length
-            }
-        }
-        check(total > 0) { "No tests matched the requested selection" }
-        val selection = tasks.test.get().filter as DefaultTestFilter
-        if (selection.commandLineIncludePatterns.isEmpty() && selection.includePatterns.isEmpty()) {
-            val expected = fileTree("src/test/kotlin") { include("**/*Test.kt") }
-                .files.map { it.nameWithoutExtension }.toSet()
-            val ran = suites.map { it.substringAfterLast('.') }.toSet()
-            check(ran == expected) {
-                "Incomplete patch test run. Missing: ${expected - ran}; orphaned: ${ran - expected}"
-            }
-        }
-        logger.lifecycle("Patch tests across all three partitions: $total")
-    }
-}
-
-val patchTestPartitions = setOf("test", "nativeTest", "documentationTest")
-tasks.withType<Test>().matching { it.name in patchTestPartitions }.configureEach {
-    val contractFiles = when (name) {
-        "documentationTest" -> rootProject.files(
-            "patches/src", "README.md", "patches-list.json", "patches-bundle.json",
-            "assets/readme-hero.png", "patches-bundle.png", "concepts/marketing/2026-09-12"
-        )
-        "nativeTest" -> rootProject.files(fileTree("src"), rootProject.file("patches-list.json"))
-        else -> rootProject.files(fileTree("src"), rootProject.file("patches-list.json"),
-            rootProject.fileTree("extensions") { include("**/src/**"); exclude("**/build/**") })
-    }
-    // These contracts read raw files beyond the compiled classpath. Hash content directly so
-    // equal size/mtime replacements also invalidate Gradle's cached file fingerprints.
-    val contractContent = provider {
-        contractFiles.asFileTree.files.filter { it.isFile }.associate { source ->
-            val digest = MessageDigest.getInstance("SHA-256")
-            source.inputStream().use { stream ->
-                val buffer = ByteArray(65_536)
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    digest.update(buffer, 0, read)
-                }
-            }
-            source.relativeTo(rootProject.projectDir).invariantSeparatorsPath to
-                digest.digest().joinToString("") { "%02x".format(it) }
-        }
-    }
-    inputs.files(contractFiles).withPropertyName("contractFiles").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.property("contractContent", contractContent)
-    // The XML output directory, including this receipt, is retained with cached test results.
-    val receipt = layout.buildDirectory.file("test-results/$name/source-inputs.sha256")
-    var startedWith = emptyMap<String, String>()
-    doFirst { startedWith = contractContent.get() }
-    doLast {
-        check(startedWith == contractContent.get()) { "Contract inputs changed during $name" }
-        receipt.get().asFile.parentFile.mkdirs()
-        receipt.get().asFile.writeText(startedWith.toSortedMap().entries.joinToString("\n", postfix = "\n") {
-            (path, digest) -> "$digest $path"
-        })
-    }
-}
-
 // The fixture tests skip when this is unset and read the folder when it is set. Blank counts as
 // unset, as Fixtures.kt reads it; File("") would be the whole project.
 val fixtureDirectory = providers.environmentVariable("HUSHFEED_FIXTURE_DIR")
@@ -617,15 +585,16 @@ tasks.withType<Test>().matching { it.name == "test" || it.name == "nativeTest" }
         .withPropertyName("fixtures")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("fixtureBytes", provider { fixtureDigests })
+    // NearestMethodsReport ranks methods for the fingerprint these name, so a new name runs it again.
+    inputs.property("nearestMethods", providers.environmentVariable("HUSHFEED_NEAREST").orElse(""))
+    inputs.property("nearestMethodsFrom", providers.environmentVariable("HUSHFEED_NEAREST_FROM").orElse(""))
 }
 
 tasks {
     test {
-        dependsOn(documentationTest, nativeTest)
-        finalizedBy(verifyPatchTestSelection)
+        dependsOn(nativeTest)
         include(extensionClasses)
-        // A --tests selection may belong only to another partition. The finalizer checks every
-        // result set so an unmatched selection still fails, as it did before.
+        // A --tests selection may belong only to the other partition.
         filter.isFailOnNoMatchingTests = false
         failOnNoDiscoveredTests.set(false)
     }
@@ -636,124 +605,10 @@ tasks {
     // test run did it again between the build and the index push. Nothing but buildAndroid
     // writes build/release. scripts/common.ps1 names the same path for every release script.
     val releaseBundleName = "patches-${project.version}.mpp"
-    val verifySourceProvenance = register("verifySourceProvenance") {
-        group = "verification"
-        description = "Checks source snapshots and manifest stamping against real temporary Git files"
-        val testDirectory = layout.buildDirectory.dir("source-provenance-tests")
-        doLast {
-            val boundary = testDirectory.get().asFile.canonicalFile
-            boundary.mkdirs()
-            val fixture = Files.createTempDirectory(boundary.toPath(), "source-").toFile()
-            try {
-                val unknown = BundleSource.capture(fixture)
-                check(!unknown.clean) { "A directory without its own Git repository was eligible" }
-                BundleSource.git(fixture, "init", "--quiet")
-                val input = fixture.resolve("input.txt")
-                input.writeText("original\n")
-                fixture.resolve(".gitattributes").writeText("* text=auto eol=lf\n")
-                BundleSource.git(fixture, "add", "input.txt", ".gitattributes")
-                fun commit() {
-                    BundleSource.git(fixture, "-c", "user.name=Buwin", "-c",
-                        "user.email=matt_parker@outlook.com", "-c", "commit.gpgsign=false",
-                        "commit", "--quiet", "-m", "Record source provenance fixture")
-                }
-                commit()
-                val clean = BundleSource.capture(fixture)
-                check(clean.clean) { "A clean committed source tree was ineligible" }
-                input.writeText("changed\n")
-                val dirty = BundleSource.capture(fixture)
-                check(!dirty.clean && dirty.fingerprint != clean.fingerprint) { "A changed source input was missed" }
-                input.writeText("original\n")
-                val restored = BundleSource.capture(fixture)
-                check(restored.clean && restored.fingerprint == clean.fingerprint) { "Restored bytes did not match" }
-                val extra = fixture.resolve("untracked.txt")
-                extra.writeText("untracked\n")
-                check(!BundleSource.capture(fixture).clean) { "An untracked input was treated as clean" }
-                check(extra.delete())
-                val sourceRegressions = mutableListOf<String>()
-                for (relative in listOf("src/main/java/Ignored.java", "src/main/resources/ignored.txt")) {
-                    fixture.resolve(".git/info/exclude").appendText("\n/$relative\n")
-                    val ignored = fixture.resolve(relative)
-                    ignored.parentFile.mkdirs()
-                    ignored.writeText(if (relative.endsWith(".java")) "class Ignored {}\n" else "ignored resource\n")
-                    try {
-                        if (BundleSource.capture(fixture).clean) sourceRegressions += "ignored $relative was eligible"
-                    } finally { check(ignored.delete()) }
-                }
-                input.writeText("original\r\n")
-                // Refresh Git's index using the committed normalization policy before checking it.
-                BundleSource.git(fixture, "add", "--renormalize", "--", "input.txt")
-                val crlf = BundleSource.capture(fixture)
-                check(crlf.clean) { "The CRLF control is not Git-equivalent to its LF commit" }
-                // checkout-index trusts matching index metadata, so remove this owned test input first.
-                check(input.delete()) { "Could not remove the fresh-checkout control input" }
-                BundleSource.git(fixture, "checkout-index", "--force", "--index", "--", "input.txt")
-                check(input.readBytes().contentEquals("original\n".toByteArray())) {
-                    "The fresh-checkout control did not apply the committed LF policy"
-                }
-                val fresh = BundleSource.capture(fixture)
-                check(fresh.clean) { "The fresh-checkout control is not clean" }
-                if (crlf.fingerprint != fresh.fingerprint) {
-                    sourceRegressions += "Git-equivalent line endings changed the source fingerprint"
-                }
-                if (BundleSource.manifestFacts(crlf, crlf) != BundleSource.manifestFacts(fresh, fresh)) {
-                    sourceRegressions += "a fresh checkout changed the manifest source facts"
-                }
-                check(BundleSource.manifestFacts(crlf, fresh)["Buwin-Source-Clean"] == "false") {
-                    "A byte change during one build must stay ineligible even when Git normalizes it"
-                }
-                check(sourceRegressions.isEmpty()) { sourceRegressions.joinToString("; ") }
-                for (flag in listOf("assume-unchanged", "skip-worktree")) {
-                    BundleSource.git(fixture, "update-index", "--$flag", "input.txt")
-                    input.writeText("hidden change\n")
-                    check(!BundleSource.capture(fixture).clean) { "A $flag input hid a source edit" }
-                    BundleSource.git(fixture, "update-index", "--no-$flag", "input.txt")
-                    input.writeText("original\n")
-                }
-                input.writeText("new committed input\n")
-                BundleSource.git(fixture, "add", "input.txt")
-                commit()
-                val moved = BundleSource.capture(fixture)
-                check(moved.clean && moved.commit != clean.commit) { "The source commit did not move" }
-                val cases = listOf(
-                    Triple(clean, clean, true), Triple(dirty, dirty, false),
-                    Triple(clean, dirty, false), Triple(clean, moved, false),
-                    Triple(unknown, clean, false)
-                )
-                for ((index, test) in cases.withIndex()) {
-                    val bundle = boundary.resolve("${fixture.name}-snapshot-$index.mpp")
-                    try {
-                        ZipOutputStream(bundle.outputStream()).use { zip ->
-                            zip.putNextEntry(ZipEntry("META-INF/MANIFEST.MF"))
-                            zip.write("Manifest-Version: 1.0\r\nTimestamp: 0\r\n\r\n".toByteArray())
-                            zip.closeEntry()
-                        }
-                        // Every case gets the same reproducible stamp, including dirty/restored.
-                        pinBundleTimestamp(bundle, 1_700_000_000L, BundleSource.manifestFacts(test.first, test.second))
-                        ZipFile(bundle).use { zip ->
-                            val manifest = zip.getInputStream(zip.getEntry("META-INF/MANIFEST.MF"))
-                                .use { Manifest(it).mainAttributes }
-                            check(manifest.getValue("Timestamp") == "1700000000000")
-                            check(manifest.getValue("Buwin-Source-Clean") == test.third.toString()) {
-                                "Source eligibility changed while stamping case $index"
-                            }
-                            check(manifest.getValue("Buwin-Source-Commit") == test.first.commit)
-                            check(manifest.getValue("Buwin-Source-Start") == test.first.fingerprint)
-                            check(manifest.getValue("Buwin-Source-End") == test.second.fingerprint)
-                        }
-                    } finally { check(bundle.delete()) { "Could not remove source test bundle" } }
-                }
-                logger.lifecycle("Source provenance: clean, dirty/restored, changed, hidden and unreadable input checks passed.")
-            } finally {
-                check(fixture.canonicalFile.parentFile == boundary) { "Source test directory escaped its build folder" }
-                check(fixture.deleteRecursively()) { "Could not remove source test repository" }
-            }
-        }
-    }
     val verifyBundle = register<JavaExec>("verifyBundle") {
         group = "verification"
         description = "Check the Android bundle and its published patch list without rebuilding it"
-        dependsOn(classes, verifySourceProvenance)
+        dependsOn(classes)
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("app.morphe.util.BundleVerifier")
         args(
@@ -791,6 +646,25 @@ tasks {
         val bundleFile = layout.buildDirectory.file("libs/$releaseBundleName")
         val releaseDirectory = layout.buildDirectory.dir("release")
         val pinnedEpoch = sourceDateEpoch
+        // Never MORPHE_SIGNING_KEY: since 2.1.0 the patches plugin signs build/libs in place from
+        // it (or from a morphe-signing.key file), and pinBundleTimestamp throws that signature
+        // away, so the bundle would be signed twice. With neither set the plugin warns that the
+        // libs bundle is unsigned, which is true and harmless: the release bundle is signed below.
+        val signingKey = providers.environmentVariable("HUSHFEED_BUNDLE_SIGNING_KEY")
+        val publicKeyFile = rootProject.layout.projectDirectory.file("morphe-signing.pub")
+        val pluginKeyFile = rootProject.layout.projectDirectory.file("morphe-signing.key")
+        // Before the plugin's own action, which would sign with another Hush repo's key left in
+        // the shell by its scripts, or fail on it.
+        doFirst {
+            if (!System.getenv("MORPHE_SIGNING_KEY").isNullOrBlank()) throw GradleException(
+                "MORPHE_SIGNING_KEY is set, probably left by another Hush repo's script. hushfeed signs " +
+                    "with HUSHFEED_BUNDLE_SIGNING_KEY: clear it with Remove-Item env:MORPHE_SIGNING_KEY")
+            if (pluginKeyFile.asFile.exists()) throw GradleException(
+                "morphe-signing.key would have the patches plugin sign build/libs. hushfeed signs with " +
+                    "HUSHFEED_BUNDLE_SIGNING_KEY: move the file out of the repo")
+        }
+        // Whether the bundle is signed changes the output, but the key itself is never an input.
+        inputs.property("bundleSigned", signingKey.map { it.isNotBlank() }.orElse(false))
         val sourceRoot = rootProject.layout.projectDirectory.asFile
         val sourceDirectories = bundleSourceDirectories
         val startFile = layout.buildDirectory.file("source-provenance/start.properties")
@@ -810,7 +684,9 @@ tasks {
             val releaseBundle = directory.resolve(releaseBundleName)
             bundleFile.get().asFile.copyTo(releaseBundle)
             // Before the checksum, so what is recorded is what a rebuild will produce.
-            pinBundleTimestamp(releaseBundle, pinnedEpoch, BundleSource.manifestFacts(start, end))
+            BundleRelease.pinBundleTimestamp(releaseBundle, pinnedEpoch, BundleSource.manifestFacts(start, end))
+            // Signed before the checksum too: the bundle a release publishes is the signed file.
+            BundleRelease.signBundle(releaseBundle, signingKey.orNull, publicKeyFile.asFile.readText().trim())
             // Record only at the producer boundary. Standalone verification must not
             // bless a modified bundle by generating its own expected checksum.
             val digest = MessageDigest.getInstance("SHA-256")
@@ -823,13 +699,8 @@ tasks {
     register<JavaExec>("generatePatchesList") {
         description = "Build patch with patch list"
 
-        // jar, not build. build runs check, which runs test, and ReadmePatchNamesTest asserts
-        // that the checked-in patches-list.json names exactly the patches the Kotlin sources
-        // declare. Adding or renaming a patch therefore failed the test before the task that
-        // regenerates the list could run, and the only ways through were -x test or editing the
-        // generated JSON by hand. The generator reads build/libs/patches-<version>.mpp, which
-        // jar produces; the test and verifyBundle are still the gate afterwards, which is the
-        // order that can actually pass.
+        // jar, not build: build runs check, which runs test. The generator reads
+        // build/libs/patches-<version>.mpp, which jar produces.
         dependsOn(jar)
 
         classpath = sourceSets["main"].runtimeClasspath

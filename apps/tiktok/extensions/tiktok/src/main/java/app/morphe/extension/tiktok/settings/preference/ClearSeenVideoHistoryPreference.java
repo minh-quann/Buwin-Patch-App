@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  * Follows BlueDragon4251/tiktok-patches-for-morphe.
@@ -80,7 +80,7 @@ public final class ClearSeenVideoHistoryPreference extends Preference
                         NumberFormat.getInstance().format(retained),
                         NumberFormat.getInstance().format(requested));
             } else if (result == SeenVideoHistory.UndoResult.NONE_RETAINED) {
-                message = "No cleared videos fit the current history limits.";
+                message = "No cleared videos fit the current history limits";
             } else if (result == SeenVideoHistory.UndoResult.FAILED) {
                 message = FAILED;
             } else if (result == SeenVideoHistory.UndoResult.EMPTY) {

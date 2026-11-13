@@ -26,6 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', type=Path, default=ROOT / 'build/Buwin-Patch-App-base-0.1.1-local.mpp')
     parser.add_argument('--output', type=Path, default=ROOT / 'dist/Buwin-Patch-App.mpp')
+    parser.add_argument('--version', default='0.1.23-local')
     args = parser.parse_args()
     if args.base.resolve() == args.output.resolve():
         parser.error('The base and output must be different files')
@@ -59,7 +60,7 @@ def main():
 
         manifest = base.read('META-INF/MANIFEST.MF').decode()
         headers = dict(line.split(': ', 1) for line in manifest.replace('\r\n ', '').splitlines() if line)
-        headers['Version'] = '0.1.19-local'
+        headers['Version'] = args.version
         headers['Description'] = headers['Description'] + ' and Buwin Keyboard'
         paths = {p.relative_to(patch).as_posix(): p for p in patch.rglob('*.class')}
         for path in (KEYBOARD / 'resources').rglob('*'):

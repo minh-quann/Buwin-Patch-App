@@ -8,7 +8,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.absettings.hookAppAbIntBoundary
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -54,12 +54,12 @@ private fun BytecodePatchContext.patchBooleanGate(
 val enableNonPersonalizedSearchPatch = bytecodePatch(
     name = "Use non-personalized search",
     description = "Shows search results that aren't tailored to your account. Starts off. " +
-        "Turn it on in Buwin settings > App.",
+        "Turn it on in Hushfeed settings > App.",
     default = true,
 ) {
     category("Search")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -80,12 +80,12 @@ val enableNonPersonalizedSearchPatch = bytecodePatch(
 val enableLiveSearchPatch = bytecodePatch(
     name = "Show LIVE search",
     description = "Adds TikTok's search button inside the LIVE section where TikTok supports " +
-        "it, so you can look for LIVEs. Starts off. Turn it on in Buwin settings > App.",
+        "it, so you can look for LIVEs. Starts off. Turn it on in Hushfeed settings > App.",
     default = true,
 ) {
     category("Search")
     dependsOn(sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

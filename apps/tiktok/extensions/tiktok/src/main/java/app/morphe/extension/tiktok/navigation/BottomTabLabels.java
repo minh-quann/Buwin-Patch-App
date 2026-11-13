@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.navigation;
 
@@ -16,6 +16,7 @@ import java.util.WeakHashMap;
 
 import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.shared.settings.StringSetting;
+import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.Settings;
 
 /**
@@ -37,15 +38,6 @@ public final class BottomTabLabels {
     private static final Map<TextView, Boolean> HELD = new WeakHashMap<>();
 
     private BottomTabLabels() { }
-
-    /** A bottom tab's icon view was built for the tab with this tag. */
-    public static void tabCreated(@Nullable View icon, @Nullable String tag) {
-        HookStatus.bound(FAMILY, "tab icon");
-        if (icon == null || tag == null) return;
-        synchronized (TAGS) {
-            TAGS.put(icon, tag);
-        }
-    }
 
     /** Native identity for visual adapters; independent of translated/renamed labels. */
     @Nullable
@@ -74,6 +66,15 @@ public final class BottomTabLabels {
         return null;
     }
 
+    /** A bottom tab's icon view was built for the tab with this tag. */
+    public static void tabCreated(@Nullable View icon, @Nullable String tag) {
+        HookStatus.bound(FAMILY, "tab icon");
+        if (icon == null || tag == null) return;
+        synchronized (TAGS) {
+            TAGS.put(icon, tag);
+        }
+    }
+
     /** A bottom tab's name view was set on its icon view. */
     public static void labelCreated(@Nullable View icon, @Nullable TextView label) {
         HookStatus.bound(FAMILY, "tab name");
@@ -91,8 +92,29 @@ public final class BottomTabLabels {
         keeper.apply();
     }
 
+    /**
+     * Whether the bottom tab with this key is the selected one in a bar on screen. TikTok selects a
+     * tab's icon view when it switches to that tab; an icon view left over from an earlier start
+     * is no longer attached.
+     */
+    public static boolean tabSelected(@Nullable String key) {
+        if (key == null) return false;
+        synchronized (TAGS) {
+            for (Map.Entry<View, String> entry : TAGS.entrySet()) {
+                View icon = entry.getKey();
+                if (icon != null && icon.isSelected() && icon.isAttachedToWindow()
+                        && key.equals(BottomNavigationTabOptions.normalizeRuntimeTag(entry.getValue()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** The name a tab should show, or an empty string to keep TikTok's. */
     static String nameFor(@Nullable String key) {
+        // Home turned into a search button reads Search, over a name of the reader's own (#338).
+        if (BottomNavigationTabOptions.HOME.equals(key) && SearchInsteadOfHome.isOn()) return L10n.t("Search");
         StringSetting setting = settingFor(key);
         if (setting == null) return "";
         String name = setting.get();

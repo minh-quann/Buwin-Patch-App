@@ -16,10 +16,10 @@
     the raw stamped log to cli.log and the GC log to gc.log. Nothing is written to the repo.
 
     The desktop CLI is found the way patch-for-device.ps1 finds it: -DesktopJar,
-    BUWIN_DESKTOP_JAR, BUWIN_WORKDIR, then build/morphe-tools. BUWIN_JAVA is optional.
+    HUSHFEED_DESKTOP_JAR, HUSHFEED_WORKDIR, then build/morphe-tools. HUSHFEED_JAVA is optional.
 
 .EXAMPLE
-    scripts/time-patches.ps1 -Apk C:\fixtures\tiktok-47.4.3.apk -OutDir C:\scratch\times -DesktopJar C:\tools\morphe-desktop-1.18.0-all.jar
+    scripts/time-patches.ps1 -Apk C:\fixtures\tiktok-47.1.4.apk -OutDir C:\scratch\times -DesktopJar C:\tools\morphe-desktop-1.18.0-all.jar
 #>
 # The CLI logs to stderr, and Windows PowerShell 5.1 turns a redirected stderr line into an error.
 #Requires -Version 7.2
@@ -29,7 +29,9 @@ param(
     [Parameter(Mandatory = $true)][string]$OutDir,
     [string]$Bundle,
     [string]$DesktopJar,
-    [string]$Xmx = '6g'
+    [string]$Xmx = '6g',
+    # Patch names to leave out of the run, separated by ';', to see what a smaller selection needs.
+    [string]$Leave = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +53,11 @@ $Bundle = (Resolve-Path -LiteralPath $Bundle).Path
 $jar = (Resolve-Path -LiteralPath $jar).Path
 $names = @((Get-Content -LiteralPath (Join-Path $root 'patches-list.json') -Raw | ConvertFrom-Json).patches | ForEach-Object { $_.name })
 if ($names.Count -eq 0) { throw 'No patches listed in patches-list.json.' }
+$left = @($Leave -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$unknown = @($left | Where-Object { $_ -notin $names })
+if ($unknown.Count -gt 0) { throw "Not a patch in patches-list.json: $($unknown -join ', ')" }
+$names = @($names | Where-Object { $_ -notin $left })
+if ($names.Count -eq 0) { throw '-Leave left out every patch.' }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
@@ -61,7 +68,7 @@ $argv = @('patch', '--exclusive', '--continue-on-error', '--unsigned', '-p', $Bu
     '-o', (Join-Path $OutDir 'output.apk'), '-t', $temp, '-r', (Join-Path $OutDir 'result.json'))
 foreach ($name in $names) { $argv += '-e'; $argv += $name }
 $argv += $Apk
-# A response file keeps 98 names off the command line, whose length Windows caps.
+# A response file keeps the patch names off the command line, whose length Windows caps.
 $bs = [string][char]92
 $argFile = Join-Path $OutDir 'cli.args'
 [IO.File]::WriteAllLines($argFile, @($argv | ForEach-Object { '"' + ([string]$_).Replace($bs, $bs + $bs).Replace('"', $bs + '"') + '"' }),
@@ -97,6 +104,7 @@ $lastPatch = $times.LastPatchAt
 
 $lines = New-Object System.Collections.Generic.List[string]
 $lines.Add("Patch times for $(Split-Path -Leaf $Apk), bundle $(Split-Path -Leaf $Bundle), -Xmx$Xmx, CLI exit $exitCode.")
+if ($left.Count -gt 0) { $lines.Add(''); $lines.Add("Left out: $($left -join ', ').") }
 $lines.Add('')
 $lines.Add(('Whole run {0:N1} s: loading and decoding {1:N1} s, patches {2:N1} s, writing {3:N1} s. Heap peak {4} MB.' -f
     (($end - $start) / 1000), (($times.ExecutingAt - $start) / 1000), (($lastPatch - $times.ExecutingAt) / 1000), (($end - $lastPatch) / 1000),
@@ -111,5 +119,5 @@ foreach ($row in @($rows | Sort-Object -Property Ms -Descending)) {
 $table = Join-Path $OutDir 'patch-times.md'
 [IO.File]::WriteAllLines($table, $lines, (New-Object Text.UTF8Encoding $false))
 Write-Host "[times] $($rows.Count) of $($names.Count) patches timed; table in $table"
-if ($rows.Count -ne $names.Count) { Write-Warning "Only $($rows.Count) of $($names.Count) patches printed a result line. See $cliLog." }
+if ($rows.Count -ne $names.Count) { Write-Warning "$($rows.Count) result lines for the $($names.Count) patches picked. See $cliLog." }
 exit $exitCode

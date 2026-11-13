@@ -5,19 +5,21 @@
 package app.morphe.patches.tiktok.feedfilter
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.MainActivityOnCreateFingerprint
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.navigation.MainNewIntentFingerprint
+import app.morphe.patches.tiktok.misc.navigation.writes
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.declaredVersions
@@ -33,28 +35,39 @@ import app.morphe.util.getFreeRegisterProvider
 import app.morphe.util.getReference
 import app.morphe.util.implementationOrPatchException
 import app.morphe.util.indexOfFirstInstructionOrThrow
+import app.morphe.util.numberOfParameterRegisters
 import app.morphe.util.singleOrPatchException
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val EXTENSION_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/FeedItemsFilter;"
 private const val PROFILE_DETAIL_PANEL_DESCRIPTOR =
     "Lcom/ss/android/ugc/aweme/detail/panel/ProfileDetailFragmentPanel;"
+private const val FOLLOWING_LATEST_FIRST_CLASS_DESCRIPTOR =
+    "Lapp/morphe/extension/tiktok/feedfilter/FollowingLatestFirst;"
 private const val TAKO_AI_FILTER_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/TakoAiFilter;"
+private const val AI_CAST_FILTER_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/AiCastFilter;"
 private const val CARD_FILTERS_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/CardFilters;"
 private const val SEARCH_LYNX_CARDS_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/SearchLynxCards;"
 private const val LIVE_FEED_FILTER_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/LiveFeedFilter;"
 private const val FEED_ITEM_LIST_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/feed/model/FeedItemList;"
+private const val FOLLOW_FEED_LIST_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;"
 private const val FILTERED_COUNT_PILL_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/FilteredCountPill;"
 private const val LINKED_VIDEO_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/feedfilter/LinkedVideo;"
 
@@ -63,7 +76,7 @@ val feedFilterPatch = bytecodePatch(
     name = "Feed filter",
     description = "Hides ads in the feed, and lets you hide other things you don't want to " +
         "see, like LIVEs, Shop posts, AI videos or videos with words, creators or sounds you " +
-        "pick. Hiding ads is on by default. Everything else starts off in Buwin settings > " +
+        "pick. Hiding ads is on by default. Everything else starts off in Hushfeed settings > " +
         "Feed filter.",
     default = true,
 ) {
@@ -209,22 +222,7 @@ val feedFilterPatch = bytecodePatch(
             )
         }
 
-        FollowFeedFingerprint.method.let { method ->
-            val returnIndices =
-                method.implementation!!.instructions.withIndex()
-                    .filter { it.value.opcode == Opcode.RETURN_OBJECT }
-                    .map { it.index }
-                    .toList()
-
-            returnIndices.asReversed().forEach { returnIndex ->
-                val register = (method.implementation!!.instructions[returnIndex] as OneRegisterInstruction).registerA
-
-                method.addInstructionsAtControlFlowLabel(
-                    returnIndex,
-                    "invoke-static/range { v$register .. v$register }, $EXTENSION_CLASS_DESCRIPTOR->filter(Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;)V",
-                )
-            }
-        }
+        FollowFeedFingerprint.method.filterFollowFeedReturns()
 
         FollowFeedListGetItemsFingerprint.method.let { method ->
             val returnIndices = method.implementation!!.instructions.withIndex()
@@ -251,6 +249,12 @@ val feedFilterPatch = bytecodePatch(
                 )
             }
         }
+
+        FollowFeedRequestFingerprint.method.raiseFollowFeedFirstReadCount()
+        FollowingCacheRestoreFingerprint.method.skipSavedFollowingFirstVideo()
+        FeedCheckLoadMoreFingerprint.method.loadFollowingFurtherAhead()
+        followingReadDeliveries(mutableClassDefBy(FOLLOW_FEED_FRAGMENT_PANEL_DESCRIPTOR).methods)
+            .forEach { it.reportFollowingRead() }
 
         listOf(
             ProfileRefreshResultFingerprint.method,
@@ -323,14 +327,28 @@ val feedFilterPatch = bytecodePatch(
         // and adds them to the pager, so the page is swapped for its filtered copy at the top of
         // it. The list is p1 in a frame of 41 to 44 registers, hence the range form. Required on a
         // declared build like the search binds above; elsewhere the LIVE rows stay hidden.
+        //
+        // The same handler fills the LIVE rows outside the feed: the Following tab's row of
+        // creators who are LIVE, the Inbox's LIVE line and the feed behind it, a push's room
+        // (#212). The provider (p0) names which with its request type, through the getter the
+        // handler calls right after loading following_window_live_cell_loadmore to compare the
+        // two, so the filter gets the type as well and leaves those rows to the block list. At
+        // index 0 no local holds anything yet, so v1 and v2 carry the arguments into reach.
         val livePage = if (declaredBuild) LiveDrawRoomPageFingerprint.method else LiveDrawRoomPageFingerprint.methodOrNull
-        livePage?.addInstructions(
-            0,
-            """
-                invoke-static/range { p1 .. p1 }, $LIVE_FEED_FILTER_CLASS_DESCRIPTOR->filter(Ljava/util/List;)Ljava/util/List;
-                move-result-object p1
-            """,
-        )
+        livePage?.apply {
+            val requestType = liveRequestTypeGetter()
+            requireLocals("Feed filter", 3)
+            addInstructions(
+                0,
+                """
+                    move-object/from16 v1, p1
+                    invoke-virtual/range { p0 .. p0 }, $requestType
+                    move-result-object v2
+                    invoke-static { v1, v2 }, $LIVE_FEED_FILTER_CLASS_DESCRIPTOR->filter(Ljava/util/List;Ljava/lang/String;)Ljava/util/List;
+                    move-result-object p1
+                """,
+            )
+        }
         if (livePage != null) {
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
@@ -455,11 +473,11 @@ val feedFilterPatch = bytecodePatch(
         }
         val cacheSuccessField = cacheSuccessFields.single()
 
-        val legacyCacheChain = CacheChainDeliveryFingerprint.methodOrNull
         val cacheNormalizer = CacheResultNormalizerFingerprint.methodOrNull
-        if ((legacyCacheChain == null) == (cacheNormalizer == null)) {
+        val legacyCacheChain = if (cacheNormalizer == null) CacheChainDeliveryFingerprint.methodOrNull else null
+        if (cacheNormalizer == null && legacyCacheChain == null) {
             throw PatchException(
-                "Expected exactly one cache delivery strategy, found legacy=" +
+                "Expected a cache delivery strategy, found legacy=" +
                     "${legacyCacheChain != null}, normalizer=${cacheNormalizer != null}",
             )
         }
@@ -701,6 +719,28 @@ val feedFilterPatch = bytecodePatch(
             }
         }
 
+        // The "People also ask Tako" card in the search results, a native card of Tako questions
+        // in a row of its own that none of the hooks above reach (47.4.3). Its slot component
+        // finds the card's parts in onViewCreated and never touches the card's own visibility, so
+        // the extension is handed the view at every return and hides the card and its row.
+        // Required on a declared build like the search binds; a forced build goes without it.
+        val takoSugCard = if (declaredBuild) {
+            SearchTakoSugCardCreatedFingerprint.method
+        } else {
+            SearchTakoSugCardCreatedFingerprint.methodOrNull
+        }
+        takoSugCard?.hideTakoSugCardAtReturns(required = declaredBuild)
+
+        // The AI answer card at the top of a search's Top tab ("TikTok Tako · AI summary from",
+        // 47.4.3). Its code is in a plugin TikTok downloads, so the hook sits in the base app's
+        // holder every native card is built in, and the extension tells the card by its protocol.
+        val searchCardHolder = if (declaredBuild) {
+            SearchCardViewHolderConstructorFingerprint.method
+        } else {
+            SearchCardViewHolderConstructorFingerprint.methodOrNull
+        }
+        searchCardHolder?.hideSearchAnswerCardAtReturns(required = declaredBuild)
+
         // The Tako bar inside the comments sheet, the "related words" strip above the comment
         // list. It is a server-driven top bar component of biz type SEARCH_TAKO (the service in
         // the Tako package) or SEARCH_TAKO_BG (the commentv2 bridge to the same Tako service).
@@ -732,6 +772,29 @@ val feedFilterPatch = bytecodePatch(
                 return v0
             """,
         )
+
+        // The camera's AI Cast button. The recorder adds the AI Theater toolbar component only
+        // when this gate says yes, and the gate already says no for stories, duets and the DM
+        // camera, so a no here builds a camera TikTok knows. Its row shows only where the gate was found.
+        val aiCastGate = if (declaredBuild) {
+            AiTheaterRecordEntranceFingerprint.method
+        } else {
+            AiTheaterRecordEntranceFingerprint.methodOrNull
+        }
+        aiCastGate?.let { gate ->
+            gate.guardAtEntry(
+                "Feed filter",
+                "invoke-static {}, $AI_CAST_FILTER_CLASS_DESCRIPTOR->shouldHideRecordEntrance()Z",
+                """
+                    const/4 v0, 0x0
+                    return v0
+                """,
+            )
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableAiCastEntrance()V",
+            )
+        }
 
         // Issue #162. A caption tap (or "more") on some videos opens TikTok's search panel, with
         // "Discover more with Tako" and an "Ask Tako" box, instead of expanding the caption. The
@@ -870,19 +933,65 @@ val feedFilterPatch = bytecodePatch(
             """,
         )
 
+        // The shop's "Find <product>" bar in the same bottom slot (#271). Its trigger's answer goes
+        // through Hide TikTok Shop on the way out, so a no keeps it off both ways it shows (the
+        // cell's bind and the bottom bar's priority pick), and an export counts the bars it hid.
+        // A recycled cell's container is already hidden by the time the trigger is asked.
+        ShopFindBarAvailableFingerprint.method.let { method ->
+            val returnIndices = method.implementationOrPatchException("Feed filter").instructions.withIndex()
+                .filter { it.value.opcode == Opcode.RETURN }
+                .map { it.index }
+                .toList()
+            if (returnIndices.isEmpty()) {
+                throw PatchException("Feed filter: the shop Find bar's show check has no return to filter")
+            }
+            returnIndices.asReversed().forEach { returnIndex ->
+                val register = (method.getInstruction(returnIndex) as OneRegisterInstruction).registerA
+                method.addInstructionsAtControlFlowLabel(
+                    returnIndex,
+                    """
+                        invoke-static/range {v$register .. v$register}, $CARD_FILTERS_CLASS_DESCRIPTOR->keepShopFindBar(Z)Z
+                        move-result v$register
+                    """,
+                )
+            }
+        }
+
+        // The "Find <product>" button above the bottom bar on videos with no product cart, which
+        // is what the reporter kept seeing (#271). Two versions of its trigger ship and one runs
+        // per experiment arm, so both answers go through Hide TikTok Shop on the way out. Each
+        // return sits after the trigger's try block.
+        val findButtonChecks = listOfNotNull(
+            ShopFindButtonAvailableFingerprint.methodOrNull,
+            ShopFindButtonAvailableV2Fingerprint.methodOrNull,
+        )
+        if (findButtonChecks.isEmpty()) {
+            throw PatchException("Feed filter: neither shop Find button trigger has a show check")
+        }
+        findButtonChecks.forEach { method ->
+            val returnIndices = method.implementationOrPatchException("Feed filter").instructions.withIndex()
+                .filter { it.value.opcode == Opcode.RETURN }
+                .map { it.index }
+                .toList()
+            if (returnIndices.isEmpty()) {
+                throw PatchException("Feed filter: the shop Find button's show check has no return to filter")
+            }
+            returnIndices.asReversed().forEach { returnIndex ->
+                val register = (method.getInstruction(returnIndex) as OneRegisterInstruction).registerA
+                method.addInstructionsAtControlFlowLabel(
+                    returnIndex,
+                    """
+                        invoke-static/range {v$register .. v$register}, $CARD_FILTERS_CLASS_DESCRIPTOR->keepShopFindButton(I)Z
+                        move-result v$register
+                    """,
+                )
+            }
+        }
+
         // TikTok may remove this surface in a future build. If the marker still exists, its
         // insertion hook is mandatory; if the surface itself is absent, there is no card here
         // to suppress.
-        var recUserCardSurfacePresent = false
-        classDefForEach { classDef ->
-            if (!recUserCardSurfacePresent) {
-                recUserCardSurfacePresent = classDef.methods.any { method ->
-                    method.implementation?.instructions?.any { instruction ->
-                        instruction.getReference<StringReference>()?.string == "friend_recommend_card"
-                    } == true
-                }
-            }
-        }
+        val recUserCardSurfacePresent = RecUserCardSurfaceFingerprint.matchAllOrNull() != null
         selectRecUserCardInsertion(
             RecUserCardInsertFingerprint.methodOrNull,
             recUserCardSurfacePresent,
@@ -906,6 +1015,19 @@ val feedFilterPatch = bytecodePatch(
             """
                 const/4 v0, 0x0
                 return v0
+            """,
+        )
+
+        // The "Trending free dramas on PineDrama" full-screen card is asked for with this
+        // request. Null is what the builder answers with no card component, so no request goes
+        // out and no card comes back.
+        PineDramaMidInsertRequestFingerprint.method.requireLocals("Feed filter", 1)
+        PineDramaMidInsertRequestFingerprint.method.guardAtEntry(
+            "Feed filter",
+            "invoke-static {}, $CARD_FILTERS_CLASS_DESCRIPTOR->shouldSkipPineDramaMidInsert()Z",
+            """
+                const/4 v0, 0x0
+                return-object v0
             """,
         )
 
@@ -939,6 +1061,18 @@ val feedFilterPatch = bytecodePatch(
             }
         }
 
+        // The series player's own ad slot, which Remove feed ads never reached because the ad
+        // comes from a request of its own and not from the feed list (#286).
+        SeriesRealtimeAdValidFingerprint.method.guardAtEntry(
+            "Feed filter",
+            "invoke-static {}, $CARD_FILTERS_CLASS_DESCRIPTOR->shouldRefuseSeriesRealtimeAd()Z",
+            """
+                const/4 v0, 0x0
+                return v0
+            """,
+        )
+        // The drama tab's own feed answer, which its requests build without FeedItemList (#294).
+        SeriesFeedRespConstructorFingerprint.method.filterDramaFeedOnConstruct()
         SpecActTouchpointAttachFingerprint.method.requireLocals("Feed filter", 1)
         SpecActTouchpointAttachFingerprint.method.guardAtEntry(
             "Feed filter",
@@ -948,7 +1082,187 @@ val feedFilterPatch = bytecodePatch(
     }
 }
 
-/** Refuses to skip a recommendation-card surface whose known insertion method merely drifted. */
+/**
+ * Hands every FollowFeedList the Following loader returns to the extension's filter.
+ *
+ * The call can't go in front of the return instruction. On 47.6.3 the loader's `return-object v8`
+ * is the last instruction of a try block whose handler is the null return (`return-object v28`),
+ * and the verifier hands a handler the register state of every instruction in its try range that
+ * can throw. A return can't throw, so the clean handler only ever sees v28 as null. A filter call
+ * in front of that return can, and the branch into the return from the empty-list check carries
+ * a List in v28 (the read list handed to the request), so Android 16 typed v28 as List at the
+ * handler and rejected the whole class ("register v28 has type java.util.List but expected
+ * FollowFeedList"), so the class throws a VerifyError whenever that loader runs (47.6.3 register
+ * check, 2026-11-01).
+ *
+ * So each `return-object vN` becomes a goto to one trailing block per register, added after the
+ * last instruction and so past every try range, that calls the filter on vN and returns it. The
+ * goto takes the return's place, which keeps every label (branch targets, catch handlers, try
+ * ends) and every address where it was, and the block verifies wherever the return did, since
+ * both need vN assignable to FollowFeedList. A null return calls the filter with null, which
+ * does nothing.
+ */
+internal fun MutableMethod.filterFollowFeedReturns() {
+    val code = implementation
+        ?: throw PatchException("Follow feed filter: $definingClass->$name has no implementation")
+    val returns = code.instructions.withIndex()
+        .filter { it.value.opcode == Opcode.RETURN_OBJECT }
+        .map { it.index to (it.value as OneRegisterInstruction).registerA }
+    if (returns.isEmpty()) {
+        throw PatchException("Follow feed filter: $definingClass->$name never returns an object")
+    }
+
+    val filter = ImmutableMethodReference(
+        EXTENSION_CLASS_DESCRIPTOR,
+        "filter",
+        listOf(FOLLOW_FEED_LIST_DESCRIPTOR),
+        "V",
+    )
+    val blocks = returns.map { it.second }.distinct().associateWith { register ->
+        val blockIndex = code.instructions.size
+        code.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, register, 1, filter))
+        code.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, register))
+        blockIndex
+    }
+    returns.forEach { (index, register) ->
+        val block = code.newLabelForIndex(blocks.getValue(register))
+        code.replaceInstruction(index, BuilderInstruction10t(Opcode.GOTO, block))
+    }
+}
+
+/**
+ * Latest first on Following (#226): TikTok writes the Following request's count as the literal 20
+ * in the helper that calls the API. Right before each call (the POST, and the GET on builds that
+ * still have one; 47.7.3 dropped it) the extension may swap in a larger count for the first read
+ * of a list, so the posts that decide slot 0 arrive together. The count is the fourth argument
+ * after the receiver: the follow request index, the cursor (a long), the level, then the count, so
+ * the cursor through the count are four consecutive registers of the range call and the hook can
+ * take them as one range.
+ */
+internal fun MutableMethod.raiseFollowFeedFirstReadCount() {
+    val instructions = implementationOrPatchException("Following first read").instructions.toList()
+    val calls = instructions.withIndex().filter { (_, instruction) ->
+        instruction.getReference<MethodReference>()?.let {
+            it.definingClass == "Lcom/ss/android/ugc/aweme/follow/api/FollowFeedApiV2;" &&
+                (it.name == "followFeedGet" || it.name == "followFeedPost")
+        } == true
+    }
+    val names = calls.map { (_, call) -> call.getReference<MethodReference>()!!.name }
+    if (names.count { it == "followFeedPost" } != 1 || names.count { it == "followFeedGet" } > 1) {
+        throw PatchException("Following first read: Following API calls $names, expected one POST and at most one GET")
+    }
+    calls.asReversed().forEach { (index, call) ->
+        val range = call as? RegisterRangeInstruction
+            ?: throw PatchException("Following first read: the API call is not a range call")
+        val cursor = range.startRegister + 2
+        val count = range.startRegister + 5
+        val literal = instructions.subList(0, index).lastOrNull {
+            it is OneRegisterInstruction && it.registerA == count
+        }
+        if (literal !is NarrowLiteralInstruction || literal.narrowLiteral != 20) {
+            throw PatchException("Following first read: the count v$count is not the literal 20")
+        }
+        addInstructions(
+            index,
+            """
+                invoke-static/range { v$cursor .. v$count }, ${FOLLOWING_LATEST_FIRST_CLASS_DESCRIPTOR}->requestCount(JII)I
+                move-result v$count
+            """,
+        )
+    }
+}
+
+/**
+ * Latest first on Following (#226): on a cold start TikTok restores the Following list it saved
+ * last run and shows that list's first post as the first video, then loads the fresh list under
+ * it, so the saved post played first and the newest posts were sorted below it. While the switch
+ * is on the extension answers true and the hook hands the restore a null cache, which is the path
+ * TikTok takes when nothing was saved: it logs "no_cache" and the fresh read fills the feed.
+ */
+internal fun MutableMethod.skipSavedFollowingFirstVideo() {
+    requireLocals("Following saved first video", 1)
+    if (parameterTypes.firstOrNull()?.toString() != FOLLOWING_CACHE_DESCRIPTOR) {
+        throw PatchException("Following saved first video: $name does not take the saved cache first")
+    }
+    addInstructionsWithLabels(
+        0,
+        """
+            invoke-static {}, $FOLLOWING_LATEST_FIRST_CLASS_DESCRIPTOR->skipSavedFirstVideo()Z
+            move-result v0
+            if-eqz v0, :morphe_keep_saved_following
+            const/4 v0, 0x0
+            move-object/from16 p1, v0
+        """,
+        ExternalLabel("morphe_keep_saved_following", getInstruction(0)),
+    )
+}
+
+/**
+ * Latest first on Following (#226): the server sends about 3 posts a Following read whatever count
+ * is asked, and the pager asks for the next read only with 3 left below the reader, so a newer post
+ * often turned up after the reader had passed older ones. Past its settings and smart load-more
+ * paths, checkLoadMore compares the reader's position with the item count less a threshold from a
+ * static int getter of its own class (3). The hook hands that threshold to the extension, which
+ * raises it on Following while the switch is on. Straight line: this runs on every swipe of every
+ * feed (#264).
+ */
+internal fun MutableMethod.loadFollowingFurtherAhead() {
+    val instructions = implementationOrPatchException("Following load ahead").instructions.toList()
+    val getters = instructions.withIndex().filter { (_, instruction) ->
+        instruction.opcode == Opcode.INVOKE_STATIC &&
+            instruction.getReference<MethodReference>()?.let {
+                it.definingClass == definingClass && it.returnType == "I" && it.parameterTypes.isEmpty()
+            } == true
+    }
+    val index = getters.singleOrNull()?.index
+        ?: throw PatchException("Following load ahead: $name calls ${getters.size} int getters of its class, expected one")
+    val result = instructions.getOrNull(index + 1)
+    val subtract = instructions.getOrNull(index + 2) as? TwoRegisterInstruction
+    val threshold = (result as? OneRegisterInstruction)?.registerA
+        ?.takeIf { result?.opcode == Opcode.MOVE_RESULT }
+        ?.takeIf { subtract?.opcode == Opcode.SUB_INT_2ADDR && subtract.registerB == it }
+        ?: throw PatchException("Following load ahead: the getter's result is not taken off the item count")
+    val receiver = implementation!!.registerCount - numberOfParameterRegisters
+    if (receiver > 15 || threshold > 15) {
+        throw PatchException("Following load ahead: v$receiver or v$threshold is past a plain call's registers")
+    }
+    addInstructions(
+        index + 2,
+        """
+            invoke-static { p0, v$threshold }, $FOLLOWING_LATEST_FIRST_CLASS_DESCRIPTOR->loadAhead(Ljava/lang/Object;I)I
+            move-result v$threshold
+        """,
+    )
+}
+
+/**
+ * Latest first on Following (#226): the Following panel's two list deliveries, the first read of a
+ * list and every later one. Each takes the whole list and whether the server has more, and calls
+ * its FullFeedFragmentPanel counterpart. R8 names both.
+ */
+internal fun <M : Method> followingReadDeliveries(panelMethods: Iterable<M>): List<M> {
+    val deliveries = panelMethods.filter { candidate ->
+        candidate.returnType == "V" &&
+            candidate.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;", "Z")
+    }
+    if (deliveries.size != 2) {
+        throw PatchException("Following load ahead: expected two list deliveries on the Following panel, found ${deliveries.size}")
+    }
+    return deliveries
+}
+
+/**
+ * The pager asks for the next read only as the reader moves, so the first read's few posts were
+ * all that waited below the first video. Each delivery tells the extension, which asks
+ * checkLoadMore again once it is done, while the switch is on and the server has more.
+ */
+internal fun MutableMethod.reportFollowingRead() {
+    addInstructions(
+        0,
+        "invoke-static/range { p0 .. p2 }, $FOLLOWING_LATEST_FIRST_CLASS_DESCRIPTOR->delivered(Ljava/lang/Object;Ljava/util/List;Z)V",
+    )
+}
+
 internal fun selectRecUserCardInsertion(
     insertion: MutableMethod?,
     surfacePresent: Boolean,
@@ -971,22 +1285,16 @@ internal fun selectRecUserCardInsertion(
  * its target: the register holds the list only on the path that read it.
  */
 internal fun BytecodePatchContext.filterProfileAdResponseReads() {
-    val readers = mutableListOf<Pair<ClassDef, Method>>()
-    classDefForEach { classDef ->
-        if (classDef.type.startsWith("Lapp/morphe/extension/")) return@classDefForEach
-        classDef.methods.forEach { method ->
-            if (method.implementation?.instructions?.any(Instruction::readsProfileAdList) == true) {
-                readers += classDef to method
-            }
-        }
-    }
-    if (readers.isEmpty()) {
+    val matches = ProfileAdResponseReadFingerprint.matchAllOrNull()
+        ?.filterNot { it.originalClassDef.type.startsWith("Lapp/morphe/extension/") }
+        .orEmpty()
+    if (matches.isEmpty()) {
         throw PatchException(
             "Feed filter: nothing reads awemeList of $PROFILE_AD_RESPONSE_DESCRIPTOR any more.",
         )
     }
-    readers.forEach { (classDef, method) ->
-        val reader = mutableClassDefBy(classDef).findMutableMethodOf(method)
+    matches.forEach { match ->
+        val reader = match.method
         reader.implementation!!.instructions.withIndex()
             .filter { it.value.readsProfileAdList() }
             .map { it.index }
@@ -1010,6 +1318,97 @@ private fun Instruction.readsProfileAdList(): Boolean =
             field.name == "awemeList" &&
             field.type == "Ljava/util/List;"
     } == true
+
+/**
+ * Hands the Tako questions card's view, p1 of `SearchTakoSugCardAssem.onViewCreated(View)V`, to
+ * the extension at every return. The view is the method's last register; a build that writes
+ * over it would hand the extension something else and fail verification on the way, so that
+ * build and one with no return to hook go without the hook: a [PatchException] when [required],
+ * the method left as it is otherwise.
+ */
+internal fun MutableMethod.hideTakoSugCardAtReturns(required: Boolean) {
+    fun skip(why: String) {
+        if (required) throw PatchException("Feed filter: SearchTakoSugCardAssem.onViewCreated $why")
+    }
+    val code = implementation ?: return skip("has no implementation")
+    if (code.instructions.any { it.writes(code.registerCount - 1) }) return skip("writes over its view parameter")
+    val returnIndices = code.instructions.withIndex()
+        .filter { it.value.opcode == Opcode.RETURN_VOID }
+        .map { it.index }
+    if (returnIndices.isEmpty()) return skip("has no return to hook")
+    returnIndices.asReversed().forEach { returnIndex ->
+        addInstructionsAtControlFlowLabel(
+            returnIndex,
+            "invoke-static/range {p1 .. p1}, $TAKO_AI_FILTER_CLASS_DESCRIPTOR->hideSearchSugCard(Landroid/view/View;)V",
+        )
+    }
+}
+
+/**
+ * Hands the search card holder's view (p1) and card protocol (p4) to the extension at every
+ * return of `SearchCardViewHolder.<init>`. A build that writes over either would hand the
+ * extension something else, and one whose two registers no longer fit a plain invoke can't take
+ * it, so that build and one with no return to hook go without the hook: a [PatchException] when
+ * [required], the constructor left as it is otherwise.
+ */
+internal fun MutableMethod.hideSearchAnswerCardAtReturns(required: Boolean) {
+    fun skip(why: String) {
+        if (required) throw PatchException("Feed filter: SearchCardViewHolder.<init> $why")
+    }
+    val code = implementation ?: return skip("has no implementation")
+    // p0 is the holder, then one register for each of the six object parameters.
+    val view = code.registerCount - 6
+    val protocol = code.registerCount - 3
+    if (protocol > 15) return skip("keeps its parameters past v15")
+    if (code.instructions.any { it.writes(view) || it.writes(protocol) }) {
+        return skip("writes over its view or protocol parameter")
+    }
+    val returnIndices = code.instructions.withIndex()
+        .filter { it.value.opcode == Opcode.RETURN_VOID }
+        .map { it.index }
+    if (returnIndices.isEmpty()) return skip("has no return to hook")
+    returnIndices.asReversed().forEach { returnIndex ->
+        addInstructionsAtControlFlowLabel(
+            returnIndex,
+            "invoke-static {p1, p4}, $TAKO_AI_FILTER_CLASS_DESCRIPTOR->hideSearchAnswerCard(Landroid/view/View;Ljava/lang/Object;)V",
+        )
+    }
+}
+
+/**
+ * Hands the drama tab's feed list to the extension at every return of `SeriesFeedResp.<init>`
+ * and writes the answer back (#294). The drama feed's own requests convert their answer straight
+ * into this object, so the list never passes FeedItemList.getItems; the preload, the end-of-drama
+ * picks and the copy helper all come through this constructor too. The list parameter p1 carries
+ * the list at the return, where nothing reads it any more, so the hook needs no local. A build
+ * whose first parameter isn't the list, or whose p1 sits past v15 (the field instructions name
+ * four bits), fails the patch rather than writing over something else.
+ */
+internal fun MutableMethod.filterDramaFeedOnConstruct() {
+    val code = implementationOrPatchException("Feed filter drama feed")
+    if (parameterTypes.firstOrNull()?.toString() != "Ljava/util/List;") {
+        throw PatchException("Feed filter: SeriesFeedResp.<init> no longer takes the feed list first")
+    }
+    if (code.registerCount - numberOfParameterRegisters + 1 > 15) {
+        throw PatchException("Feed filter: SeriesFeedResp.<init> keeps its list parameter past v15")
+    }
+    val returnIndices = code.instructions.withIndex()
+        .filter { it.value.opcode == Opcode.RETURN_VOID }
+        .map { it.index }
+        .toList()
+    if (returnIndices.isEmpty()) throw PatchException("Feed filter: SeriesFeedResp.<init> has no return to hook")
+    returnIndices.asReversed().forEach { returnIndex ->
+        addInstructionsAtControlFlowLabel(
+            returnIndex,
+            """
+                iget-object p1, p0, $SERIES_FEED_RESP_CLASS_DESCRIPTOR->feedItemList:Ljava/util/List;
+                invoke-static/range {p1 .. p1}, $EXTENSION_CLASS_DESCRIPTOR->filterDramaFeed(Ljava/util/List;)Ljava/util/List;
+                move-result-object p1
+                iput-object p1, p0, $SERIES_FEED_RESP_CLASS_DESCRIPTOR->feedItemList:Ljava/util/List;
+            """,
+        )
+    }
+}
 
 /**
  * Filters the result before the rebuilt cache stack forwards it to any callback.
@@ -1080,7 +1479,7 @@ private fun MutableMethod.filterChainedCacheDelivery(
     // The block used to do its work in the payload's own register, so both labels it re-enters
     // at were reached with a boolean sitting in a register the native path holds a reference in.
     // On 46.2.3 the instruction at each label writes that register before anything reads it
-    // (index 6 and index 8 of LX/0pqs;->LIZ), so nothing was actually wrong; the block no longer
+    // (index 6 and index 8 of LX/0jNU;->LIZ), so nothing was actually wrong; the block no longer
     // depends on the host doing that. A register of its own also leaves the payload read the
     // patcher branched on exactly as the host wrote it.
     val scratchRegister = getFreeRegisterProvider(
@@ -1178,6 +1577,35 @@ internal fun MutableMethod.insertionPayloadKeyRegister(): String {
     var register = if (AccessFlags.STATIC.value and accessFlags != 0) 0 else 1
     parameterTypes.take(keyIndex).forEach { register += if (it == "J" || it == "D") 2 else 1 }
     return "p$register"
+}
+
+/**
+ * The provider's request-type getter, as the LIVE page handler calls it, written for an invoke.
+ *
+ * <p>The handler loads `following_window_live_cell_loadmore`, asks the provider (its first
+ * parameter, p0) for the request type through a no-argument String getter, and compares the two,
+ * so the first such virtual call after that load is the getter (#212). It has to be the
+ * provider's own, since the hook calls it on p0 without a cast. The strings sit in the handler's
+ * fingerprint, so a build that renames them never gets this far.
+ */
+internal fun MutableMethod.liveRequestTypeGetter(): String {
+    val load = indexOfFirstInstructionOrThrow {
+        (opcode == Opcode.CONST_STRING || opcode == Opcode.CONST_STRING_JUMBO) &&
+            getReference<StringReference>()?.string == "following_window_live_cell_loadmore"
+    }
+    val call = indexOfFirstInstructionOrThrow(load) {
+        (opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
+            getReference<MethodReference>()?.let { it.returnType == "Ljava/lang/String;" && it.parameterTypes.isEmpty() } == true
+    }
+    val getter = getInstruction<ReferenceInstruction>(call).getReference<MethodReference>()!!
+    val provider = parameterTypes.firstOrNull()?.toString()
+    if (getter.definingClass != provider) {
+        throw PatchException(
+            "Feed filter: the LIVE page handler's request-type getter ${getter.definingClass}->${getter.name} " +
+                "is not the provider's ($provider)",
+        )
+    }
+    return "${getter.definingClass}->${getter.name}()Ljava/lang/String;"
 }
 
 private fun MutableMethod.filterLateInsertedAds(payloadType: String) {

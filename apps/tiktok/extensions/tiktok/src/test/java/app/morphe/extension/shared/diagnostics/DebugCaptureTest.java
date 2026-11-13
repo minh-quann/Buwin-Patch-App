@@ -223,7 +223,7 @@ public class DebugCaptureTest {
         assertFalse(BaseSettings.DEBUG.get());
     }
 
-    @Test public void aCaptureLogsWhileBuwinIsPaused() {
+    @Test public void aCaptureLogsWhileHushfeedIsPaused() {
         PausedProcess.set(true);
         DebugCapture.start();
 

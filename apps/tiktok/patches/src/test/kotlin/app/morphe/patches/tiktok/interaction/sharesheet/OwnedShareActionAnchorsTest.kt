@@ -1,11 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.sharesheet
 
 import app.morphe.Fixtures
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.util.addInstructions
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.tiktok.interaction.downloads.STORY_SHARE_SAVE
 import app.morphe.patches.tiktok.interaction.downloads.addShareActionToSnapshot
@@ -255,8 +255,10 @@ class OwnedShareActionAnchorsTest {
             snapshot.addShareActionToSnapshot(fields, SHARE_BLOCK_AUTHOR)
             snapshot.addStorySaveToSnapshot(fields)
             snapshot.addShareActionToSnapshot(fields, SHARE_SAVE_COVER)
+            snapshot.addShareActionToSnapshot(fields, SHARE_MAKE_STICKER)
+            snapshot.addShareActionToSnapshot(fields, SHARE_LIVE_QUALITY)
             val finished = snapshot.implementation!!.instructions.toList()
-            for (extension in listOf(SHARE_BLOCK_AUTHOR, STORY_SHARE_SAVE, SHARE_SAVE_COVER)) {
+            for (extension in listOf(SHARE_BLOCK_AUTHOR, STORY_SHARE_SAVE, SHARE_SAVE_COVER, SHARE_MAKE_STICKER, SHARE_LIVE_QUALITY)) {
                 val calls = finished.indices.filter { finished[it].getReference<MethodReference>()?.definingClass == extension }
                 assertEquals(returns, calls.size)
                 for (at in calls) {

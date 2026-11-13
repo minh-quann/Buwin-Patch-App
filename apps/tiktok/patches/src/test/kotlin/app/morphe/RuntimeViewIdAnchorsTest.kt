@@ -195,12 +195,12 @@ class RuntimeViewIdAnchorsTest {
     /** Each group handed another group's id on each declared build, by that build's name for it. */
     @Test
     fun `semantic owners reject an unrelated id for every group that needs one`() {
-        val actions = "share/ShareSheetTools.java|ACTIONS_LIST_IDS|47.4.3:a5x"
-        val dislike = "comment/CommentTools.java|DISLIKE_BUTTON_IDS|47.4.3:k11"
-        val dislikeIcon = "comment/CommentTools.java|DISLIKE_ICON_IDS|47.4.3:mne"
-        val captionText = "captions/CaptionStyle.java|TEXT_IDS|47.4.3:dm5"
+        val actions = "share/ShareSheetTools.java|ACTIONS_LIST_IDS|47.7.3:a6b"
+        val dislike = "comment/CommentTools.java|DISLIKE_BUTTON_IDS|47.7.3:k2g"
+        val dislikeIcon = "comment/CommentTools.java|DISLIKE_ICON_IDS|47.7.3:mof"
+        val captionText = "captions/CaptionStyle.java|TEXT_IDS|47.7.3:dnn"
         val wrongNames = mapOf(
-            "47.4.3" to mapOf(actions to "k11", dislike to "a5x", dislikeIcon to "a5x", captionText to "k11"),
+            "47.7.3" to mapOf(actions to "k2g", dislike to "a6b", dislikeIcon to "a6b", captionText to "k2g"),
         )
         assertEquals(Fixtures.declaredVersions().toSet(), wrongNames.keys)
         for ((version, wrong) in wrongNames) {
@@ -254,7 +254,7 @@ class RuntimeViewIdAnchorsTest {
     ) {
         /**
          * The names the code resolves on [version], in its order: that build's own, written
-         * `47.4.3:g8a`, and the real names with no build in front. BuildNames in the shared
+         * `47.1.4:g85`, and the real names with no build in front. BuildNames in the shared
          * extension skips every other build's.
          */
         fun namesOn(version: String): List<String> = names.mapNotNull { name ->
@@ -283,7 +283,7 @@ class RuntimeViewIdAnchorsTest {
          */
         data class LayoutMethodString(val value: String) : Owner
 
-        /** A class that declares this real method name loads the id somewhere in that class. */
+        /** A class that declares these real method names, joined by +, loads the id somewhere in that class. */
         data class ClassMethod(val name: String) : Owner
     }
 
@@ -377,6 +377,9 @@ class RuntimeViewIdAnchorsTest {
     }
 
     /** The layouts a layout owner inflates, in the order of their ids, each path once. */
+    /** Whether a class declaring [declared] declares every name of a `setDarkMode+setPreviousPage` owner. */
+    private fun declaresAll(declared: Set<String>, names: String) = names.split('+').all { it in declared }
+
     private fun layoutPaths(loaded: Map<String, Set<Int>>, layouts: Map<Int, List<String>>, owner: Owner.LayoutClass): List<String> =
         loaded[descriptor(owner.className)].orEmpty().sorted().flatMap { layouts[it].orEmpty() }.distinct()
 
@@ -523,7 +526,9 @@ class RuntimeViewIdAnchorsTest {
         return if (picked == wanted) Coverage(anchor, State.OWNED, "$loads, told by $tell", candidates)
         else Coverage(anchor, State.BROKEN,
             "$loads, but its tell $tell picks ${picked?.let { hex(it) } ?: "nothing"} (of ${matching.size} matching), " +
-                "not ${hex(wanted)}, the id of $used; the id's own uses: ${describe(uses.filter { it.id == wanted })}",
+                "not ${hex(wanted)}, the id of $used, " +
+                (matching.indexOf(wanted).takeIf { it >= 0 }?.let { "which is #${it + 1}" } ?: "which the tell doesn't match") +
+                "; the id's own uses: ${describe(uses.filter { it.id == wanted })}",
             candidates)
     }
 
@@ -691,7 +696,7 @@ class RuntimeViewIdAnchorsTest {
                 val declared = methods.map { it.name }.toSet()
                 val classHits = mutableSetOf<Int>()
                 val classUses = mutableListOf<IdUse>()
-                val declaresWanted = classMethods.any { it in declared }
+                val declaresWanted = classMethods.any { declaresAll(declared, it) }
                 for (method in methods) {
                     val instructions = method.implementation?.instructions?.toList() ?: continue
                     val literals = instructions.filterIsInstance<NarrowLiteralInstruction>().map { it.narrowLiteral }
@@ -718,7 +723,7 @@ class RuntimeViewIdAnchorsTest {
                     if (declaresWanted) classUses += uses
                 }
                 for (name in classMethods) {
-                    if (name in declared) {
+                    if (declaresAll(declared, name)) {
                         byMethod.getValue(name) += classHits
                         usesByMethod.getValue(name) += classUses
                     }
@@ -813,7 +818,7 @@ class RuntimeViewIdAnchorsTest {
                 }
                 ownerField.startsWith(CLASS_METHOD_OWNER) -> {
                     val name = ownerField.removePrefix(CLASS_METHOD_OWNER)
-                    assertTrue("bad class method owner in: $line", name.matches(METHOD_NAME))
+                    assertTrue("bad class method owner in: $line", name.split('+').all { it.matches(METHOD_NAME) })
                     Owner.ClassMethod(name)
                 }
                 else -> {
@@ -893,8 +898,9 @@ class RuntimeViewIdAnchorsTest {
 
     /**
      * The five panels of the platform's own alert dialog, looked up under `android` to make them
-     * transparent. They belong to Android, not to TikTok's build, so they have no owner to hold
-     * and no table line; the rule is that nothing else is looked up under that package.
+     * transparent, and its title, looked up to wear the shimmer. They belong to Android, not to
+     * TikTok's build, so they have no owner to hold and no table line; the rule is that nothing
+     * else is looked up under that package.
      */
     @Test
     fun `only the dialog panels are looked up under the platform's own package`() {
@@ -976,8 +982,13 @@ class RuntimeViewIdAnchorsTest {
 
     private companion object {
         const val EXTENSION = "extensions/tiktok/src/main/java/app/morphe/extension/tiktok"
-        /** The platform dialog panels SettingsUi makes transparent: Android's, not TikTok's. */
-        val FRAMEWORK_IDS = sortedSetOf("buttonPanel", "contentPanel", "customPanel", "parentPanel", "topPanel")
+        /**
+         * The platform dialog panels SettingsUi makes transparent, and the title it gives the
+         * shimmer: Android's, not TikTok's.
+         */
+        val FRAMEWORK_IDS = sortedSetOf(
+            "alertTitle", "buttonPanel", "contentPanel", "customPanel", "parentPanel", "topPanel",
+        )
         const val SPARSE = 0x01
         const val OFFSET16 = 0x02
 
@@ -985,7 +996,7 @@ class RuntimeViewIdAnchorsTest {
         val METHOD_NAME = Regex("""[A-Za-z_$][A-Za-z0-9_$]*""")
         /** A type in a tell: a dotted class name, or a bare framework tag such as LinearLayout. */
         val TYPE_NAME = Regex("""[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*""")
-        /** R8's names, new on every build: `X.05y1`. A tell that carries one is a tell that dies with the build. */
+        /** R8's names, new on every build: `X.070X`. A tell that carries one is a tell that dies with the build. */
         val OBFUSCATED = Regex("""(?:.*\.)?X\.[0-9A-Za-z_$]{3,6}""")
 
         /** An owner written `layout:<class>`: the class loads a layout that sets the id. */
@@ -994,7 +1005,7 @@ class RuntimeViewIdAnchorsTest {
         const val METHOD_STRING_OWNER = "method-string:"
         /** An owner written `layout-method-string:<text>`: a method naming the text loads a layout that sets the id. */
         const val LAYOUT_METHOD_STRING_OWNER = "layout-method-string:"
-        /** An owner written `class-method:<name>`: a class declaring the method loads the id. */
+        /** An owner written `class-method:<name>[+<name>...]`: a class declaring every one of the methods loads the id. */
         const val CLASS_METHOD_OWNER = "class-method:"
         const val ANDROID_ID = 0x010100d0
 

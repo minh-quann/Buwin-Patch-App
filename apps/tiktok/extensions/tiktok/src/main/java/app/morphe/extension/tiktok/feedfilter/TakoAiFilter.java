@@ -19,8 +19,10 @@ import com.ss.android.ugc.aweme.feed.model.banner.BannerCommonKey;
 import com.ss.android.ugc.aweme.feed.model.banner.BannerCommonStruct;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class TakoAiFilter {
@@ -248,6 +250,164 @@ public final class TakoAiFilter {
         return true;
     }
 
+    private static final String SEARCH_QUESTIONS_CARD = "search questions card";
+    private static final int SEARCH_QUESTIONS_CARD_WRAPPERS = 4;
+
+    /**
+     * The "People also ask Tako" card in the search results (47.4.3, an Italian account's "Le
+     * persone chiedono anche a Tako" on a landmark search): a Tako header over a list of questions
+     * that each open Tako, in a full-width row of its own between the video rows. It is a native
+     * card, not a Lynx one, laid out by SearchTakoSugCardAssem, whose view is handed here once it
+     * is created. With the switch on the card goes, and so does its row once the row is in the
+     * results list. The switch takes effect on restart and a row of this kind holds only these
+     * cards, so nothing has to give the row back later.
+     */
+    public static void hideSearchSugCard(View view) {
+        try {
+            boolean enabled = Settings.HIDE_TAKO_AI.get();
+            HookStatus.bound(HOOK_FAMILY, SEARCH_QUESTIONS_CARD + (enabled ? " hidden" : " left"));
+            if (!enabled || view == null) return;
+            collapse(view);
+            // The view is created before its row joins the list, and a post on a detached view
+            // runs when it is attached, which is when the row can be found.
+            view.post(() -> {
+                try {
+                    collapseSearchSugCardRow(view);
+                } catch (Throwable failure) {
+                    HookStatus.threw(HOOK_FAMILY, SEARCH_QUESTIONS_CARD, failure);
+                }
+            });
+        } catch (Throwable failure) {
+            // A build whose card moved: leave it as TikTok laid it out and say so.
+            HookStatus.threw(HOOK_FAMILY, SEARCH_QUESTIONS_CARD, failure);
+        }
+    }
+
+    /**
+     * The card's row in the results list: a RecyclerView lays a row out at its own height whatever
+     * its visibility, so the row goes to no height as well.
+     */
+    static void collapseSearchSugCardRow(View view) {
+        View row = searchSugCardRow(view);
+        if (row == null) {
+            HookStatus.bound(HOOK_FAMILY, SEARCH_QUESTIONS_CARD + " row not found");
+            return;
+        }
+        collapse(row);
+        HookStatus.bound(HOOK_FAMILY, SEARCH_QUESTIONS_CARD + " row collapsed");
+    }
+
+    /**
+     * The view, or the wrapper holding it, whose parent is a RecyclerView (TikTok's subclasses
+     * included), within a few levels. Null when the card sits in no list, or when a wrapper on the
+     * way up holds something else visible, since that row is more than the card (the card itself
+     * is already gone at no height, which leaves the rest of such a row standing).
+     */
+    static View searchSugCardRow(View view) {
+        View current = view;
+        for (int level = 0; level <= SEARCH_QUESTIONS_CARD_WRAPPERS; level++) {
+            ViewParent parent = current.getParent();
+            if (!(parent instanceof ViewGroup)) return null;
+            if (isRecyclerView(parent.getClass())) return current;
+            if (!holdsOnly((ViewGroup) parent, current)) return null;
+            current = (View) parent;
+        }
+        return null;
+    }
+
+    private static boolean isRecyclerView(Class<?> type) {
+        for (Class<?> current = type; current != null && current != View.class; current = current.getSuperclass()) {
+            if ("RecyclerView".equals(current.getSimpleName())) return true;
+        }
+        return false;
+    }
+
+    private static void collapse(View view) {
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params != null) {
+            params.height = 0;
+            view.setLayoutParams(params);
+        }
+        view.setVisibility(View.GONE);
+    }
+
+    private static final String SEARCH_ANSWER_CARD = "search answer card";
+    private static final String SEARCH_CARDS_READ = "search cards read";
+
+    /**
+     * The search card protocols that draw a Tako AI answer. They live in a plugin TikTok downloads
+     * (df_search_top1) and keep their real names, since TikTok's own service list loads them by
+     * name. The S22 card ("TikTok Tako · AI summary from", 47.4.3) comes from that plugin's
+     * ainative/tako package.
+     */
+    static final Set<String> SEARCH_ANSWER_PROTOCOLS = Set.of(
+            "com.ss.android.ugc.aweme.search.pages.result.ainative.protocol.Top1AnswerAINativeCardProtocol",
+            "com.ss.android.ugc.aweme.search.pages.result.pov.ui.expand.Top1AnswerExpandCardProtocol",
+            "com.ss.android.ugc.aweme.search.pages.result.bot.component.SearchTakoCardProtocol"
+    );
+
+    // ConcurrentHashMap.newKeySet() is API 24, and this class loads on API 23 phones too.
+    private static final Set<String> seenSearchCardProtocols =
+            Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+
+    /**
+     * The AI answer card at the top of a search's Top tab: a "TikTok Tako · AI summary from"
+     * header, a summary and "See more". Handed here as TikTok builds the view holder a native
+     * search card sits in, with the holder's view and the protocol. The protocol builds the
+     * holder's UI and every bind goes through it, so a holder only ever shows its own protocol's
+     * cards, and with the switch on an AI answer holder's view goes to no height for good, and
+     * back to no height whenever its row is attached again. The switch takes effect on restart, like the questions card. With
+     * diagnostic logging on, each protocol seen is logged once, so an export says which card
+     * a build drew.
+     */
+    public static void hideSearchAnswerCard(View view, Object protocol) {
+        if (protocol != null) hideSearchAnswerCard(view, protocol.getClass().getName());
+    }
+
+    /** The same, with the protocol's class name. */
+    static void hideSearchAnswerCard(View view, String name) {
+        try {
+            if (view == null) return;
+            HookStatus.bound(HOOK_FAMILY, SEARCH_CARDS_READ);
+            if (BaseSettings.DEBUG.get() && seenSearchCardProtocols.add(name)) {
+                Logger.printInfo(() -> "[Morphe TikTok TakoAI] Search card protocol: " + name);
+            }
+            if (!SEARCH_ANSWER_PROTOCOLS.contains(name)) return;
+            boolean enabled = Settings.HIDE_TAKO_AI.get();
+            HookStatus.bound(HOOK_FAMILY, SEARCH_ANSWER_CARD + (enabled ? " hidden" : " left"));
+            if (!enabled) return;
+            collapseRow(view);
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View attached) {
+                    try {
+                        collapseRow(attached);
+                    } catch (Throwable failure) {
+                        HookStatus.threw(HOOK_FAMILY, SEARCH_ANSWER_CARD, failure);
+                    }
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View detached) {}
+            });
+        } catch (Throwable failure) {
+            // A build whose holder moved: leave the card as TikTok laid it out and say so.
+            HookStatus.threw(HOOK_FAMILY, SEARCH_ANSWER_CARD, failure);
+        }
+    }
+
+    /**
+     * A list row at no height. A row inflated without a parent has no layout params yet, and the
+     * list would give it wrap-content ones and measure the card, so it gets its own zero height,
+     * which the list keeps when it converts them.
+     */
+    static void collapseRow(View row) {
+        if (row.getLayoutParams() == null) {
+            row.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        }
+        collapse(row);
+    }
+
     /**
      * The commentv2 bridge that hands the Tako service the comments sheet's top bar questions.
      * Its base class serves nine bridges, ads and shop among them, so the guard on that base
@@ -284,7 +444,7 @@ public final class TakoAiFilter {
      * Tako" and an "Ask Tako" box. The caption handler asks one gate before it hands the tap to
      * that panel, and on a no it expands the caption in place, the same path a video with nothing
      * to search takes. This is the gate's answer on its way to that branch: with the switch on the
-     * panel is never asked for; with it off, or while Buwin is paused, TikTok's answer stands.
+     * panel is never asked for; with it off, or while Hushfeed is paused, TikTok's answer stands.
      */
     public static boolean allowCaptionSearchPanel(boolean tikTok) {
         HookStatus.bound(HOOK_FAMILY, CAPTION_PANEL_ASKED);
@@ -302,7 +462,7 @@ public final class TakoAiFilter {
      * {@link #allowCaptionSearchPanel}) it led nowhere. TikTok's helper decides that from a flag
      * that says the video has smart search info; this is that flag on its way in. With the switch
      * on it says no, which gives the caption the layout of a video without Tako content: "more"
-     * only where the text is cut, and an expand in place. With it off, or while Buwin is
+     * only where the text is cut, and an expand in place. With it off, or while Hushfeed is
      * paused, the flag is TikTok's own.
      */
     public static boolean allowSmartSearchCaption(boolean hasSmartSearchInfo) {

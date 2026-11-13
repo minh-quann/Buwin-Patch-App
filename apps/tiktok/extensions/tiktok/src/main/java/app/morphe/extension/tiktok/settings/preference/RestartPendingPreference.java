@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -8,7 +8,11 @@ package app.morphe.extension.tiktok.settings.preference;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.preference.Preference;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -31,7 +35,7 @@ import app.morphe.extension.tiktok.settings.SettingsReturn;
 @SuppressWarnings("deprecation")
 public final class RestartPendingPreference extends Preference {
     public static final String KEY = "hushfeed_restart_pending";
-    static final String ROW_TAG = "hushfeed_restart_pending_row";
+    public static final String ROW_TAG = "hushfeed_restart_pending_row";
 
     /** What the press does with the context it is given. */
     public interface Restarter {
@@ -62,27 +66,47 @@ public final class RestartPendingPreference extends Preference {
                 "Restart TikTok to apply this change", "Restart TikTok to apply %1$d changes");
     }
 
-    @Override
-    protected View onCreateView(ViewGroup parent) {
-        Context context = getContext();
-        TextView row = SettingsUi.text(context, label(context), SettingsUi.TEXT_BODY, SettingsUi.accent(),
-                Typeface.BOLD);
+    /**
+     * The row itself, which the Feature Gate Lab also shows on its own page, so a restart owed
+     * there looks and reads the same as one owed on a settings page.
+     */
+    public static TextView button(Context context, View.OnClickListener press) {
+        ScreenColors colors = ScreenColors.current();
+        TextView row = SettingsUi.text(context, label(context), 15, colors.title, Typeface.NORMAL);
         row.setTag(ROW_TAG);
-        int side = SettingsUi.dp(context, 16);
-        int ends = SettingsUi.dp(context, 14);
-        row.setPadding(side, ends, side, ends);
-        row.setMinimumHeight(SettingsUi.dp(context, 48));
-        row.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_SETTINGS_CARD,
-                SettingsUi.borderedSurface(context, SettingsUi.RADIUS_SETTINGS_CARD, false)));
+        row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        row.setPaddingRelative(SettingsUi.dp(context, 16), SettingsUi.dp(context, 12),
+                SettingsUi.dp(context, 20), SettingsUi.dp(context, 12));
+        row.setMinHeight(SettingsUi.dp(context, 56));
+        row.setMinimumHeight(SettingsUi.dp(context, 56));
+        // A restart arrow and the heading colour's edge mark it as something to tap, not a notice.
+        Drawable arrow = SettingsIcons.icon(context, SettingsIcons.TOOLS, colors.heading);
+        arrow.setBounds(0, 0, SettingsUi.dp(context, 24), SettingsUi.dp(context, 24));
+        row.setCompoundDrawablesRelative(arrow, null, null, null);
+        row.setCompoundDrawablePadding(SettingsUi.dp(context, 14));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(colors.card);
+        surface.setCornerRadius(SettingsUi.dp(context, SettingsUi.RADIUS_SETTINGS_CARD));
+        surface.setStroke(SettingsUi.dp(context, 1), colors.heading);
+        row.setBackground(new RippleDrawable(ScreenColors.interactionRipple(colors.heading), surface, surface));
         row.setFocusable(true);
         // A TextView with a click listener is read as text; the role has to be said.
         SettingsUi.markAsButton(row);
-        row.setOnClickListener(view -> restart(view.getContext()));
+        row.setOnClickListener(press);
+        return row;
+    }
+
+    @Override
+    protected View onCreateView(ViewGroup parent) {
+        Context context = getContext();
+        TextView row = button(context, view -> restart(view.getContext()));
 
         FrameLayout holder = new FrameLayout(context);
         holder.setBackgroundColor(SettingsUi.background());
-        int gutter = SettingsUi.dp(context, 8);
-        holder.setPadding(gutter, gutter, gutter, 0);
+        // The cards' and the search's 18 dp side line, with 8 dp of air above and below.
+        int side = SettingsUi.dp(context, 18);
+        int ends = SettingsUi.dp(context, 8);
+        holder.setPaddingRelative(side, ends, side, ends);
         holder.addView(row, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return holder;
@@ -107,8 +131,12 @@ public final class RestartPendingPreference extends Preference {
      */
     static void restart(Context context) {
         TikTokPreferenceFragment open = TikTokPreferenceFragment.active();
-        SettingsReturn.rememberBeforeRestart(open == null
-                ? TikTokPreferenceFragment.PAGE_HOME : open.returnMarker());
+        restartTo(context, open == null ? TikTokPreferenceFragment.PAGE_HOME : open.returnMarker());
+    }
+
+    /** Notes the page the next start should land on, then relaunches. */
+    public static void restartTo(Context context, String page) {
+        SettingsReturn.rememberBeforeRestart(page);
         restarter.restart(context);
     }
 }

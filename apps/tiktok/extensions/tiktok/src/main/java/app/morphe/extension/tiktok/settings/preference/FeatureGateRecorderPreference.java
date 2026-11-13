@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -54,7 +54,7 @@ public final class FeatureGateRecorderPreference extends Preference implements I
         FeatureGateLearnMode.begin();
         app.morphe.extension.shared.Utils.showToastShort(
                 app.morphe.extension.tiktok.settings.L10n.t(
-                        "Recording gate reads. Use a feature, then return here to stop."));
+                        "Recording. Use a feature, then come back to stop."));
     }
 
     /**

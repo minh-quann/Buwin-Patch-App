@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -9,7 +9,7 @@ package app.morphe.patches.tiktok.interaction.notinterested
 import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.blockAuthorPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -32,7 +32,7 @@ private object DislikeRequestFactoryFingerprint : Fingerprint(
 val notInterestedPatch = bytecodePatch(
     name = "Not interested button",
     description = "Adds a button on videos that tells TikTok you're not interested in one " +
-        "tap, so it can show you fewer like it. Starts off. Turn it on in Buwin settings > " +
+        "tap, so it can show you fewer like it. Starts off. Turn it on in Hushfeed settings > " +
         "Feed screen.",
 ) {
     category("Feed")

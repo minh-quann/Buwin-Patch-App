@@ -10,6 +10,7 @@ import android.content.Context;
 import android.preference.PreferenceScreen;
 import android.text.format.Formatter;
 
+import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.offline.CustomOfflineVideosLimitPatch;
 import app.morphe.extension.tiktok.settings.L10n;
 import app.morphe.extension.tiktok.settings.Settings;
@@ -19,17 +20,20 @@ import app.morphe.extension.tiktok.settings.preference.ChoicePreference;
 import app.morphe.extension.tiktok.settings.preference.ForgetSavedVideosPreference;
 import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
 import app.morphe.extension.tiktok.settings.preference.NumberInputPreference;
+import app.morphe.extension.tiktok.settings.preference.SavesNowPreference;
 import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
 import app.morphe.extension.tiktok.download.DownloadDestination;
 import app.morphe.extension.tiktok.download.DownloadNamePreview;
 import app.morphe.extension.tiktok.download.ExternalDownloader;
 import app.morphe.extension.tiktok.download.GridPicker;
+import app.morphe.extension.tiktok.download.SaveQueue;
 import app.morphe.extension.tiktok.download.SavedVideoArchive;
 import app.morphe.extension.tiktok.download.SoundFormat;
 
 /**
- * Where files go and what goes in them, then video, photos and stickers, the long presses, the
+ * The saves under way and how many run at once, where files go and what goes in them, then
+ * video, photos and stickers, the long presses, the
  * story share sheet, subtitles, the hand-off to another app, and the offline limit. Each block
  * belongs to its own patch and any of them can be in the bundle alone, so every block is a plain
  * if and never a return: a return for one of them took every later block with it once.
@@ -58,6 +62,30 @@ public class DownloadsPreferenceCategory extends ConditionalPreferenceCategory {
         // The downloader is what reads the destinations and names. With only the offline
         // videos limit selected they were rows on a reachable page that changed nothing.
         if (SettingsStatus.downloadEnabled || SettingsStatus.advancedDownloadsEnabled) {
+            // What is saving now and how many saves run at once, above the rest (#27).
+            addPreference(new SavesNowPreference(context));
+            ChoicePreference atOnce = new ChoicePreference(context, "Saves at once", Settings.DOWNLOAD_SAVES_AT_ONCE,
+                    new String[]{"One at a time", "Two at once", "Three at once"}, new String[]{"1", "2", "3"})
+                    .withNote("How many saves run at the same time. The others wait in line and "
+                            + "start as each one ends.");
+            // Applied as it's picked, so a save already waiting starts if the new number has room.
+            // Posted, since the choice is saved only after this returns, and the pool reads the
+            // saved one: a save submitted meanwhile would otherwise put the old number back.
+            atOnce.setOnPreferenceChangeListener((preference, value) -> {
+                Utils.runOnMainThread(SaveQueue::applyLimit);
+                return true;
+            });
+            addPreference(atOnce);
+            TogglePreference wifiOnly = new TogglePreference(context, "Save only on Wi-Fi",
+                    "Saves wait for Wi-Fi or another network that isn't metered, for up to 30 minutes, "
+                            + "and stop if you leave it. Saving a frame still works anywhere.",
+                    Settings.DOWNLOAD_UNMETERED_ONLY);
+            // Posted for the same reason: a save waiting for Wi-Fi goes once the switch is off.
+            wifiOnly.setOnPreferenceChangeListener((preference, value) -> {
+                Utils.runOnMainThread(SaveQueue::networkSettingChanged);
+                return true;
+            });
+            addPreference(wifiOnly);
             addPreference(new SectionHeadingPreference(context, "Files"));
             addPreference(new DownloadPathPreference(
                     context,
@@ -111,6 +139,15 @@ public class DownloadsPreferenceCategory extends ConditionalPreferenceCategory {
                         Settings.REMOVE_DOWNLOAD_WATERMARK
                 ));
             }
+            if (SettingsStatus.postDownloadShareSheetEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Skip the Share to sheet after a save",
+                        "TikTok opens a Share to sheet a few seconds after it saves a video. This stops "
+                                + "it. The share button and the saved notice stay as they are.",
+                        Settings.SKIP_POST_DOWNLOAD_SHARE_SHEET
+                ));
+            }
         }
         if (SettingsStatus.advancedDownloadsEnabled) {
             addPreference(new SectionHeadingPreference(context, "Video"));
@@ -129,11 +166,11 @@ public class DownloadsPreferenceCategory extends ConditionalPreferenceCategory {
             addPreference(new TogglePreference(context, "Save the sound as well",
                     "Write the video's sound beside it, in the format picked under Sound format. Android 10 and later file audio separately, so it lands in Music under the same folder name as your videos.", Settings.DOWNLOAD_AUDIO_TRACK));
             addPreference(new ChoicePreference(context, "Sound format", Settings.DOWNLOAD_SOUND_FORMAT,
-                    new String[]{"As TikTok sent it (M4A or MP3)", "Opus (.ogg), a smaller file"},
-                    new String[]{SoundFormat.ORIGINAL, SoundFormat.OPUS})
+                    new String[]{"As TikTok sent it (M4A or MP3)", "Opus (.ogg), a smaller file", "MP3 (.mp3), plays anywhere"},
+                    new String[]{SoundFormat.ORIGINAL, SoundFormat.OPUS, SoundFormat.MP3})
                     .withNote(SoundFormat.opusPossible()
-                            ? "Applies to Save the sound as well and to Save the original sound on a long press. Opus makes a smaller file, but the sound is encoded again from TikTok's copy."
-                            : "Opus needs Android 10 or later, so sounds save as TikTok sent them."));
+                            ? "Applies to Save the sound as well and to Save the original sound on a long press. Opus makes a smaller file. Opus and MP3 are encoded again from TikTok's copy, unless it's an MP3 already."
+                            : "Opus needs Android 10 or later, so it saves sounds as TikTok sent them. MP3 works on any phone."));
             addPreference(new TogglePreference(context, "Save the cover as well",
                     "Save the video's cover picture at the largest size TikTok has, each time you tap Download. It goes to your photo folder, named after the video.",
                     Settings.DOWNLOAD_COVER));
@@ -149,9 +186,9 @@ public class DownloadsPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.PICK_GRID_VIDEOS));
             addPreference(new TogglePreference(context, "Save details beside the video",
                     "Saves the caption, creator, link and post date in a text file next to the "
-                            + "video. On Android 10 and later, the pair goes in Download or "
-                            + "Documents under the same folder name. Applies to saves made by "
-                            + "Buwin.",
+                            + "video, or one file for a photo post's original photos. On Android 10 "
+                            + "and later, they go in Download or Documents under the same folder "
+                            + "name. Applies to saves made by Hushfeed.",
                     Settings.DOWNLOAD_DETAILS));
             addPreference(new TogglePreference(context, "Save details as JSON",
                     "Saves the details file in JSON format instead of plain text. Useful if "
@@ -160,44 +197,55 @@ public class DownloadsPreferenceCategory extends ConditionalPreferenceCategory {
             addPreference(new TogglePreference(context, "Tag saved videos with their details",
                     "Stores the caption, creator, post date and link inside the video file, "
                             + "where media players can read them. Applies to saves made by "
-                            + "Buwin.",
+                            + "Hushfeed.",
                     Settings.DOWNLOAD_TAGS));
             addPreference(new TogglePreference(context, "Write the username and caption on the video",
                     "Saved videos show the @username and the first line of the caption in the "
                             + "bottom left corner. The phone encodes the whole video again to do "
-                            + "it, so saving takes longer. Applies to saves made by Buwin.",
+                            + "it, so saving takes longer. Applies to saves made by Hushfeed.",
                     Settings.DOWNLOAD_BURN_CAPTION));
             addPreference(new TogglePreference(context, "Check for already-saved videos",
-                    L10n.f(context, "Remembers up to %1$s videos you saved here. If the file is "
+                    L10n.f(context, "Remembers up to %1$s videos and sounds you saved here. If the file is "
                             + "still there, you get Open or Save again instead of a second "
                             + "copy.",
                             java.text.NumberFormat.getIntegerInstance().format(SavedVideoArchive.LIMIT)),
                     Settings.CHECK_SAVED_VIDEOS));
             addPreference(new TogglePreference(context, "Mark saved videos",
-                    "Puts a ✓ by videos you saved with Buwin, on profile grids and next to "
-                            + "the time in the feed. Works only while Check for already-saved "
-                            + "videos is on. Photo posts aren't marked.",
+                    "Puts a ✓ by videos and photo posts you saved with Hushfeed, on profile "
+                            + "grids and next to the time in the feed. Works only while Check "
+                            + "for already-saved videos is on.",
                     Settings.MARK_SAVED_VIDEOS));
             addPreference(new ForgetSavedVideosPreference(context));
         }
         if (SettingsStatus.advancedDownloadsEnabled || SettingsStatus.downloadEnabled) {
             addPreference(new SectionHeadingPreference(context, "Photos and stickers"));
+            addPreference(new TogglePreference(context, "Keep photos as TikTok sent them",
+                    "Saved photos, covers, story photos and stickers that don't move are the exact "
+                            + "files TikTok sent, not a new JPEG or PNG. Some galleries and computers "
+                            + "can't open HEIF or WebP.", Settings.KEEP_PHOTOS_AS_SENT));
         }
         if (SettingsStatus.advancedDownloadsEnabled) {
             addPreference(new TogglePreference(context, "Download original photos",
-                    "Save every photo in the post at full size as a JPEG, not as the screen shows it.", Settings.DOWNLOAD_ORIGINAL_PHOTOS));
+                    "Save every photo in the post at full size, not as the screen shows it. Each "
+                            + "one is a JPEG unless Keep photos as TikTok sent them is on.",
+                    Settings.DOWNLOAD_ORIGINAL_PHOTOS));
             addPreference(new TogglePreference(context, "Save photo posts as a video",
                     "On a one-photo post, Download video makes an MP4 with the post's sound and "
                             + "no TikTok logo or end card. On a post with several photos, "
-                            + "Download asks if you want the originals or one video.", Settings.DOWNLOAD_PHOTOS_AS_VIDEO));
+                            + "Download asks if you want the originals or one video. A photo story "
+                            + "saves as a video too.", Settings.DOWNLOAD_PHOTOS_AS_VIDEO));
             addPreference(new NumberInputPreference(context, "Seconds per photo",
-                    "How long each photo stays on screen in a video made from a photo post.",
+                    "How long each photo stays on screen in a video made from a photo post. A "
+                            + "story's video runs as long as the story does.",
                     Settings.PHOTO_VIDEO_SECONDS, "%1$s second", "%1$s seconds"));
         }
         if (SettingsStatus.downloadEnabled) {
             addPreference(new ChoicePreference(context, "Animated sticker format", Settings.DOWNLOAD_STICKER_FORMAT,
                     new String[]{"Video (MP4)", "GIF", "WebP, exactly as TikTok sent it"},
                     new String[]{"mp4", "gif", "webp"}));
+            addPreference(new TogglePreference(context, "Save box for chat stickers",
+                    "Tapping a sticker someone sent you in a chat opens a box with Save media. Turn "
+                            + "this off to skip it.", Settings.DM_STICKER_SAVE_BOX));
         }
         if (SettingsStatus.advancedDownloadsEnabled) {
             addPreference(new SectionHeadingPreference(context, "Long press"));

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * The comment half of onlynazril-patches' TikTok handle patch (GPL-3.0),
  * https://github.com/na-x-ril/onlynazril-patches, hooked at the comment cell.
@@ -477,30 +477,69 @@ public final class CommenterDetails {
     }
 
     /**
-     * The country the commenter's account is set to. A comment carries no country of its own,
-     * so the account's is the only one there is.
+     * The country the commenter's account is set to. A comment carries no country of its own, so
+     * the account's is the only one there is: region, accountRegion, the ISO code, then the
+     * country field, which 47.7.3's model copies off the server's account record alongside the
+     * other three. 47.5.3 often leaves all of them off (#201). Then the
+     * country remembered for the same account answers: first by uid, then by exact handle. What
+     * the account does carry is remembered under both, so the same person's next comment, or
+     * their reply further down, still shows it.
      */
-    private static String regionOf(Object comment) {
+    static String regionOf(Object comment) {
         Object user = comment == null ? null : Reflect.property(comment, "getUser", "user");
         if (user == null) {
             return null;
         }
+        String source = "account region";
         String region = AuthorRegion.regionCode(Reflect.string(user, "getRegion", "region"));
         if (region == null) {
             region = AuthorRegion.regionCode(Reflect.string(user, "getAccountRegion", "accountRegion"));
+            source = "account accountRegion";
         }
-        boolean carried = region != null;
-        // Some comment payloads leave the country off the account. The feed already read it
-        // for this creator's video, so look it up by this commenter's own handle. Only the
-        // exact handle matches, so a recycled cell never gets another commenter's country.
         if (region == null) {
-            region = AuthorRegion.seenRegion(handleOf(user));
+            region = twoLetters(Reflect.string(user, "getIsoCountryCode", "isoCountryCode"));
+            source = "account isoCountryCode";
+        }
+        if (region == null) {
+            // The account's country field, which the comment list fills on some accounts that
+            // leave the three above empty. Only a two letter code counts, never a country name.
+            region = twoLetters(Reflect.string(user, "getCountry", "country"));
+            source = "account country";
+        }
+        String uid = Reflect.string(user, "getUid", "uid");
+        String handle = handleOf(user);
+        if (region != null) {
+            AuthorRegion.learnFromComment(uid, handle, region);
+        } else {
+            // Some comment payloads leave the country off the account. Only the exact uid or
+            // handle matches, so a recycled cell never gets another commenter's country.
+            region = AuthorRegion.seenRegionByUid(uid);
+            source = "remembered by uid";
+            if (region == null) {
+                region = AuthorRegion.seenRegion(handle);
+                source = "remembered by handle";
+            }
         }
         String shown = region;
-        Logger.printDebug(() -> "Commenter region: the comment's account "
-                + (carried ? "carried one" : "carried none") + ", showing "
-                + (shown == null ? "nothing" : shown + (carried ? "" : " from the feed")));
+        String answered = source;
+        Logger.printDebug(() -> "Commenter region: "
+                + (shown == null ? "no source had one, showing nothing" : answered + " answered, showing " + shown));
         return region;
+    }
+
+    /** A two letter country code in upper case, or null for anything else. */
+    private static String twoLetters(String raw) {
+        String code = AuthorRegion.regionCode(raw);
+        if (code == null || code.length() != 2) {
+            return null;
+        }
+        for (int i = 0; i < 2; i++) {
+            char c = code.charAt(i);
+            if (c < 'A' || c > 'Z') {
+                return null;
+            }
+        }
+        return code;
     }
 
     private static void remember(String uid, String handle) {

@@ -23,14 +23,14 @@ function Initialize-DeviceLeaseFile {
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
         throw 'Device leases require Windows file-handle locking. No device command was sent.'
     }
-    if ('Buwin.DeviceLeaseFile' -as [type]) { return }
+    if ('Hushfeed.DeviceLeaseFile' -as [type]) { return }
     Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-namespace Buwin {
+namespace Hushfeed {
     public static class DeviceLeaseFile {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFileHandle CreateFileW(string path, uint access, uint share,
@@ -145,7 +145,7 @@ function Remove-DeviceLeaseFile {
     $stream = $null
     while ($null -eq $stream) {
         try {
-            $stream = [Buwin.DeviceLeaseFile]::OpenForDeletion($Path)
+            $stream = [Hushfeed.DeviceLeaseFile]::OpenForDeletion($Path)
             if ($null -eq $stream) { return }
         } catch {
             $failure = $_.Exception
@@ -164,7 +164,7 @@ function Remove-DeviceLeaseFile {
         try { $token = (Read-DeviceLeaseText $stream | ConvertFrom-Json -ErrorAction Stop).ownershipToken }
         catch { $token = $null }
         if ($token -ceq $OwnershipToken -or ($Partial -and $null -eq $token)) {
-            [Buwin.DeviceLeaseFile]::MarkForDeletion($stream)
+            [Hushfeed.DeviceLeaseFile]::MarkForDeletion($stream)
         }
     } finally { $stream.Dispose() }
 }
@@ -186,7 +186,7 @@ function New-DeviceLease {
     $path = Get-DeviceLeasePath -LeaseDir $LeaseDir -Serial $Serial
     Initialize-DeviceLeaseFile
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
-    try { $stream = [Buwin.DeviceLeaseFile]::Create($path) }
+    try { $stream = [Hushfeed.DeviceLeaseFile]::Create($path) }
     catch {
         throw "Could not acquire the device lease for '$Serial'. Existing leases require external confirmation that their test stopped before recovery. $($_.Exception.Message)"
     }
@@ -224,12 +224,6 @@ function Assert-DeviceLease {
     }
 }
 
-function Test-DeviceLease {
-    [CmdletBinding()]
-    param([Parameter(Mandatory = $true)][AllowNull()]$Lease)
-    try { Assert-DeviceLease -Lease $Lease; return $true } catch { return $false }
-}
-
 function Update-DeviceLease {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)]$Lease, [ValidateRange(1, 30)][int]$LeaseMinutes = 30)
@@ -238,19 +232,6 @@ function Update-DeviceLease {
     $record = Read-DeviceLeaseRecord -Lease $Lease
     $record.expiresUtc = [DateTime]::UtcNow.AddMinutes($LeaseMinutes).ToString('o')
     Write-DeviceLeaseRecord -Lease $Lease -Record $record
-}
-
-function Invoke-WithDeviceLease {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory = $true)][AllowNull()]$Lease,
-        [Parameter(Mandatory = $true)][scriptblock]$Action,
-        [string]$Serial
-    )
-    $check = @{ Lease = $Lease }
-    if ($PSBoundParameters.ContainsKey('Serial')) { $check.Serial = $Serial }
-    Assert-DeviceLease @check
-    & $Action
 }
 
 function Remove-DeviceLease {

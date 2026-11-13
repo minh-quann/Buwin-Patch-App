@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -33,7 +33,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * A bounded local record of successful video saves, checked off the UI thread.
+ * A bounded local record of successful video saves, checked off the UI thread. A photo post saved
+ * here is recorded too, under its aweme id like a video: as the video Save photo posts as a video
+ * makes, or for a post saved as photos as the first photo that landed, which is what Open shows.
  *
  * <p>The reader can forget it from settings. Forgetting takes every row out at once, keeps them in
  * memory for the settings banner's Undo and nowhere else, and moves the record to a new
@@ -99,7 +101,42 @@ public final class SavedVideoArchive {
         }
     }
 
+    /** What {@link #check} found. */
+    enum Check { NEW, OFFERED, FAILED }
+
     private SavedVideoArchive() {}
+
+    /**
+     * For a photo post's save, off the main thread: offers Open or Save again when the post is
+     * recorded, as a video's save does. {@code OFFERED} means the offer owns the save and calls
+     * {@code release} when it's done with it; {@code FAILED} has said so and nothing is saved.
+     */
+    static Check check(Context context, String id, Runnable saveAgain, Runnable release) {
+        return check(context, id, L10n.t("This video is already saved"), saveAgain, release);
+    }
+
+    /** {@link #check} for a save that isn't a video, under the offer's own {@code title}. */
+    static Check check(Context context, String id, String title, Runnable saveAgain, Runnable release) {
+        try {
+            MediaFileWriter.Saved previous = find(context, id);
+            if (previous == null) return Check.NEW;
+            offer(previous, title, saveAgain, release);
+            return Check.OFFERED;
+        } catch (RuntimeException failure) {
+            Logger.printException(() -> "Could not check for an already-saved post", failure);
+            Utils.showToastLong(L10n.t("The already-saved check failed. Try again."));
+            return Check.FAILED;
+        }
+    }
+
+    /** {@link #remember} for a save that must not fail because the record did. */
+    static void rememberQuietly(Context context, String id, MediaFileWriter.Saved saved, long startedIn) {
+        try {
+            remember(context, id, saved, startedIn);
+        } catch (RuntimeException failure) {
+            Logger.printException(() -> "Could not remember the saved post", failure);
+        }
+    }
 
     /** The generation a save starts in, read as the save is accepted. */
     static long generation() {
@@ -355,18 +392,24 @@ public final class SavedVideoArchive {
     }
 
     static void offer(MediaFileWriter.Saved saved, Runnable saveAgain, Runnable release) {
+        offer(saved, L10n.t("This video is already saved"), saveAgain, release);
+    }
+
+    static void offer(MediaFileWriter.Saved saved, String title, Runnable saveAgain, Runnable release) {
+        // The save ends here with nothing written; the offer speaks later, from the main thread.
+        MediaJobScheduler.said(title);
         Utils.runOnMainThread(() -> {
             Activity activity = Utils.getVisibleActivity();
             if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
                 release.run();
-                Utils.showToastLong(L10n.t("This video is already saved. Open TikTok to save another copy."));
+                Utils.showToastLong(L10n.t("Already saved. Open TikTok to save another copy."));
                 return;
             }
             AtomicBoolean saving = new AtomicBoolean();
             try {
                 SettingsUi.syncDarkMode(activity);
                 AlertDialog dialog = new AlertDialog.Builder(activity)
-                        .setTitle(L10n.t("This video is already saved"))
+                        .setTitle(title)
                         .setMessage(saved.name)
                         .setNegativeButton(L10n.t("Open"), (ignored, which) -> SaveNotice.open(saved))
                         .setPositiveButton(L10n.t("Save again"), (ignored, which) -> {

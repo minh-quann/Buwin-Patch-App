@@ -67,7 +67,7 @@ public class FeedCapturePreferenceTest {
         assertTrue(String.valueOf(row.getSummary()), String.valueOf(row.getSummary())
                 .endsWith("Tap to stop and save it in " + GateReportExport.FOLDER + "."));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("Feed capture started. Scroll until the problem shows up, then come back here to stop.",
+        assertEquals("Capturing. Find the problem, then come back to stop.",
                 String.valueOf(ShadowToast.getTextOfLatestToast()));
 
         tap(row);
@@ -78,7 +78,7 @@ public class FeedCapturePreferenceTest {
         try {
             assertTrue(saved.getName(), saved.getName().matches("hushfeed-feed-capture-\\d{8}-\\d{6}(-\\d+)?\\.txt"));
             String text = new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8);
-            assertTrue(text, text.startsWith("Buwin feed capture\nRead this file before you share it."));
+            assertTrue(text, text.startsWith("Hushfeed feed capture\nRead this file before you share it."));
         } finally {
             assertTrue(saved.delete());
         }
@@ -102,8 +102,8 @@ public class FeedCapturePreferenceTest {
         ShadowToast.reset();
         tap(row);
         assertFalse(FeedCapture.isRecording());
-        assertEquals("The feed capture couldn't be saved. Tap the row to try again.",
-                awaitToast("The feed capture couldn't"));
+        assertEquals("Feed capture not saved. Tap the row to retry.",
+                awaitToast("Feed capture not saved"));
         settle();
         assertEquals("Save the feed capture", String.valueOf(row.getTitle()));
         assertEquals("The last feed capture wasn't saved. Tap to try again.", String.valueOf(row.getSummary()));

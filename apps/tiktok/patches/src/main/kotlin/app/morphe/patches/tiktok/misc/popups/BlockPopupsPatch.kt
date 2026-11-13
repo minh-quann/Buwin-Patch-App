@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.popups
 
@@ -8,7 +8,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -233,7 +233,7 @@ val blockPopupsPatch = bytecodePatch(
     description = "Lets you stop TikTok's popups, like friend suggestions and offers. Each " +
         "one joins a checklist after it first appears, and once ticked it won't come back. " +
         "Sign-in, age and verification screens are never blocked. Starts off. Turn it on in " +
-        "Buwin settings > Feed screen.",
+        "Hushfeed settings > Feed screen.",
     default = true,
 ) {
     category("Feed")

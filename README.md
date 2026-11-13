@@ -4,13 +4,13 @@ Một repo và một bundle Morphe cho TikTok, Facebook, Instagram, Messenger v�
 
 | App | Nguồn | Phiên bản mục tiêu |
 |---|---|---|
-| TikTok | Buwin hiện có | 47.4.3 |
+| TikTok | HushFeed + burn-in và Liquid Glass Buwin | 47.7.3 |
 | Facebook | Buwin hiện có | 584.0.0.51.56 |
 | Instagram | SysAdminDoc/HushGram | 453.0.0.55.79 |
 | Messenger | SysAdminDoc/HushMessenger | 584.1.0.61.98 |
 | Telegram | SysAdminDoc/HushTelegram | 13.1.1 Play / 13.1.0 telegram.org |
 
-Renderer Instagram dùng cùng Compose/Kyant với Facebook; Feed có Thu nhỏ (mặc định), Ẩn khi cuộn và Giữ nguyên. Xem `docs/instagram-liquid-glass.md`. Renderer TikTok/Facebook giữ nguyên. Settings ba app mới mang tên Buwin. Messenger có Liquid Glass riêng: thanh nổi, nội dung phía sau, hàng tab native bị ẩn toàn bộ để nền của nó không bọc kính.
+Renderer Instagram dùng cùng Compose/Kyant với Facebook; Feed có Thu nhỏ (mặc định), Ẩn khi cuộn và Giữ nguyên. Xem `docs/instagram-liquid-glass.md`. TikTok dùng fill của HushFeed và thanh Buwin Liquid Glass nền đen. Xem [cách nhập bản cập nhật HushFeed](docs/tiktok-upstream.md). Settings ba app mới mang tên Buwin. Messenger có Liquid Glass riêng: thanh nổi, nội dung phía sau, hàng tab native bị ẩn toàn bộ để nền của nó không bọc kính.
 
 ## Build local
 

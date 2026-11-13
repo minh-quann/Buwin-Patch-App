@@ -8,7 +8,7 @@ import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -30,12 +30,12 @@ val commentSortControlsPatch = bytecodePatch(
     name = "Comment sort controls",
     description = "Shows TikTok's full comment sort menu on every video, with hot, newest, " +
         "media and creator options, even when your account only got a cut-down version. Starts " +
-        "off. Turn it on in Buwin settings > Comments.",
+        "off. Turn it on in Hushfeed settings > Comments.",
 ) {
     category("Comments")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -51,7 +51,7 @@ val commentSortControlsPatch = bytecodePatch(
         val style = CommentSortOptionStyleFingerprint.method
         val styleInstructions = style.implementation!!.instructions.toList()
         val stringIndex = styleInstructions.indexOfFirst {
-            it.opcode == Opcode.CONST_STRING &&
+            (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
                 it.getReference<StringReference>()?.string == "comment_sort_opt_style"
         }
         check(stringIndex >= 0) {

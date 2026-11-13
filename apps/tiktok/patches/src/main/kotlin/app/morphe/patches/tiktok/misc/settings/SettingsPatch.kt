@@ -1,6 +1,7 @@
 /*
  * Forked from:
- * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/patches/src/main/kotlin/app/revanced/patches/tiktok/misc/settings/EnableOpenDebugPatch.kt
+ * https://gitlab.com/ReVanced/revanced-patches/-/blob/377d4e15016296b45d809697f7f69bce74badd3a/patches/src/main/kotlin/app/revanced/patches/tiktok/misc/settings/EnableOpenDebugPatch.kt
+ * (the revision De-Vanced cites; ReVanced's main has since dropped the file)
  */
 package app.morphe.patches.tiktok.misc.settings
 
@@ -10,11 +11,12 @@ import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
+import app.morphe.patches.tiktok.misc.navigation.forYouShowRepairPatch
 import app.morphe.patches.tiktok.shared.requireLocals
 import app.morphe.patches.tiktok.shared.requireRegisters
 import app.morphe.util.findFreeRegister
@@ -39,6 +41,11 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val SETTINGS_EXTENSION_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/settings/TikTokActivityHook;"
+private const val ADD_SETTINGS_ROW_FIRST_METHOD =
+    "$SETTINGS_EXTENSION_CLASS_DESCRIPTOR->addSettingsRowFirst(Ljava/util/List;Ljava/lang/Object;)V"
+private const val ADD_SETTINGS_ROW_LAST_METHOD =
+    "$SETTINGS_EXTENSION_CLASS_DESCRIPTOR->addSettingsRowLast(Ljava/util/List;Ljava/lang/Object;)V"
+private val JAVA_LIST_TYPES = setOf("Ljava/util/List;", "Ljava/util/ArrayList;", "Ljava/util/AbstractList;")
 private const val OPEN_DEBUG_CELL_VM_DESCRIPTOR =
     "Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/support/cells/OpenDebugCellVM;"
 private const val AD_WEB_MORE_ACTION_SERVICE_DESCRIPTOR =
@@ -58,12 +65,13 @@ private data class OpenDebugTargets(
  * Copies TikTok's sorted settings rows and moves its Open Debug singleton to index zero.
  *
  * TikTok 47.0.3 can already include that singleton in the support group. Removing it first avoids
- * duplicate Compose keys, which otherwise leave the later, natively sorted row on screen.
+ * duplicate Compose keys, which otherwise leave the later, natively sorted row on screen. With
+ * Hide the Hushfeed row on (#264) the extension leaves it out, so it shows nowhere in the list.
+ * The insert stays branch-free: an if-eqz here crashed ART's JIT compiling this method.
  */
 internal fun settingsRowMoveToFrontInstructions(
     copyRegister: Int,
     valueRegister: Int,
-    indexRegister: Int,
     listRegister: Int,
     openDebugField: FieldReference,
 ): String =
@@ -73,8 +81,7 @@ internal fun settingsRowMoveToFrontInstructions(
         invoke-direct {v$copyRegister, v$valueRegister}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
         sget-object v$valueRegister, ${openDebugField.definingClass}->OPEN_DEBUG:${openDebugField.type}
         invoke-virtual {v$copyRegister, v$valueRegister}, Ljava/util/ArrayList;->remove(Ljava/lang/Object;)Z
-        const/4 v$indexRegister, 0x0
-        invoke-virtual {v$copyRegister, v$indexRegister, v$valueRegister}, Ljava/util/ArrayList;->add(ILjava/lang/Object;)V
+        invoke-static {v$copyRegister, v$valueRegister}, $ADD_SETTINGS_ROW_FIRST_METHOD
         move-object v$listRegister, v$copyRegister
     """
 
@@ -129,7 +136,7 @@ internal data class OpenDebugClickWrapper(val className: String, val invokeName:
  * The click wrapper the OpenDebug row's compose method builds: the constructor taking the row's
  * state, a Context and the int that picks which `invoke$N` runs. It's found by those parameters
  * alone. The wrapper's obfuscated class name is TikTok's own (`Lkotlin/jvm/internal/AwS...` in
- * 47.1.4) and another app built from the same code, PineDrama, names it differently.
+ * 47.1.4) and changes from build to build.
  */
 internal fun openDebugClickWrapper(compose: SmaliMethod, stateClass: String): OpenDebugClickWrapper {
     val instructions = compose.implementationOrPatchException("Enable Open Debug").instructions.toList()
@@ -268,7 +275,7 @@ internal fun resolveSettingsIconResourceId(
             method.parameterTypes.isEmpty() &&
                 method.returnType == "Ljava/lang/String;" &&
                 instructions.size == 2 &&
-                instructions[0].opcode == Opcode.CONST_STRING &&
+                (instructions[0].opcode == Opcode.CONST_STRING || instructions[0].opcode == Opcode.CONST_STRING_JUMBO) &&
                 ((instructions[0] as? ReferenceInstruction)?.reference as? StringReference)?.string ==
                 AD_BROWSER_SETTINGS_KEY &&
                 instructions[1].opcode == Opcode.RETURN_OBJECT &&
@@ -342,20 +349,20 @@ private fun BytecodePatchContext.settingsIconResourceId(): Int {
 @Suppress("unused")
 val settingsPatch = bytecodePatch(
     name = "Settings",
-    description = "Adds the Buwin settings page to TikTok, at the top of Settings and " +
+    description = "Adds the Hushfeed settings page to TikTok, at the top of Settings and " +
         "privacy. Pressing and holding For You at the top of the feed opens it too. That's where " +
-        "you turn Buwin's features on and off. Works as soon as you patch it in, with no switch.",
+        "you turn Hushfeed's features on and off. Works as soon as you patch it in, with no switch.",
     default = true,
 ) {
     category("Settings")
-    dependsOn(sharedExtensionPatch)
+    dependsOn(sharedExtensionPatch, forYouShowRepairPatch, managerQueryPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // First, before any other write: TikTok's own crash recovery would delete what this
         // screen saves.
-        keepBuwinPreferenceFiles(
+        keepHushfeedPreferenceFiles(
             LaunchCrashKeepListFingerprint.method,
             LaunchCrashKeepListFingerprint.classDef.methods,
         )
@@ -368,21 +375,22 @@ val settingsPatch = bytecodePatch(
         fun resolveOpenDebugTargets(): OpenDebugTargets {
             val stateClass = openDebugStateClass(OpenDebugCellVmDefaultStateFingerprint.method)
 
-            val composeMethods = mutableListOf<Pair<ClassDef, SmaliMethod>>()
-            classDefForEach { classDef ->
-                for (method in classDef.methods) {
-                    if (isOpenDebugRowComposeMethod(method, stateClass)) composeMethods += classDef to method
-                }
-            }
+            val composeMatches = app.morphe.patcher.Fingerprint(
+                name = "LIZ",
+                returnType = "V",
+                parameters = listOf(stateClass, "Z", "Z", "L", "I"),
+                filters = listOf(app.morphe.patcher.fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = stateClass)),
+                custom = { method, _ -> isOpenDebugRowComposeMethod(method, stateClass) },
+            ).matchAllOrNull().orEmpty()
 
-            val (composeClassDef, composeMethod) = composeMethods.singleOrNull()
+            val composeMatch = composeMatches.singleOrNull()
                 ?: throw PatchException(
                     "Enable Open Debug: expected one OpenDebug row compose for $stateClass, " +
-                        "found ${composeMethods.size}.",
+                        "found ${composeMatches.size}.",
                 )
             return OpenDebugTargets(
                 stateClass = stateClass,
-                composeMutable = mutableClassDefBy(composeClassDef).findMutableMethodOf(composeMethod),
+                composeMutable = composeMatch.method,
             )
         }
 
@@ -414,8 +422,7 @@ val settingsPatch = bytecodePatch(
             val wrapperClass = wrapper.className
 
             val matches = mutableListOf<MutableMethod>()
-            classDefForEach { classDef ->
-                if (classDef.type != wrapperClass) return@classDefForEach
+            classDefByOrNull(wrapperClass)?.let { classDef ->
                 for (method in classDef.methods) {
                     if (method.parameterTypes.size != 1 || method.parameterTypes[0] != classDef.type) continue
                     if (method.name != wrapper.invokeName) continue
@@ -437,8 +444,7 @@ val settingsPatch = bytecodePatch(
             val lambdaClass = openDebugFunction2LambdaClass(defaultState)
 
             val matches = mutableListOf<MutableMethod>()
-            classDefForEach { classDef ->
-                if (classDef.type != lambdaClass) return@classDefForEach
+            classDefByOrNull(lambdaClass)?.let { classDef ->
                 for (method in classDef.methods) {
                     if (!method.name.matches(Regex("invoke\\\$\\d+"))) continue
                     if (method.returnType != "Ljava/lang/Object;") continue
@@ -505,25 +511,23 @@ val settingsPatch = bytecodePatch(
             val listRegister = (composeRowsMethod.getInstruction(sortedListIndex + 1) as? OneRegisterInstruction)
                 ?.registerA ?: return false
 
-            // v0, v1 and v2 were free here on 46.2.3 and nothing said so. The list this
-            // rebuilds is 41 registers deep, and all three are read by the injected code, so
-            // they have to be found rather than assumed. All three are named by plain invokes,
-            // which reach v15 and no further.
+            // v0 and v1 were free here on 46.2.3 and nothing said so. The list this rebuilds
+            // is 41 registers deep, and both are read by the injected code, so they have to be
+            // found rather than assumed. Both are named by plain invokes, which reach v15 and
+            // no further.
             val registers = composeRowsMethod.getFreeRegisterProvider(
                 sortedListIndex + 2,
-                3,
+                2,
                 listOf(listRegister),
             )
             val copyRegister = registers.getFreeRegister4Bit()
             val valueRegister = registers.getFreeRegister4Bit()
-            val indexRegister = registers.getFreeRegister4Bit()
 
             composeRowsMethod.addInstructions(
                 sortedListIndex + 2,
                 settingsRowMoveToFrontInstructions(
                     copyRegister,
                     valueRegister,
-                    indexRegister,
                     listRegister,
                     openDebugField,
                 ),
@@ -543,12 +547,17 @@ val settingsPatch = bytecodePatch(
                 val addReference = addInstruction.reference as MethodReference
                 val listRegister = addInstruction.registerC
                 val itemRegister = addInstruction.registerD
+                // The extension adds through java.util.List, so a TikTok-owned list type here
+                // has to fail the patch rather than the app.
+                if (addReference.definingClass !in JAVA_LIST_TYPES) {
+                    throw PatchException("Settings rows are a ${addReference.definingClass}, not a java.util list")
+                }
 
                 addInstructions(
                     sectionHeaderSgetIndex + 2,
                     """
                         sget-object v$itemRegister, ${sectionHeaderField.definingClass}->OPEN_DEBUG:${sectionHeaderField.type}
-                        invoke-virtual { v$listRegister, v$itemRegister }, $addReference
+                        invoke-static { v$listRegister, v$itemRegister }, $ADD_SETTINGS_ROW_LAST_METHOD
                     """,
                 )
             }
@@ -605,19 +614,18 @@ val settingsPatch = bytecodePatch(
         val moveResultIndex = getStringInvokeIndex + 1
         val titleStringRegister = compose.getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
 
-        composeMutable.addInstruction(moveResultIndex + 1, "const-string v$titleStringRegister, \"Buwin\"")
+        composeMutable.addInstruction(moveResultIndex + 1, "const-string v$titleStringRegister, \"Hushfeed\"")
 
         OpenDebugCellVmDefaultStateFingerprint.methodOrNull?.let { defaultState ->
             defaultState.implementationOrPatchException("Settings")
             val constructorReference = openDebugStateConstructor(defaultState, openDebugStateClass)
 
             var stateConstructor: MutableMethod? = null
-            classDefForEach { classDef ->
-                if (classDef.type != constructorReference.definingClass) return@classDefForEach
+            classDefByOrNull(constructorReference.definingClass)?.let { classDef ->
                 val constructor = classDef.methods.singleOrNull { method ->
                     method.name == constructorReference.name &&
                         method.parameterTypes == constructorReference.parameterTypes
-                } ?: return@classDefForEach
+                } ?: return@let
                 stateConstructor = mutableClassDefBy(classDef).findMutableMethodOf(constructor)
             }
             val constructor = stateConstructor

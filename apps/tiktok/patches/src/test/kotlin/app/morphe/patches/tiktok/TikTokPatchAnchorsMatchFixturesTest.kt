@@ -17,6 +17,8 @@ import app.morphe.patches.tiktok.interaction.copyids.BioBindFingerprint
 import app.morphe.patches.tiktok.interaction.copyids.SHARE_APPS_MARKER
 import app.morphe.patches.tiktok.interaction.copyids.SHARE_PANEL_MARKER
 import app.morphe.patches.tiktok.interaction.copyids.SIGNATURE_COMPONENT
+import app.morphe.patches.tiktok.interaction.copyids.TRANSLATED_SIGNATURE_COMPONENT
+import app.morphe.patches.tiktok.interaction.copyids.TranslatedBioBindFingerprint
 import app.morphe.patches.tiktok.interaction.copyids.bioTextField
 import app.morphe.patches.tiktok.interaction.copyids.resolveShareAppsPanel
 import app.morphe.patches.tiktok.interaction.copyids.sharePackageField
@@ -171,10 +173,23 @@ class TikTokPatchAnchorsMatchFixturesTest {
                     }
             }
             assertEquals("${apk.name}: sticker preview row", 1, rows.size)
-            val groups = rows.single().fields
-                .filter { !AccessFlags.STATIC.isSet(it.accessFlags) && descendsFrom(it.type, "Landroid/widget/TextView;") }
+            // 47.7.2 added a "more stickers" section: plain TuxTextView titles beside the caption and
+            // a third button, so the runtime takes the like-typed siblings under one parent. What the
+            // row keeps on every build is one TikTok subclass of TuxTextView for its buttons, and the
+            // main bind configures exactly two of them, the action pair.
+            val row = rows.single()
+            val tux = "Lcom/bytedance/tux/input/TuxTextView;"
+            val groups = row.fields
+                .filter { !AccessFlags.STATIC.isSet(it.accessFlags) && it.type != tux && descendsFrom(it.type, tux) }
                 .groupBy { it.type }.filterValues { it.size >= 2 }
             assertEquals("${apk.name}: like typed action fields ${groups.keys}", 1, groups.size)
+            val bind = row.methods.single { method ->
+                method.parameterTypes.map(CharSequence::toString).drop(1) == listOf("Z", "Ljava/lang/String;", "Ljava/util/Map;")
+            }
+            val bound = bind.implementation!!.instructions
+                .mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
+                .filter { it.definingClass == row.type && it.type == groups.keys.single() }.map { it.name }.toSet()
+            assertEquals("${apk.name}: the bind's action pair", 2, bound.size)
         }
     }
 
@@ -929,6 +944,25 @@ class TikTokPatchAnchorsMatchFixturesTest {
     }
 
     /**
+     * Hide subscriber-only videos (#219) asks Aweme.isSubOnlyVideo() by name, so a build that
+     * drops or renames the getter would quietly hide nothing.
+     */
+    @Test
+    fun `the subscriber-only flag resolves on every declared build`() {
+        val awemeType = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
+        Fixtures.forEachDeclared { apk ->
+            val container = Fixtures.dexContainer(apk, Opcodes.getDefault())
+            val aweme = container.dexEntryNames.asSequence()
+                .flatMap { container.getEntry(it)!!.dexFile.classes.asSequence() }
+                .firstOrNull { it.type == awemeType } ?: throw AssertionError("$awemeType is missing")
+            assertTrue(
+                "Aweme.isSubOnlyVideo()Z is missing",
+                aweme.methods.any { it.name == "isSubOnlyVideo" && it.parameterTypes.isEmpty() && it.returnType == "Z" },
+            )
+        }
+    }
+
+    /**
      * Match text stickers too reads Aweme's sticker list and each sticker's type and textStruct.
      * TikTok's own translation service is what says a type 18 sticker's textStruct is its words:
      * it checks the type against 18 before it reads the string; type 5 keeps anchor JSON there.
@@ -980,8 +1014,9 @@ class TikTokPatchAnchorsMatchFixturesTest {
 
     /**
      * Remove avatar rings: the story status getter, the feed avatar's bind and the one author
-     * live check it calls, and the User.isLive reads in AvatarLiveDataAdapter, on every declared
-     * build. The bind and the check are R8 names that move each build.
+     * live check it calls, the social avatar entry's ring mode method with its screen field, and
+     * AvatarLiveDataAdapter's status method with its scene number (#351), on every declared
+     * build. The bind, the check and the entry are R8 names that move each build.
      */
     @Test
     fun `avatar ring hooks resolve on every declared build`() {
@@ -1005,10 +1040,23 @@ class TikTokPatchAnchorsMatchFixturesTest {
                 AccessFlags.STATIC.isSet(checkMethod.accessFlags))
             assertTrue("${apk.name}: the author live check returns",
                 checkMethod.implementation!!.instructions.any { it.opcode == Opcode.RETURN })
-            val adapterReads = classes.getValue(AVATAR_LIVE_DATA_ADAPTER).methods.sumOf { method ->
-                method.implementation?.instructions?.toList()?.isLiveResults()?.size ?: 0
+            // #351: the social avatar entry's mode method and its screen, hooked at the top.
+            val entries = classes.values.filter { classDef ->
+                classDef.methods.any { SocialAvatarModeFingerprint.takes(it, classDef) }
             }
-            assertTrue("${apk.name}: AvatarLiveDataAdapter reads User.isLive", adapterReads > 0)
+            assertEquals("${apk.name}: social avatar entry", 1, entries.size)
+            val social = socialAvatarAnchors(entries.single(), classes::get)
+            assertTrue("${apk.name}: the ring mode method has two free locals for the hook",
+                social.mode.implementation!!.registerCount - 3 >= 2)
+            assertEquals("${apk.name}: the scene field lives on the entry", entries.single().type,
+                social.scene.definingClass)
+            // The LIVE adapter's status method, its config and the config's scene number.
+            val live = liveAdapterAnchors(classes.getValue(AVATAR_LIVE_DATA_ADAPTER), classes::get)
+            assertTrue("${apk.name}: the live status method answers an object the hook can null",
+                live.status.returnType.startsWith("L"))
+            assertTrue("${apk.name}: the live status method has two free locals for the hook",
+                live.status.implementation!!.registerCount - 2 >= 2)
+            assertEquals("${apk.name}: the scene number is an int", "I", live.scene.type)
         }
     }
 
@@ -1045,7 +1093,7 @@ class TikTokPatchAnchorsMatchFixturesTest {
                     method.implementation?.instructions?.toList()?.bioLimitConstants()?.size ?: 0
                 }
             }
-            assertEquals("${apk.name}: bio limit comparisons", 3, bioSites)
+            assertEquals("${apk.name}: bio limit comparisons", 4, bioSites)
         }
     }
 
@@ -1119,11 +1167,20 @@ class TikTokPatchAnchorsMatchFixturesTest {
                 .flatMap { container.getEntry(it)!!.dexFile.classes.asSequence() }
                 .associateBy { it.type }
 
-            val bio = classes.getValue(SIGNATURE_COMPONENT)
-            val bioBinds = bio.methods.filter { BioBindFingerprint.takes(it, bio) }
-            assertEquals("the bio bind", 1, bioBinds.size)
-            assertTrue("the bio bind has two free registers", bioBinds.single().implementation!!.registerCount - 3 >= 2)
-            assertTrue("the bio item's one text view", bio.bioTextField() != null)
+            // Your own bio and someone else's (with translation) are two sibling items, each hooked (#247).
+            listOf(
+                SIGNATURE_COMPONENT to BioBindFingerprint,
+                TRANSLATED_SIGNATURE_COMPONENT to TranslatedBioBindFingerprint,
+            ).forEach { (type, fingerprint) ->
+                val bio = classes.getValue(type)
+                val bioBinds = bio.methods.filter { fingerprint.takes(it, bio) }
+                assertEquals("$type's bio bind", 1, bioBinds.size)
+                assertTrue("$type's bio bind has two free registers",
+                    bioBinds.single().implementation!!.registerCount - 3 >= 2)
+                val text = bioBinds.single().bioTextField()
+                assertTrue("$type's bio bind reads its own text view",
+                    text != null && bio.fields.any { it.name == text.name && it.type == text.type })
+            }
 
             val snapshots = classes.values.flatMap { classDef ->
                 classDef.methods.filter {

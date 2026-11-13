@@ -12,12 +12,13 @@ import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
+import app.morphe.patches.tiktok.misc.theme.declaredVersions
 import app.morphe.patches.tiktok.shared.guardAtEntry
 import app.morphe.patches.tiktok.shared.requireLocals
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -136,7 +137,7 @@ private fun MutableMethod.checkCameraPathRun(fieldIndex: Int) {
                 "Found ${at(1).opcode.name} and ${at(3).opcode.name} at $fieldIndex plus 1 and 3.",
         )
     }
-    val literal = at(2).takeIf { it.opcode == Opcode.CONST_STRING }
+    val literal = at(2).takeIf { it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO }
         ?.getReference<StringReference>()?.string
     // Written "/Camera/" at four of the five sites and "/Camera" at the fifth.
     if (literal == null || !literal.trimEnd('/').endsWith("Camera")) {
@@ -158,13 +159,13 @@ val downloadsPatch = bytecodePatch(
     name = "Downloads",
     description = "Saves videos and photos without TikTok's watermark, even when the creator " +
         "turned downloads off. You can also choose the folders and file names. On by default. " +
-        "Turn it off in Buwin settings > Downloads.",
+        "Turn it off in Hushfeed settings > Downloads.",
     default = true,
 ) {
     category("Downloads")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -185,6 +186,29 @@ val downloadsPatch = bytecodePatch(
                 return v0
             """,
         )
+
+        // The Share to sheet after a save made by TikTok's own downloader. Required where
+        // PostDownloadShareSheetAnchorsTest holds the show method, left out with a note anywhere
+        // else. Leaving at its entry means the sheet is never built and For You's auto scroll is
+        // never paused for it; the share button and the Downloaded notice are other code.
+        val postDownloadSheet = try {
+            PostDownloadShareSheetFingerprint.method
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[Downloads] Left out the post-download Share to sheet on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        if (postDownloadSheet != null) {
+            postDownloadSheet.guardAtEntry(
+                "Downloads",
+                "invoke-static {}, $EXTENSION_CLASS_DESCRIPTOR->skipPostDownloadShareSheet()Z",
+                "return-void",
+            )
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enablePostDownloadShareSheet()V",
+            )
+        }
 
         AwemeGetVideoFingerprint.method.apply {
             // Every return, not only the last one written. The indices come back highest first,
@@ -222,7 +246,7 @@ val downloadsPatch = bytecodePatch(
             // x register and x then written back as a literal zero, which is only the same
             // drawing because of what this build happens to do: on 46.2.3 the host translates
             // the canvas first and passes one register holding zero as both x and y
-            // (const/4 v0 at 201, drawBitmap {v6, v3, v0, v0, v5} at 202 of LX/0owv;->LIZ).
+            // (const/4 v0 at 201, drawBitmap {v6, v3, v0, v0, v5} at 202 of LX/0iwg;->LIZ).
             // A build that draws at a computed x would have had the watermark moved to the
             // left edge for everyone who keeps it, which is the default.
             val flagReg = findFreeRegister(
@@ -332,7 +356,7 @@ val downloadsPatch = bytecodePatch(
                 val previewRegister = when (bindInstruction) {
                     is FiveRegisterInstruction -> bindInstruction.registerD
                     is RegisterRangeInstruction -> bindInstruction.startRegister + 1
-                    else -> throw app.morphe.patcher.patch.PatchException(
+                    else -> throw PatchException(
                         "Downloads: unsupported sticker preview bind instruction.",
                     )
                 }
@@ -341,7 +365,7 @@ val downloadsPatch = bytecodePatch(
                 val sourceTempRegister = registerProvider.getFreeRegister()
 
                 if (previewTempRegister > 15 || sourceTempRegister > 15) {
-                    throw app.morphe.patcher.patch.PatchException(
+                    throw PatchException(
                         "Downloads: could not allocate low registers for sticker source association.",
                     )
                 }

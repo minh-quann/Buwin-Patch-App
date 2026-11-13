@@ -36,14 +36,16 @@
     scripts/verify-injected-registers.ps1 -PatchedApk C:\work\patched.apk
 
 .EXAMPLE
-    scripts/verify-injected-registers.ps1 -FromDevice -Serial $env:BUWIN_DEVICE_SERIAL
+    scripts/verify-injected-registers.ps1 -FromDevice -Serial $env:HUSHFEED_DEVICE_SERIAL
 
-    The clean APK defaults to the 47.4.3 vendor build in the folder BUWIN_FIXTURE_DIR names.
+    The clean APK defaults to the 47.7.3 vendor build in the folder HUSHFEED_FIXTURE_DIR names.
 
     The phones are shared, so the pull and the device verifier each run under the device lease
     (scripts/device-lease.ps1) on -Serial, taken right before and released right after, and the
     script refuses the device half while another task holds that phone. Pass -LeaseDir and
-    -ChatIdentity, or set BUWIN_DEVICE_LEASE_DIR and BUWIN_CHAT_IDENTITY.
+    -ChatIdentity, or set HUSHFEED_DEVICE_LEASE_DIR and HUSHFEED_CHAT_IDENTITY. A caller that
+    already holds the lease on -Serial passes it as -Lease instead (walk-app.ps1 does, so the
+    phone stays with the release between the walk and the verifier), and it stays held.
 #>
 [CmdletBinding()]
 param(
@@ -55,55 +57,56 @@ param(
     [string]$ReportPath,
     [string]$Java,
     [string]$DesktopJar,
-    [string]$LeaseDir = $env:BUWIN_DEVICE_LEASE_DIR,
-    [string]$ChatIdentity = $env:BUWIN_CHAT_IDENTITY,
-    [ValidateRange(1, 30)][int]$LeaseMinutes = 30
+    [string]$LeaseDir = $env:HUSHFEED_DEVICE_LEASE_DIR,
+    [string]$ChatIdentity = $env:HUSHFEED_CHAT_IDENTITY,
+    [ValidateRange(1, 30)][int]$LeaseMinutes = 30,
+    [object]$Lease
 )
 
 $ErrorActionPreference = 'Stop'
-# The vendor 47.4.3 build the README links, which is the only clean side this comparison means.
-$CleanApkSha256 = 'af7cbe2b00d33ff1339730f6abb8ed7e387a83b27ff2b16748b8f41e6fc87e0b'
+# The vendor 47.7.3 build main targets, which is the only clean side this comparison means.
+$CleanApkSha256 = '9b35d4caed14ae54938eca1fa27fc89ce8307a9cf8350b80f66a9968fc3684e9'
 . (Join-Path $PSScriptRoot 'Resolve-Java.ps1')
 . (Join-Path $PSScriptRoot 'device-lease.ps1')
 . (Join-Path $PSScriptRoot 'injected-register-contracts.ps1')
 . (Join-Path $PSScriptRoot 'injected-register-device.ps1')
 $Java = Resolve-Java -Explicit $Java
 
-if (-not $DesktopJar) { $DesktopJar = $env:BUWIN_DESKTOP_JAR }
+if (-not $DesktopJar) { $DesktopJar = $env:HUSHFEED_DESKTOP_JAR }
 if (-not $DesktopJar -or -not (Test-Path -LiteralPath $DesktopJar -PathType Leaf)) {
     # dexlib2 comes from the desktop CLI. Without it the comparison cannot run at all, and
     # saying so beats a stack trace about a missing class.
-    throw 'No Morphe desktop CLI. Pass -DesktopJar or set BUWIN_DESKTOP_JAR.'
+    throw 'No Morphe desktop CLI. Pass -DesktopJar or set HUSHFEED_DESKTOP_JAR.'
 }
 
 function Resolve-Adb {
     param([string]$Explicit)
     if ($Explicit) { return $Explicit }
-    if ($env:BUWIN_ADB) { return $env:BUWIN_ADB }
+    if ($env:HUSHFEED_ADB) { return $env:HUSHFEED_ADB }
     $onPath = Get-Command adb -ErrorAction SilentlyContinue
     if ($onPath) { return $onPath.Source }
     $winget = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
     $found = Get-ChildItem $winget -Recurse -Filter 'adb.exe' -ErrorAction SilentlyContinue |
         Select-Object -First 1
     if ($found) { return $found.FullName }
-    throw 'No adb found. Pass -Adb or set BUWIN_ADB.'
+    throw 'No adb found. Pass -Adb or set HUSHFEED_ADB.'
 }
 
-if (-not $CleanApk -and $env:BUWIN_FIXTURE_DIR) {
-    $fixture = Get-ChildItem -LiteralPath $env:BUWIN_FIXTURE_DIR -Filter '*47.4.3*.apk' -File -ErrorAction SilentlyContinue |
+if (-not $CleanApk -and $env:HUSHFEED_FIXTURE_DIR) {
+    $fixture = Get-ChildItem -LiteralPath $env:HUSHFEED_FIXTURE_DIR -Filter '*47.7.3*.apk' -File -ErrorAction SilentlyContinue |
         Select-Object -First 1
     if ($fixture) { $CleanApk = $fixture.FullName }
 }
 if (-not $CleanApk -or -not (Test-Path -LiteralPath $CleanApk -PathType Leaf)) {
     throw ('No clean APK. Pass -CleanApk with the vendor build this bundle targets, or set ' +
-        'BUWIN_FIXTURE_DIR to the folder that holds it.')
+        'HUSHFEED_FIXTURE_DIR to the folder that holds it.')
 }
 # The clean side has to be the vendor build, not the largest file in a folder that also holds
 # patched output and newer builds: two patched files differ from each other, both halves
 # report differences, and the run passes while comparing nothing against a clean baseline.
 $cleanHash = (Get-FileHash -LiteralPath $CleanApk -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($cleanHash -ne $CleanApkSha256) {
-    throw "The clean APK at $CleanApk hashes to $cleanHash, not the vendor 47.4.3 build ($CleanApkSha256)."
+    throw "The clean APK at $CleanApk hashes to $cleanHash, not the vendor 47.7.3 build ($CleanApkSha256)."
 }
 
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("hushfeed-regs-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -123,16 +126,19 @@ try {
 $adbPath = $null
 if ($FromDevice -or $Serial) {
     # Checked here so a missing setting fails now, not after the minutes-long dex comparison.
-    if (-not $LeaseDir) { throw 'Device checks require -LeaseDir or BUWIN_DEVICE_LEASE_DIR for the shared device pool.' }
-    if (-not $ChatIdentity) { throw 'Device checks require -ChatIdentity or BUWIN_CHAT_IDENTITY.' }
+    if ($Lease) { Assert-DeviceLease -Lease $Lease -Serial $Serial }
+    elseif (-not $LeaseDir) { throw 'Device checks require -LeaseDir or HUSHFEED_DEVICE_LEASE_DIR for the shared device pool.' }
+    elseif (-not $ChatIdentity) { throw 'Device checks require -ChatIdentity or HUSHFEED_CHAT_IDENTITY.' }
     $adbPath = Resolve-Adb -Explicit $Adb
 }
 
 if ($FromDevice) {
     if (-not $Serial) { throw '-FromDevice needs -Serial so it cannot pull from somebody else''s phone.' }
     # Released right after the pull, so the dex comparison doesn't hold the phone for minutes.
-    $deviceLease = New-DeviceLease -LeaseDir $LeaseDir -Serial $Serial -Project 'hushfeed' `
-        -ChatIdentity $ChatIdentity -Purpose 'injected-register check pull' -LeaseMinutes $LeaseMinutes
+    $deviceLease = if ($Lease) { $Lease } else {
+        New-DeviceLease -LeaseDir $LeaseDir -Serial $Serial -Project 'hushfeed' `
+            -ChatIdentity $ChatIdentity -Purpose 'injected-register check pull' -LeaseMinutes $LeaseMinutes
+    }
     try {
         Assert-DeviceLease -Lease $deviceLease -Serial $Serial
         $paths = @(& $adbPath -s $Serial shell pm path com.zhiliaoapp.musically 2>&1 |
@@ -150,7 +156,7 @@ if ($FromDevice) {
         & $adbPath -s $Serial pull $onDevice $PatchedApk | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Could not pull the installed APK from $Serial." }
     } finally {
-        Remove-DeviceLease -Lease $deviceLease -WarnOnFailure
+        if (-not $Lease) { Remove-DeviceLease -Lease $deviceLease -WarnOnFailure }
     }
 }
 
@@ -176,8 +182,13 @@ if ($diffExit -ne 0) {
 
 if ($Serial) {
     Write-Host "[registers] running the device verifier on $Serial"
-    $deviceLease = New-DeviceLease -LeaseDir $LeaseDir -Serial $Serial -Project 'hushfeed' `
-        -ChatIdentity $ChatIdentity -Purpose 'injected-register device verifier' -LeaseMinutes $LeaseMinutes
+    if ($Lease) {
+        Update-DeviceLease -Lease $Lease -LeaseMinutes $LeaseMinutes
+        $deviceLease = $Lease
+    } else {
+        $deviceLease = New-DeviceLease -LeaseDir $LeaseDir -Serial $Serial -Project 'hushfeed' `
+            -ChatIdentity $ChatIdentity -Purpose 'injected-register device verifier' -LeaseMinutes $LeaseMinutes
+    }
     try {
         $cleanTally = Invoke-AndroidVerifierTally -Adb $adbPath -Serial $Serial `
             -Local $CleanApk -Label 'clean' -Lease $deviceLease
@@ -186,7 +197,7 @@ if ($Serial) {
         $patchedTally = Invoke-AndroidVerifierTally -Adb $adbPath -Serial $Serial `
             -Local $PatchedApk -Label 'patched' -Lease $deviceLease
     } finally {
-        Remove-DeviceLease -Lease $deviceLease -WarnOnFailure
+        if (-not $Lease) { Remove-DeviceLease -Lease $deviceLease -WarnOnFailure }
     }
     $comparison = Compare-VerifierTallies -Clean $cleanTally -Patched $patchedTally
     Write-Host "[registers] verifier messages: clean $($comparison.CleanTotal), patched $($comparison.PatchedTotal)"

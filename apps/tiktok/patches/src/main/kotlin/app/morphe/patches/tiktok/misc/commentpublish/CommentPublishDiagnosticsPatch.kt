@@ -1,10 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.commentpublish
 
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.Fingerprint
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.registerForBuildDetails
@@ -67,24 +68,28 @@ internal fun Instruction.isHandOff(owner: String): Boolean {
         parameters[0] == COMMENT && parameters[2] == "Z"
 }
 
+internal object CommentPublishPartFingerprint : Fingerprint(
+    definingClass = PUBLISH_VIEW_MODEL_SUFFIX,
+    returnType = "V",
+    parameters = listOf("L", COMMENT, FUNCTION1),
+    custom = { method, _ -> method.isPublishEntryPart() },
+)
+
 @Suppress("unused")
 val commentPublishDiagnosticsPatch = bytecodePatch(
     name = "Comment publish diagnostics",
-    description = "Adds a note to Buwin's diagnostic report about how far a comment got " +
+    description = "Adds a note to Hushfeed's diagnostic report about how far a comment got " +
         "when it fails to post, which helps track down comments that vanish without an error. " +
         "Works as soon as you patch it in, with no switch.",
     default = true,
 ) {
     category("Comments")
     dependsOn(sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
-        val parts = mutableListOf<Pair<ClassDef, Method>>()
-        classDefForEach { classDef ->
-            if (!classDef.type.endsWith(PUBLISH_VIEW_MODEL_SUFFIX)) return@classDefForEach
-            classDef.methods.filter { it.isPublishEntryPart() }.forEach { parts += classDef to it }
-        }
+        val matches = CommentPublishPartFingerprint.matchAll()
+        val parts = matches.map { it.originalClassDef to it.originalMethod }
         check(parts.isNotEmpty()) { "Comment publish diagnostics: no publish entry logs the send click or a refusal." }
         check(parts.size <= 2) {
             "Comment publish diagnostics: expected the publish entry in one or two methods, found ${parts.size}" +

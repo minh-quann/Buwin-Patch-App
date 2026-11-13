@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.seekbar;
 
@@ -66,6 +66,15 @@ public class SeekbarPatchTest {
     public void showTypesPassThroughWhenDisabled() {
         assertEquals(3, SeekbarPatch.overrideSeekbarShowType(3));
         assertEquals(4, SeekbarPatch.overrideSeekbarShowType(4));
+    }
+
+    @Test
+    public void aWarningMaskStopsKeepingTheBarOffOnlyWhileEnabled() {
+        assertTrue(SeekbarPatch.overrideVideoMask(true));
+        assertFalse(SeekbarPatch.overrideVideoMask(false));
+        Settings.SHOW_SEEKBAR.save(true);
+        assertFalse(SeekbarPatch.overrideVideoMask(true));
+        assertFalse(SeekbarPatch.overrideVideoMask(false));
     }
 
     @Test

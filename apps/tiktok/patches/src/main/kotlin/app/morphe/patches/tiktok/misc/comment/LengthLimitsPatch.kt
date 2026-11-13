@@ -1,14 +1,15 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.comment
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -56,12 +57,14 @@ internal object CommentInputLimitFingerprint : Fingerprint(
     definingClass = "${KEYBOARD}PortraitInputKeyboard;",
     parameters = emptyList(),
     returnType = "I",
-    custom = { method, _ ->
-        method.implementation?.instructions?.any { instruction ->
-            instruction.opcode == Opcode.IGET_WIDE &&
-                ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.toString() == LONG_COMMENT_MAX_INPUT
-        } == true
-    },
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IGET_WIDE,
+            definingClass = "Lcom/ss/android/ugc/aweme/comment/experiment/LongCommentWritingConfig;",
+            name = "maxInputLimit",
+            type = "J",
+        ),
+    ),
 )
 
 private val ON_VIEW_CREATED = listOf("Landroid/view/View;", "Landroid/os/Bundle;")
@@ -112,7 +115,7 @@ val liftLengthLimitsPatch = bytecodePatch(
     name = "Lift text length limits",
     description = "Lets you write longer comments, repost notes and bios than the app " +
         "normally allows. TikTok can still refuse one that's too long. Starts off. Turn it on in " +
-        "Buwin settings > Comments.",
+        "Hushfeed settings > Comments.",
     default = true,
 ) {
     category("Comments")
@@ -150,8 +153,9 @@ val liftLengthLimitsPatch = bytecodePatch(
                 }
             }
         }
-        // The overflow check, the mention check and the counter, on every declared build.
-        if (bioSites != 3) throw PatchException("The bio editor compares with $BIO_LIMIT at $bioSites places, not 3")
+        // The overflow check, the mention check and the counter, plus (47.5.3) the cursor clamp after the
+        // at-sign button inserts a mention, `min(160, length)` in ProfileEditBioAssem.
+        if (bioSites != 4) throw PatchException("The bio editor compares with $BIO_LIMIT at $bioSites places, not 4")
 
         SettingsStatusLoadFingerprint.method.addInstruction(0,
             "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableLengthLimits()V")

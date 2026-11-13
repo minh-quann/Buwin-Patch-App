@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.navigation;
 
@@ -18,15 +18,19 @@ import app.morphe.extension.tiktok.blockauthor.FeedVisibility;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsReturn;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
+import app.morphe.extension.tiktok.settings.StartupMessage;
 import app.morphe.extension.tiktok.settings.TikTokActivityHook;
+import app.morphe.extension.tiktok.wellbeing.IdleLeave;
 
 /**
- * A long press on the Home tab opens Buwin's settings (#45), which otherwise sit behind
+ * A long press on the Home tab opens Hushfeed's settings (#45), which otherwise sit behind
  * Profile, the menu and TikTok's settings list.
  *
  * <p>TikTok gives that press nothing of its own: on 47.0.3 a held Home acts as a tap. A tab that
  * is already long-clickable when this first sees it is left alone, so a build that does give Home
- * a long press keeps it. Profile's long press is TikTok's account switcher, so not Profile.
+ * a long press keeps it. Profile's long press is TikTok's account switcher on some accounts, so
+ * settings stay on Home; Profile's press can open Watch history instead
+ * ({@link ProfileTabWatchHistory}, which this drives on the same layout passes).
  *
  * <p>The tab bar is rebuilt now and then (a tab filter change, a configuration change), so the
  * listener is checked on each layout pass of the main activity, and switching the setting off
@@ -50,6 +54,9 @@ public final class HomeTabSettingsShortcut {
 
         @Override public void onGone(Activity activity) {
             LAYOUT.detach();
+            ProfileTabWatchHistory.release();
+            InboxTabReadReceipts.release();
+            SearchInsteadOfHome.release();
         }
     });
     /** The tab the listener is on, so a rebuilt tab gets it again and an old one is let go. */
@@ -59,10 +66,12 @@ public final class HomeTabSettingsShortcut {
 
     private static final View.OnLongClickListener OPEN_SETTINGS = view -> {
         try {
+            // Search instead of Home takes the tab's release: this one ends a long press.
+            SearchInsteadOfHome.noteLongPress();
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             TikTokActivityHook.openSettings();
         } catch (Throwable error) {
-            Logger.printException(() -> "Could not open Buwin settings from the Home tab", error);
+            Logger.printException(() -> "Could not open Hushfeed settings from the Home tab", error);
         }
         // Handled, so the release that ends the press isn't also a tap that reloads the feed.
         return true;
@@ -80,7 +89,15 @@ public final class HomeTabSettingsShortcut {
         // Every bundle passes through here on each start, the Home tab's switch or not, so this is
         // where a restart pressed in the settings lands back on its page. It posts the opening and
         // touches no window itself.
+        // Also here, with the extension's context set: a link opened in another app's task is
+        // moved to TikTok's own (#227). Always on, so it has no patch or setting of its own.
+        if (context instanceof Activity) LinkTaskGuard.onMainActivityCreate((Activity) context);
         if (context instanceof Activity) SettingsReturn.onMainActivityCreated();
+        // And the wait under Screen time that leaves TikTok after no touch, which follows every
+        // screen from here.
+        if (context instanceof Activity) IdleLeave.onMainActivityCreate((Activity) context);
+        // The reader's own startup message (#347), in every bundle like the lines above.
+        if (context instanceof Activity) StartupMessage.onMainActivityCreate((Activity) context);
         try {
             if (!(context instanceof Activity) || !SettingsStatus.feedNavigationEnabled) return;
             FRONT.add((Activity) context);
@@ -102,6 +119,9 @@ public final class HomeTabSettingsShortcut {
                 LAYOUT.detach();
                 return;
             }
+            ProfileTabWatchHistory.apply(activity);
+            InboxTabReadReceipts.apply(activity);
+            SearchInsteadOfHome.apply(activity);
             View home = FeedVisibility.homeTabView(activity);
             View current = attached.get();
             boolean wanted = Settings.HOME_TAB_OPENS_SETTINGS.get();
@@ -130,9 +150,22 @@ public final class HomeTabSettingsShortcut {
         }
     }
 
+    /** TikTok's main activity in front, or null. */
+    static Activity front() {
+        return FRONT.get();
+    }
+
+    /** Whether the settings long press is on this tab, which is then Hushfeed's and not TikTok's. */
+    static boolean holds(View view) {
+        return view != null && attached.get() == view;
+    }
+
     static void resetForTests() {
         LAYOUT.detach();
         FRONT.resetForTests();
+        ProfileTabWatchHistory.resetForTests();
+        InboxTabReadReceipts.resetForTests();
+        SearchInsteadOfHome.resetForTests();
         attached = new WeakReference<>(null);
         refused = new WeakReference<>(null);
     }

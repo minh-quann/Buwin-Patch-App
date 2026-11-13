@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -49,19 +48,8 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import app.buwin.glass.DampedDragAnimation
 import app.buwin.glass.InteractiveHighlight
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import com.kyant.capsule.ContinuousCapsule
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -71,45 +59,10 @@ import kotlin.math.sign
 fun LiquidBottomTabs(
     selectedTabIndex: () -> Int,
     onTabSelected: (index: Int) -> Unit,
-    backdrop: Backdrop,
     tabsCount: Int,
-    isDark: Boolean = isSystemInDarkTheme(),
-    liquidGlassEnabled: Boolean = true,
-    activeTabColor: String? = null,
-    blurRadiusDp: Float = 4f,
-    tintActiveContent: Boolean = true,
     modifier: Modifier = Modifier,
-    activeContent: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
-    val isLightTheme = !isDark
-    // On Android < 12 (API < 31), RenderEffect blur is not supported. Auto-fallback to solid bar.
-    val isHardwareBlurSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-    val isGlassActive = liquidGlassEnabled && isHardwareBlurSupported
-
-    val parsedActiveColor = remember(activeTabColor) {
-        activeTabColor?.let {
-            try {
-                Color(android.graphics.Color.parseColor(it))
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-    val defaultAccentColor =
-        if (isLightTheme) Color(0xFFE65100)
-        else Color(0xFFE65100)
-    val accentColor = parsedActiveColor ?: defaultAccentColor
-    // ponytail: opacity higher than Kyant original (0.4f) because canvas capture
-    // may not fully capture RN Fabric content. Upgrade: use PixelCopy with SurfaceControl API.
-    val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(0.4f)
-        else Color(0xFF121212).copy(0.4f)
-
-    val tabsBackdrop = rememberLayerBackdrop()
-    val solidBarBackdrop = rememberLayerBackdrop()
-    val effectiveBackdrop = if (isGlassActive) backdrop else solidBarBackdrop
-
     BoxWithConstraints(
         modifier,
         contentAlignment = Alignment.CenterStart
@@ -188,273 +141,20 @@ fun LiquidBottomTabs(
             )
         }
 
-        // 1. Tab bar background layer
-        if (isGlassActive) {
-            Box(
-                Modifier
-                    .graphicsLayer {
-                        translationX = panelOffset
-                    }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { ContinuousCapsule },
-                        effects = {
-                            vibrancy()
-                            blur(blurRadiusDp.dp.toPx())
-                            // Scale the edge width and displacement together; the shader's
-                            // normalized falloff reaches zero 14dp inside the bar.
-                            lens(
-                                refractionHeight = 14f.dp.toPx(),
-                                refractionAmount = 14f.dp.toPx()
-                            )
-                        },
-                        highlight = { Highlight.Default },
-                        shadow = {
-                            Shadow(
-                                radius = 16f.dp,
-                                offset = DpOffset(0f.dp, 8f.dp),
-                                color = if (isLightTheme) Color.Black.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.35f)
-                            )
-                        },
-                        layerBlock = {
-                            val progress = dampedDragAnimation.pressProgress
-                            val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                        onDrawSurface = { drawRect(containerColor) }
-                    )
-                    .then(interactiveHighlight.modifier)
-                    .height(56f.dp)
-                    .fillMaxWidth()
-                    .padding(4f.dp)
-            )
-        } else {
-            // Solid color bar (no screen capture needed from RN, 100% GPU inside Compose)
-            val solidContainerColor = if (isLightTheme) Color(0xFFFFFFFF) else Color(0xFF1E1E1E)
-            val borderColor = if (isLightTheme) Color(0x1A000000) else Color(0x30FFFFFF)
-            Box(
-                Modifier
-                    .graphicsLayer {
-                        translationX = panelOffset
-                        val progress = dampedDragAnimation.pressProgress
-                        val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
-                        scaleX = scale
-                        scaleY = scale
-                        shadowElevation = 16f
-                        shape = ContinuousCapsule
-                        clip = false
-                    }
-                    .layerBackdrop(solidBarBackdrop)
-                    .background(solidContainerColor, ContinuousCapsule)
-                    .border(0.5.dp, borderColor, ContinuousCapsule)
-                    .then(interactiveHighlight.modifier)
-                    .height(56f.dp)
-                    .fillMaxWidth()
-                    .padding(4f.dp)
-            )
-        }
-
-        // 2. Icon layer with lens punch-out
-        Row(
-            Modifier
-                .graphicsLayer {
-                    translationX = panelOffset
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    val progress = dampedDragAnimation.pressProgress
-                    val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .height(56f.dp)
-                .fillMaxWidth()
-                .padding(4f.dp)
-                .drawWithContent {
-                    drawContent()
-                    
-                    val currentTabX = if (isLtr) {
-                        dampedDragAnimation.value * tabWidth
-                    } else {
-                        size.width - (dampedDragAnimation.value + 1f) * tabWidth
-                    }
-                    
-                    var scaleX = dampedDragAnimation.scaleX
-                    var scaleY = dampedDragAnimation.scaleY
-                    val velocity = dampedDragAnimation.velocity / 10f
-                    scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                    scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-
-                    val rectWidth = tabWidth * scaleX
-                    val rectHeight = size.height * scaleY
-                    val rectLeft = currentTabX + (tabWidth - rectWidth) / 2f
-                    val rectTop = (size.height - rectHeight) / 2f
-
-                    translate(rectLeft, rectTop) {
-                        val outline = ContinuousCapsule.createOutline(
-                            androidx.compose.ui.geometry.Size(rectWidth, rectHeight),
-                            layoutDirection,
-                            this@drawWithContent
-                        )
-                        when (outline) {
-                            is androidx.compose.ui.graphics.Outline.Rectangle -> drawRect(
-                                color = Color.Black,
-                                topLeft = outline.rect.topLeft,
-                                size = outline.rect.size,
-                                blendMode = BlendMode.Clear
-                            )
-                            is androidx.compose.ui.graphics.Outline.Rounded -> {
-                                drawPath(
-                                    path = androidx.compose.ui.graphics.Path().apply { addRoundRect(outline.roundRect) },
-                                    color = Color.Black,
-                                    blendMode = BlendMode.Clear
-                                )
-                            }
-                            is androidx.compose.ui.graphics.Outline.Generic -> drawPath(
-                                path = outline.path,
-                                color = Color.Black,
-                                blendMode = BlendMode.Clear
-                            )
-                        }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
-
-        // 3. Active tinted icon inside the lens
-        CompositionLocalProvider(
-            LocalLiquidBottomTabScale provides {
-                lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-            }
-        ) {
-            Row(
-                Modifier
-                    .clearAndSetSemantics {}
-                    .alpha(0f)
-                    .layerBackdrop(tabsBackdrop)
-                    .graphicsLayer {
-                        translationX = panelOffset
-                    }
-                    .drawBackdrop(
-                        backdrop = effectiveBackdrop,
-                        shape = { ContinuousCapsule },
-                        effects = {
-                            val progress = dampedDragAnimation.pressProgress
-                            vibrancy()
-                            if (isGlassActive) {
-                                blur(blurRadiusDp.dp.toPx())
-                            }
-                            lens(
-                                20f.dp.toPx() * progress,
-                                20f.dp.toPx() * progress
-                            )
-                        },
-                        highlight = {
-                            val progress = dampedDragAnimation.pressProgress
-                            Highlight.Default.copy(alpha = progress)
-                        },
-                        shadow = null,
-                        onDrawSurface = {
-                            if (isGlassActive) {
-                                drawRect(containerColor)
-                            } else {
-                                val solidContainerColor = if (isLightTheme) Color(0xFFFFFFFF) else Color(0xFF1E1E1E)
-                                drawRect(solidContainerColor)
-                            }
-                        }
-                    )
-                    .then(interactiveHighlight.modifier)
-                    .height(48f.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4f.dp)
-                    .graphicsLayer(colorFilter = if (tintActiveContent) ColorFilter.tint(accentColor) else null),
-                verticalAlignment = Alignment.CenterVertically,
-                content = activeContent ?: content
-            )
-        }
-
-        // 4. THE LIQUID GLASS PILL 
-        Box(
-            Modifier
-                .padding(horizontal = 4f.dp)
-                .graphicsLayer {
-                    translationX =
-                        if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
-                        else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
-                }
-                .drawBackdrop(
-                    backdrop = rememberCombinedBackdrop(effectiveBackdrop, tabsBackdrop),
-                    shape = { ContinuousCapsule },
-                    effects = {
-                        val progress = dampedDragAnimation.pressProgress
-                        val baseLens = if (isGlassActive) 0f else 5f.dp.toPx()
-                        lens(
-                            baseLens + 8.5f.dp.toPx() * progress,
-                            baseLens + 12f.dp.toPx() * progress,
-                            chromaticAberration = true
-                        )
-                    },
-                    highlight = {
-                        val progress = dampedDragAnimation.pressProgress
-                        val baseHighlight = if (isGlassActive) 0f else 0.5f
-                        Highlight.Default.copy(alpha = (baseHighlight + (1f - baseHighlight) * progress).coerceIn(0f, 1f))
-                    },
-                    shadow = {
-                        if (isGlassActive) {
-                            val progress = dampedDragAnimation.pressProgress
-                            Shadow(
-                                radius = 16f.dp,
-                                color = if (isLightTheme) Color.Black.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.2f),
-                                alpha = progress
-                            )
-                        } else {
-                            Shadow(alpha = 0f)
-                        }
-                    },
-                    innerShadow = {
-                        if (isGlassActive) {
-                            val progress = dampedDragAnimation.pressProgress
-                            InnerShadow(
-                                radius = 4f.dp + 4f.dp * progress,
-                                alpha = progress
-                            )
-                        } else {
-                            InnerShadow(alpha = 0f)
-                        }
-                    },
-                    layerBlock = {
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
-                        val velocity = dampedDragAnimation.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                    },
-                    onDrawSurface = {
-                        val progress = dampedDragAnimation.pressProgress
-                        if (isGlassActive) {
-                            drawRect(
-                                if (isLightTheme) Color.Black.copy(0.1f)
-                                else Color.White.copy(0.1f),
-                                alpha = 1f - progress
-                            )
-                            drawRect(Color.Black.copy(alpha = 0.03f * progress))
-                        } else {
-                            // On solid bar: translucent liquid glass reflection with glossy sheen
-                            drawRect(
-                                if (isLightTheme) Color.Black.copy(alpha = 0.06f)
-                                else Color.White.copy(alpha = 0.14f),
-                                alpha = 1f - progress
-                            )
-                            drawRect(
-                                if (isLightTheme) Color.Black.copy(alpha = 0.03f * progress)
-                                else Color.White.copy(alpha = 0.06f * progress)
-                            )
-                        }
-                    }
-                )
-                .height(48f.dp)
-                .fillMaxWidth(1f / tabsCount)
-        )
+        Box(Modifier.fillMaxWidth().height(56.dp)
+            .background(Color(0xFF101010), ContinuousCapsule)
+            .border(0.5.dp, Color(0xFF383838), ContinuousCapsule))
+        Box(Modifier.padding(horizontal = 4.dp).graphicsLayer {
+            translationX = if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
+                else size.width * (tabsCount - 1) - dampedDragAnimation.value * tabWidth + panelOffset
+            scaleX = dampedDragAnimation.scaleX
+            scaleY = dampedDragAnimation.scaleY
+        }.fillMaxWidth(1f / tabsCount).height(48.dp)
+            .background(Color(0xFF292929), ContinuousCapsule)
+            .border(0.5.dp, Color(0xFF505050), ContinuousCapsule)
+            .then(interactiveHighlight.modifier))
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, content = content)
 
         // Touch overlay: captures touch anywhere on the tab bar,
         // moves pill to finger position continuously, switches tab only on release

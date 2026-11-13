@@ -1,11 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.sessionPlaybackBridgePatch
 import app.morphe.patches.tiktok.misc.extension.HostApplicationAttachBaseContextFingerprint
@@ -49,7 +49,7 @@ val appLockPatch = bytecodePatch(
     name = "App lock",
     description = "Asks for your fingerprint, face or PIN before TikTok opens, and again when " +
         "you come back after a time you pick, so nobody else can open it on your phone. Starts " +
-        "off. Turn it on in Buwin settings > Privacy.",
+        "off. Turn it on in Hushfeed settings > Privacy.",
 ) {
     category("Privacy")
     // The bridge lets the lock stop the video on screen, which plays on under the prompt.

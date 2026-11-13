@@ -1,13 +1,15 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.looping
 
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -47,6 +49,13 @@ internal fun isStoryPlayModeEnum(classDef: ClassDef): Boolean {
     return names.containsAll(STORY_PLAY_MODE_CONSTANTS)
 }
 
+private object StoryPlayModeEnumFingerprint : Fingerprint(
+    filters = listOf(
+        fieldAccess(name = "LOOP_LAST_VIDEO_AFTER_ONE_USER_FINISH"),
+    ),
+    custom = { _, classDef -> isStoryPlayModeEnum(classDef) },
+)
+
 /** The pager's play-completed callback: it takes the player's id string and returns nothing. */
 internal fun ClassDef.playCompletedMethod() =
     methods.singleOrNull {
@@ -67,13 +76,13 @@ internal fun Iterable<com.android.tools.smali.dexlib2.iface.instruction.Instruct
 val storyControlsPatch = bytecodePatch(
     name = "Story controls",
     description = "Lets a story replay when it ends instead of moving on, and keeps a photo " +
-        "story on screen until you tap or swipe. Starts off. Turn it on in Buwin settings > " +
+        "story on screen until you tap or swipe. Starts off. Turn it on in Hushfeed settings > " +
         "Playback.",
     default = true,
 ) {
     category("Playback")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -132,8 +141,9 @@ val storyControlsPatch = bytecodePatch(
 }
 
 private fun BytecodePatchContext.findPlayModeEnum(): String {
-    val found = mutableListOf<String>()
-    classDefForEach { if (isStoryPlayModeEnum(it)) found += it.type }
+    val found = StoryPlayModeEnumFingerprint.matchAll()
+        .map { it.originalClassDef.type }
+        .distinct()
     if (found.size != 1) {
         throw PatchException("Story controls: expected one story play mode enum, found ${found.size}.")
     }

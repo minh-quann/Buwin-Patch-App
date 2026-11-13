@@ -31,6 +31,7 @@ import java.lang.reflect.Proxy;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.settings.preference.SettingsUi;
+import app.morphe.extension.tiktok.settings.preference.ShimmerTitle;
 
 final class FeatureGateLabUi {
     private FeatureGateLabUi() {
@@ -47,7 +48,9 @@ final class FeatureGateLabUi {
     }
 
     static TextView heading(Context context, String text) {
-        return text(context, text, 20, SettingsUi.textPrimary(), Typeface.BOLD);
+        TextView heading = text(context, text, 20, SettingsUi.textPrimary(), Typeface.BOLD);
+        ShimmerTitle.wear(heading);
+        return heading;
     }
 
     static FrameLayout header(Context context, String title, Runnable onBack) {
@@ -56,30 +59,9 @@ final class FeatureGateLabUi {
 
     static FrameLayout header(Context context, String title, Runnable onBack, Runnable onMenu) {
         FrameLayout frame = new FrameLayout(context);
-        frame.setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 24));
+        frame.setPadding(0, 0, 0, dp(context, 8));
         LinearLayout header = app.morphe.extension.tiktok.settings.preference.SettingsHeaderPreference.createHeader(context, title, onBack);
-        ((TextView) header.findViewWithTag("hushfeed_page_title")).setTextSize(
-                app.morphe.extension.tiktok.settings.preference.SettingsHeaderPreference.headingSizeSp(context));
         if (onMenu != null) {
-            // Keep the Lab's brand and title inside one toolbar so the gate list keeps its room.
-            TextView heading = header.findViewWithTag("hushfeed_page_title");
-            LinearLayout toolbar = header.findViewWithTag("hushfeed_toolbar");
-            TextView brand = (TextView) toolbar.getChildAt(1);
-            header.removeView(heading);
-            toolbar.removeView(brand);
-            LinearLayout titles = new LinearLayout(context);
-            titles.setOrientation(LinearLayout.VERTICAL);
-            titles.setGravity(Gravity.CENTER_VERTICAL);
-            if (context.getResources().getConfiguration().fontScale <= 1.3f) {
-                brand.setTextSize(SettingsUi.TEXT_CAPTION);
-                titles.addView(brand, matchWrap());
-            }
-            heading.setTextSize(SettingsUi.TEXT_HEADLINE);
-            titles.addView(heading, matchWrap());
-            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1f);
-            titleParams.setMarginStart(dp(context, 12));
-            toolbar.addView(titles, titleParams);
-            frame.setPadding(dp(context, 16), 0, dp(context, 16), dp(context, 8));
             View menu = iconButton(context, "icon_ellipsis_horizontal", android.R.drawable.ic_menu_more,
                     L10n.t(context, "More options"), onMenu);
             menu.setTag("feature_gate_menu");
@@ -136,7 +118,7 @@ final class FeatureGateLabUi {
         // The settings pages' press and focus, on the control radius. The platform's borderless
         // ripple drew a circle and had no focus state, so a d-pad or keyboard could land on an
         // icon button and leave nothing on screen to say so.
-        icon.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_PILL,
+        icon.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_FIELD,
                 new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)));
         icon.setContentDescription(description);
         icon.setFocusable(true);
@@ -200,7 +182,12 @@ final class FeatureGateLabUi {
             detail.setPadding(0, dp(context, 4), 0, 0);
             labels.addView(detail, matchWrap());
         }
-        row.addView(labels, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // A label long enough to fill its share ran up against the switch, and in a right to
+        // left layout an English one sat against it whatever its length.
+        LinearLayout.LayoutParams labelParams =
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        labelParams.setMarginEnd(dp(context, 12));
+        row.addView(labels, labelParams);
         // The control draws the state and nothing else: the row answers the tap and the reader.
         control.setClickable(false);
         control.setFocusable(false);
@@ -241,10 +228,10 @@ final class FeatureGateLabUi {
     static void styleTab(View tab, boolean selected) {
         Context context = tab.getContext();
         android.graphics.drawable.GradientDrawable surface = SettingsUi.roundedSurface(
-                context, SettingsUi.RADIUS_PILL, selected);
+                context, SettingsUi.RADIUS_SETTINGS_FIELD, selected);
         surface.setStroke(Math.max(1, dp(context, 1)),
                 selected ? SettingsUi.accent() : SettingsUi.border());
-        tab.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_PILL, surface));
+        tab.setBackground(SettingsUi.pressAndFocusOver(context, SettingsUi.RADIUS_SETTINGS_FIELD, surface));
     }
 
     static View notice(Context context, String text, int toneColor) {

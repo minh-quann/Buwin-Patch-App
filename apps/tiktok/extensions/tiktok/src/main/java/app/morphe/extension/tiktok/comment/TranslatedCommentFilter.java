@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.comment;
 
@@ -82,6 +82,13 @@ public final class TranslatedCommentFilter {
     public static boolean anyCollapsed() {
         synchronized (LOCK) {
             return !COLLAPSED.isEmpty();
+        }
+    }
+
+    /** Whether this cell is one the filter collapsed, which only the filter gives back. */
+    public static boolean collapsed(View cell) {
+        synchronized (LOCK) {
+            return COLLAPSED.containsKey(cell);
         }
     }
 

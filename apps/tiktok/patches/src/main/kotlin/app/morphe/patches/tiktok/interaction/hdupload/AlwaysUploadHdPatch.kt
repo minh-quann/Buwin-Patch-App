@@ -1,13 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.hdupload
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -70,7 +70,7 @@ internal fun hdChoiceReads(method: Method): List<Int> {
         val keyLoad = (index - 1 downTo maxOf(0, index - KEY_LOOKBACK))
             .firstOrNull { (instructions[it] as? OneRegisterInstruction)?.registerA == keyRegister }
             ?.let { instructions[it] }
-        val loadsKey = keyLoad?.opcode == Opcode.CONST_STRING &&
+        val loadsKey = (keyLoad?.opcode == Opcode.CONST_STRING || keyLoad?.opcode == Opcode.CONST_STRING_JUMBO) &&
             keyLoad?.getReference<StringReference>()?.string == HD_CHOICE_KEY
         val result = instructions.getOrNull(index + 1)
         if (loadsKey && result?.opcode == Opcode.MOVE_RESULT) index + 1 else null
@@ -82,11 +82,11 @@ val alwaysUploadHdPatch = bytecodePatch(
     name = "Always upload in HD",
     description = "Posts every video you upload in HD, as if you'd turned on TikTok's own HD " +
         "upload setting each time. Videos TikTok doesn't count as high quality post as usual. " +
-        "Starts off. Turn it on in Buwin settings > App.",
+        "Starts off. Turn it on in Hushfeed settings > App.",
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Everything is found and checked before the first write: the patcher doesn't take a

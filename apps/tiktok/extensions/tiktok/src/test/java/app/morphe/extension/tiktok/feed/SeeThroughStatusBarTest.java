@@ -41,29 +41,33 @@ public class SeeThroughStatusBarTest {
     private static final int SPACER_ID = 0x7f0a0d31;
     private static final int BAND_ID = 0x7f0a0d32;
     private static final int PLAYER_ID = 0x7f0a5f5e;
+    private static final int COVER_ID = 0x7f0a506c;
     private static final int OWN_BAR_COLOR = 0xFF121212;
 
     @Before
     public void setUp() {
         Utils.setContext(RuntimeEnvironment.getApplication());
         VideoOverlayHider.resolveForTests("view_rootview", CELL_ID);
-        VideoOverlayHider.resolveForTests("47.4.3:dus", SPACER_ID);
-        VideoOverlayHider.resolveForTests("47.4.3:wiz", BAND_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:dvu", SPACER_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:wo4", BAND_ID);
         VideoOverlayHider.resolveForTests("player_view", PLAYER_ID);
+        VideoOverlayHider.resolveForTests("cover", COVER_ID);
     }
 
     @After
     public void tearDown() {
         Settings.SEE_THROUGH_STATUS_BAR.resetToDefault();
-        Settings.STATUS_BAR_STYLE.resetToDefault();
+        Settings.SEE_THROUGH_BOTTOM_BAR.resetToDefault();
+        SeeThroughBottomBar.reset();
         Settings.HIDE_STATUS_BAR.resetToDefault();
         Settings.FIT_VIDEO_TO_SCREEN.resetToDefault();
         SettingsStatus.videoFitEnabled = false;
         PausedProcess.set(false);
         VideoOverlayHider.resolveForTests("view_rootview", 0);
-        VideoOverlayHider.resolveForTests("47.4.3:dus", 0);
-        VideoOverlayHider.resolveForTests("47.4.3:wiz", 0);
+        VideoOverlayHider.resolveForTests("47.7.3:dvu", 0);
+        VideoOverlayHider.resolveForTests("47.7.3:wo4", 0);
         VideoOverlayHider.resolveForTests("player_view", 0);
+        VideoOverlayHider.resolveForTests("cover", 0);
         Utils.setContext(RuntimeEnvironment.getApplication());
     }
 
@@ -211,7 +215,6 @@ public class SeeThroughStatusBarTest {
             assertEquals("the switch is off by default", 1f, surface.getScaleY(), 0f);
 
             Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SCALE);
             VideoOverlayHider.applyTo(activity);
             float scale = surface.getScaleY();
             assertEquals(scale, surface.getScaleX(), 0f);
@@ -248,6 +251,267 @@ public class SeeThroughStatusBarTest {
             VideoOverlayHider.applyTo(activity);
             assertEquals("TikTok's own zoom was overwritten", 1.5f, surface.getScaleY(), 0f);
         }
+    }
+
+    /**
+     * #390: with the bars see through, the picture shrank to TikTok's size for four frames just
+     * after a swipe, then grew again. TikTok writes 1 back on the scale as a video starts, and a
+     * scale is no layout, so the fill waited for the next layout pass, which took the 1 for a zoom
+     * of TikTok's own and let the picture go until the pass after. The picture and its cover are
+     * grown again before the frame is drawn, and a zoom TikTok sets itself still stays.
+     */
+    @Test
+    public void aScaleTikTokPutsBackIsGrownAgainBeforeTheFrameIsDrawn() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            feedCell(activity, View.INVISIBLE);
+            FrameLayout cell = activity.findViewById(CELL_ID);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface);
+            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
+            View cover = new View(activity);
+            cover.setId(COVER_ID);
+            cell.addView(cover, new FrameLayout.LayoutParams(1080, 2181));
+            showVideo(player, surface, 1107, 1968);
+            layOut(cover, 1080, 2181);
+
+            Settings.SEE_THROUGH_STATUS_BAR.save(true);
+            VideoOverlayHider.applyTo(activity);
+            float scale = surface.getScaleY();
+            assertTrue("the picture didn't fill", scale > 1f);
+            assertEquals(scale, cover.getScaleY(), 0f);
+
+            // TikTok's reset with no layout after it: the next frame is drawn straight away.
+            surface.setScaleX(1f);
+            surface.setScaleY(1f);
+            cover.setScaleX(1f);
+            cover.setScaleY(1f);
+            surface.getViewTreeObserver().dispatchOnPreDraw();
+            assertEquals("the picture was drawn at TikTok's size", scale, surface.getScaleY(), 0f);
+            assertEquals(scale, surface.getScaleX(), 0f);
+            assertEquals("the cover was drawn at TikTok's size", scale, cover.getScaleY(), 0f);
+
+            // A layout pass right after the reset grows it again too, rather than letting it go.
+            surface.setScaleX(1f);
+            surface.setScaleY(1f);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the pass let the picture go", scale, surface.getScaleY(), 0f);
+            assertEquals(scale, cover.getScaleY(), 0f);
+
+            surface.setScaleX(1.5f);
+            surface.setScaleY(1.5f);
+            surface.getViewTreeObserver().dispatchOnPreDraw();
+            assertEquals("TikTok's own zoom was overwritten before the frame", 1.5f, surface.getScaleY(), 0f);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("TikTok's own zoom was overwritten", 1.5f, surface.getScaleY(), 0f);
+        }
+    }
+
+    /**
+     * #390 on the S22: as a video starts TikTok lays the player out 138 px short for one pass and
+     * back to full height with no pass after it, so the picture kept the scale worked out for the
+     * short player and was drawn 6% small for two to four frames, then grew. The pre-draw pass
+     * fills it again for the size the player has when the frame is drawn.
+     */
+    @Test
+    public void aPlayerResizedWithNoLayoutPassIsFilledForItsNewSizeBeforeTheFrame() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            feedCell(activity, View.INVISIBLE);
+            FrameLayout cell = activity.findViewById(CELL_ID);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface);
+            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
+            View cover = new View(activity);
+            cover.setId(COVER_ID);
+            cell.addView(cover, new FrameLayout.LayoutParams(1080, 2181));
+            surface.setLayoutParams(new FrameLayout.LayoutParams(1107, 1968, Gravity.CENTER));
+            layOut(player, 1080, 2043);
+            layOut(cover, 1080, 2181);
+
+            Settings.SEE_THROUGH_STATUS_BAR.save(true);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the short player wasn't filled", (2043 + 2f) / 1968, surface.getScaleY(), 1e-5f);
+
+            // Back to full height, and the next frame is drawn with no layout pass first.
+            layOut(player, 1080, 2181);
+            surface.getViewTreeObserver().dispatchOnPreDraw();
+            float full = (2181 + 2f) / 1968;
+            assertEquals("the picture was drawn grown for the short player", full, surface.getScaleY(), 1e-5f);
+            assertEquals(full, surface.getScaleX(), 1e-5f);
+            assertEquals("the cover was drawn grown for the short player", full, cover.getScaleY(), 1e-5f);
+
+            Settings.SEE_THROUGH_STATUS_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            surface.getViewTreeObserver().dispatchOnPreDraw();
+            assertEquals("the frame pass grew a picture the switch put back", 1f, surface.getScaleY(), 0f);
+            assertEquals(1f, cover.getScaleY(), 0f);
+        }
+    }
+
+    /**
+     * #218: with only See-through bottom bar on, the strip under the video goes and the player
+     * reaches the bottom edge, but TikTok centers the 9:16 picture in it, so the bottom of the
+     * floating bar sat over black. The bottom bar asks for the same fill; off puts it back.
+     */
+    @Test
+    public void aPortraitVideoReachesTheBottomWithOnlyTheBottomBarSeeThrough() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            feedCell(activity, View.INVISIBLE);
+            FrameLayout cell = activity.findViewById(CELL_ID);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface);
+            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
+            showVideo(player, surface, 1107, 1968);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+            VideoOverlayHider.applyTo(activity);
+            float scale = surface.getScaleY();
+            assertTrue("the picture still stopped short of the bottom", 1968 * scale >= 2181);
+            assertTrue("grown past what the player needs", 1968 * scale <= 2181 + 3);
+            assertFalse("the status bar was made see through", SeeThroughStatusBar.isCleared(activity));
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("off didn't put the picture back", 1f, surface.getScaleY(), 0f);
+            assertFalse(SeeThroughStatusBar.anyFilled());
+        }
+    }
+
+    /**
+     * 47.6.3 on the S22: the surface is 1080 by 1920, centered in the 2199 px player by its layout
+     * (139 above, 140 below), and TikTok lifts it 70.5 px with its translation, half the band of
+     * the 2061 px player it had before the bar's room was freed. Grown from its center the picture
+     * ended at 2129 of 2199 and the tabs sat on black. It grows from the point that covers both
+     * edges, with the same scale, and off gives the center back.
+     */
+    @Test
+    public void aSurfaceTikTokLiftedCoversThePlayerToTheBottom() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            feedCell(activity, View.INVISIBLE);
+            FrameLayout cell = activity.findViewById(CELL_ID);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface, new FrameLayout.LayoutParams(1080, 1920, Gravity.CENTER));
+            cell.addView(player, new FrameLayout.LayoutParams(1080, 2199));
+            layOut(player, 1080, 2199);
+            surface.setTranslationY(-70.5f);
+            assertEquals("not the S22's centered surface", 139, surface.getTop());
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+            VideoOverlayHider.applyTo(activity);
+            float scale = surface.getScaleY();
+            float top = surface.getTop() + surface.getTranslationY() + surface.getPivotY() * (1f - scale);
+            float bottom = top + 1920 * scale;
+            assertTrue("the picture stopped short of the top: " + top, top <= 0f);
+            assertTrue("the picture stopped short of the bottom: " + bottom, bottom >= 2199f);
+            assertTrue("grown past what the player needs: " + scale, 1920 * scale <= 2199 + 3);
+            assertEquals("the sides grow from the middle", 540f, surface.getPivotX(), 0f);
+            assertEquals("TikTok's lift was changed", -70.5f, surface.getTranslationY(), 0f);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("off didn't put the picture back", 1f, surface.getScaleY(), 0f);
+            // A reset pivot follows the view's center again; Robolectric's RenderNode reads 0 for
+            // it rather than working the center out, so this asks whether one is still set.
+            assertFalse("off kept the moved pivot", surface.isPivotSet());
+            assertFalse(SeeThroughStatusBar.anyFilled());
+        }
+    }
+
+    /**
+     * The cover still beside that lifted surface lands on the grown picture. The still sits in the
+     * middle of its cell-sized cover and the picture grows from {@code fillPivot}, so a cover grown
+     * from its center left the still 70 px off the picture when TikTok lifted the cover with the
+     * surface. A cover TikTok left in place keeps its center, and so does one beside a centered surface.
+     */
+    @Test
+    public void theCoverStillLandsOnALiftedPicture() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            feedCell(activity, View.INVISIBLE);
+            FrameLayout cell = activity.findViewById(CELL_ID);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface, new FrameLayout.LayoutParams(1080, 1920, Gravity.CENTER));
+            cell.addView(player, new FrameLayout.LayoutParams(1080, 2199));
+            FrameLayout wrapper = new FrameLayout(activity);
+            View cover = new View(activity);
+            cover.setId(COVER_ID);
+            wrapper.addView(cover, new FrameLayout.LayoutParams(1080, 2199));
+            cell.addView(wrapper, new FrameLayout.LayoutParams(1080, 2199));
+            layOut(player, 1080, 2199);
+            layOut(wrapper, 1080, 2199);
+            surface.setTranslationY(-70.5f);
+            cover.setTranslationY(-70.5f);
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+
+            VideoOverlayHider.applyTo(activity);
+            assertTheStillIsOnThePicture(surface, cover, cell);
+
+            // Lifted one view up: TikTok moving the cover's wrapper rather than the cover itself.
+            cover.setTranslationY(0f);
+            wrapper.setTranslationY(-70.5f);
+            VideoOverlayHider.applyTo(activity);
+            assertTheStillIsOnThePicture(surface, cover, cell);
+
+            wrapper.setTranslationY(0f);
+            VideoOverlayHider.applyTo(activity);
+            assertTheStillIsOnThePicture(surface, cover, cell);
+            assertFalse("a cover in place left its center", cover.isPivotSet());
+
+            surface.setTranslationY(0f);
+            VideoOverlayHider.applyTo(activity);
+            assertTheStillIsOnThePicture(surface, cover, cell);
+            assertFalse("the cover by a centered picture left its center", cover.isPivotSet());
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("off didn't put the cover back", 1f, cover.getScaleY(), 0f);
+            assertFalse(SeeThroughStatusBar.anyFilled());
+        }
+    }
+
+    /** The still, as tall as the picture and fitted in the middle of its cover, is drawn where the grown picture is in {@code space}. */
+    private static void assertTheStillIsOnThePicture(View picture, View cover, View space) {
+        float scale = picture.getScaleY();
+        assertTrue("the picture didn't fill", scale > 1f);
+        assertEquals("the cover kept TikTok's size", scale, cover.getScaleY(), 0f);
+        float top = above(picture, space) + pivotY(picture) * (1f - scale);
+        float pivot = pivotY(cover);
+        float inside = (cover.getHeight() - picture.getHeight()) / 2f;
+        float still = above(cover, space) + pivot + scale * (inside - pivot);
+        // Same height, same scale: tops that meet put the bottoms together too.
+        assertEquals("the still is off the picture", top, still, 2f);
+    }
+
+    /** How far down {@code space} the unscaled top of {@code view} sits, its own place and every view's between. */
+    private static float above(View view, View space) {
+        float top = 0f;
+        for (View at = view; at != space; at = (View) at.getParent()) {
+            top += at.getTop() + at.getTranslationY();
+        }
+        return top;
+    }
+
+    /** Robolectric reads 0 for a pivot nothing set, where Android follows the view's center. */
+    private static float pivotY(View view) {
+        return view.isPivotSet() ? view.getPivotY() : view.getHeight() / 2f;
     }
 
     /**
@@ -290,7 +554,6 @@ public class SeeThroughStatusBarTest {
             nextPlayer.setTranslationY(106f);
 
             Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SCALE);
             VideoOverlayHider.applyTo(activity);
             assertTrue("the first video stopped short of the top", 1968 * surface.getScaleY() >= 2181);
             float scale = nextPlayer.getScaleY();
@@ -323,6 +586,91 @@ public class SeeThroughStatusBarTest {
     }
 
     /**
+     * #232: TikTok flashes the video's cover still between videos, drawn by a view beside the
+     * player (one wrapper down in the feed cell, a plain sibling in the standalone cell), and the
+     * still was never grown, so every swipe showed the bands for a frame. The cover takes the
+     * picture's scale in both shapes, a scale TikTok wrote on it is left alone, and off puts it back.
+     */
+    @Test
+    public void theCoverStillGrowsWithThePicture() {
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            FrameLayout root = new FrameLayout(activity);
+            // The feed cell: the player and the cover's wrapper side by side in the visible area.
+            FrameLayout feedCell = new FrameLayout(activity);
+            feedCell.setId(CELL_ID);
+            FrameLayout visibleArea = new FrameLayout(activity);
+            FrameLayout player = new FrameLayout(activity);
+            player.setId(PLAYER_ID);
+            SurfaceView surface = new SurfaceView(activity);
+            player.addView(surface);
+            visibleArea.addView(player, new FrameLayout.LayoutParams(1080, 2181));
+            FrameLayout wrapper = new FrameLayout(activity);
+            View cover = new View(activity);
+            cover.setId(COVER_ID);
+            cover.setVisibility(View.GONE);
+            wrapper.addView(cover, new FrameLayout.LayoutParams(1080, 2181));
+            visibleArea.addView(wrapper, new FrameLayout.LayoutParams(1080, 2181));
+            feedCell.addView(visibleArea, new FrameLayout.LayoutParams(1080, 2181));
+            root.addView(feedCell);
+            // A SurfaceControl cell: the player is the picture, and the cover its plain sibling.
+            FrameLayout nextCell = new FrameLayout(activity);
+            nextCell.setId(CELL_ID);
+            FrameLayout space = new FrameLayout(activity);
+            FrameLayout nextPlayer = new FrameLayout(activity);
+            nextPlayer.setId(PLAYER_ID);
+            nextPlayer.addView(new View(activity), new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            space.addView(nextPlayer, new FrameLayout.LayoutParams(1107, 1968));
+            View nextCover = new View(activity);
+            nextCover.setId(COVER_ID);
+            space.addView(nextCover, new FrameLayout.LayoutParams(1080, 2181));
+            nextCell.addView(space, new FrameLayout.LayoutParams(1080, 2181));
+            root.addView(nextCell);
+            activity.setContentView(root);
+            showVideo(player, surface, 1107, 1968);
+            layOut(space, 1080, 2181);
+            nextPlayer.setTranslationY(106f);
+
+            Settings.SEE_THROUGH_STATUS_BAR.save(true);
+            VideoOverlayHider.applyTo(activity);
+            float scale = surface.getScaleY();
+            assertTrue("the picture didn't fill", scale > 1f);
+            assertEquals("the feed cell's cover kept TikTok's size", scale, cover.getScaleY(), 0f);
+            assertEquals(scale, cover.getScaleX(), 0f);
+            float nextScale = nextPlayer.getScaleY();
+            assertTrue("the next picture didn't fill", nextScale > 1f);
+            assertEquals("the sibling cover kept TikTok's size", nextScale, nextCover.getScaleY(), 0f);
+
+            // A scale TikTok wrote on the cover stays, and comes back under this one's care only
+            // once TikTok puts it back.
+            nextCover.setScaleX(1.5f);
+            nextCover.setScaleY(1.5f);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("TikTok's own scale on the cover was overwritten", 1.5f, nextCover.getScaleY(), 0f);
+            nextCover.setScaleX(1f);
+            nextCover.setScaleY(1f);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(nextScale, nextCover.getScaleY(), 0f);
+
+            // TikTok places that player for the space it had before the spacer went, so it can sit
+            // low, and the still beside it lands where the grown player does.
+            nextPlayer.setTranslationY(120f);
+            VideoOverlayHider.applyTo(activity);
+            assertTheStillIsOnThePicture(nextPlayer, nextCover, space);
+
+            Settings.SEE_THROUGH_STATUS_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("off didn't put the feed cell's cover back", 1f, cover.getScaleY(), 0f);
+            assertEquals("off didn't put the sibling cover back", 1f, nextCover.getScaleY(), 0f);
+            assertEquals(1f, surface.getScaleY(), 0f);
+            assertEquals(1f, nextPlayer.getScaleY(), 0f);
+            assertFalse(SeeThroughStatusBar.anyFilled());
+        }
+    }
+
+    /**
      * Fit the video to the screen shrinks a picture until all of it shows, and growing it back to
      * cover the player would undo that, so Fit wins while both are on.
      */
@@ -343,7 +691,6 @@ public class SeeThroughStatusBarTest {
             SettingsStatus.videoFitEnabled = true;
             Settings.FIT_VIDEO_TO_SCREEN.save(true);
             Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SCALE);
 
             VideoOverlayHider.applyTo(activity);
             assertEquals("the fitted video was grown back over its sides", 1f, surface.getScaleY(), 0f);
@@ -417,128 +764,4 @@ public class SeeThroughStatusBarTest {
             assertEquals(OWN_BAR_COLOR, activity.getWindow().getStatusBarColor());
         }
     }
-
-    @Test
-    public void aPortraitVideoShiftsUpUnderTheClockWithoutCropping() {
-        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
-            Activity activity = controller.get();
-            Utils.setContext(activity);
-            feedCell(activity, View.INVISIBLE);
-            FrameLayout cell = activity.findViewById(CELL_ID);
-            FrameLayout player = new FrameLayout(activity);
-            player.setId(PLAYER_ID);
-            SurfaceView surface = new SurfaceView(activity);
-            player.addView(surface);
-            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
-            showVideo(player, surface, 1107, 1968);
-            assertEquals("not TikTok's centered surface", 106, surface.getTop());
-
-            Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SHIFT);
-            VideoOverlayHider.applyTo(activity);
-
-            // In shift mode, the video maintains 1:1 scale (no side cropping).
-            assertEquals("scaleX was modified", 1f, surface.getScaleX(), 0f);
-            assertEquals("scaleY was modified", 1f, surface.getScaleY(), 0f);
-            // The video shifts up by exactly surface.getTop() so the top touches the status bar edge.
-            assertEquals("surface was not shifted up to the top", -106f, surface.getTranslationY(), 0f);
-            assertEquals("top edge did not meet top of screen", 0f, surface.getTop() + surface.getTranslationY(), 0f);
-
-            // Turning off resets translation back to 0.
-            Settings.SEE_THROUGH_STATUS_BAR.save(false);
-            VideoOverlayHider.applyTo(activity);
-            assertEquals("off did not reset translation", 0f, surface.getTranslationY(), 0f);
-            assertFalse(SeeThroughStatusBar.anyFilled());
-        }
-    }
-
-    @Test
-    public void ambientGradientOverlayAppliesOnDecorView() {
-        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
-            Activity activity = controller.get();
-            Utils.setContext(activity);
-            feedCell(activity, View.INVISIBLE);
-            activity.getWindow().setStatusBarColor(OWN_BAR_COLOR);
-
-            Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_GRADIENT);
-            VideoOverlayHider.applyTo(activity);
-
-            View decor = activity.getWindow().getDecorView();
-            View scrim = decor.findViewWithTag(SeeThroughStatusBar.SCRIM_TAG);
-            assertTrue("scrim view was not added to decor", scrim != null);
-            assertEquals(View.VISIBLE, scrim.getVisibility());
-            assertEquals(Color.TRANSPARENT, activity.getWindow().getStatusBarColor());
-
-            // Turning off hides the scrim.
-            Settings.SEE_THROUGH_STATUS_BAR.save(false);
-            VideoOverlayHider.applyTo(activity);
-            assertEquals(View.GONE, scrim.getVisibility());
-            assertEquals(OWN_BAR_COLOR, activity.getWindow().getStatusBarColor());
-        }
-    }
-
-    @Test
-    public void shiftSplitStyleShiftsSurfaceUpByHalf() {
-        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
-            Activity activity = controller.get();
-            Utils.setContext(activity);
-            ViewGroup cell = feedCell(activity, View.VISIBLE);
-            FrameLayout player = new FrameLayout(activity);
-            SurfaceView surface = new SurfaceView(activity);
-            player.addView(surface);
-            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
-            showVideo(player, surface, 1107, 1968);
-
-            Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SHIFT_SPLIT);
-            VideoOverlayHider.applyTo(activity);
-
-            assertEquals("scaleX modified", 1f, surface.getScaleX(), 0f);
-            assertEquals("surface was not shifted up by half", -53f, surface.getTranslationY(), 0f);
-
-            Settings.SEE_THROUGH_STATUS_BAR.save(false);
-            VideoOverlayHider.applyTo(activity);
-        }
-    }
-
-    @Test
-    public void tiktokCommentShrinkingDoesNotGetOverwrittenByMorphe() {
-        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
-            Activity activity = controller.get();
-            Utils.setContext(activity);
-            ViewGroup cell = feedCell(activity, View.VISIBLE);
-            FrameLayout player = new FrameLayout(activity);
-            SurfaceView surface = new SurfaceView(activity);
-            player.addView(surface);
-            cell.addView(player, new FrameLayout.LayoutParams(1080, 2181));
-            showVideo(player, surface, 1107, 1968);
-
-            Settings.SEE_THROUGH_STATUS_BAR.save(true);
-            Settings.STATUS_BAR_STYLE.save(Settings.STATUS_BAR_STYLE_SHIFT);
-            VideoOverlayHider.applyTo(activity);
-            assertEquals(-106f, surface.getTranslationY(), 0f);
-
-            // Simulate TikTok shrinking the player view when comments sheet opens
-            player.setScaleX(0.7f);
-            player.setScaleY(0.7f);
-            player.setTranslationY(-300f);
-
-            // Trigger overlay pass while comments are opening/open
-            SeeThroughStatusBar.fill(player, true);
-
-            // Morphe detects TikTok's shrinking and yields without overwriting TikTok's scale/translation
-            assertEquals("TikTok scaleX was overridden", 0.7f, player.getScaleX(), 0f);
-            assertEquals("TikTok scaleY was overridden", 0.7f, player.getScaleY(), 0f);
-            assertEquals("TikTok translation was overridden", -300f, player.getTranslationY(), 0f);
-
-            // When comments are dismissed, TikTok restores player to 1.0f and translation to 0f
-            player.setScaleX(1.0f);
-            player.setScaleY(1.0f);
-            player.setTranslationY(0f);
-            SeeThroughStatusBar.fill(player, true);
-            assertEquals("Status bar shift re-applied on comments dismiss", -106f, surface.getTranslationY(), 0f);
-        }
-    }
 }
-

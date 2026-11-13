@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -70,7 +70,7 @@ final class SaveProgress {
     }
 
     /** Why a run ended before its last file when it was not Cancel. */
-    enum Stop { NONE, NO_SPACE, NO_TIME, SERVER_WAIT }
+    enum Stop { NONE, NO_SPACE, NO_TIME, SERVER_WAIT, NETWORK }
 
     /** What a run of steps came to. */
     static final class Outcome {
@@ -184,7 +184,10 @@ final class SaveProgress {
             if (done != null) done.run();
         });
         if (queued == null) return null;
+        // The job first: the Downloads page reaches this row through queued.progress, and its
+        // Cancel needs the job to take a waiting save out of line.
         job = queued;
+        queued.progress = this;
         if (showsRow()) show();
         return queued;
     }
@@ -232,6 +235,8 @@ final class SaveProgress {
     }
 
     private String progressText() {
+        MediaJobScheduler.Job queued = job;
+        if (!started && queued != null && queued.parked()) return L10n.t("Waiting for Wi-Fi");
         if (!started && fileCount) return L10n.quantity(Utils.getContext(), total,
                 "Waiting to save one file", "Waiting to save %1$s files");
         if (!started) return total == 1 ? L10n.t("Waiting to save video")
@@ -272,6 +277,22 @@ final class SaveProgress {
 
     int total() {
         return total;
+    }
+
+    /** The row says what it's waiting for again: a worker, or Wi-Fi under Save only on Wi-Fi. */
+    void refreshText() {
+        updateTransfer();
+    }
+
+    /** What the row says now, for the Downloads page's list of saves (#27). */
+    String statusText() {
+        if (cancelled.get() && !captioning) return L10n.t("Stopping after this file");
+        return progressText();
+    }
+
+    /** Cancel can still stop this save once it runs: the same rule as the row's button. */
+    boolean stoppable() {
+        return !cancelled.get() && (total > 1 || fileCount || captioning);
     }
 
     boolean isCancelled() {
@@ -336,6 +357,7 @@ final class SaveProgress {
                             case SPACE: stop = Stop.NO_SPACE; break;
                             case TIME: stop = Stop.NO_TIME; break;
                             case SERVER_WAIT: stop = Stop.SERVER_WAIT; break;
+                            case NETWORK: stop = Stop.NETWORK; break;
                             case CANCELLED: break;
                         }
                         if (stop != Stop.NONE) for (int rest = index; rest < total; rest++) unsaved.add(rest);
@@ -363,9 +385,10 @@ final class SaveProgress {
         String skipped = String.valueOf(outcome.skipped);
         if (outcome.stop == Stop.NO_SPACE) return L10n.f("Saved %1$s of %2$s, the rest need more free space", saved, total);
         if (outcome.stop == Stop.NO_TIME) return L10n.f("Saved %1$s of %2$s, the rest ran out of time", saved, total);
-        if (outcome.stop == Stop.SERVER_WAIT) return L10n.f("Saved %1$s of %2$s. The server asked us to wait. Try again later.", saved, total);
+        if (outcome.stop == Stop.SERVER_WAIT) return L10n.f("Saved %1$s of %2$s. Try the rest later.", saved, total);
+        if (outcome.stop == Stop.NETWORK) return L10n.f("Saved %1$s of %2$s. Save the rest on Wi-Fi.", saved, total);
         if (outcome.cancelled > 0 && outcome.skipped > 0) {
-            return L10n.f("Saved %1$s of %2$s, %3$s skipped and the rest cancelled", saved, total, skipped);
+            return L10n.f("Saved %1$s of %2$s, %3$s skipped, rest cancelled", saved, total, skipped);
         }
         if (outcome.cancelled > 0) return L10n.f("Saved %1$s of %2$s, the rest cancelled", saved, total);
         return L10n.f("Saved %1$s of %2$s, %3$s skipped", saved, total, skipped);
@@ -627,9 +650,9 @@ final class SaveProgress {
      * Cancel on the row. A save still in line is taken out of it and never starts; one that has
      * started stops after the file under way. File-count jobs retain that control at every
      * count; the single-video stream row keeps its existing no-Cancel behavior while running,
-     * apart from the caption step, which stops at once.
+     * apart from the caption step, which stops at once. The Downloads page's Cancel is this too.
      */
-    private void cancelFromRow() {
+    void cancelFromRow() {
         MediaJobScheduler.Job waitingOn = job;
         if (waitingOn != null && waitingOn.cancel()) {
             // The job's end has taken the row down and let go of the save.

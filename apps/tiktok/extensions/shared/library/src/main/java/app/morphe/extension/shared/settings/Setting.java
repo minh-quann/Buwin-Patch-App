@@ -133,7 +133,7 @@ public abstract class Setting<T> {
 
     /**
      * The preferences file every setting is saved to. A constant, so code that runs before
-     * Buwin has a context can name the file without loading this class.
+     * Hushfeed has a context can name the file without loading this class.
      */
     public static final String PREFERENCES_NAME = "morphe_prefs";
 
@@ -163,6 +163,11 @@ public abstract class Setting<T> {
      * The default value of the setting.
      */
     public final T defaultValue;
+
+    /**
+     * The neutral answer while paused, independent of a customized APK default.
+     */
+    private final T stockDefaultValue;
 
     /**
      * If the app should be rebooted, if this setting is changed
@@ -195,15 +200,15 @@ public abstract class Setting<T> {
     protected volatile T value;
 
     /**
-     * Pause Buwin, decided once when the process starts (see {@link BuwinPause}). While it
+     * Pause Hushfeed, decided once when the process starts (see {@link HushfeedPause}). While it
      * is on, every setting that changes TikTok answers the value that leaves TikTok as it ships.
      */
     private static volatile boolean pausedForProcess;
 
-    /** Buwin's own state rather than a change to TikTok: it keeps its value while paused. */
+    /** Hushfeed's own state rather than a change to TikTok: it keeps its value while paused. */
     private volatile boolean keptWhenPaused;
 
-    /** Whether this process runs with Buwin paused. */
+    /** Whether this process runs with Hushfeed paused. */
     public static boolean isPaused() {
         return pausedForProcess;
     }
@@ -213,8 +218,8 @@ public abstract class Setting<T> {
     }
 
     /**
-     * Marks settings that hold Buwin's own state (a remembered position, an observed list, a
-     * counter, a diagnostics option) so they keep answering their value while Buwin is paused.
+     * Marks settings that hold Hushfeed's own state (a remembered position, an observed list, a
+     * counter, a diagnostics option) so they keep answering their value while Hushfeed is paused.
      * Every other setting answers {@link #pausedValue()} then.
      */
     public static void keepWhenPaused(Setting<?>... settings) {
@@ -268,7 +273,8 @@ public abstract class Setting<T> {
                    @Nullable Availability availability
     ) {
         this.key = Objects.requireNonNull(key);
-        this.value = this.defaultValue = Objects.requireNonNull(defaultValue);
+        this.stockDefaultValue = Objects.requireNonNull(defaultValue);
+        this.value = this.defaultValue = PatchDefaults.resolve(key, stockDefaultValue);
         this.rebootApp = rebootApp;
         this.includeWithImportExport = includeWithImportExport;
         this.userDialogMessage = (userDialogMessage == null) ? null : new StringRef(userDialogMessage);
@@ -452,7 +458,7 @@ public abstract class Setting<T> {
     }
 
     /**
-     * What the setting says now, which is what every hook reads. While Buwin is paused, a
+     * What the setting says now, which is what every hook reads. While Hushfeed is paused, a
      * setting that changes TikTok answers {@link #pausedValue()}; the saved value is untouched.
      */
     @NonNull
@@ -485,17 +491,19 @@ public abstract class Setting<T> {
      */
     @NonNull
     protected T pausedValue() {
-        return defaultValue;
+        return stockDefaultValue;
     }
 
     /**
      * Identical to calling {@link #save(Object)} using {@link #defaultValue}.
      *
-     * @return The newly saved default value.
+     * @return The newly saved default value, or the value still held when the save failed.
      */
     public T resetToDefault() {
-        save(defaultValue);
-        return defaultValue;
+        // The same lock as save(), so the value read after a failed save is the one it kept.
+        synchronized (Setting.class) {
+            return save(defaultValue) ? defaultValue : value;
+        }
     }
 
     /** Apply a validated batch in one preference transaction. Call on a worker thread. */
@@ -586,13 +594,9 @@ public abstract class Setting<T> {
      *         Defensive: handles null availability or missing getParentSettings() override.
      */
     public List<Setting<?>> getParentSettings() {
-        if (availability == null) return Collections.emptyList();
-        try {
-            List<Setting<?>> parents = availability.getParentSettings();
-            return parents != null ? parents : Collections.emptyList();
-        } catch (Throwable t) {
-            return Collections.emptyList();
-        }
+        return availability == null
+                ? Collections.emptyList()
+                : Objects.requireNonNullElse(availability.getParentSettings(), Collections.emptyList());
     }
 
     /**

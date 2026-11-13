@@ -7,7 +7,7 @@ package app.morphe.patches.tiktok.misc.share
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
@@ -25,13 +25,13 @@ val sanitizeShareUrlsPatch = bytecodePatch(
     name = "Sanitize sharing links",
     description = "Removes the tracking codes from TikTok links you share, so the link " +
         "carries less about you. It can also swap tiktok.com for another site. On by default. " +
-        "Turn it off in Buwin settings > Privacy.",
+        "Turn it off in Hushfeed settings > Privacy.",
     default = true,
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

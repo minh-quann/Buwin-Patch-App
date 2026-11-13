@@ -1,18 +1,19 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.patches.tiktok.interaction.gesture
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.methodCall
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -56,21 +57,25 @@ private fun Method.isCoordinateCallback() =
  * holds a Context and the other an int, which is the ordinary cell against the adapter's; the
  * patch hooks both the same way so it does not need to tell them apart.
  */
+internal object CoordinateLongPressCallbackFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("F", "F"),
+    // Both first ask that BaseFeedPageParams whether the playlist is in clean mode. The patcher
+    // can look the call up, so it reads only the classes that make one (#54).
+    filters = listOf(methodCall(definingClass = FEED_PAGE_PARAMS)),
+    custom = { _, classDef -> classDef.fields.any { it.type == FEED_PAGE_PARAMS } },
+)
+
 internal fun BytecodePatchContext.coordinateLongPressCallbacks(): List<MutableMethod> {
-    val found = mutableListOf<Pair<ClassDef, Method>>()
-    classDefForEach { classDef ->
-        if (classDef.fields.none { it.type == FEED_PAGE_PARAMS }) return@classDefForEach
-        val callback = classDef.methods.singleOrNull { it.isCoordinateCallback() }
-            ?: return@classDefForEach
-        found += classDef to callback
-    }
-    if (found.size != 2) {
+    val matches = CoordinateLongPressCallbackFingerprint.matchAllOrNull().orEmpty()
+    if (matches.size != 2) {
         throw PatchException(
             "Long-press controls: expected two feed coordinate listeners holding a " +
-                "BaseFeedPageParams and one (float, float) callback, found ${found.size}.",
+                "BaseFeedPageParams and one (float, float) callback, found ${matches.size}.",
         )
     }
-    val shared = found[0].first.interfaces.toSet() intersect found[1].first.interfaces.toSet()
+    val shared = matches[0].originalClassDef.interfaces.toSet() intersect matches[1].originalClassDef.interfaces.toSet()
     val declaresCallback = shared.singleOrNull()?.let { type ->
         classDefByOrNull(type)?.methods?.singleOrNull { method ->
             method.returnType == "V" &&
@@ -83,9 +88,7 @@ internal fun BytecodePatchContext.coordinateLongPressCallbacks(): List<MutableMe
                 "interface declaring the (float, float) callback; they share $shared.",
         )
     }
-    return found.map { (classDef, callback) ->
-        mutableClassDefBy(classDef).findMutableMethodOf(callback)
-    }
+    return matches.map { it.method }
 }
 
 internal fun MutableMethod.hookCoordinateLongPress() {
@@ -153,22 +156,22 @@ internal fun MutableMethod.preserveConfiguredLongPressFromEdgeSpeedup() {
  * LandscapeVideoViewCell it holds rather than by which of the two the patcher meets first.
  */
 internal object FeedLongPressFingerprint : Fingerprint(
+    classFingerprint = Fingerprint(
+        name = "onDoubleTap",
+        parameters = listOf(MOTION_EVENT),
+        returnType = "Z",
+        filters = listOf(
+            methodCall(
+                name = "handleDoubleClick",
+                parameters = listOf(MOTION_EVENT),
+                returnType = "V",
+            ),
+        ),
+        custom = { _, classDef -> classDef.fields.none { it.type == LANDSCAPE_CELL } },
+    ),
     name = "onLongPress",
     parameters = listOf(MOTION_EVENT),
     returnType = "V",
-    custom = { _, classDef ->
-        classDef.fields.none { it.type == LANDSCAPE_CELL } && classDef.methods.any { method ->
-            method.name == "onDoubleTap" &&
-                method.parameterTypes == listOf(MOTION_EVENT) &&
-                method.implementation?.instructions?.any { instruction ->
-                    instruction.getReference<MethodReference>()?.let { reference ->
-                        reference.name == "handleDoubleClick" &&
-                            reference.parameterTypes == listOf(MOTION_EVENT) &&
-                            reference.returnType == "V"
-                    } == true
-                } == true
-        }
-    },
 )
 
 /**
@@ -196,11 +199,10 @@ internal object LikeViewFingerprint : Fingerprint(
  * searching the instructions, so a prepend at zero moves it along with everything else.
  */
 private object PlayerProgressFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/feed/controller/PlayerController;",
+    name = "onPlayProgressChange",
     returnType = "V",
     parameters = listOf("Ljava/lang/String;", "J", "J"),
-    custom = { method, classDef ->
-        method.name == "onPlayProgressChange" && classDef.endsWith("/PlayerController;")
-    },
 )
 
 /**
@@ -214,7 +216,7 @@ val longPressPatch = bytecodePatch(
     name = "Long-press controls",
     description = "Lets a long press on a video like it, open the comments, copy the link, save " +
         "the sound or the frame on screen, or set a sleep timer, and can give a creator's videos " +
-        "For You's full long-press menu. Starts off. Pick an action in Buwin settings > Feed screen.",
+        "For You's full long-press menu. Starts off. Pick an action in Hushfeed settings > Feed screen.",
 ) {
     category("Interaction")
     compatibleWith(*AppCompatibilities.tiktok())

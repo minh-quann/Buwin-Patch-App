@@ -1,13 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.language
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -81,7 +81,7 @@ internal object PickedLocaleFingerprint : Fingerprint(
 )
 
 /**
- * TikTok's apply of that language to the app's resources (`X.039Q.LIZIZ`), which its start-up
+ * TikTok's apply of that language to the app's resources (`X.03ZM.LIZIZ`), which its start-up
  * runs as well, after the point the reword table can already have loaded.
  */
 internal object ApplyPickedLocaleFingerprint : Fingerprint(
@@ -131,11 +131,11 @@ val keepAppLanguagePatch = bytecodePatch(
     description = "Lets you keep the language you picked in TikTok's own settings. When TikTok " +
         "starts and decides the phone's language changed, it drops that pick and follows the " +
         "phone, which can leave it in the wrong language after a reboot. Starts off. Turn it on " +
-        "in Buwin settings > App.",
+        "in Hushfeed settings > App.",
 ) {
     category("Settings")
     dependsOn(sharedExtensionPatch, settingsPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         installAppLanguageSwitch()

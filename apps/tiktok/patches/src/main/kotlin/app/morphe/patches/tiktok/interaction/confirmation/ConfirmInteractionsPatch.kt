@@ -1,17 +1,18 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.patches.tiktok.interaction.confirmation
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.checkCast
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -97,6 +98,7 @@ private const val VIDEO_ITEM_PARAMS = "Lcom/ss/android/ugc/aweme/feed/model/Vide
 internal object StoryLikeClickFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Landroid/view/View;"),
+    filters = listOf(checkCast(STORY_DIGG_ASSEM)),
     custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) && method.isStoryLikeToggle() },
 )
 
@@ -179,7 +181,7 @@ internal fun MutableMethod.hookStoryLike() {
 val confirmInteractionsPatch = bytecodePatch(
     name = "Confirm feed interactions",
     description = "Asks for a second tap before Follow, a like, or a quick repost goes " +
-        "through, so a stray tap doesn't count. Starts off. Turn it on in Buwin settings > " +
+        "through, so a stray tap doesn't count. Starts off. Turn it on in Hushfeed settings > " +
         "Feed screen.",
 ) {
     category("Interaction")

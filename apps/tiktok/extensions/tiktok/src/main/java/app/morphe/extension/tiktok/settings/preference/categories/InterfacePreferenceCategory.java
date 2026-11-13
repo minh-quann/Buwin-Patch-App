@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import app.morphe.extension.shared.settings.IntegerSetting;
 import app.morphe.extension.tiktok.captions.CaptionStyle;
 import app.morphe.extension.tiktok.feed.BurnInGuard;
 import app.morphe.extension.tiktok.feed.FeedTextSize;
@@ -22,13 +23,12 @@ import app.morphe.extension.tiktok.settings.preference.ChoicePreference;
 import app.morphe.extension.tiktok.settings.preference.NumberInputPreference;
 import app.morphe.extension.tiktok.settings.preference.PopupLabelChecklistPreference;
 import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
-import app.morphe.extension.tiktok.settings.preference.SeekBarPreference;
 import app.morphe.extension.tiktok.settings.preference.SwitchListPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
 
 /**
  * Everything drawn on the feed itself, grouped by where it sits: the right column, the buttons
- * Buwin adds, the text beside the video, what is around it, what pops over it, then
+ * Hushfeed adds, the text beside the video, what is around it, what pops over it, then
  * captions, clear display and gestures. The status bar and screenshot switches cover the whole
  * app, so they're on App. The page used to be one 27-row "Feed controls" card after the
  * captions, in the order the patches were written.
@@ -49,11 +49,13 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.hideFeedSaveButtonEnabled
                 || SettingsStatus.exactCountsEnabled
                 || SettingsStatus.avatarRingsEnabled
+                || SettingsStatus.storyOverLiveEnabled
                 || SettingsStatus.alwaysShowPublishDateEnabled
                 || SettingsStatus.authorRegionEnabled
                 || SettingsStatus.engagementRateEnabled
                 || SettingsStatus.hideFeedLiveButtonEnabled
                 || SettingsStatus.hideFeedSidebarButtonEnabled
+                || SettingsStatus.feedSidebarSwipeEnabled
                 || SettingsStatus.hideFeedSearchButtonEnabled
                 || SettingsStatus.feedFilterEnabled
                 || SettingsStatus.promotionalBannersEnabled
@@ -61,9 +63,11 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.sensitiveWarningsEnabled
                 || SettingsStatus.popupLabelsEnabled
                 || SettingsStatus.subtitleToolsEnabled
+                || SettingsStatus.captionsAvailableEnabled
                 || SettingsStatus.blockAuthorEnabled
                 || SettingsStatus.notInterestedEnabled
                 || SettingsStatus.feedMuteEnabled
+                || SettingsStatus.advancedDownloadsEnabled
                 || SettingsStatus.automaticClearDisplayEnabled
                 || SettingsStatus.doubleTapEnabled
                 || SettingsStatus.swipeLeftEnabled
@@ -97,7 +101,8 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                 || SettingsStatus.hideFeedFollowButtonEnabled
                 || SettingsStatus.hideFeedSaveButtonEnabled
                 || SettingsStatus.exactCountsEnabled
-                || SettingsStatus.avatarRingsEnabled;
+                || SettingsStatus.avatarRingsEnabled
+                || SettingsStatus.storyOverLiveEnabled;
         if (!any) return;
         addPreference(new SectionHeadingPreference(context, "Right column"));
         if (SettingsStatus.videoOverlaysEnabled) {
@@ -178,19 +183,50 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new TogglePreference(
                     context,
                     "Remove the LIVE ring",
-                    "Take the pulsing LIVE ring off profile pictures on the feed and in comments. Tapping the picture of a creator who's live opens their profile instead of the LIVE.",
+                    "Take the pulsing LIVE ring off profile pictures on the feed, in comments and on profiles. Tapping the picture of a creator who's live opens their profile instead of the LIVE.",
                     Settings.HIDE_LIVE_RING
+            ));
+            // #351: where the two switches above reach, one screen each. The Inbox, chats and
+            // search follow the two switches alone.
+            addPreference(new TogglePreference(
+                    context,
+                    "Remove rings on the feed",
+                    "Take the rings off the creator's picture in the feed's right column. Needs Remove story rings or Remove the LIVE ring.",
+                    Settings.HIDE_RINGS_FEED
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Remove rings in comments",
+                    "Take the rings off profile pictures in comments. Needs Remove story rings or Remove the LIVE ring.",
+                    Settings.HIDE_RINGS_COMMENTS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Remove rings on profiles",
+                    "Take the rings off the big picture at the top of a profile. Needs Remove story rings or Remove the LIVE ring.",
+                    Settings.HIDE_RINGS_PROFILES
+            ));
+        }
+        if (SettingsStatus.storyOverLiveEnabled) {
+            // #233. TikTok's profile picture and Inbox chat picture open the LIVE over a Story.
+            // With this on the Story comes first, and the next tap on the same picture still
+            // joins the LIVE.
+            addPreference(new TogglePreference(
+                    context,
+                    "Open the Story when a creator is LIVE",
+                    "When a creator who's LIVE also has a Story, tapping their picture on their profile or on your chat with them in the Inbox opens the Story. Tap the picture again to join the LIVE.",
+                    Settings.OPEN_STORY_OVER_LIVE
             ));
         }
     }
 
     /**
-     * Every control Buwin draws on the video, in one card. They were split between Feed filter
+     * Every control Hushfeed draws on the video, in one card. They were split between Feed filter
      * and Playback, so nobody could see in one place which of them would show up. Each starts off.
      */
     private void addButtonsOnVideos(Context context) {
         boolean any = SettingsStatus.blockAuthorEnabled || SettingsStatus.notInterestedEnabled
-                || SettingsStatus.feedMuteEnabled;
+                || SettingsStatus.feedMuteEnabled || SettingsStatus.advancedDownloadsEnabled;
         if (!any) return;
         addPreference(new SectionHeadingPreference(context, "Buttons on videos"));
         if (SettingsStatus.blockAuthorEnabled) {
@@ -222,11 +258,22 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new TogglePreference(context, "Show the Not interested button",
                     "Add a button beside the block control to send feedback about the current video.",
                     Settings.NOT_INTERESTED_BUTTON));
+            // The chooser adds to the feed filter's lists, so it needs the feed filter.
+            if (SettingsStatus.feedFilterEnabled) {
+                addPreference(new TogglePreference(context, "Also filter it",
+                        "After you tap Not interested, offer to skip the video's creator, sound or hashtags from now on.",
+                        Settings.NOT_INTERESTED_ALSO_FILTER));
+            }
         }
         if (SettingsStatus.feedMuteEnabled) {
             addPreference(new TogglePreference(context, "Show the mute button on videos",
                     "Add a button beside the block control that turns the feed's sound off and on.",
                     Settings.FEED_MUTE_BUTTON));
+        }
+        if (SettingsStatus.advancedDownloadsEnabled) {
+            addPreference(new TogglePreference(context, "Show the save button on videos",
+                    "Add a button beside the block control that saves the video on screen in one tap. Drag it wherever you like.",
+                    Settings.DOWNLOAD_BUTTON));
         }
     }
 
@@ -255,6 +302,14 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             };
             authorSize.zeroMeans("TikTok's size");
             addPreference(authorSize);
+            addPreference(new ChoicePreference(context, "Video text color", Settings.FEED_TEXT_COLOR,
+                    new String[]{"TikTok's color", "White", "Light gray", "Gray", "Black", "Yellow"},
+                    new String[]{"off", "white", "light_gray", "gray", "black", "yellow"})
+                    .withNote("Colors the description, the author's name and the post date on videos."));
+            addPreference(new ChoicePreference(context, "Backdrop behind video text", Settings.FEED_TEXT_BACKDROP,
+                    new String[]{"None", "Black", "Dark gray", "Gray", "White"},
+                    new String[]{"off", "black", "dark_gray", "gray", "white"})
+                    .withNote("Puts a band of color behind the description, the author's name and the post date, so they stay readable on bright videos."));
         }
         if (SettingsStatus.alwaysShowPublishDateEnabled) {
             addPreference(new TogglePreference(
@@ -293,6 +348,57 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "Show how long each video runs under its view count on profile grids. Photo posts and videos TikTok sent no length for show none.",
                     Settings.VIDEO_LENGTH_ON_GRID
             ));
+            if (SettingsStatus.gridSortEnabled) {
+                addPreference(new ChoicePreference(context, "Sort loaded videos on profile grids",
+                        Settings.PROFILE_GRID_SORT,
+                        new String[]{"Original order", "Newest first", "Oldest first", "Longest first",
+                                "Shortest first", "Most viewed first", "Least viewed first",
+                                "Most liked first", "Least liked first"},
+                        new String[]{"off", "newest", "oldest", "longest", "shortest", "most_viewed",
+                                "least_viewed", "most_liked", "least_liked"})
+                        .withNote("Sorts a profile or Liked grid with pinned videos first. While an order is on, the grid keeps loading by itself up to 300 videos, so the order covers more than the first screen. A button in the grid's top corner changes the order right there."));
+                if (SettingsStatus.likedGridSortEnabled) {
+                    addPreference(new ChoicePreference(context, "Sort loaded videos on Liked grids",
+                            Settings.LIKED_GRID_SORT,
+                            new String[]{"Same as profile grids", "Original order", "Newest first", "Oldest first",
+                                    "Longest first", "Shortest first", "Most viewed first", "Least viewed first",
+                                    "Most liked first", "Least liked first"},
+                            new String[]{"profile", "off", "newest", "oldest", "longest", "shortest", "most_viewed",
+                                    "least_viewed", "most_liked", "least_liked"}));
+                }
+                if (SettingsStatus.likedJumpEnabled) {
+                    addPreference(new TogglePreference(
+                            context,
+                            "Jump to a date on Liked grids",
+                            "Adds a button to the Liked grid's top corner that starts your likes at a year or month you pick, so older ones load without scrolling past newer ones. Pick Newest likes there to go back.",
+                            Settings.LIKED_JUMP_TO_DATE
+                    ));
+                }
+                if (SettingsStatus.likedGridSortEnabled) {
+                    addPreference(new TogglePreference(
+                            context,
+                            "Search Liked and Favorites grids",
+                            "Adds a Search button to the top of the Liked and Favorites grids. Type a word from a caption, a creator or a sound to see only the loaded videos that have it.",
+                            Settings.GRID_SEARCH
+                    ));
+                }
+                if (SettingsStatus.soundGridSortEnabled) {
+                    addPreference(new ChoicePreference(context, "Sort loaded videos on sound pages",
+                            Settings.SOUND_GRID_SORT,
+                            new String[]{"Original order", "Newest first", "Oldest first", "Longest first",
+                                    "Shortest first", "Most viewed first", "Least viewed first",
+                                    "Most liked first", "Least liked first"},
+                            new String[]{"off", "newest", "oldest", "longest", "shortest", "most_viewed",
+                                    "least_viewed", "most_liked", "least_liked"})
+                            .withNote("Sorts the videos on a sound's page the same way, loading up to 300 of them while an order is on."));
+                }
+                addPreference(new TogglePreference(
+                        context,
+                        "Drag handle and jump buttons on grids",
+                        "On long profile, Liked and sound grids, scrolling brings up a handle you can drag through what's loaded, plus Top, Back and End buttons. Back returns to where you were.",
+                        Settings.GRID_POSITION_CONTROLS
+                ));
+            }
         }
         if (SettingsStatus.authorRegionEnabled) {
             addPreference(new TogglePreference(
@@ -342,6 +448,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
         boolean any = SettingsStatus.videoOverlaysEnabled
                 || SettingsStatus.hideFeedLiveButtonEnabled
                 || SettingsStatus.hideFeedSidebarButtonEnabled
+                || SettingsStatus.feedSidebarSwipeEnabled
                 || SettingsStatus.hideFeedSearchButtonEnabled
                 || SettingsStatus.feedFilterEnabled;
         if (!any) return;
@@ -365,11 +472,19 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     Settings.HIDE_FEED_SIDEBAR_BUTTON
             ));
         }
+        if (SettingsStatus.feedSidebarSwipeEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Turn off the swipe to the side menu",
+                    "Swiping right on the For You feed no longer opens TikTok's side menu, with Your orders, TikTok Minis and more.",
+                    Settings.DISABLE_FEED_SIDEBAR_SWIPE
+            ));
+        }
         if (SettingsStatus.hideFeedSearchButtonEnabled) {
             addPreference(new TogglePreference(
                     context,
                     "Hide the search button on the feed",
-                    "Hide the magnifying glass at the top right of the feed. Search in Inbox and suggestions above comments stay unchanged.",
+                    "Hide the magnifying glass at the top right of the feed and the one over the video while comments are open. Search in Inbox and suggestions above comments stay unchanged.",
                     Settings.HIDE_FEED_SEARCH_BUTTON
             ));
             // The overlay hider's layout pass takes the box away, so the row needs that patch too.
@@ -379,6 +494,12 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                         "Also on opened videos",
                         "Hide the search bar at the top of videos you open from search, a profile or your watch history. The Back button stays.",
                         Settings.HIDE_OPENED_VIDEO_SEARCH
+                ));
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the Back button there too",
+                        "Hide the Back button beside that search bar as well. Your phone's back gesture or button still takes you back.",
+                        Settings.HIDE_OPENED_VIDEO_BACK
                 ));
             }
         }
@@ -410,7 +531,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             addPreference(new TogglePreference(
                     context,
                     "Hide surveys",
-                    "Hide the question cards TikTok slides over a video near its end.",
+                    "Hide the question cards TikTok slides over a video near its end, and the buttons that ask if you're interested in it.",
                     Settings.HIDE_FEED_SURVEYS
             ));
             if (SettingsStatus.footnotesEnabled) {
@@ -419,6 +540,36 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                         "Hide Footnotes",
                         "Hide the Footnotes banner TikTok shows on a video that has a note attached. The video and its comments stay as they are.",
                         Settings.HIDE_FOOTNOTES
+                ));
+            }
+            if (SettingsStatus.followingSkylightEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the LIVE row on Following",
+                        "Hide the row of LIVE and story circles across the top of the Following feed, and the pill that counts them. For You is left as it is.",
+                        Settings.HIDE_FOLLOWING_LIVE_ROW
+                ));
+            }
+            if (SettingsStatus.storyRowButtonsEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the All button on Following",
+                        "Hide the All button at the end of the story row on the Following feed. The row and its stories stay.",
+                        Settings.HIDE_FOLLOWING_ALL_BUTTON
+                ));
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the Create circle in story rows",
+                        "Hide the Create circle at the start of the story row on the Following feed and in the Inbox. Your own Story still shows there once you post one.",
+                        Settings.HIDE_STORY_CREATE
+                ));
+            }
+            if (SettingsStatus.repostChipEnabled) {
+                addPreference(new TogglePreference(
+                        context,
+                        "Hide the repost chip",
+                        "Takes out the small bar above the progress bar that says a friend reposted the video, or asks you to repost it.",
+                        Settings.HIDE_REPOST_CHIP
                 ));
             }
             addPreference(new TogglePreference(
@@ -554,8 +705,16 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
     }
 
     private void addCaptions(Context context) {
-        if (SettingsStatus.subtitleToolsEnabled) {
+        if (SettingsStatus.subtitleToolsEnabled || SettingsStatus.captionsAvailableEnabled) {
             addPreference(new SectionHeadingPreference(context, "Captions"));
+        }
+        if (SettingsStatus.captionsAvailableEnabled) {
+            addPreference(new TogglePreference(context, "Keep captions available",
+                    "Bring back TikTok's captions switch in its accessibility settings, and the caption controls on videos, "
+                            + "when TikTok leaves them out. Captions only show on videos that have them.",
+                    Settings.KEEP_CAPTIONS_AVAILABLE));
+        }
+        if (SettingsStatus.subtitleToolsEnabled) {
             NumberInputPreference captionSize = new NumberInputPreference(context, "Caption text size",
                     L10n.f(context, "Use 0 for TikTok's size, or %1$d to %2$d. Applies to the next caption.",
                             CaptionStyle.MIN_TEXT_SIZE, CaptionStyle.MAX_TEXT_SIZE),
@@ -564,15 +723,33 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
             };
             captionSize.zeroMeans("TikTok's size");
             addPreference(captionSize);
-            addPreference(new TogglePreference(context, "Normal-weight captions",
-                    "Draw spoken captions at regular weight instead of TikTok's bold. Applies to the next caption.",
-                    Settings.CAPTION_REGULAR_WEIGHT));
+            addPreference(captionHeight(context, "Caption height",
+                    "Lifts spoken captions above TikTok's spot while the phone is upright. Use 0 for TikTok's spot, or up to %1$d.",
+                    Settings.CAPTION_BOTTOM_OFFSET));
+            addPreference(captionHeight(context, "Caption height in landscape",
+                    "Lifts spoken captions above TikTok's spot while the phone is sideways. Use 0 for TikTok's spot, or up to %1$d.",
+                    Settings.CAPTION_LANDSCAPE_OFFSET));
+            addPreference(new ChoicePreference(context, "Caption boldness", Settings.CAPTION_FONT_WEIGHT,
+                    new String[]{"TikTok default", "Light", "Normal", "Medium", "Semi-bold", "Bold", "Extra bold"},
+                    new String[]{"default", "300", "400", "500", "600", "700", "800"}));
             addPreference(new ChoicePreference(context, "Caption background", Settings.CAPTION_BACKGROUND,
                     new String[]{"TikTok default", "Transparent", "Dark", "Black"},
                     new String[]{"default", "transparent", "dark", "black"}));
             addPreference(new TogglePreference(context, "Keep captions in Clear display",
                     "Show the current spoken caption while the other controls are hidden.", Settings.KEEP_CAPTIONS_CLEAR_DISPLAY));
+            addPreference(captionHeight(context, "Caption height in Clear display",
+                    "Lifts the kept caption above its usual spot in Clear display. Use 0 for the usual spot, or up to %1$d.",
+                    Settings.CAPTION_CLEAR_DISPLAY_OFFSET));
         }
+    }
+
+    private static NumberInputPreference captionHeight(Context context, String title, String summary, IntegerSetting setting) {
+        NumberInputPreference height = new NumberInputPreference(context, title,
+                L10n.f(context, summary, CaptionStyle.MAX_HEIGHT_DP), setting, "%1$s dp", "%1$s dp") {
+            @Override protected int clamp(int value) { return CaptionStyle.clampHeight(value); }
+        };
+        height.zeroMeans("Default");
+        return height;
     }
 
     private void addClearDisplay(Context context) {
@@ -598,6 +775,20 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "While Clear display is on, also hide the progress bar, the close button and the pause and speed buttons at the bottom. You can still drag along the bottom edge to move through the video. To leave Clear display, press and hold the video and tap Restore display, or pinch the screen.",
                     Settings.HIDE_CLEAR_DISPLAY_CONTROLS
             ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Keep the progress bar",
+                    "Hide the Clear display controls leaves the progress bar in sight, so you can still see and drag it.",
+                    Settings.KEEP_CLEAR_DISPLAY_SEEK_BAR
+            ));
+        }
+        // #232: below the controls row, which stays right under the automatic switch for #84.
+        if (SettingsStatus.automaticClearDisplayEnabled) {
+            addPreference(new TogglePreference(context, "Keep Clear display across videos",
+                    "Clear display you turn on stays on as you swipe to the next video. Off, each new video starts with its controls showing.",
+                    Settings.REMEMBER_CLEAR_DISPLAY_ON_SCROLL));
+        }
+        if (SettingsStatus.videoOverlaysEnabled) {
             addPreference(new NumberInputPreference(
                     context,
                     "Fade the video controls",
@@ -610,62 +801,50 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "With the fade below 100, the buttons and caption stay on screen at that level in Clear display, and taps go through them to the video. Off, Clear display hides them the way it does at 100.",
                     Settings.FADE_IN_CLEAR_DISPLAY
             ));
-            addPreference(new app.morphe.extension.tiktok.settings.preference.AccentColorPreference(context));
-            addPreference(new ChoicePreference(context, "Bottom bar style", Settings.BOTTOM_BAR_STYLE,
-                    new String[]{"TikTok original", "Solid black", "Liquid Glass — Kyant"},
-                    new String[]{"original", "black", "glass"})
-                    .withNote("Liquid Glass floats the native tabs over the video. Glass effects require Android 13 or newer."));
-            addPreference(new ChoicePreference(context, "Liquid Glass video layout", Settings.GLASS_VIDEO_LAYOUT,
-                    new String[]{"Full-screen video — floating glass", "Blurred background behind glass"},
-                    new String[]{"fullscreen", "blurred"})
-                    .withNote("Full-screen fills tall portrait videos behind the glass and allows more than 16% crop on Home. Short, square and landscape videos keep their framing. Restart to apply."));
-            Settings.migrateGlassBackgroundMode();
-            addPreference(new ChoicePreference(context,"Liquid Glass background",Settings.GLASS_BACKGROUND_MODE,
-                    new String[]{"Reflected video blur","Thumbnail blur","Black background"},
-                    new String[]{"live","thumbnail","black"})
-                    .withNote("Choose the background for the blurred layout. Full-screen layout ignores this choice. Thumbnail uses cached progressive blur. LIVE stays transparent around the glass."));
-            addPreference(new TogglePreference(context, "Smooth Liquid Glass blur edge",
-                    "Blend blur into the video across the upper 8 dp. Off keeps blur inside the background row.",
-                    Settings.GLASS_SMOOTH_EDGE));
+            // #374: the fade at 0 on a tap, with every control still where it was.
+            addPreference(new TogglePreference(
+                    context,
+                    "Invisible controls button",
+                    "A small eye button at the top left of the main feed. Tap it and the buttons, caption and tabs go invisible but still take taps, which helps against burn-in on OLED screens. Tap it again to bring them back. They stay the way you left them across videos and restarts. Videos you open from a profile or search keep their controls.",
+                    Settings.INVISIBLE_CONTROLS_BUTTON
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Keep the caption in sight",
+                    "While the controls are invisible on the main feed, the creator's name, the caption and the music line stay in sight.",
+                    Settings.INVISIBLE_CONTROLS_KEEP_CAPTION
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "See-through bottom bar",
+                    "Let the video reach the bottom of the screen on the main feed and show the tabs over it with no bar behind them.",
+                    Settings.SEE_THROUGH_BOTTOM_BAR
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Stop the blink under the bar",
+                    "If the feed's video blinks as you swipe with See-through bottom bar on, this draws it inside TikTok instead of on a layer of its own. It can use a little more battery. Needs See-through bottom bar.",
+                    Settings.SEE_THROUGH_VIDEO_IN_WINDOW
+            ));
+            addPreference(new TogglePreference(context, "Buwin Liquid Glass",
+                    "Animated tab selector over a solid black bar. Requires Android 13 or newer and a restart.",
+                    Settings.LIQUID_GLASS_BOTTOM_BAR));
             addPreference(new TogglePreference(
                     context,
                     "See-through status bar",
                     "Let the video reach the top of the screen on the main feed, with the clock and status icons over it. The tabs at the top stay where they are.",
                     Settings.SEE_THROUGH_STATUS_BAR
             ));
-            addPreference(new ChoicePreference(
-                    context,
-                    "Status bar style",
-                    Settings.STATUS_BAR_STYLE,
-                    new String[]{"Scale to fill (Balanced / iOS style)", "Shift video up (Zero crop)", "Shift video up (Split margin)", "Ambient gradient (YouTube style)"},
-                    new String[]{Settings.STATUS_BAR_STYLE_SCALE, Settings.STATUS_BAR_STYLE_SHIFT, Settings.STATUS_BAR_STYLE_SHIFT_SPLIT, Settings.STATUS_BAR_STYLE_GRADIENT}
-            ).withNote("How the video and status bar blend together:\n"
-                    + "• Scale to fill (Balanced / iOS style): Centers and scales the video minimally to fill the screen without cutting off text or subtitles (recommended, similar to iOS).\n"
-                    + "• Shift video up (Zero crop): Moves the video up under the status bar with 1:1 scale (zero horizontal cropping).\n"
-                    + "• Shift video up (Split margin): Shifts video up halfway to balance the black border evenly between top and bottom (zero cropping).\n"
-                    + "• Ambient gradient (YouTube style): Moves video under status bar with a soft ambient gradient overlay for optimal clock visibility."));
             addPreference(new ChoicePreference(context, "Burn-in guard", Settings.BURN_IN_GUARD,
                     new String[]{"Off", "Dim when idle", "Dim when idle and shift"},
                     new String[]{BurnInGuard.OFF, BurnInGuard.DIM, BurnInGuard.DIM_AND_SHIFT})
-                    .withNote("For OLED screens. After 5 seconds without a touch, the buttons, caption and tabs over the video dim, and your next touch brings them back. Shift also moves everything on the feed a few pixels every 2 minutes."));
-            addPreference(new SeekBarPreference(
-                    context,
-                    "Idle delay",
-                    "How long the screen goes untouched before controls dim",
-                    Settings.BURN_IN_IDLE_TIMEOUT,
-                    1,
-                    10,
-                    "s"
-            ));
-            addPreference(new SeekBarPreference(
-                    context,
-                    "Idle opacity",
-                    "Opacity of the controls when idle (set to 0% to hide completely)",
-                    Settings.BURN_IN_IDLE_LEVEL,
-                    0,
-                    100,
-                    "%"
-            ));
+                    .withNote("For OLED screens. Controls fade after the idle delay and return when you touch the screen. Shift moves the controls a few pixels every 2 minutes."));
+            addPreference(new NumberInputPreference(context, "Burn-in idle delay",
+                    "Time before the controls fade (1 to 10 seconds).", Settings.BURN_IN_IDLE_TIMEOUT,
+                    "%1$s second", "%1$s seconds"));
+            addPreference(new NumberInputPreference(context, "Burn-in idle opacity",
+                    "Set to zero to hide controls completely.", Settings.BURN_IN_IDLE_LEVEL,
+                    "%1$s%%", "%1$s%%"));
         }
     }
 
@@ -705,19 +884,41 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
         if (SettingsStatus.doubleTapEnabled) {
             // Long press's actions, which GestureActions runs the same way for both gestures. The
             // speed toggle changes the playing video's speed, so it needs the Playback speed patch's
-            // player bridge (#136).
-            List<String> tapLabels = new ArrayList<>(Arrays.asList("TikTok default", "Do nothing", "Open comments",
+            // player bridge, and Clear display posts TikTok's own event through Remember clear
+            // display's bridge (#136). Like or unlike is the double tap's own: TikTok's default
+            // already likes, and only ever likes (#248).
+            List<String> tapLabels = new ArrayList<>(Arrays.asList("TikTok default", "Do nothing",
+                    "Like or unlike the video", "Open comments",
                     "Save the original sound", "Copy the video link", "Copy the sound link",
                     "Find the sound on YouTube Music", "Set a sleep timer that closes TikTok",
-                    "Save the frame on screen as a photo", "Save the video's cover"));
-            List<String> tapValues = new ArrayList<>(Arrays.asList("default", "nothing", "comments", "original_sound",
-                    "copy_link", "copy_sound_link", "youtube_music", "sleep_timer", "save_frame", "save_cover"));
+                    "Save the frame on screen as a photo", "Save the video's cover", "Open the search page"));
+            List<String> tapValues = new ArrayList<>(Arrays.asList("default", "nothing", "like_toggle", "comments",
+                    "original_sound", "copy_link", "copy_sound_link", "youtube_music", "sleep_timer", "save_frame",
+                    "save_cover", "open_search"));
             if (SettingsStatus.liveSpeedEnabled) {
                 tapLabels.add("Speed up this video, double tap again to undo");
                 tapValues.add("speed_toggle");
             }
+            if (SettingsStatus.automaticClearDisplayEnabled) {
+                tapLabels.add("Turn Clear display on or off");
+                tapValues.add("clear_display");
+            }
+            String[] tapLabelArray = tapLabels.toArray(new String[0]);
+            String[] tapValueArray = tapValues.toArray(new String[0]);
             addPreference(new ChoicePreference(context, "Double tap", Settings.DOUBLE_TAP_ACTION,
-                    tapLabels.toArray(new String[0]), tapValues.toArray(new String[0])));
+                    tapLabelArray, tapValueArray));
+            // Four corners with the same choices, after OmerKurdi79's version (#232).
+            addPreference(new TogglePreference(context, "Double tap by corner",
+                    "Give each quarter of the video its own double tap choice. The Double tap row above is used while this is off.",
+                    Settings.DOUBLE_TAP_SPLIT_ZONES));
+            addPreference(new ChoicePreference(context, "Top left double tap",
+                    Settings.DOUBLE_TAP_TOP_LEFT_ACTION, tapLabelArray, tapValueArray));
+            addPreference(new ChoicePreference(context, "Top right double tap",
+                    Settings.DOUBLE_TAP_TOP_RIGHT_ACTION, tapLabelArray, tapValueArray));
+            addPreference(new ChoicePreference(context, "Bottom left double tap",
+                    Settings.DOUBLE_TAP_BOTTOM_LEFT_ACTION, tapLabelArray, tapValueArray));
+            addPreference(new ChoicePreference(context, "Bottom right double tap",
+                    Settings.DOUBLE_TAP_BOTTOM_RIGHT_ACTION, tapLabelArray, tapValueArray));
         }
         if (SettingsStatus.swipeLeftEnabled) {
             addPreference(new ChoicePreference(context, "Swipe left", Settings.SWIPE_LEFT_ACTION,
@@ -726,14 +927,20 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
         }
         if (SettingsStatus.longPressEnabled) {
             // Double tap's actions and a like, which TikTok's own double tap already does.
+            List<String> pressLabels = new ArrayList<>(Arrays.asList("TikTok default (hold to speed up, quick share)",
+                    "Do nothing", "Like the video", "Open comments", "Save the original sound",
+                    "Copy the video link", "Copy the sound link", "Find the sound on YouTube Music",
+                    "Set a sleep timer that closes TikTok", "Save the frame on screen as a photo",
+                    "Save the video's cover", "Open the search page"));
+            List<String> pressValues = new ArrayList<>(Arrays.asList("default", "nothing", "like", "comments",
+                    "original_sound", "copy_link", "copy_sound_link", "youtube_music", "sleep_timer", "save_frame",
+                    "save_cover", "open_search"));
+            if (SettingsStatus.automaticClearDisplayEnabled) {
+                pressLabels.add("Turn Clear display on or off");
+                pressValues.add("clear_display");
+            }
             addPreference(new ChoicePreference(context, "Long press", Settings.LONG_PRESS_ACTION,
-                    new String[]{"TikTok default (hold to speed up, quick share)", "Do nothing",
-                            "Like the video", "Open comments", "Save the original sound",
-                            "Copy the video link", "Copy the sound link", "Find the sound on YouTube Music",
-                            "Set a sleep timer that closes TikTok", "Save the frame on screen as a photo",
-                            "Save the video's cover"},
-                    new String[]{"default", "nothing", "like", "comments", "original_sound", "copy_link",
-                            "copy_sound_link", "youtube_music", "sleep_timer", "save_frame", "save_cover"}));
+                    pressLabels.toArray(new String[0]), pressValues.toArray(new String[0])));
             addPreference(new TogglePreference(context, "Only on the sides of the video",
                     "Your Long press choice runs only on the left and right thirds of the video. "
                             + "A press in the middle still opens TikTok's own menu. "
@@ -747,6 +954,11 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     "A long press on a video you opened from search opens the same menu as on For You. "
                             + "It needs Long press on TikTok default.",
                     Settings.LONG_PRESS_FULL_MENU_IN_SEARCH));
+            addPreference(new TogglePreference(context, "Compact long-press menu everywhere",
+                    "A long press on a video opens TikTok's small share sheet on For You too, the same one a "
+                            + "creator's videos get. It wins over the two full-menu switches above. It needs "
+                            + "Long press on TikTok default.",
+                    Settings.LONG_PRESS_COMPACT_MENU));
             addPreference(new TogglePreference(context, "Seek from the edges",
                     "Press and hold the left or right third of the screen to jump back or forward. "
                             + "The middle third keeps the Long press action.", Settings.EDGE_SEEK));

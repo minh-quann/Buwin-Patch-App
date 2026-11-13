@@ -5,11 +5,14 @@
 
 package app.morphe.patches.tiktok.misc.spoof.sim
 
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.anyInstruction
+import app.morphe.patcher.methodCall
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -25,12 +28,31 @@ import app.morphe.patches.tiktok.shared.requireLocals
 
 private const val EXTENSION_CLASS_DESCRIPTOR = "Lapp/morphe/extension/tiktok/spoof/sim/SpoofSimPatch;"
 
+private object SimSpoofTargetFingerprint : Fingerprint(
+    filters = listOf(
+        anyInstruction(
+            methodCall(
+                definingClass = "Landroid/telephony/TelephonyManager;",
+                returnType = "Ljava/lang/String;",
+            ),
+            methodCall(
+                name = "getMccString",
+                returnType = "Ljava/lang/String;",
+            ),
+            methodCall(
+                name = "getMncString",
+                returnType = "Ljava/lang/String;",
+            ),
+        ),
+    ),
+)
+
 @Suppress("unused")
 val simSpoofPatch = bytecodePatch(
     name = "SIM spoof",
     description = "Makes TikTok see the SIM country and carrier you choose. It may not change " +
         "your region, since TikTok also goes by your internet connection and account. Starts off. " +
-        "Turn it on in Buwin settings > Region.",
+        "Turn it on in Hushfeed settings > Region.",
     default = true,
 ) {
     category("Settings")
@@ -39,7 +61,7 @@ val simSpoofPatch = bytecodePatch(
         settingsPatch,
     )
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Checked before the first write: the SIM change task's injection writes v0 and then
@@ -56,33 +78,33 @@ val simSpoofPatch = bytecodePatch(
         )
 
         val patchesByMethod = linkedMapOf<Method, ArrayDeque<Pair<Int, String>>>()
-        classDefForEach { classDef ->
-            if (classDef.type.startsWith("Lapp/morphe/extension/")) return@classDefForEach
-            for (method in classDef.methods) {
-                val implementation = method.implementation ?: continue
-                implementation.instructions.forEachIndexed { index, instruction ->
-                    if (
-                        instruction.opcode != Opcode.INVOKE_VIRTUAL &&
-                        instruction.opcode != Opcode.INVOKE_VIRTUAL_RANGE
-                    ) return@forEachIndexed
+        val matches = SimSpoofTargetFingerprint.matchAll()
+            .filterNot { it.originalClassDef.type.startsWith("Lapp/morphe/extension/") }
+        for (match in matches) {
+            val method = match.originalMethod
+            val implementation = method.implementation ?: continue
+            implementation.instructions.forEachIndexed { index, instruction ->
+                if (
+                    instruction.opcode != Opcode.INVOKE_VIRTUAL &&
+                    instruction.opcode != Opcode.INVOKE_VIRTUAL_RANGE
+                ) return@forEachIndexed
 
-                    val methodReference = instruction.getReference<MethodReference>()
-                        ?: return@forEachIndexed
-                    val replacement = when {
-                        methodReference.definingClass == "Landroid/telephony/TelephonyManager;" ->
-                            replacements[methodReference.name]
-                        methodReference.definingClass.startsWith("Landroid/telephony/CellIdentity") &&
-                            methodReference.name == "getMccString" -> "getMcc"
-                        methodReference.definingClass.startsWith("Landroid/telephony/CellIdentity") &&
-                            methodReference.name == "getMncString" -> "getMnc"
-                        else -> null
-                    }
-                    if (replacement == null || methodReference.returnType != "Ljava/lang/String;") {
-                        return@forEachIndexed
-                    }
-                    if (implementation.instructions.elementAtOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT) {
-                        patchesByMethod.getOrPut(method) { ArrayDeque() }.add(index to replacement)
-                    }
+                val methodReference = instruction.getReference<MethodReference>()
+                    ?: return@forEachIndexed
+                val replacement = when {
+                    methodReference.definingClass == "Landroid/telephony/TelephonyManager;" ->
+                        replacements[methodReference.name]
+                    methodReference.definingClass.startsWith("Landroid/telephony/CellIdentity") &&
+                        methodReference.name == "getMccString" -> "getMcc"
+                    methodReference.definingClass.startsWith("Landroid/telephony/CellIdentity") &&
+                        methodReference.name == "getMncString" -> "getMnc"
+                    else -> null
+                }
+                if (replacement == null || methodReference.returnType != "Ljava/lang/String;") {
+                    return@forEachIndexed
+                }
+                if (implementation.instructions.elementAtOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT) {
+                    patchesByMethod.getOrPut(method) { ArrayDeque() }.add(index to replacement)
                 }
             }
         }

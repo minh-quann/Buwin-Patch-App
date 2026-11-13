@@ -10,6 +10,7 @@ class OptimizerMethodContractsTest {
         assertTrue(isReviewedSplashGateShape(listOf(4, 30, 4)))
         assertTrue(isReviewedSplashGateShape(listOf(4, 4)))
         assertFalse(isReviewedSplashGateShape(listOf(4, 30)))
+        assertFalse(isReviewedSplashGateShape(listOf(2, 4, 30)))
         assertFalse(isReviewedSplashGateShape(listOf(4, 4, 30, 3)))
     }
 }

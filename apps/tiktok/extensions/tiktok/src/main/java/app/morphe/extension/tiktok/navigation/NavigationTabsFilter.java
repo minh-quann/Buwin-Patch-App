@@ -177,6 +177,8 @@ public final class NavigationTabsFilter {
                     Settings.FEED_NAVIGATION_OBSERVED_TABS.get()
             );
             boolean blockNewTabs = Settings.FEED_NAVIGATION_BLOCK_NEW_TABS.get();
+            // Asked for by its own switch, so it isn't a tab the list or block-new can take away.
+            boolean keepFriends = Settings.FRIENDS_TOP_TAB.get();
             CopyOnWriteArrayList filtered = new CopyOnWriteArrayList();
             Object hotTab = null;
             boolean sawLiveTopTab = false;
@@ -191,7 +193,8 @@ public final class NavigationTabsFilter {
                     sawLiveTopTab = true;
                 }
 
-                if (shouldKeepTab(key, enabledKeys, previousObservedKeys, observedKeys, blockNewTabs)) {
+                if ((keepFriends && NavigationTabOptions.FRIENDS.equals(key))
+                        || shouldKeepTab(key, enabledKeys, previousObservedKeys, observedKeys, blockNewTabs)) {
                     filtered.add(tab);
                     if (NavigationTabOptions.LIVE.equals(key)) {
                         keptLiveTopTab = true;
@@ -242,6 +245,9 @@ public final class NavigationTabsFilter {
                     Settings.BOTTOM_NAVIGATION_OBSERVED_TABS.get()
             );
             boolean blockNewTabs = Settings.BOTTOM_NAVIGATION_BLOCK_NEW_TABS.get();
+            // Asked for by a switch, so it isn't a tab the list or block-new can take away. Friends
+            // on top counts too, since TikTok gives its bottom spot to Discover then.
+            boolean keepDiscover = DiscoverTab.discoverHasTheSpot();
             CopyOnWriteArrayList filtered = new CopyOnWriteArrayList();
             Object homeTab = null;
 
@@ -251,7 +257,8 @@ public final class NavigationTabsFilter {
                     homeTab = tab;
                 }
 
-                if (shouldKeepBottomTab(key, enabledKeys, previousObservedKeys, observedKeys, blockNewTabs)) {
+                if ((keepDiscover && DiscoverTab.FILTER_KEY.equals(key))
+                        || shouldKeepBottomTab(key, enabledKeys, previousObservedKeys, observedKeys, blockNewTabs)) {
                     filtered.add(tab);
                 }
             }
@@ -334,7 +341,7 @@ public final class NavigationTabsFilter {
         }
 
         // Bookkeeping on the reader's own list, paused or not: paused, get() would answer the
-        // default list and an open door, and a tab Buwin has no name for would be saved over
+        // default list and an open door, and a tab Hushfeed has no name for would be saved over
         // the reader's list together with every tab it knows.
         if (!newlyObservedKeys.isEmpty() && !Settings.FEED_NAVIGATION_BLOCK_NEW_TABS.savedValue()) {
             Set<String> enabledKeys = NavigationTabOptions.parseEnabledKeys(Settings.FEED_NAVIGATION_TABS.savedValue());

@@ -10,6 +10,7 @@ import android.preference.PreferenceScreen;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
+import app.morphe.extension.tiktok.settings.preference.NumberInputPreference;
 import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
 
@@ -29,6 +30,7 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
         return SettingsStatus.commentToolsEnabled
                 || SettingsStatus.commentTranslationEnabled
                 || SettingsStatus.doNotAutoTranslateEnabled
+                || SettingsStatus.videoAutoTranslateEnabled
                 || SettingsStatus.translateIntoEnabled
                 || SettingsStatus.commentTranslateButtonEnabled
                 || SettingsStatus.languagePageTranslationsEnabled
@@ -37,6 +39,7 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                 || SettingsStatus.copyCommentsWithoutUsernameEnabled
                 || SettingsStatus.hideCommentEggsEnabled
                 || SettingsStatus.commentSortControlsEnabled
+                || SettingsStatus.commentsFullHeightEnabled
                 || SettingsStatus.lengthLimitsEnabled
                 || SettingsStatus.voiceCommentsEnabled
                 || SettingsStatus.commenterDetailsEnabled;
@@ -51,11 +54,13 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
     public void addPreferences(Context context) {
         boolean reading = SettingsStatus.commentTranslationEnabled
                 || SettingsStatus.doNotAutoTranslateEnabled
+                || SettingsStatus.videoAutoTranslateEnabled
                 || SettingsStatus.translateIntoEnabled
                 || SettingsStatus.commentTranslateButtonEnabled
                 || SettingsStatus.languagePageTranslationsEnabled
                 || SettingsStatus.feedTranslationsEnabled
                 || SettingsStatus.commentSortControlsEnabled
+                || SettingsStatus.commentsFullHeightEnabled
                 || SettingsStatus.commentToolsEnabled
                 || SettingsStatus.copyCommentsWithoutUsernameEnabled
                 || SettingsStatus.commenterDetailsEnabled;
@@ -81,6 +86,16 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.DONT_AUTO_TRANSLATE_LANGUAGES)
                     .withCheck(app.morphe.extension.tiktok.translation.DoNotAutoTranslate::languageProblem)
                     .withNameKeyboard());
+        }
+        if (SettingsStatus.videoAutoTranslateEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Don't auto translate videos",
+                    "Descriptions, captions and text on videos stay in the language they were made in, "
+                            + "even with TikTok's Always translate on. See translation still works when "
+                            + "you tap it. Comments have their own switch above.",
+                    Settings.NO_VIDEO_AUTO_TRANSLATE
+            ));
         }
         if (SettingsStatus.translateIntoEnabled) {
             addPreference(new InputTextPreference(
@@ -119,6 +134,15 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                     Settings.COMMENT_SORT_CONTROLS
             ));
         }
+        if (SettingsStatus.commentsFullHeightEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Open the comments at full height",
+                    "Opens the comment sheet at the full height of the screen instead of part "
+                            + "way up. Drag it down to close it, as before.",
+                    Settings.COMMENTS_FULL_HEIGHT
+            ));
+        }
         if (SettingsStatus.commentToolsEnabled) {
             addPreference(new TogglePreference(
                     context,
@@ -137,6 +161,14 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
             ));
             addPreference(new TogglePreference(
                     context,
+                    "Fold the search into a button",
+                    "Shows a search button at the top left of the comments instead of the box, "
+                            + "so the comments get that room back. Tap it to search, and tap it "
+                            + "again to put the box away. Search within comments must be on.",
+                    Settings.COMMENT_SEARCH_FOLDED
+            ));
+            addPreference(new TogglePreference(
+                    context,
                     "Export comments",
                     "Adds Export CSV and Export JSON buttons under the search box, so Search "
                             + "within comments must be on. They save the comments and replies "
@@ -151,6 +183,21 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                             + "out by hand. Tapping anywhere else in the comment still does what "
                             + "it did.",
                     Settings.COMMENT_LINKS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Fold long comments",
+                    "A long comment shows its first few lines and more. Tap more to read the rest "
+                            + "right where it is.",
+                    Settings.FOLD_LONG_COMMENTS
+            ));
+            addPreference(new NumberInputPreference(
+                    context,
+                    "Fold after",
+                    "How many lines of a long comment show before more.",
+                    Settings.FOLD_LONG_COMMENTS_LINES,
+                    "%1$s line",
+                    "%1$s lines"
             ));
             addPreference(new TogglePreference(
                     context,
@@ -227,15 +274,29 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     "Hide search suggestions above comments",
                     "Hide TikTok's \"Search: ...\" banner above the comment count. "
-                            + "This doesn't hide the comments or Buwin's comment-search box.",
+                            + "This doesn't hide the comments or Hushfeed's comment-search box.",
                     Settings.HIDE_COMMENT_SEARCH_SUGGESTIONS
             ));
             addPreference(new TogglePreference(
                     context,
                     "Compact comment header",
-                    "Hides the comment count, the sort and close buttons and the suggestions "
-                            + "above them. Use Back or swipe down to close comments.",
+                    "Hides the comment count, the sort, translate and close buttons and the "
+                            + "suggestions above them. Use Back or swipe down to close comments.",
                     Settings.COMPACT_COMMENT_HEADER
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide the close button in comments",
+                    "Hides the X at the top of the comments, and the buttons next to it move over "
+                            + "to fill the gap. Use Back or swipe down to close comments.",
+                    Settings.HIDE_COMMENT_CLOSE_BUTTON
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide the expand button in comments",
+                    "Hides the button that stretches the comments over the whole screen. Turn on "
+                            + "Open the comments at full height to have them open that way.",
+                    Settings.HIDE_COMMENT_EXPAND_BUTTON
             ));
             addPreference(new TogglePreference(
                     context,
@@ -266,9 +327,29 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
             ));
             addPreference(new TogglePreference(
                     context,
+                    "Hide voice comments",
+                    "Hide comments made of a voice recording instead of words.",
+                    Settings.HIDE_VOICE_COMMENTS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide spam comments",
+                    "Hide comments that send you to a profile, a bio link, a website or a "
+                            + "messenger, or offer free followers. Your own comments stay, and so "
+                            + "do the creator's and the ones they pinned or liked.",
+                    Settings.HIDE_SPAM_COMMENTS
+            ));
+            addPreference(new TogglePreference(
+                    context,
                     "Hide comment polls",
                     "Hide voting cards and poll results above the comments, including polls that have ended.",
                     Settings.HIDE_COMMENT_POLLS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide reply previews",
+                    "Don't open a reply under each comment. View replies still shows all of them.",
+                    Settings.HIDE_COMMENT_REPLY_PREVIEWS
             ));
             addPreference(new TogglePreference(
                     context,
@@ -285,6 +366,26 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
             ));
             addPreference(new TogglePreference(
                     context,
+                    "Hide like counts on comments",
+                    "Hide the number beside the heart on each comment. The heart still works.",
+                    Settings.HIDE_COMMENT_LIKE_COUNT
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide the thumbs down on comments",
+                    "Hide the thumbs down beside the heart on each comment. It stays while "
+                            + "Thumbs down blocks the commenter is on.",
+                    Settings.HIDE_COMMENT_DISLIKE
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide profile pictures in comments",
+                    "Hide the picture beside each comment and reply. The name and the comment "
+                            + "move over to fill its place.",
+                    Settings.HIDE_COMMENT_AVATARS
+            ));
+            addPreference(new TogglePreference(
+                    context,
                     "Show poll results before voting",
                     "A comment poll shows how many picked each answer before you vote. Tapping an answer still votes.",
                     Settings.SHOW_POLL_RESULTS
@@ -295,8 +396,8 @@ public class CommentsPreferenceCategory extends ConditionalPreferenceCategory {
                     context,
                     "Thumbs down blocks the commenter",
                     "The thumbs down on each comment blocks the commenter instead of "
-                            + "disliking. The comment dims, an undo banner follows, and a second tap "
-                            + "unblocks.",
+                            + "disliking. Their comments leave the list right away and an undo "
+                            + "banner follows.",
                     Settings.BLOCK_FROM_COMMENT
             ));
             addPreference(new TogglePreference(

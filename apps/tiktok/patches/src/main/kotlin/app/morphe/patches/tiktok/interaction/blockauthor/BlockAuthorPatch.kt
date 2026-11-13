@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -9,7 +9,7 @@ package app.morphe.patches.tiktok.interaction.blockauthor
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -17,6 +17,7 @@ import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.inbox.MainActivityOnCreateFingerprint
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
 import app.morphe.patches.tiktok.misc.settings.settingsPatch
+import app.morphe.patches.tiktok.interaction.live.LivePlayFragmentResumeFingerprint
 import app.morphe.patches.tiktok.interaction.resume.FeedPlayCompletedFingerprint
 import app.morphe.patches.tiktok.shared.OnRenderFirstFrameFingerprint
 import app.morphe.patches.tiktok.shared.guardAtEntry
@@ -88,7 +89,7 @@ val blockAuthorPatch = bytecodePatch(
     name = "Block author button",
     description = "Adds buttons on videos to block the creator, hide them only on your phone, " +
         "or block the sound, so you can get rid of what you don't want in one tap. Starts off. " +
-        "Turn it on in Buwin settings > Feed screen.",
+        "Turn it on in Hushfeed settings > Feed screen.",
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch, sessionPlaybackBridgePatch)
@@ -132,6 +133,24 @@ val blockAuthorPatch = bytecodePatch(
             0,
             "invoke-static/range { $paramsRegister .. $paramsRegister }, " +
                 "$EXTENSION_CLASS_DESCRIPTOR->setCurrentVideoParams(Ljava/lang/Object;)V",
+        )
+
+        // A LIVE preview in For You: the player never names it and the bind above gives it no
+        // author, so its host is read where the LIVE cell holder takes its item. p0 is the
+        // holder and p1 the Aweme; /range keeps it valid whatever the frame size.
+        LiveFeedCellBindFingerprint.method.addInstruction(
+            0,
+            "invoke-static/range { p0 .. p1 }, " +
+                "$EXTENSION_CLASS_DESCRIPTOR->onLiveCellBound(Ljava/lang/Object;Ljava/lang/Object;)V",
+        )
+
+        // An open LIVE room gets the block button too (#138). Its page resuming is the hook the
+        // Record chip uses; the button reads the host from the page in front when it's tapped,
+        // so it works with or without LIVE controls patched in.
+        LivePlayFragmentResumeFingerprint.method.addInstruction(
+            0,
+            "invoke-static/range { p0 .. p0 }, " +
+                "Lapp/morphe/extension/tiktok/blockauthor/LiveRoomBlock;->noteRoomFragment(Ljava/lang/Object;)V",
         )
 
         // The video actually playing, and the player's own pause and resume, come from

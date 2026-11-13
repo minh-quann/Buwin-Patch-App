@@ -1,10 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.methodCall
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -22,7 +23,17 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 internal object SelfPackageInfoCacheFingerprint : Fingerprint(
     returnType = "Landroid/content/pm/PackageInfo;",
     parameters = listOf("Landroid/content/pm/PackageManager;", "Ljava/lang/String;", "I"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/content/pm/PackageManager;",
+            name = "getPackageInfo",
+            parameters = listOf("Ljava/lang/String;", "I"),
+        ),
+    ),
     custom = { method, _ ->
+        // The extension's StoreIdentity.packageInfo has this shape too. The patcher took TikTok's
+        // only because TikTok's dex files are searched first, and a validating run refuses the pair.
+        val ours = method.definingClass.startsWith("Lapp/morphe/extension/")
         // The hook reads p0 as the PackageManager, which only a static method's p0 is.
         val static = AccessFlags.STATIC.isSet(method.accessFlags)
         val instructions = method.implementation?.instructions?.toList().orEmpty()
@@ -37,7 +48,7 @@ internal object SelfPackageInfoCacheFingerprint : Fingerprint(
                 ((it as? ReferenceInstruction)?.reference as? FieldReference)?.type ==
                 "Landroid/content/pm/PackageInfo;"
         }
-        static && callsGetPackageInfo && cachesPackageInfo
+        !ours && static && callsGetPackageInfo && cachesPackageInfo
     },
 )
 
@@ -81,8 +92,3 @@ internal object PitayaLiteStartFingerprint : Fingerprint(
 )
 
 internal const val PITAYA_LITE = "Lcom/bytedance/pitaya/api/PitayaLite;"
-
-internal object WebViewTrackingFingerprint : Fingerprint(
-    strings = listOf("addJavascriptInterface"),
-    definingClass = "Lcom/bytedance/hybrid/",
-)

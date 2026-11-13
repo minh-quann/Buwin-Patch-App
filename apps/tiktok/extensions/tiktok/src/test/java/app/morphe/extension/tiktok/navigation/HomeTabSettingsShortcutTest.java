@@ -32,7 +32,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** A long press on the Home tab opens Buwin's settings, and nothing else about the tab moves (#45). */
+/** A long press on the Home tab opens Hushfeed's settings, and nothing else about the tab moves (#45). */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class HomeTabSettingsShortcutTest {
@@ -51,7 +51,7 @@ public class HomeTabSettingsShortcutTest {
         Utils.setContext(activity);
         PausedProcess.set(false);
         home = addHomeTab(activity);
-        FeedVisibility.resolveForTests(activity.getPackageName(), "47.4.3:onh", HOME_ID);
+        FeedVisibility.resolveForTests(activity.getPackageName(), "47.7.3:opf", HOME_ID);
     }
 
     private View addHomeTab(Activity into) {
@@ -69,13 +69,13 @@ public class HomeTabSettingsShortcutTest {
     @After public void tearDown() {
         PausedProcess.set(false);
         HomeTabSettingsShortcut.resetForTests();
-        FeedVisibility.resolveForTests(activity.getPackageName(), "47.4.3:onh", 0);
+        FeedVisibility.resolveForTests(activity.getPackageName(), "47.7.3:opf", 0);
         ReflectionHelpers.setStaticField(SettingsStatus.class, "feedNavigationEnabled", false);
         Settings.HOME_TAB_OPENS_SETTINGS.resetToDefault();
         owner.pause().stop().destroy();
     }
 
-    @Test public void aLongPressOnHomeOpensBuwinSettings() {
+    @Test public void aLongPressOnHomeOpensHushfeedSettings() {
         installAndResume();
 
         assertTrue("the long press was not handled", home.performLongClick());

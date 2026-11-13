@@ -64,7 +64,7 @@ final class SessionHoldProbe {
             throw new IllegalStateException("another hold already owns playback");
         }
         if (Boolean.TRUE.equals(call(loader.loadClass("app.morphe.extension.shared.settings.Setting"), "isPaused"))) {
-            throw new IllegalStateException("Buwin is paused");
+            throw new IllegalStateException("Hushfeed is paused");
         }
         if (Boolean.TRUE.equals(call(loader.loadClass(PREFIX + "playback.FeedMute"), "isHoldingFocus"))) {
             throw new IllegalStateException("feed mute would bypass native focus waiting");

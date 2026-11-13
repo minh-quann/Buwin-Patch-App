@@ -35,7 +35,7 @@ import java.util.zip.ZipInputStream
  * Rebuilds the Feature Gate Lab's offline catalogs from each TikTok build the bundle declares.
  *
  * `./gradlew :patches:generateGateCatalog` reads the declared builds' APKs from the fixture
- * folder (`BUWIN_FIXTURE_DIR`; `-Papk=<a.apk>;<b.apk>` names them instead) and writes the
+ * folder (`HUSHFEED_FIXTURE_DIR`; `-Papk=<a.apk>;<b.apk>` names them instead) and writes the
  * `Generated*Catalog.java` files and `GeneratedGateCatalogBuilds.java` under the extension's
  * featuregatelab package. Each file stores the rows every build has once and each build's other
  * rows beside them, since two builds share nearly every row: on 47.0.3 and 47.1.3 all but a few
@@ -172,7 +172,10 @@ object GateCatalogGenerator {
         val scan = Scan()
         val container = Fixtures.dexContainer(apk, Opcodes.getDefault())
         val classes = mutableListOf<Pair<String, ClassDef>>()
-        for (entry in container.dexEntryNames) {
+        // By name, not the container's order: a SettingsManager row keeps the first call site the
+        // scan meets, and the reader under patcher 2.0 lists classes4.dex before classes28.dex
+        // where the 1.x one listed them by name, which moved 13 of 47.4.3's sites.
+        for (entry in container.dexEntryNames.sorted()) {
             for (classDef in container.getEntry(entry)!!.dexFile.classes) classes += entry to classDef
         }
         // Each dynamic feature module's code, a zip holding its dex under lib/<abi>/, the same
@@ -742,7 +745,7 @@ object GateCatalogGenerator {
         error("${apk.name} has no manifest element")
     }
 
-    private const val HEADER = "/*\n * Copyright 2026 Buwin contributors\n * https://github.com/minh-quann/buwin-tiktok-patches\n *\n" +
+    private const val HEADER = "/*\n * Copyright 2026 Hushfeed contributors\n * https://github.com/SysAdminDoc/hushfeed\n *\n" +
         " * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).\n */\n" +
         "package app.morphe.extension.tiktok.featuregatelab;\n\n"
 

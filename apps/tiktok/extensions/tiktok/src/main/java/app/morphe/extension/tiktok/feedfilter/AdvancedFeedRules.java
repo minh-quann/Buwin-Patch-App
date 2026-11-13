@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -270,7 +270,7 @@ public final class AdvancedFeedRules {
             try {
                 Pattern.compile(source, Pattern.CASE_INSENSITIVE);
             } catch (PatternSyntaxException invalid) {
-                return L10n.f("Buwin can't read the creator pattern %1$s", L10n.isolate(entry));
+                return L10n.f("Hushfeed can't read the creator pattern %1$s", L10n.isolate(entry));
             }
             if (couldStall(source)) {
                 return L10n.f("That creator pattern could stall the feed, so it wasn't added: %1$s",
@@ -378,7 +378,7 @@ public final class AdvancedFeedRules {
         if (source.length() > MAX_PATTERN_LENGTH) {
             COMPILED.put(entry, INVALID);
             Utils.showToastLong(L10n.f(
-                    "That creator pattern is too long to use, so it was skipped: %1$s", entry));
+                    "Skipped a creator pattern that's too long: %1$s", entry));
             return null;
         }
         Pattern pattern;
@@ -386,13 +386,13 @@ public final class AdvancedFeedRules {
             pattern = Pattern.compile(source, Pattern.CASE_INSENSITIVE);
         } catch (PatternSyntaxException invalid) {
             COMPILED.put(entry, INVALID);
-            Utils.showToastLong(L10n.f("Buwin can't read the creator pattern %1$s", L10n.isolate(entry)));
+            Utils.showToastLong(L10n.f("Hushfeed can't read the creator pattern %1$s", L10n.isolate(entry)));
             return null;
         }
         if (couldStall(source)) {
             COMPILED.put(entry, INVALID);
             Utils.showToastLong(L10n.f(
-                    "That creator pattern could stall the feed, so it was skipped: %1$s",
+                    "Skipped a creator pattern that could stall: %1$s",
                     L10n.isolate(entry)));
             return null;
         }

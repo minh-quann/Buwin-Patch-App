@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -11,10 +11,13 @@ import android.preference.PreferenceScreen;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.inbox.AutoStreak;
+import app.morphe.extension.tiktok.inbox.KeepUnsent;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
+import app.morphe.extension.tiktok.settings.preference.ClearKeptMessagesPreference;
 import app.morphe.extension.tiktok.settings.preference.ClockTimePreference;
 import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
+import app.morphe.extension.tiktok.settings.preference.RebuildMessageSearchPreference;
 import app.morphe.extension.tiktok.settings.preference.SectionHeadingPreference;
 import app.morphe.extension.tiktok.settings.preference.SendStreakNowPreference;
 import app.morphe.extension.tiktok.settings.preference.TogglePreference;
@@ -31,11 +34,14 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
         return SettingsStatus.inboxFilterEnabled
                 || SettingsStatus.hideSuggestedAccountsEnabled
                 || SettingsStatus.hideInboxStoriesEnabled
+                || SettingsStatus.inboxOnThisDayEnabled
                 || SettingsStatus.chatDeclutterEnabled
                 || SettingsStatus.expandActivityListEnabled
                 || SettingsStatus.notificationControlsEnabled
+                || SettingsStatus.keepUnsentEnabled
                 || SettingsStatus.suggestedVideoPushBlockEnabled
                 || SettingsStatus.autoStreakEnabled
+                || SettingsStatus.hideReadReceiptsEnabled
                 || SettingsStatus.dmTranslationPreviewEnabled
                 || SettingsStatus.receivedDmTranslationPreviewEnabled;
     }
@@ -47,6 +53,15 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
 
     @Override
     public void addPreferences(Context context) {
+        if (SettingsStatus.hideReadReceiptsEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide read receipts",
+                    "Stops TikTok telling people you've read their messages. Your own unread badges still clear "
+                            + "as usual.",
+                    Settings.HIDE_READ_RECEIPTS
+            ));
+        }
         if (SettingsStatus.receivedDmTranslationPreviewEnabled) {
             addPreference(new TogglePreference(context, "Received message translation",
                     "Preview a translation from a received text message's menu. The original message stays unchanged.",
@@ -61,6 +76,20 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
             addPreference(new TogglePreference(context, "Search loaded activity",
                     "Search Activity notifications already loaded on this screen. Loading more pauses while you search.",
                     Settings.INBOX_LOADED_SEARCH));
+            if (SettingsStatus.inboxFilterTabsEnabled) {
+                addPreference(new TogglePreference(context, "Show inbox filters",
+                        "Adds the Main, Requests, Unread and Starred tabs above your chats, the ones TikTok "
+                                + "gives creator accounts.",
+                        Settings.SHOW_INBOX_FILTERS));
+            }
+            if (SettingsStatus.pinMoreChatsEnabled) {
+                addPreference(new TogglePreference(context, "Pin more chats",
+                        "Lifts the app's limit on pinned chats in the Inbox, usually 5, so you can pin more.",
+                        Settings.PIN_MORE_CHATS));
+            }
+            if (SettingsStatus.messageSearchRebuildEnabled) {
+                addPreference(new RebuildMessageSearchPreference(context));
+            }
             addPreference(new SectionHeadingPreference(context, "Rows"));
             addPreference(new TogglePreference(
                     context,
@@ -153,6 +182,14 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
                 Settings.HIDE_INBOX_STORIES
         ));
         }
+        if (SettingsStatus.inboxOnThisDayEnabled) {
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide On this day",
+                    "The On this day memory at the front of the stories tray goes, and the stories after it move into its place. Nothing is deleted.",
+                    Settings.HIDE_INBOX_ON_THIS_DAY
+            ));
+        }
         if (SettingsStatus.inboxFilterEnabled || SettingsStatus.hideSuggestedAccountsEnabled) {
         addPreference(new TogglePreference(
                 context,
@@ -239,6 +276,13 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
                             + "with it.",
                     Settings.HIDE_MESSAGE_STREAKS
             ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide streak pop-ups",
+                    "Stop the streak alerts that slide in over TikTok and the streak "
+                            + "messages and tips it adds to your chats.",
+                    Settings.HIDE_STREAK_POPUPS
+            ));
         }
         if (SettingsStatus.expandActivityListEnabled) {
             addPreference(new TogglePreference(
@@ -251,6 +295,9 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
         }
         if (SettingsStatus.autoStreakEnabled) {
             addStreakRows(context);
+        }
+        if (SettingsStatus.keepUnsentEnabled) {
+            addKeepUnsentRows(context);
         }
     }
 
@@ -279,9 +326,9 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
         InputTextPreference who = new InputTextPreference(
                 context,
                 "Who to message",
-                "Their usernames, separated by commas or new lines. Each person must already have a chat with you.",
+                "Usernames or group chat names, separated by commas or new lines. Each chat must already exist. A group is found by the name your Inbox shows for it.",
                 Settings.AUTO_STREAK_RECIPIENT
-        ).withNameKeyboard().withNote(value -> AutoStreak.recipientNote(context, value));
+        ).withFreeTextKeyboard().withNote(value -> AutoStreak.recipientNote(context, value));
         who.setOnPreferenceChangeListener((preference, value) -> {
             String before = Settings.AUTO_STREAK_RECIPIENT.get();
             Utils.runOnMainThread(() -> {
@@ -314,5 +361,27 @@ public final class InboxPreferenceCategory extends ConditionalPreferenceCategory
                 Settings.AUTO_STREAK_MESSAGE
         ));
         addPreference(new SendStreakNowPreference(context, refresh));
+    }
+
+    private void addKeepUnsentRows(Context context) {
+        addPreference(new SectionHeadingPreference(context, "Unsent messages"));
+        TogglePreference keep = new TogglePreference(
+                context,
+                "Keep unsent messages",
+                "When someone unsends a message, it stays in your chat instead of disappearing. "
+                        + "Messages you unsend yourself are still removed.",
+                Settings.KEEP_UNSENT_MESSAGES
+        );
+        Runnable refresh = () -> keep.showExtraLine(KeepUnsent.statusLine());
+        refresh.run();
+        addPreference(keep);
+        addPreference(new TogglePreference(
+                context,
+                "Mark kept messages",
+                "Adds (unsent) after the text of a message that was kept, so you can tell it apart "
+                        + "from the rest.",
+                Settings.MARK_KEPT_UNSENT_MESSAGES
+        ));
+        addPreference(new ClearKeptMessagesPreference(context, refresh));
     }
 }

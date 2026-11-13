@@ -21,6 +21,7 @@ import java.util.Set;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.After;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -34,12 +35,15 @@ import org.robolectric.annotation.GraphicsMode;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AdvancedDownloadsTest {
     @Rule public final SettingsContextRule settingsContext = new SettingsContextRule();
+    /** The download folders the naming tests write into, gone after each test. */
+    @Rule public final TemporaryFolder temporary = new TemporaryFolder();
     @After public void tearDown() {
         SettingsStatus.advancedDownloadsEnabled = false;
         // A saved value stays in the setting for the whole test JVM, so a template set here
         // renamed the frames FrameSaverTest saves later.
         Settings.DOWNLOAD_VIDEO_FILENAME_TEMPLATE.resetToDefault();
         Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.resetToDefault();
+        Settings.KEEP_PHOTOS_AS_SENT.resetToDefault();
     }
     public static final class Address extends UrlModel {
         private final String url;
@@ -226,9 +230,52 @@ public class AdvancedDownloadsTest {
             String shape = video.getClass().getSimpleName();
             assertSame(shape + ": the chosen quality", medium, VideoDownloads.selectedGear(video, "720", false));
             assertSame(shape + ": Automatic with captions takes the highest", high, VideoDownloads.selectedGear(video, "auto", true));
-            assertNull(shape + ": Automatic alone is TikTok's own save", VideoDownloads.selectedGear(video, "auto", false));
             Settings.DOWNLOAD_VIDEO_QUALITY.save("720");
             assertSame(shape + ": the address TikTok's save is handed", medium.playAddr, QualitySelector.download(video));
+        }
+    }
+
+    /**
+     * #240: Automatic saved TikTok's 720p H.264 copy with a 1080p HEVC listed beside it, and
+     * another downloader got the 1080p. It takes the taller one now, unless the watermark is kept,
+     * nothing taller opens elsewhere, or the rendition would be picture only with no sound to pair.
+     */
+    @Test public void automaticTakesARenditionTallerThanTikToksFile() {
+        boolean watermark = Settings.REMOVE_DOWNLOAD_WATERMARK.get();
+        boolean muted = Settings.DOWNLOAD_WITHOUT_SOUND.get();
+        try {
+            Settings.REMOVE_DOWNLOAD_WATERMARK.save(true);
+            Settings.DOWNLOAD_WITHOUT_SOUND.save(false);
+            Gear h264 = new Gear("normal_720_0", 200, "https://example.com/720").codec(0);
+            Gear hevc = new Gear("adapt_lowest_1080_1", 400, "https://example.com/1080-hevc").codec(1);
+            Gear bvc2 = new Gear("adapt_1440_2", 600, "https://example.com/1440-bvc2").codec(2);
+            VideoData video = new VideoData(List.of(h264, hevc, bvc2));
+
+            video.downloadNoWatermarkAddr = new Address("https://example.com/clean.mp4", 900).frame(720, 1280);
+            assertSame("the 1080p beats TikTok's 720p, and ByteVC2 stays out", hevc, VideoDownloads.selectedGear(video, "auto", false));
+            video.downloadNoWatermarkAddr = new Address("https://example.com/clean.mp4", 900).frame(1080, 1920);
+            assertNull("TikTok's file is as tall", VideoDownloads.selectedGear(video, "auto", false));
+            video.downloadNoWatermarkAddr = new Address("https://example.com/clean.mp4", 900);
+            assertSame("TikTok's height unknown, a rendition past 720p", hevc, VideoDownloads.selectedGear(video, "auto", false));
+            assertNull("TikTok's height unknown, nothing past 720p",
+                    VideoDownloads.selectedGear(new VideoData(List.of(h264)), "auto", false));
+
+            video.downloadNoWatermarkAddr = new Address("https://example.com/clean.mp4", 900).frame(720, 1280);
+            Settings.REMOVE_DOWNLOAD_WATERMARK.save(false);
+            assertNull("the watermark is kept, so the stamped copy stays", VideoDownloads.selectedGear(video, "auto", false));
+            Settings.REMOVE_DOWNLOAD_WATERMARK.save(true);
+
+            video.dash = true;
+            assertNull("split tracks with no sound to pair stay with TikTok", VideoDownloads.selectedGear(video, "auto", false));
+            Settings.DOWNLOAD_WITHOUT_SOUND.save(true);
+            assertSame("without sound they're complete", hevc, VideoDownloads.selectedGear(video, "auto", false));
+            video.dash = false;
+
+            assertSame("the picker's Automatic row stays TikTok's file",
+                    video.downloadNoWatermarkAddr, VideoDownloads.automaticSource(video));
+        } finally {
+            Settings.REMOVE_DOWNLOAD_WATERMARK.save(watermark);
+            Settings.DOWNLOAD_WITHOUT_SOUND.save(muted);
         }
     }
 
@@ -333,6 +380,96 @@ public class AdvancedDownloadsTest {
     }
 
     /**
+     * #229: with Keep photos as TikTok sent them on nothing is converted, so a JPEG copy gets no
+     * head start and each photo's list stays in TikTok's own order, HEIF first where TikTok leads
+     * with it. Off, the #105 order is back.
+     */
+    @Test public void keepingPhotosAsSentTriesThemInTikToksOwnOrder() {
+        String heic = "https://p16-sign.example.com/obj/abc~tplv-photomode-image.heic?x-expires=1";
+        String webp = "https://p16-sign.example.com/obj/abc~tplv-photomode-image.webp?x-expires=1";
+        String jpeg = "https://p16-sign.example.com/obj/abc~tplv-photomode-image.jpeg?x-expires=1";
+        Post post = new Post(List.of(
+                new Photo(new Address(null, 100).encodings(heic, webp, jpeg)),
+                new Photo(new Address(null, 100).encodings(webp, heic))));
+        Settings.KEEP_PHOTOS_AS_SENT.save(true);
+        assertEquals(List.of(List.of(heic, webp, jpeg), List.of(webp, heic)), OriginalPhotos.sources(post));
+        Settings.KEEP_PHOTOS_AS_SENT.save(false);
+        assertEquals(List.of(List.of(jpeg, webp, heic), List.of(webp, heic)), OriginalPhotos.sources(post));
+    }
+
+    /**
+     * #229: with Keep photos as TikTok sent them on, a sticker that doesn't move is saved as the
+     * file TikTok sent, byte for byte and under its own extension. Off, it's decoded and written
+     * again as a PNG, which is what every save did before.
+     */
+    @Test public void keepingPhotosAsSentSavesAStillStickerByteForByte() throws Exception {
+        Utils.setContext(RuntimeEnvironment.getApplication());
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(
+                24, 16, android.graphics.Bitmap.Config.ARGB_8888);
+        pixels.eraseColor(0xFF3366CC);
+        File jpeg = temporary.newFile("sent.jpg");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(jpeg)) {
+            assertTrue(pixels.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out));
+        }
+        byte[] sent = Files.readAllBytes(jpeg.toPath());
+
+        File converted = savedSticker(jpeg, "image/jpeg");
+        assertNotNull("off, the JPEG sticker wasn't saved", converted);
+        assertTrue("off, a still sticker is a PNG: " + converted, converted.getName().endsWith(".png"));
+        byte[] png = Files.readAllBytes(converted.toPath());
+        assertTrue("off, the file holds a PNG", (png[0] & 0xff) == 0x89 && png[1] == 'P');
+
+        Settings.KEEP_PHOTOS_AS_SENT.save(true);
+        File kept = savedSticker(jpeg, "image/jpeg");
+        assertNotNull("on, the JPEG sticker wasn't saved", kept);
+        assertTrue("on, the JPEG keeps its own extension: " + kept, kept.getName().endsWith(".jpg"));
+        assertArrayEquals("on, the JPEG is TikTok's bytes", sent, Files.readAllBytes(kept.toPath()));
+
+        // A still WebP is never decoded on the way, and its header outranks what the server calls it.
+        byte[] webp = stillWebp();
+        File webpFile = temporary.newFile("sent.webp");
+        Files.write(webpFile.toPath(), webp);
+        File keptWebp = savedSticker(webpFile, "image/png");
+        assertNotNull("on, the WebP sticker wasn't saved", keptWebp);
+        assertTrue("on, the WebP keeps its own extension: " + keptWebp, keptWebp.getName().endsWith(".webp"));
+        assertArrayEquals("on, the WebP is TikTok's bytes", webp, Files.readAllBytes(keptWebp.toPath()));
+
+        // Bytes no header names still go through the decoder, which refuses these, rather than
+        // being saved under whatever name the server gave them.
+        File unknown = temporary.newFile("sent.bin");
+        Files.write(unknown.toPath(), "not an image at all, only bytes".getBytes(StandardCharsets.US_ASCII));
+        assertNull(savedSticker(unknown, "image/heic"));
+    }
+
+    /** One downloaded sticker through the saver's Android 9 direct write: the file, or null on a refusal. */
+    private static File savedSticker(File source, String contentType) throws Exception {
+        StickerGallerySaver.StickerAsset asset =
+                new StickerGallerySaver.StickerAsset("https://example.invalid/sticker", false);
+        java.lang.reflect.Method save = StickerGallerySaver.class.getDeclaredMethod("saveDownloadedSticker",
+                android.content.Context.class, StickerGallerySaver.StickerAsset.class,
+                String.class, File.class, String.class);
+        save.setAccessible(true);
+        Object result = save.invoke(null, RuntimeEnvironment.getApplication(), asset, asset.url, source, contentType);
+        java.lang.reflect.Field success = result.getClass().getDeclaredField("success");
+        success.setAccessible(true);
+        if (!success.getBoolean(result)) return null;
+        java.lang.reflect.Field path = result.getClass().getDeclaredField("path");
+        path.setAccessible(true);
+        String reported = (String) path.get(result);
+        return new File(reported.substring(0, reported.indexOf(" (")));
+    }
+
+    /** A still WebP's header (RIFF, WEBP and a plain VP8 chunk) over a body nothing here decodes. */
+    private static byte[] stillWebp() {
+        byte[] bytes = new byte[64];
+        System.arraycopy("RIFF".getBytes(StandardCharsets.US_ASCII), 0, bytes, 0, 4);
+        bytes[4] = 56;
+        System.arraycopy("WEBPVP8 ".getBytes(StandardCharsets.US_ASCII), 0, bytes, 8, 8);
+        for (int i = 16; i < bytes.length; i++) bytes[i] = (byte) i;
+        return bytes;
+    }
+
+    /**
      * 47.0.3's photo save job says which photos it was asked for, counted from 0: the one photo
      * for "Download image", the picked ones from TikTok's selection sheet. The older entry, the
      * video download start, asks for all of them.
@@ -425,7 +562,7 @@ public class AdvancedDownloadsTest {
                     OriginalPhotos.start(post, RuntimeEnvironment.getApplication()));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals("A native fallback must explain why the originals were not saved",
-                    "The original photos aren't available, so TikTok's own save runs instead",
+                    "No original photos, so TikTok saves it instead",
                     org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
         } finally {
             videos.remove(post.getAid());
@@ -573,7 +710,7 @@ public class AdvancedDownloadsTest {
         String photoTemplate = Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.get();
         try {
             Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.save("{creator}_{index}");
-            File folder = Files.createTempDirectory("hushfeed-slideshow-short").toFile();
+            File folder = temporary.newFolder("hushfeed-slideshow-short");
             Item post = new Item("dancer", "7712345");
 
             assertEquals("dancer_1.jpg", resolveSavedName(folder, "source_1.jpg", post));
@@ -587,7 +724,7 @@ public class AdvancedDownloadsTest {
         String photoTemplate = Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.get();
         try {
             Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.save("{creator}_{index}");
-            File folder = Files.createTempDirectory("hushfeed-native-slideshow").toFile();
+            File folder = temporary.newFolder("hushfeed-native-slideshow");
             Item post = new Item("dancer", "7712345-native", 3);
 
             assertEquals("dancer_1.jpg", resolveSavedName(folder, "stage-a.jpg", post));
@@ -606,7 +743,7 @@ public class AdvancedDownloadsTest {
         String videoTemplate = Settings.DOWNLOAD_VIDEO_FILENAME_TEMPLATE.get();
         try {
             Settings.DOWNLOAD_VIDEO_FILENAME_TEMPLATE.save("{creator}");
-            File folder = Files.createTempDirectory("hushfeed-long-extension").toFile();
+            File folder = temporary.newFolder("hushfeed-long-extension");
             // Multi-byte, so a character count that is inside the limit is not a byte count that
             // is: 200 of these are 400 bytes.
             Item post = new Item("\u00e9".repeat(200), "7712345");
@@ -634,7 +771,7 @@ public class AdvancedDownloadsTest {
         String photoTemplate = Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.get();
         try {
             Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.save("{creator}_{index}");
-            File folder = Files.createTempDirectory("hushfeed-registration-cap").toFile();
+            File folder = temporary.newFolder("hushfeed-registration-cap");
             // Multi-byte, so 200 characters are 400 bytes and both budgets have to bite.
             Item post = new Item("\u00e9".repeat(200), "7712345");
 
@@ -660,7 +797,7 @@ public class AdvancedDownloadsTest {
      * whoever loses the race gets the next number rather than a second chance at the same one.
      */
     @Test public void theDestinationIsWhatKeepsTwoDownloadsApart() throws Exception {
-        File folder = Files.createTempDirectory("hushfeed-claim").toFile();
+        File folder = temporary.newFolder("hushfeed-claim");
 
         File first = MediaFileWriter.claim(folder, "dancer.jpg");
         File second = MediaFileWriter.claim(folder, "dancer.jpg");
@@ -678,7 +815,7 @@ public class AdvancedDownloadsTest {
         String photoTemplate = Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.get();
         try {
             Settings.DOWNLOAD_PHOTO_FILENAME_TEMPLATE.save("{creator}_{index}");
-            File folder = Files.createTempDirectory("hushfeed-two-photos").toFile();
+            File folder = temporary.newFolder("hushfeed-two-photos");
             Item post = new Item("dancer", "7712345");
 
             String first = DownloadFilenameFormatter.formatOriginalPhotoName(post, 1, "jpg");
@@ -939,6 +1076,31 @@ public class AdvancedDownloadsTest {
         }
     }
 
+    @Test public void aVerifiedBadgeInsideTheHandleStillMatchesItsProfile() {
+        try (var controller = Robolectric.buildActivity(TestActivity.class).setup()) {
+            var activity = controller.get();
+            Utils.setContext(activity);
+            android.widget.LinearLayout header = new android.widget.LinearLayout(activity);
+            android.widget.TextView handle = new android.widget.TextView(activity);
+            android.view.View avatar = new android.view.View(activity);
+            header.addView(handle);
+            header.addView(avatar);
+
+            // 47.4.3 draws a verified account's badge as an image inside the handle's own text,
+            // which stands on an object replacement character: @natgeo's header reads "@natgeo"
+            // and that character, so every verified profile's picture was refused.
+            android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("@dancer");
+            text.append((char) 0xFFFC);
+            text.setSpan(new android.text.style.ImageSpan(activity, android.R.drawable.star_on),
+                    text.length() - 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            handle.setText(text);
+            assertTrue(ProfileAvatarSaver.matchesProfileOnScreen(avatar, new Account("dancer", "Dancer")));
+            assertFalse(ProfileAvatarSaver.matchesProfileOnScreen(avatar, new Account("singer", "Singer")));
+            // A handle that only starts the same is still somebody else.
+            assertFalse(ProfileAvatarSaver.matchesProfileOnScreen(avatar, new Account("dance", "Dance")));
+        }
+    }
+
     @Test public void aVeryLongCreatorNameStaysInsideWhatTheFilesystemTakes() {
         // 160 Japanese characters is 480 bytes of UTF-8, well past the 255 a filesystem takes,
         // and cutting at a fixed index can land between the halves of a surrogate pair.
@@ -1028,6 +1190,12 @@ public class AdvancedDownloadsTest {
             new DownloadsPreferenceCategory(activity, screen);
             assertNotNull(screen.findPreference("download_video_quality"));
             assertNotNull(screen.findPreference("download_original_photos"));
+            assertNotNull(screen.findPreference("keep_photos_as_sent"));
+            // #229: Keep covers stickers too, and Download original photos says JPEG is the default.
+            String keep = String.valueOf(screen.findPreference("keep_photos_as_sent").getSummary());
+            assertTrue(keep, keep.contains("stickers that don't move") && keep.contains("exact files TikTok sent"));
+            String originals = String.valueOf(screen.findPreference("download_original_photos").getSummary());
+            assertTrue(originals, originals.contains("JPEG unless Keep photos as TikTok sent them is on"));
             assertNotNull(screen.findPreference("download_audio_track"));
             assertNull(screen.findPreference("down_watermark"));
             assertEquals(Settings.DOWNLOAD_PHOTO_PATH.get(), screen.findPreference("download_photo_path").getSummary());

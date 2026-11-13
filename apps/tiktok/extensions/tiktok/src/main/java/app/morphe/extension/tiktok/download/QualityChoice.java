@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -23,6 +23,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Ask for the quality on each save: Download lists the renditions this video comes in and saves
@@ -35,6 +37,13 @@ import java.util.concurrent.ConcurrentHashMap;
 final class QualityChoice {
     /** The videos whose choice is on screen. */
     private static final Set<String> CHOOSING = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    /** The addresses the report reads besides the gears, as getter and field. */
+    private static final String[][] OTHER_ADDRESSES = {
+            {"getDownloadNoWatermarkAddr", "downloadNoWatermarkAddr"},
+            {"getDownloadAddr", "downloadAddr"},
+            {"getNewDownloadAddr", "newDownloadAddr"},
+            {"getUIAlikeDownloadAddr", "uiAlikeAddr"},
+    };
 
     private QualityChoice() {}
 
@@ -84,22 +93,59 @@ final class QualityChoice {
 
     /**
      * Automatic first, then the playable renditions tallest first, H.264 before HEVC at a height,
-     * the larger before the smaller. Two that would read the same are offered once.
+     * the larger before the smaller. Two that would read the same are offered once. An H.264 or
+     * HEVC address the video carries on its own is offered too when it's taller than every
+     * playable gear (#240). What was offered and what was left out goes to the report
+     * ({@link DownloadPickerReport}).
      */
     static List<Option> options(Object video, Context context) {
         List<Option> options = new ArrayList<>();
         Object raw = QualitySelector.rawGears(video);
         if (!(raw instanceof List<?>)) return options;
+        List<String> report = new ArrayList<>();
         options.add(new Option(VideoDownloads.AUTOMATIC, sized(L10n.t("Automatic (TikTok's file)"),
                 QualitySelector.addressSize(VideoDownloads.automaticSource(video)), context)));
-        boolean needsSound = Boolean.TRUE.equals(Reflect.invoke(video, "hasDashBitrate"))
-                && !Settings.DOWNLOAD_WITHOUT_SOUND.get();
+        boolean dash = Boolean.TRUE.equals(Reflect.invoke(video, "hasDashBitrate"));
+        boolean needsSound = dash && !Settings.DOWNLOAD_WITHOUT_SOUND.get();
+        int own = QualitySelector.ownHeight(video);
+        report.add("TikTok's own file: " + (own > 0 ? own + "p" : "height unknown") + ", gears listed: "
+                + ((List<?>) raw).size() + (dash ? ", separate sound track" : ""));
+        reportOtherAddresses(video, report);
         List<Object> gears = new ArrayList<>();
+        int tallest = 0;
         for (Object gear : (List<?>) raw) {
-            if (!QualitySelector.hasUsableAddress(gear) || !QualitySelector.playable(gear)) continue;
-            // A picture on its own track is saved only with a sound to put beside it.
-            if (needsSound && VideoDownloads.audioUrls(video, gear).isEmpty()) continue;
+            String reason = null;
+            if (!QualitySelector.hasUsableAddress(gear)) {
+                reason = "no usable address";
+            } else if (!QualitySelector.playable(gear)) {
+                reason = "no other player opens " + codecName(gear);
+            } else if (needsSound && VideoDownloads.audioUrls(video, gear).isEmpty()) {
+                // A picture on its own track is saved only with a sound to put beside it.
+                reason = "no sound track to put beside it";
+            }
+            if (reason != null) {
+                report.add("gear " + QualitySelector.describe(gear) + " " + codecName(gear) + ": left out, " + reason);
+                continue;
+            }
             gears.add(gear);
+            tallest = Math.max(tallest, QualitySelector.heightOf(gear));
+        }
+        for (QualitySelector.SourceGear source : QualitySelector.sources(video)) {
+            if (source.getPlayAddr() == null) {
+                report.add("source " + source.getGearName() + ": not on this video");
+                continue;
+            }
+            String what = "source " + QualitySelector.describe(source) + " " + codecName(source) + ": ";
+            if (!QualitySelector.hasUsableAddress(source)) {
+                report.add(what + "left out, no usable address");
+            } else if (dash) {
+                report.add(what + "left out, the video has a separate sound track");
+            } else if (QualitySelector.heightOf(source) <= tallest) {
+                report.add(what + "left out, no taller than the gears (" + tallest + "p)");
+            } else {
+                gears.add(source);
+                report.add(what + "offered, taller than the gears (" + tallest + "p)");
+            }
         }
         // Not Comparator.comparingInt, which arrived at API 24.
         Collections.sort(gears, (a, b) -> {
@@ -113,9 +159,42 @@ final class QualityChoice {
             String shape = (height > 0 ? height + "p" : L10n.t("Unknown resolution"))
                     + (QualitySelector.codec(gear) == 1 ? " HEVC" : " H.264");
             String label = sized(shape, QualitySelector.size(gear), context);
-            if (seen.add(label)) options.add(new Option(gear, label));
+            boolean offered = seen.add(label);
+            if (offered) options.add(new Option(gear, label));
+            if (!(gear instanceof QualitySelector.SourceGear)) {
+                report.add("gear " + QualitySelector.describe(gear) + " " + codecName(gear) + ": "
+                        + (offered ? "offered" : "left out, reads the same as another choice"));
+            }
         }
+        DownloadPickerReport.record(report);
         return options;
+    }
+
+    /**
+     * Where TikTok lists a file apart from the gears, for the report: a copy better than the gears
+     * would show up here (#240). Sizes and names only, since a shared report has no use for the
+     * addresses.
+     */
+    private static void reportOtherAddresses(Object video, List<String> report) {
+        for (String[] names : OTHER_ADDRESSES) {
+            Object address = Reflect.property(video, names[0], names[1]);
+            if (address == null) continue;
+            int height = QualitySelector.dimension(address);
+            report.add("address " + names[1] + ": " + (height > 0 ? height + "p" : "height unknown")
+                    + ", " + QualitySelector.addressSize(address) + " bytes");
+        }
+        Object misc = Reflect.property(video, "getMiscDownloadAddrs", "miscDownloadAddrs");
+        if (!(misc instanceof String) || ((String) misc).isEmpty()) return;
+        try {
+            report.add("address miscDownloadAddrs: " + new JSONObject((String) misc).names());
+        } catch (JSONException notJson) {
+            report.add("address miscDownloadAddrs: not JSON, " + ((String) misc).length() + " characters");
+        }
+    }
+
+    private static String codecName(Object gear) {
+        int code = QualitySelector.codec(gear);
+        return code == 0 ? "H.264" : code == 1 ? "HEVC" : code == 2 ? "ByteVC2" : "codec " + code;
     }
 
     private static String sized(String what, long bytes, Context context) {
@@ -179,7 +258,7 @@ final class QualityChoice {
     private static void save(Object aweme, Context context, Object pick) {
         if (!VideoDownloads.savesTheCover()) CoverSaver.beside(context, aweme);
         if (!VideoDownloads.startPicked(aweme, context, pick)) {
-            Utils.showToastLong(L10n.t("The video couldn't be saved. Try again, or choose Automatic."));
+            Utils.showToastLong(L10n.t("Couldn't save. Try again, or choose Automatic."));
         }
     }
 

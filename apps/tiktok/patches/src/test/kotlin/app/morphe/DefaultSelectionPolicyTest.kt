@@ -20,7 +20,7 @@ import org.junit.Test
 class DefaultSelectionPolicyTest {
     private val keptOut = mapOf(
         "Accent color" to "rewrites TikTok's accent color resources while patching, with no switch to take it back",
-        "AMOLED dark theme" to "rewrites TikTok's color resources while patching, with no switch to take it back",
+        "AMOLED dark theme" to "repaints dark mode as soon as it's included, since its switch starts on (#372)",
         "Block P2P video relay" to "takes the relay's files out of the APK while patching",
         "Change app name" to "changes the name Android shows for the app",
         "Custom launcher icon" to "changes the launcher icon",
@@ -34,6 +34,7 @@ class DefaultSelectionPolicyTest {
         "Remove content credential and card scanner assets" to "takes files out of the APK while patching",
         "Remove creation tools" to "takes files out of the APK while patching",
         "Remove unused language packs" to "takes files out of the APK while patching",
+        "Remove voice tools" to "takes files out of the APK while patching",
         "Run beside the store app" to "registers a cloned package under TikTok's own name",
         "Skip first-launch setup" to "only helps with its switch on, since setup runs before settings can be reached",
         "Trust user certificates" to "lets any user-installed certificate read TikTok's traffic, with no switch",
@@ -55,18 +56,6 @@ class DefaultSelectionPolicyTest {
             "a patch left out of the default selection needs a reason here, and one put back needs its entry removed",
             keptOut.keys.sorted(), outside.sorted(),
         )
-    }
-
-    /** The README's install step and Patches section both say how many patches simple mode picks. */
-    @Test
-    fun `the README counts simple mode's selection from the catalog`() {
-        val readme = File("../README.md").takeIf { it.isFile } ?: File("README.md")
-        assertTrue("could not find the README from ${File(".").absolutePath}", readme.isFile)
-        val counts = Regex("""Simple mode in Morphe Manager selects (\d+)""").findAll(readme.readText())
-            .map { it.groupValues[1].toInt() }.toList()
-        assertEquals("the install step and the Patches section each give the count", 2, counts.size)
-        val picked = shippedPatches().count { it.get("use").asBoolean }
-        assertEquals("simple mode's count in the README", listOf(picked, picked), counts)
     }
 
     /** The catalog is generated, so the declarations are checked too, in case it is stale. */

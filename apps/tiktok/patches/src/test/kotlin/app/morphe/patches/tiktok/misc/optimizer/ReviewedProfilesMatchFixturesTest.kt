@@ -33,6 +33,7 @@ class ReviewedProfilesMatchFixturesTest {
         "creation tools" to studioAssetProfiles,
         "LIVE extras" to liveAssetProfiles,
         "P2P relay" to p2pRelayProfiles,
+        "voice tools" to voiceToolsProfiles,
     )
 
     @Test
@@ -71,6 +72,53 @@ class ReviewedProfilesMatchFixturesTest {
             }
         }
         assertEquals("reviewed sets that do not describe the fixtures on this machine", emptyList<String>(), problems)
+    }
+
+    @Test
+    fun `creation tools empty the effect plugins and leave the face model and effect editor whole`() {
+        // Emptied, the face model left face effects and Beauty unable to find a face, and an empty
+        // effect creator library closed TikTok on All effects (#285). The universal APK carries the
+        // libraries for both processor types, the split bundle only the arm64 ones.
+        val apks = fixtures()
+        assertTrue("no 47.7.3 universal APK and split bundle to compare", apks.map { it.extension }.toSet() == setOf("apk", "apkm"))
+        for (apk in apks) {
+            val root = temporary.newFolder("creation-${apk.extension}")
+            val kept = { path: String -> path.startsWith(FACE_MODEL) || path.endsWith(EFFECT_EDITOR) }
+            extract(apk, root) { it in studioNativeFiles || kept(it) }
+            val whole = digestsUnder(root, "").filterKeys(kept)
+            assertTrue("${apk.name} ships no face model", whole.keys.any { it.startsWith(FACE_MODEL) })
+            assertTrue("${apk.name} ships no arm64 effect editor", "lib/arm64-v8a/$EFFECT_EDITOR" in whole)
+
+            val result = stripVerifiedResources(root, "creation tools", emptyList(), studioNativeFiles, studioAssetProfiles)
+
+            assertTrue("${apk.name}: nothing was emptied", result.files > 0 && !result.alreadyStripped)
+            assertEquals("${apk.name}: the face model or effect editor changed", whole, digestsUnder(root, "").filterKeys(kept))
+            val libraries = studioNativeFiles.map(root::resolve).filter(File::exists)
+            assertEquals(apk.name, result.files, libraries.size)
+            libraries.forEach { assertEquals("${apk.name}: ${it.name}", 0L, it.length()) }
+        }
+    }
+
+    @Test
+    fun `LIVE extras leave guest calls, invitations and battle screens whole`() {
+        // Emptied, the guest call library threw LibrarianUnsatisfiedLinkError inside every LIVE room,
+        // so friends' invitations, co-hosting and joining as a guest stopped working (#382, #132).
+        // The match templates draw the battle score bar and the guest names (#107).
+        val apks = fixtures()
+        assertTrue("no 47.7.3 universal APK and split bundle to compare", apks.map { it.extension }.toSet() == setOf("apk", "apkm"))
+        for (apk in apks) {
+            val root = temporary.newFolder("live-${apk.extension}")
+            val guestCalls = { path: String -> path.endsWith(GUEST_CALL_LIBRARY) || path.startsWith(MATCH_SCREENS) }
+            extract(apk, root) { path -> guestCalls(path) || liveAssetDirectories.any { path.startsWith(it) } }
+            val whole = digestsUnder(root, "").filterKeys(guestCalls)
+            assertTrue("${apk.name} ships no guest call library", whole.keys.any { it.endsWith(GUEST_CALL_LIBRARY) })
+            assertTrue("${apk.name} ships no match screens", whole.keys.any { it.startsWith(MATCH_SCREENS) })
+
+            val result = stripVerifiedResources(root, "LIVE extras", liveAssetDirectories, emptyList(), liveAssetProfiles)
+
+            assertTrue("${apk.name}: nothing was emptied", result.files > 0 && !result.alreadyStripped)
+            assertEquals("${apk.name}: a guest call or battle file changed", whole, digestsUnder(root, "").filterKeys(guestCalls))
+        }
     }
 
     @Test
@@ -179,6 +227,36 @@ class ReviewedProfilesMatchFixturesTest {
         return result
     }
 
+    /** Writes every entry [keep] accepts under [root], from every split of an .apkm. */
+    private fun extract(apk: File, root: File, keep: (String) -> Boolean) {
+        fun write(name: String, stream: InputStream) {
+            val file = root.resolve(name)
+            file.parentFile.mkdirs()
+            file.outputStream().use { stream.copyTo(it) }
+        }
+        ZipFile(apk).use { zip ->
+            if (apk.extension != "apkm") {
+                zip.entries().asSequence().filter { !it.isDirectory && keep(it.name) }
+                    .forEach { entry -> zip.getInputStream(entry).use { write(entry.name, it) } }
+                return
+            }
+            zip.entries().asSequence().filter { it.name.endsWith(".apk") }.forEach { split ->
+                ZipInputStream(zip.getInputStream(split)).use { inner ->
+                    while (true) {
+                        val entry = inner.nextEntry ?: break
+                        if (!entry.isDirectory && keep(entry.name)) write(entry.name, inner)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun digestsUnder(root: File, prefix: String): Map<String, String> =
+        root.walkTopDown().filter(File::isFile)
+            .map { it.relativeTo(root).invariantSeparatorsPath to it }
+            .filter { (path, _) -> path.startsWith(prefix) }
+            .associate { (path, file) -> path to file.inputStream().use(::sha256) }
+
     private fun sha256(stream: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(1 shl 16)
@@ -195,5 +273,9 @@ class ReviewedProfilesMatchFixturesTest {
 
     private companion object {
         const val LANGUAGE_PREFIX = "assets/strings#lang_"
+        const val FACE_MODEL = "assets/model/ttfacemodel/"
+        const val EFFECT_EDITOR = "libEffectCreatorJni.so"
+        const val GUEST_CALL_LIBRARY = "liblink_mic_sdk.so"
+        const val MATCH_SCREENS = "assets/offline/tiktok_live_tt_live_lynx_match_component_container/"
     }
 }

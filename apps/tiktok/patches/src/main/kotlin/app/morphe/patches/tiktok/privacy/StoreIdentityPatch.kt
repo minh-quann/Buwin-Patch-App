@@ -1,10 +1,10 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -40,12 +40,12 @@ val storeIdentityPatch = bytecodePatch(
     name = "Look like the store app",
     description = "Makes the patched app answer TikTok's checks as if it came from the Play " +
         "Store, which can help when follows or likes undo themselves. TikTok has other checks, so " +
-        "it may not be enough. On once picked. Turn it off in Buwin settings > App.",
+        "it may not be enough. On once picked. Turn it off in Hushfeed settings > App.",
     default = false,
 ) {
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

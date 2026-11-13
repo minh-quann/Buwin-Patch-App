@@ -15,26 +15,22 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 
 internal object AdPersonalizationActivityOnCreateFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("/AdPersonalizationActivity;") && method.name == "onCreate"
-    },
+    definingClass = "Lcom/bytedance/ies/ugc/aweme/commercialize/compliance/personalization/AdPersonalizationActivity;",
+    name = "onCreate",
 )
 
 internal object AdPersonalizationActivityOnBackPressedFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("/AdPersonalizationActivity;") &&
-            method.name == "onBackPressed" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
-    },
+    definingClass = "Lcom/bytedance/ies/ugc/aweme/commercialize/compliance/personalization/AdPersonalizationActivity;",
+    name = "onBackPressed",
+    returnType = "V",
+    parameters = emptyList(),
 )
 
 
 
 internal object SettingsStatusLoadFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("Lapp/morphe/extension/tiktok/settings/SettingsStatus;") && method.name == "load"
-    },
+    definingClass = "Lapp/morphe/extension/tiktok/settings/SettingsStatus;",
+    name = "load",
 )
 
 /**
@@ -51,16 +47,15 @@ internal fun BytecodePatchContext.registerForBuildDetails(enable: String) {
 /**
  * The crash reporter's initialiser, which is handed the application context. The context is
  * what the injection passes on, so its position is part of the shape: first, and the only
- * parameter, or the register arithmetic in the patch names something else.
+ * parameter, or the register arithmetic in the patch names something else. R8 names it LIZ on
+ * TikTok; the task's run(Context) is the class's only other method
+ * of that shape.
  */
 internal object NpthExtentTaskInitFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/legoImp/task/NpthExtentTask;",
     returnType = "V",
     parameters = listOf("Landroid/content/Context;"),
-    custom = { method, classDef ->
-        classDef.endsWith("/NpthExtentTask;") &&
-            method.name == "LIZ" &&
-            method.parameterTypes.size == 1
-    },
+    custom = { method, _ -> method.name != "run" },
 )
 
 /**
@@ -68,7 +63,7 @@ internal object NpthExtentTaskInitFingerprint : Fingerprint(
  *
  * TikTok 47.0.3 changed the method name and parameter count again. The class and the final
  * comparator-plus-iterable sort are the contract the patch actually consumes, so matching that
- * call keeps the Buwin row at index zero without coupling the fingerprint to R8 output.
+ * call keeps the Hushfeed row at index zero without coupling the fingerprint to R8 output.
  */
 internal fun isSettingsComposeRowsMethod(method: Method, classDef: ClassDef): Boolean =
     classDef.type.endsWith("/SettingsComposeRvmpFragment;") &&
@@ -86,17 +81,17 @@ internal fun MethodReference.isSettingsRowsSort(): Boolean =
         returnType == "Ljava/util/List;"
 
 internal object SettingsComposeRowsFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/SettingsComposeRvmpFragment;",
+    returnType = "V",
     custom = ::isSettingsComposeRowsMethod,
 )
 
 internal object SupportGroupDefaultStateFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("/SupportGroupVM;") && method.name == "defaultState"
-    },
+    definingClass = "Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/support/SupportGroupVM;",
+    name = "defaultState",
 )
 
 internal object OpenDebugCellVmDefaultStateFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("/OpenDebugCellVM;") && method.name == "defaultState"
-    },
+    definingClass = "Lcom/ss/android/ugc/aweme/setting/ui/rvmpcompose/group/support/cells/OpenDebugCellVM;",
+    name = "defaultState",
 )

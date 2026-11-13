@@ -1,329 +1,468 @@
-![Buwin - Lấy lại quyền kiểm soát Bảng tin TikTok với các tính năng lọc nội dung, cử chỉ, phát lại, tải xuống và bảo vệ quyền riêng tư](assets/readme-hero.png)
+![Hushfeed. Take back your feed with focused controls for filtering, gestures, playback, downloads and privacy.](assets/readme-hero.png)
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="Phiên bản" src="https://img.shields.io/badge/phiên%20bản-0.75.0-6f42c1.svg" /></a>
-  <a href="LICENSE"><img alt="Giấy phép" src="https://img.shields.io/badge/giấy%20phép-GPLv3-blue.svg" /></a>
-  <a href="https://www.android.com/"><img alt="Hệ điều hành" src="https://img.shields.io/badge/nền%20tảng-Android%2010%20--%2015%2B%20%7C%20MagicOS%20%7C%20HyperOS%20%7C%20One%20UI-3ddc84.svg" /></a>
-  <a href="https://github.com/MorpheApp/morphe-manager"><img alt="Morphe" src="https://img.shields.io/badge/tương%20thích-Morphe-00b894.svg" /></a>
-  <a href="https://github.com/minh-quann/buwin-tiktok-patches/issues"><img alt="Thảo luận & Báo lỗi" src="https://img.shields.io/github/discussions/minh-quann/buwin-tiktok-patches?color=0969da" /></a>
-  <a href="https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/"><img alt="TikTok 47.4.3" src="https://img.shields.io/badge/TikTok-47.4.3-ff0050.svg" /></a>
+  <a href="CHANGELOG.md"><img alt="version" src="https://img.shields.io/badge/version-0.81.0-6f42c1.svg" /></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPLv3-blue.svg" /></a>
+  <a href="https://www.android.com/"><img alt="platform" src="https://img.shields.io/badge/platform-Android-3ddc84.svg" /></a>
+  <a href="https://github.com/MorpheApp/morphe-manager"><img alt="Morphe" src="https://img.shields.io/badge/works%20with-Morphe-00b894.svg" /></a>
+  <a href="https://github.com/SysAdminDoc/hushfeed/discussions"><img alt="Discussions" src="https://img.shields.io/github/discussions/SysAdminDoc/hushfeed?color=0969da" /></a>
+  <a href="https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/"><img alt="TikTok 47.7.2" src="https://img.shields.io/badge/TikTok-47.7.2-ff0050.svg" /></a>
 </p>
-
-# Buwin TikTok Patches
-
-**Buwin** là bộ bản vá mã nguồn mở cao cấp và toàn diện dành cho ứng dụng TikTok trên Android, được xây dựng và tối ưu hoá cho trình quản lý [Morphe Manager](https://github.com/MorpheApp/morphe-manager). Với Buwin, bạn hoàn toàn làm chủ bảng tin của mình: loại bỏ 100% quảng cáo và rác thị giác, tải đa phương tiện chất lượng gốc không logo hình mờ, tùy biến cử chỉ chống bấm nhầm, đồng bộ giao diện tràn viền mượt mà chuẩn phong cách iOS và bảo vệ tấm nền màn hình OLED tối đa.
-
-Mọi tính năng được tích hợp trực tiếp vào menu quản trị **Cài đặt Buwin** ngay trong ứng dụng TikTok. Hầu hết các công tắc mặc định ở trạng thái tắt, tôn trọng tuyệt đối giao diện gốc cho đến khi bạn chủ động kích hoạt những tính năng mong muốn.
-
-[Thêm Buwin vào Morphe](https://morphe.software/add-source?github=minh-quann%2Fbuwin-tiktok-patches) | [Tải gói bản vá mới nhất (.mpp)](https://github.com/minh-quann/buwin-tiktok-patches/releases/latest) | [Xem danh mục 135 bản vá](#-danh-mục-135-bản-vá-chi-tiết)
-
----
-
-## 💎 Những cải tiến kỹ thuật & Giao diện độc quyền của Buwin
-
-Phiên bản Buwin mang đến những nâng cấp phần cứng và giao diện chuyên sâu, đặc biệt tinh chỉnh cho các dòng điện thoại màn hình dài cao cấp (tỷ lệ $19.5:9$, $20:9$, độ phân giải $1.5\text{K} / 2\text{K}$, tần số quét cao $120\text{Hz}$):
-
-### 1. 📱 Tràn viền Status Bar đỉnh cao (See-Through Status Bar & iOS Style Blend)
-- **Tự động thích ứng tỷ lệ (Adaptive Viewport Scaling):** Tính toán khung hình video theo viewport cố định từ chính bộ chính sách thích ứng gốc (adaption policy) trước frame hình đầu tiên, triệt tiêu hoàn toàn hiện tượng nhấp nháy hoặc giật khung hình khi cuộn lướt.
-- **4 chế độ phối hợp Status Bar linh hoạt:**
-  - `Scale to fill (Balanced / iOS style)` *(Mặc định khuyên dùng)*: Phóng to tối thiểu và căn giữa video để tràn kín thanh trạng thái và cụm camera nốt ruồi mà không cắt phụ đề hay nội dung quan trọng, mang lại cảm giác mượt mà đồng nhất như trên iOS.
-  - `Shift video up (Zero crop)`: Dịch chuyển video lên sát mép trên với tỷ lệ 1:1 nguyên bản, không cắt xén bất kỳ pixel nào theo chiều ngang.
-  - `Shift video up (Split margin)`: Dịch chuyển video lên một nửa khoảng cách để cân bằng đều dải viền đen giữa cạnh trên và cạnh dưới.
-  - `Ambient gradient (YouTube style)`: Đẩy video lên dưới thanh trạng thái kèm hiệu ứng đổ bóng mờ gradient chuyển tiếp từ đen sang trong suốt, giữ cho đồng hồ và icon hệ thống luôn rõ nét.
-- **Hỗ trợ Cutout & Khử mép sub-pixel:** Tự động kích hoạt cờ `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` trên Android 9+ và tích hợp tỷ lệ bù mép sub-pixel (`1.008f`), xóa sổ triệt để các vệt đen siêu mảnh $1\text{px} - 4\text{px}$ ở các cạnh màn hình.
-- **Tôn trọng video ngang & LIVE preview:** Tự động nhận diện hướng luồng video gốc — chỉ fill video dọc, giữ nguyên video ngang và nút toàn màn hình; đối với preview phòng LIVE, tự động crop riêng SurfaceView và nâng cụm nhãn người dùng/thương mại lên vị trí tối ưu.
-- **Bài đăng ảnh:** Căn giữa theo chiều dọc khung ảnh ngắn trong trang ảnh, giữ kích thước ảnh và thao tác lướt ngang gốc. Với thanh kính, giới hạn phần vẽ trong mỗi ô bảng tin để texture video được tải trước không tràn vài pixel sang đáy bài ảnh bên cạnh.
-- **LIVE xem trước với thanh kính:** Cho riêng hình LIVE dọc phủ xuống sau hàng tab, bỏ nền màu và nền phản chiếu bên ngoài thanh kính. Giữ nguyên kích thước nút/thẻ sản phẩm, bố cục ô khách mời và phòng LIVE đã mở.
-- **Phản hồi chuyển tab:** Mở trang native ngay khi chọn tab; dò màu giao diện kính theo điểm ở tâm thanh, không dựng lại Canvas của cả vùng chỉ để xác định màu sáng/tối.
-- **Nền thumbnail khi tắt Live video behind:** Dùng cùng sáu mức Gaussian blur và dải chuyển tiếp 8dp của nền live. Ảnh bìa nhỏ được xử lý ở luồng nền rồi lưu thành bitmap; chỉ dựng lại khi ảnh/khung đổi, không áp bộ lọc sáu lớp theo từng khung video. LIVE vẫn giữ nền bên ngoài thanh trong suốt, còn nguồn hình của kính được đổi từ tọa độ view sang tọa độ buffer video khi PixelCopy.
-- **Liquid Glass background:** Chọn nền phản chiếu video trực tiếp, thumbnail blur hoặc đen trong cài đặt giao diện. Lựa chọn bật/tắt Live video behind cũ được chuyển tương ứng sang video/thumbnail; chế độ nền mới không làm mất hiệu ứng kính của viên thuốc. Sau khi đổi chế độ, khởi động lại để áp dụng backend phát video tương ứng.
-- **Tiết kiệm khi chọn nền đen:** Với video thường ở Trang chủ, vẽ nền đen trực tiếp, bỏ dựng lại cây View/texture và dừng vòng lấy mẫu khi đứng yên; cuộn hoặc đổi bố cục sẽ kiểm tra nguồn hình để khôi phục kính cho LIVE xem trước. Các tab Bạn bè, Shop, Hộp thư và trang khác vẫn giữ nền kính native.
-- **Liquid Glass video layout:** Thêm hai bố cục: video toàn màn hình với kính nổi, hoặc nền chứa thanh kính như hiện tại (mặc định). Fullscreen dùng chung viewport sau thanh với LIVE; riêng video dọc cao hơn 1,5 lần chiều rộng ở Trang chủ được vượt ngưỡng crop 16%. Video gần vuông/ngang, bài ảnh, tab khác và mọi chế độ cũ giữ chính sách cũ. Fullscreen không vẽ nền mờ/đen ngoài thanh; lựa chọn nền video/thumbnail/đen chỉ áp dụng cho bố cục nền cũ. Cần khởi động lại sau khi đổi bố cục.
-- **Chi tiết nền kính:** Dải PixelCopy sau thanh dùng đúng kích thước vùng hiển thị, bỏ giới hạn thu nhỏ 192/768 px. LIVE/fullscreen lấy mẫu theo nhịp vẽ màn hình, không giới hạn 30 Hz; mỗi lúc chỉ có một yêu cầu đang chờ và frame mới được đưa ra ở nhịp vẽ kế tiếp. Lỗi lặp lại vẫn giảm nhịp; không chụp cả khung video. TextureView dùng lại lớp GPU sẵn có, fullscreen/LIVE dựng lại vùng nền kính theo nhịp màn hình kể cả khi timestamp bằng 0 hoặc không đổi; phiên bản frame được quan sát cả ở lớp ghi nguồn lẫn từng lens để shader được dựng lại mà không chờ cuộn. Nền mờ trang trí bên ngoài thanh vẫn có đường xử lý riêng.
-- **Nguồn video fullscreen:** Kính ghép player trực tiếp với lớp UI trong suốt theo tọa độ native. Caption, chữ, avatar, icon, đĩa nhạc và các nhánh điều khiển LIVE được ghi riêng sau video; giữ alpha/burn-in, phép biến đổi, clipping và z-order. Các nhánh UI gốc giữ drawChild nội bộ, không vẽ lại nền toàn cảnh, cover lớn, footer đen, chính thanh kính hoặc seek bar nằm trên kính. Nguồn TextureView được đưa qua lớp GPU offscreen trước shader; không dùng ảnh bìa làm đầu vào fullscreen. Fullscreen chọn backend texture độc lập với nền cũ đen/thumbnail. Dò lại nguồn phải cập nhật player đã chọn; nếu mask chỉ chứa tabs/seek thì tìm player ở root cùng cửa sổ.
-- **Icon và màu Liquid Glass:** Icon tạo bài ở giữa dùng tài nguyên bo tròn `icon_bitmap_exp_02_icon_color_create_dark/light` cùng bộ mới với bốn tab còn lại; khung icon cố định, không lấy nhãn native để thêm hàng chữ lúc rebind. Feed screen → Accent color có 10 ô màu chính, vùng kéo chọn sắc độ và thanh cầu vồng đổi tông, kèm hình nền (Android 12+); HEX nằm cuối và thu gọn mặc định. Thao tác kéo chỉ xem trước, bấm Apply mới lưu; Cancel giữ nguyên màu trước đó; Use patched colors giữ màu đã vá. Màu active của icon/chữ và lens cập nhật khi về feed. Sáu điểm phân giải TUX native áp dụng màu theo token accent, giữ alpha, sắc độ và token cảnh báo; các trang đã cache màu cần mở lại hoặc khởi động lại. Ảnh bitmap có màu được vẽ sẵn vẫn theo tài nguyên của APK.
-- **Bộ đếm ảnh:** Giữ badge số ảnh native dưới vị trí thật của header Trang chủ/tìm kiếm, cách 12 dp; không chỉ dùng chiều cao header rồi bỏ sót phần status bar. Sửa riêng badge, không đổi ảnh, crop hay viewport. Mốc là pager cố định; preload, lướt dọc, đổi số ảnh và layout lại không cộng dồn hoặc ghim badge vào cửa sổ. Khi header ẩn hoặc tạm dừng patch, trả lại vị trí native.
-- **Khởi tạo lens:** Khi thanh kính xuất hiện, thử làm nóng shader tán sắc của viên thuốc một lần trong tiến trình ứng dụng bằng một lượt vẽ GPU ngoài màn hình. Công việc được trì hoãn sau bố cục đầu tiên và chạy trên luồng nền; không giả lập chạm/chuyển tab và không tạo vòng render liên tục.
-
-### 2. 🛡️ Bảo vệ màn hình OLED thông minh (Intelligent OLED Burn-In Guard)
-Dành riêng cho màn hình OLED/AMOLED, ngăn chặn vĩnh viễn hiện tượng lưu ảnh (burn-in) do các icon và nút điều khiển tĩnh nằm ở cùng một vị trí trong nhiều giờ:
-- **Tự động làm mờ khi nghỉ (Idle Dimming):** Khi không có thao tác chạm, toàn bộ các nút tương tác, thanh tua video, nhãn âm thanh, phụ đề và tab điều hướng sẽ tự động hạ độ sáng mờ nhẹ để bảo vệ các điểm ảnh phát quang. Độ mờ chuyển dần trong 600 ms; khi chạm, hiện lại trong 250 ms. Chạm giữa lúc đang mờ sẽ đảo chiều từ độ mờ hiện tại. Mức 0% đi qua các mức trung gian đến trong suốt, kể cả các nút điều hướng có sàn 10%; không đổi visibility hay khung bố cục.
-- **Thanh trượt tùy chỉnh thời gian chờ (Idle delay):** Cho phép tự do thiết lập thời gian không chạm trước khi làm mờ từ **1 đến 10 giây** (mặc định 5s).
-- **Thanh trượt tùy chỉnh độ mờ (Idle opacity):** Điều chỉnh độ sáng khi nghỉ linh hoạt từ **0%** *(biến mất hoàn toàn)* đến **100%** *(mặc định 25%)*.
-- **Dịch chuyển điểm ảnh tiền cảnh thông minh (Smart Foreground Pixel Shift):** Khi bật chế độ *Dim when idle and shift*, các nút điều khiển tiền cảnh (foreground controls) sẽ tự động dịch chuyển $2\text{dp}$ sau mỗi 2 phút theo chu kỳ 9 vị trí quanh vị trí gốc. Cơ chế nhận diện và khử trùng lặp cha/con thông minh, tuyệt đối không dịch chuyển khung hình Activity, video surface hay nền bottom bar, xóa sổ hoàn toàn hiện tượng lệch mép làm lộ viền đen cửa sổ.
-- **Đồng bộ cụm nút tự động cuộn (Auto-scroll Controls):** Bao gồm cả biểu tượng và nhãn nổi của tính năng tự động cuộn vào danh sách làm mờ đồng bộ khi nghỉ.
-
-### 3. 💊 Đồng bộ giao diện đáy Native & Thanh điều hướng nổi (Bottom Bar & Floating Dock)
-- **Nâng đồng bộ các widget Native:** Khi tăng khoảng trống hoặc sử dụng thanh nổi, toàn bộ các thành phần native của TikTok (phần mô tả caption, cột nút Thích/Bình luận/Lưu, đĩa nhạc quay, thanh tua video) được nâng đồng bộ trong pha measure/layout gốc, không bị đè che khuất hay lệch vị trí.
-- **Thanh điều hướng nổi dạng viên thuốc (Floating Capsule Dock):**
-  - Mở rộng chiều cao lên **$64\text{dp}$**, khoảng đệm trên/dưới **$16\text{dp}$** và lề hai bên **$16\text{dp}$**.
-  - Bo cong mút hình viên thuốc mềm mại bán kính **$200\text{dp}$**.
-  - Chất liệu kính mờ tối sang trọng (Dark Frosted Glass `#50000000`, độ đục 31%) đi kèm viền phản quang mỏng nhẹ (`#26FFFFFF`), nổi lơ lửng phía trên thanh cử chỉ hệ thống **$16\text{dp}$**.
-- **Triệt tiêu hoàn toàn giật lag cuộn 120Hz (Khử Layout Thrashing):** Khóa cố định chiều cao spacer đáy và tối ưu hóa thời điểm cập nhật kích thước, ngăn chặn vòng lặp tính toán lại bố cục giữa thanh nổi và cell video, đem lại thao tác vuốt cuộn êm ái tuyệt đối ở tần số quét cao $120\text{Hz}$.
-- **Khoảng chừa an toàn đồng bộ:** Áp dụng khoảng đệm đáy chuẩn xác cho khung chat tin nhắn, thanh nhập bình luận và bottom sheet; tự động bỏ qua phần đệm thêm khi bàn phím ảo (IME) đang mở.
-
-### 4. 🔘 Nút gạt chuyển đổi hiện đại (Modern Fluid Switch Toggles)
-- Thiết kế lại toàn bộ nút gạt trong menu cài đặt với kích thước rãnh chuẩn $51 \times 31\text{dp}$, bo tròn góc $16\text{dp}$.
-- Phối màu trực quan và trang nhã: Màu kích hoạt xanh ngọc lục bảo (`#34C759`), nền tắt xám tối thanh lịch (`#39393D` ở Chế độ tối) và xám nhạt (`#E9E9EA` ở Chế độ sáng).
-- Cần trượt tròn màu trắng tinh khôi (`#FFFFFF`, đường kính $27\text{dp}$) tích hợp bóng đổ ambient nhẹ $1\text{dp}$ (`#1A000000`), mang lại phản hồi xúc giác thị giác sinh động và cao cấp.
-
-### 5. 🏷️ Nhận diện thương hiệu Buwin đồng bộ 100%
-- Toàn bộ bytecode Smali, giao diện menu, trang thông tin Giới thiệu, bảng điều khiển chẩn đoán và thông báo hệ thống đều mang nhận diện thương hiệu **Buwin**.
-- Liên kết mã nguồn và diễn đàn hỗ trợ trỏ thẳng về repository chính thức: [minh-quann/buwin-tiktok-patches](https://github.com/minh-quann/buwin-tiktok-patches).
-
----
-
-## 🌟 Những tính năng vượt trội mà Buwin mang lại
-
-- **Bảng tin trong lành & Không quảng cáo (Clean Feed):** Loại bỏ hoàn toàn quảng cáo tài trợ trên feed, biểu ngữ nổi, giỏ hàng TikTok Shop, phòng LIVE, bài đăng hình ảnh, tin 24h (Stories) hoặc lọc bất kỳ video nào theo từ khóa cá nhân. Video do chính bạn đăng sẽ không bao giờ bị ẩn. Cho phép đặt tab mở app mặc định (Đang theo dõi, Bạn bè, Hộp thư, Hồ sơ).
-- **Cử chỉ thông minh chống chạm nhầm:** Yêu cầu xác nhận chạm lần hai trước khi Theo dõi, Thích hoặc Đăng lại nhanh. Tùy biến hoặc vô hiệu hóa cử chỉ chạm hai lần (Double-tap), nhấn giữ (Long-press) và vuốt sang trái (Swipe-left). Giữ nguyên vị trí video hiện tại khi chạm nút Trang chủ.
-- **Trải nghiệm phát lại đỉnh cao (Advanced Playback):** Tự do lựa chọn tốc độ phát mặc định (lên đến $3\times$), ghi nhớ mốc thời gian đang xem dở dang khi lướt quay lại, tiếp tục phát âm thanh khi tắt màn hình hoặc chuyển sang ứng dụng khác (Background Playback), chế độ thu nhỏ góc màn hình (Picture-in-Picture), tự động phát tiếp video tiếp theo (Auto-advance).
-- **Tải xuống đa phương tiện chất lượng gốc (Lossless Downloads):** Lưu video không logo hình mờ Watermark, tải ảnh gốc độ phân giải đầy đủ, tách riêng file âm thanh nền MP3/AAC, tải phụ đề SRT rời và gộp bài đăng nhiều ảnh thành video MP4 hoàn chỉnh. Hỗ trợ tải ngay cả trên các video bị chủ sở hữu khóa nút lưu.
-- **Bình luận & Hộp thư tiện nghi:** Tự động dịch bình luận sang tiếng Việt bằng bộ dịch gốc, tìm kiếm bình luận theo từ khóa, lọc ẩn bình luận spam, ẩn các mục rác trong Hộp thư đến và duy trì chuỗi tia sét (Streak) tự động với bạn bè.
-- **Quyền riêng tư & Chế độ ẩn danh (Ghost Mode):** Xem Story và xem Hồ sơ cá nhân của người khác mà không lưu lại dấu vết, ẩn chỉ báo đang soạn tin nhắn và trạng thái online, không lưu video vào Lịch sử xem, chặn đứng toàn bộ tiến trình thu thập dữ liệu hành vi gửi về máy chủ, bảo vệ khay nhớ tạm (Clipboard), ẩn mã quảng cáo (GAID) và khóa ứng dụng bằng vân tay/khuôn mặt/PIN.
-- **Cân bằng thời gian sử dụng:** Đặt hạn mức xem video mỗi ngày theo số lượng video hoặc thời lượng phút, hỗ trợ khóa bảng tin khi hết hạn mức để bạn chỉ sử dụng TikTok cho mục đích nhắn tin.
-
-![Các nút điều khiển lớp phủ](assets/overlay-controls.png)
-
----
-
-## 🚀 Hướng dẫn cài đặt từng bước
-
-1. **Chuẩn bị tệp APK TikTok gốc:** Tải tệp APK TikTok phiên bản **47.4.3** từ APKMirror: [TikTok 47.4.3 Release APK](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-4-3-release/).
-   - *Kiến trúc hỗ trợ:* `arm64-v8a`, `armeabi-v7a`, `nodpi`, `minSdk 23`.
-   - *Mã băm SHA-256 APK gốc:* `af7cbe2b00d33ff1339730f6abb8ed7e387a83b27ff2b16748b8f41e6fc87e0b`.
-2. **Cài đặt Morphe Manager:** Sử dụng Morphe Manager phiên bản **1.34.0** trở lên. Trước khi vá, vào mục **Cài đặt trong Morphe Manager > Tiến trình thực thi (Process runtime)** và tăng dung lượng RAM lên ít nhất **1,024 MB** để quá trình biên dịch không bị gián đoạn.
-3. **Thêm nguồn Buwin vào Morphe:**
-   - Trên điện thoại, nhấn trực tiếp liên kết: **[Thêm Buwin vào Morphe](https://morphe.software/add-source?github=minh-quann%2Fbuwin-tiktok-patches)**.
-   - Hoặc mở Morphe Manager $\to$ tab **Nguồn (Sources)** $\to$ bấm dấu **+** $\to$ dán liên kết: `https://github.com/minh-quann/buwin-tiktok-patches`.
-   - Bạn cũng có thể tải tệp bundle `.mpp` từ trang [Releases mới nhất](https://github.com/minh-quann/buwin-tiktok-patches/releases/latest) để nạp dưới dạng tệp cục bộ.
-4. **Chọn các bản vá:** Ở chế độ Đơn giản (Simple mode), Morphe Manager sẽ tự động tích chọn sẵn 117 bản vá tối ưu nhất. Bạn có thể chuyển sang chế độ Chuyên gia (Expert mode) để lựa chọn thêm 18 bản vá chuyên sâu theo nhu cầu.
-5. **Tiến hành vá APK:** Chọn tệp APK TikTok gốc đã tải ở Bước 1 và nhấn **Patch**. Giữ nguyên khóa ký (Keystore) mặc định của Morphe để các bản cập nhật sau này có thể cài đè mà không làm mất dữ liệu.
-6. **Cài đặt & Thưởng thức:** Cài đặt file APK đã vá, mở TikTok và vào mục **Cài đặt và quyền riêng tư (Settings and privacy)** $\to$ menu **Buwin** sẽ xuất hiện ngay ở đầu danh sách.
-
-> [!NOTE]
-> Các bản vá loại bỏ tệp tài nguyên thừa (như ngôn ngữ không dùng, công cụ tạo video) sẽ xóa trực tiếp trong quá trình đóng gói APK. Vì vậy tính năng Tạm dừng hay Khôi phục cài đặt không thể lấy lại các tệp này nếu bạn đã chọn xóa chúng lúc vá.
-
----
-
-## ⚙️ Quản trị cài đặt Buwin & Lối tắt tiện lợi
-
-Ngoài việc truy cập qua menu *Cài đặt và quyền riêng tư*, bạn có thể mở nhanh trang cài đặt Buwin ở bất kỳ đâu trên bảng tin bằng 2 lối tắt tiện lợi:
-- **Nhấn và giữ chữ "Dành cho bạn"** ở đầu bảng tin video.
-- **Nhấn và giữ biểu tượng "Trang chủ"** ở thanh điều hướng nổi phía dưới cùng *(yêu cầu bật bản vá Feed tab navigation)*.
-
-Menu cài đặt tích hợp thanh tìm kiếm thông minh cho phép tra cứu nhanh mọi tính năng theo tên hoặc mô tả và bật/tắt trực tiếp tại chỗ. Nút **Cài đặt nhanh (Quick setups)** hỗ trợ chuyển đổi sang chế độ Yên tĩnh (Calm), Riêng tư (Private) hoặc khôi phục mặc định chỉ với một chạm.
 
 <p align="center">
-  <img src="assets/settings/settings.png" alt="Trang chủ cài đặt Buwin" width="260" />
-  <img src="assets/settings/playback-sound.png" alt="Thẻ cài đặt âm thanh Chế độ tối" width="260" />
-  <img src="assets/settings/playback-sound-light.png" alt="Thẻ cài đặt âm thanh Chế độ sáng" width="260" />
+  <a href="https://ko-fi.com/X8K126YVER">
+    <img height="42" src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Buy me a coffee on Ko-fi" />
+  </a>
 </p>
 
-### Các nhóm danh mục chính trong Cài đặt Buwin:
-- **Bảng tin của bạn:** Bộ lọc bảng tin, Điều hướng tab, Giao diện bảng tin, Phát lại và Thời gian sử dụng.
-- **Trò chuyện:** Bình luận và Hộp thư đến.
-- **Lưu & Chia sẻ:** Tải xuống và Bảng chia sẻ (Share sheet).
-- **Quyền riêng tư & Ứng dụng:** Quyền riêng tư, Ứng dụng, Khu vực, Sao lưu & Khôi phục, và Feature Gate Lab.
-- **Buwin:** Trạng thái hệ thống, Tạm dừng Buwin, Công cụ chẩn đoán, Giới thiệu Buwin và Báo lỗi.
+<p align="center">
+  <sub><em>If Hushfeed makes TikTok better for you, a coffee helps me keep testing patches and maintaining them as TikTok changes.</em></sub>
+</p>
 
----
+# Hushfeed
 
-## 📋 Danh mục 135 bản vá chi tiết
+Hushfeed is a set of [Morphe](https://github.com/MorpheApp/morphe-manager) patches for TikTok. You bring the TikTok APK, Morphe Manager patches it on your phone, and the patched app gets a Hushfeed page in its settings with a switch for each patch you picked. Hide the ads and the clutter over videos. Make Follow and Like ask for a second tap. Save videos without the watermark, and stop the usage statistics and crash reports TikTok sends home.
 
-Bảng tra cứu toàn bộ 135 bản vá mã nguồn của Buwin:
+Most switches start off, so a freshly patched TikTok looks and works the way it ships until you turn something on. What changed in each version is in the [changelog](CHANGELOG.md).
 
-| Tên bản vá (Morphe Patch) | Mô tả tính năng chi tiết |
+**[Add Hushfeed to Morphe](https://morphe.software/add-source?github=SysAdminDoc%2Fhushfeed)** | [Download the latest bundle](https://github.com/SysAdminDoc/hushfeed/releases/latest) | [Browse the 147 source patches](#patches)
+
+> [!IMPORTANT]
+> Hushfeed targets the global TikTok package, `com.zhiliaoapp.musically`, version [47.7.2](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-7-2-release/). Patch that exact build, as the bundle or the APK ([step 1](#install) says which). See [Supported target](#supported-target) for the build details.
+
+Hushfeed v0.81.0 contains 147 patches for TikTok 47.7.2. New in this one: TikTok moves to 47.7.2. You can keep your own watch history, hide read receipts and clear out reposts, likes or Favorites in one go, and the settings have a new look in TikTok's colors. It needs Morphe Manager 2.4.0 or newer.
+
+The main branch contains 147 patches, the same set as v0.81.0.
+
+## What it changes
+
+- **Feed:** Hide ads, Shop, LIVEs, stories, photo posts and any creator or video that matches your own rules. Your own posts are never hidden. TikTok can open on Following, Friends, Inbox or Profile instead of For You.
+- **Touch controls:** Ask for a second tap before Follow, Like or a quick repost goes through. Remap or turn off long press and double tap, and keep For You where it is when you tap Home.
+- **Playback:** Choose the speed and quality, stop loops, pick up where you left off or move on by itself. A video can keep playing after you leave the app.
+- **Downloads:** Save videos without the watermark, full-size photos, the sound on its own and SRT subtitles, into folders and file names you choose. Saving works even when the creator turned downloads off.
+- **Comments and inbox:** Filter comments by words or accounts and translate them into your language. Choose which Inbox rows show up.
+- **Privacy:** Turn off supported telemetry, hide that you viewed a story or that you're typing, keep videos out of Watch history and put TikTok behind your fingerprint or PIN.
+- **Screen time:** Set a daily budget in videos or minutes with a hold when it runs out, or lock the feed and keep TikTok for messages.
+
+The settings screen comes in English, German, Spanish, Italian, Indonesian, Brazilian Portuguese, Russian, Turkish, Azerbaijani, Vietnamese, Thai and Simplified Chinese. It follows the language TikTok runs in. Simplified Chinese is a first pass, so corrections are welcome.
+
+The block, hide, sound and Not interested buttons Hushfeed can put on a video:
+
+![Overlay controls](assets/overlay-controls.png)
+
+## Install
+
+1. Get the TikTok 47.7.2 bundle or APK from APKMirror, since Google Play only offers the newest build. For Morphe Manager on a phone, take the file marked **BUNDLE** (an `.apkm`) from the [47.7.2 release page](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-7-2-release/). Manager needs less memory for it, and on a device with 3 GB it ran out of memory on the APK but patched the bundle in about a minute. On a computer, take the [47.7.2 APK](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-7-2-release/) (arm64-v8a + armeabi-v7a, nodpi) instead, since the desktop tool's merge of a bundle breaks three patches ([why](#why-you-have-to-fetch-that-apk-yourself)). If you already have the APK, Manager can still try it. Get the bundle if it runs out of memory.
+
+   On Android 11 and newer, Morphe Manager checks that TikTok's own key signed the file and warns you if it didn't. That warning means the file was changed after TikTok published it, so download it again.
+2. Use Morphe Manager 2.5.0 or newer. Hushfeed bundles after v0.81.0 are built against patcher 2.3.0, which Manager 2.5.0 was the first to ship, and older Managers won't load them. morphe-desktop 2.1.1 or newer works from a computer. Give it 2 GB of memory (`java -Xmx2g -jar morphe-desktop-2.1.1-all.jar patch ...`), because with every patch picked it runs out at 1 GB, which is Java's default on a computer with 4 GB of RAM. Universal ReVanced Manager can't import a Morphe bundle at all ([its issue #733](https://github.com/Jman-Github/Universal-ReVanced-Manager/issues/733)).
+3. Add Hushfeed as a source. On the phone, open [Add Hushfeed to Morphe](https://morphe.software/add-source?github=SysAdminDoc%2Fhushfeed). If **Open in Morphe** leaves you in the browser, open Morphe Manager, tap **Sources**, tap **+**, and paste `https://github.com/SysAdminDoc/hushfeed`. You can also download the `.mpp` file from the [latest release](https://github.com/SysAdminDoc/hushfeed/releases/latest) and load it as a local bundle. It's a patch bundle, not a TikTok APK.
+4. Pick the patches. Simple mode in Morphe Manager selects 128 of the 147 Hushfeed patches. The other 19 need Expert mode in Manager settings, and [Patches](#patches) says why each one stays out. Manager shows all 147 Hushfeed patches in eleven categories you can expand or collapse. Leave **Use embedded VM** on under **Settings > Patcher**, since it lets the patcher use whatever memory the phone can spare. Patch TikTok with Hushfeed's patches alone. Another source picked beside it can add to the memory patching needs, and its patches can change the same TikTok code Hushfeed does. Where Manager runs as a 32-bit app, it can only give the patcher 1 GB. In tests on a computer with that limit, Simple mode's patches fit, and so did every Hushfeed patch picked at once except with `AMOLED dark theme` and `Region spoof` both on. That pair pushed it past 1 GB, so on a 32-bit Manager turn on only one of them.
+5. Patch the original file from step 1. Hushfeed stops with an error on an APK it has already patched. Keep the manager's existing signing key, because an update only installs over your copy, with your login intact, when it's signed with the same key.
+6. Install the patched APK. If TikTok from Google Play is still on the phone, uninstall it first. Android won't put the patched app over it because they're signed with different keys. Uninstalling erases TikTok's data on the phone, so you'll log in again, and drafts you haven't posted go with it. Then open TikTok and go to **Settings and privacy**. Hushfeed is the first row, and [Settings](#settings) has two quicker ways in.
+
+The patches that take files out of TikTok do it while patching, so Pause and a settings import can't put those files back. Read the [native-language recovery steps](#tiktok-stays-in-english-after-removing-language-packs) before you remove languages.
+
+## Choose defaults while patching
+
+Each patch with settings has Morphe options that set the patched app's starting values. They apply until you change a setting, and Reset goes back to them. An update keeps whatever you already saved. For example, to show an author's country as a flag:
+
+```powershell
+java -jar morphe-desktop-all.jar patch -p patches.mpp -e "Show author region" -Oshow_author_region=true -Oregion_as_flag=true tiktok.apk
+```
+
+For repeat builds, `options-create -p patches.mpp -o options.json` writes every option to a file you can edit and pass back with `--options-file`. A setting shared by two patches needs the same value in both, or patching stops and says which one conflicts. The keys are in [the patch catalog](patches-list.json).
+
+## Settings
+
+Besides the row at the top of TikTok's **Settings and privacy**, two shortcuts skip Profile and work while you're signed out: press and hold **For You** at the top of the feed, or long-press **Home** on the bottom bar. A quick tap on either still does what it always did. The Home shortcut needs **Feed tab navigation** selected along with **Settings** when you patch, and it's the one to use if you've hidden the tab names at the top of the feed.
+
+The search box finds controls by title or description and flips a plain switch right in the results. In unreleased builds, categories open and collapse directly beneath their main-list rows. Several can stay open at once. Hold a result switch to reveal its control in that same list; screen readers offer **Open setting location**. Back dismisses search first. Quick setups has been removed.
+
+The status chip next to the Hushfeed title scrolls down to the full status card. About Hushfeed has the build details and the license notices. **Report a problem** opens a GitHub bug report with your versions and the switches you have on filled in, and **Support Hushfeed** opens Ko-fi. A few controls you'll want to know about:
+
+- **Pause Hushfeed**, under the Hushfeed heading, turns the runtime features off from the next start and keeps every choice you made. [Is it Hushfeed?](#is-it-hushfeed-pause-it-and-see) lists what it can't reach.
+- **Backup and restore** saves your settings and Feature Gate Lab rules to a JSON file. A backup from an older Hushfeed restores what it has and leaves the rest as you set it. Restore and reset keep one undo copy inside TikTok, but clearing TikTok's data takes that copy too, so back up to a file first.
+- **Import watch history**, under Feed filter > Seen videos, reads the JSON file from [your TikTok data download](https://support.tiktok.com/en/account-and-privacy/personalized-ads-and-data/requesting-your-data) so Hide already seen videos knows what you've watched. The file's dates don't name a time zone, so they're read in your phone's zone when you pick the file. It takes up to 2 MB and 10,000 entries.
+- **Diagnostics** exports a report you can attach to a bug, and the report stays on your phone until you share it. Its **Hook status** row says whether the hooks found what they need in your TikTok build. It hears from comments, comment translation, the inbox, the share sheet, the feed overlay, the bottom navigation and the story viewer, feed models, playback quality, sensitive warnings, CAPTCHA account state, the external browser, sticker saves and story saves. A switch can read on while its hook found nothing, and this row is how you'd know.
+
+Exported diagnostics have a PUSH DELIVERY section. Its counters cover stages observed in the current process. Zero means unobserved. During timed capture, actual notification attempts also record Android permission and channel state. Native registration tracing covers global TikTok 47.7.2, and any other build marks it unsupported. Shared upload counters cover all transports, and cache hits aren't fresh server acknowledgments. Tokens and message contents stay out of the report.
+- **Feature Gate Lab** changes values TikTok reads for its own features. Its reviewed presets show each value before you apply it, and Undo last Lab change puts the old ones back. A gate outside those presets can break sign-in or the feed, so leave it alone unless you know what it does.
+
+Unreleased settings use flat rows with the same controls in dark and light mode.
+
+<img src="assets/settings/settings.png" alt="Hushfeed settings home" width="260" /> <img src="assets/settings/playback-sound.png" alt="Player controls in the expanded Playback section" width="260" /> <img src="assets/settings/playback-sound-light.png" alt="Expanded Playback controls in light mode" width="260" />
+
+<details>
+<summary>Settings sections and tools</summary>
+
+| Section | Screenshot |
 |---|---|
-| `Accent color` | Đổi màu chủ đạo của các nút bấm và chữ sang xanh dương, xanh lá, tím, cam, mã màu tùy chọn hoặc màu theo hình nền hệ thống (Material You từ Android 12 trở lên). Áp dụng lúc vá. |
-| `Advanced downloads` | Chọn độ phân giải khi tải video, tải ảnh gốc HD, tách riêng file âm thanh nền, gộp bài đăng ảnh thành video MP4, tải hàng loạt từ trang cá nhân. Mặc định tắt. |
-| `Allow Duet and Stitch` | Bật nút Duet và Stitch trên cả những video bị chủ bài đăng khóa. Mặc định tắt. |
-| `Allow screenshots and Circle to Search` | Mở khóa chụp ảnh màn hình, quay video và Khoanh tròn để tìm kiếm (Circle to Search) trên mọi màn hình bị TikTok chặn. Mặc định tắt. |
-| `Always show publish date` | Hiển thị ngày và giờ đăng video chi tiết ngay cạnh tên tác giả. Bật sẵn mặc định. |
-| `Always upload in HD` | Luôn tải video lên với độ phân giải cao nhất (HD) mà không cần bật thủ công mỗi lần đăng bài. Mặc định tắt. |
-| `AMOLED dark theme` | Đổi toàn bộ nền xám của Chế độ tối sang màu đen tuyền ($#000000$), tiết kiệm pin tối đa cho màn hình OLED. Áp dụng lúc vá. |
-| `App lock` | Khóa bảo vệ TikTok bằng vân tay, khuôn mặt hoặc mã PIN khi mở app hoặc khi quay lại sau thời gian nhất định. Mặc định tắt. |
-| `Automatic video advance` | Tự động chuyển tiếp sang video tiếp theo khi video hiện tại kết thúc rảnh tay. Mặc định tắt. |
-| `Block author button` | Gắn thêm nút thao tác nhanh trên video để chặn tác giả, ẩn tác giả hoặc chặn âm thanh với một chạm. Mặc định tắt. |
-| `Block contact list access` | Trả về danh bạ trống khi TikTok yêu cầu quyền đọc danh bạ điện thoại, bảo vệ sự riêng tư. Mặc định tắt. |
-| `Block installed app scanning` | Trả về danh sách trống khi TikTok quét danh mục ứng dụng đã cài trên máy bạn. Mặc định tắt. |
-| `Block P2P video relay` | Loại bỏ các thành phần biến điện thoại thành trạm phát lại P2P cho người khác, giảm dung lượng APK ~3.5 MB và tiết kiệm mạng. Áp dụng lúc vá. |
-| `Block popups` | Chặn các cửa sổ bật lên phiền toái như gợi ý kết bạn, khuyến mãi hoặc lời mời sự kiện. Mặc định tắt. |
-| `Block suggested video notifications` | Chặn thông báo gợi ý video phiền toái; thông báo tin nhắn và tương tác từ bạn bè vẫn nhận bình thường. Bật sẵn mặc định. |
-| `Camera and microphone indicator` | Hiển thị chấm cảnh báo nhỏ ở góc màn hình khi TikTok đang truy cập camera hoặc micrô. Mặc định tắt. |
-| `Change app name` | Đổi tên hiển thị của ứng dụng ngoài màn hình chính để phân biệt với bản TikTok gốc. Áp dụng lúc vá. |
-| `Comment publish diagnostics` | Ghi lại nhật ký chẩn đoán khi gửi bình luận thất bại, tìm nguyên nhân bình luận bị ẩn. Tự động hoạt động. |
-| `Comment send fix` | Sửa triệt để lỗi TikTok âm thầm hủy bình luận không lý do mà không hiện thông báo lỗi. Tự động hoạt động. |
-| `Comment sort controls` | Luôn mở đầy đủ menu sắp xếp bình luận (Hàng đầu, Mới nhất, Bình luận có media, Bình luận của tác giả). Mặc định tắt. |
-| `Comment tools` | Ẩn bình luận chứa từ khóa hoặc tài khoản chỉ định, thêm thanh tìm kiếm và mở liên kết trong bình luận. Mặc định tắt. |
-| `Confirm feed interactions` | Yêu cầu chạm xác nhận lần hai trước khi Theo dõi, bấm Thích hoặc Đăng lại nhanh để chống chạm nhầm. Mặc định tắt. |
-| `Copy bio and IDs` | Nhấn giữ tiểu sử để sao chép, thêm nút sao chép ID người dùng và ID video trong bảng chia sẻ. Bật sẵn mặc định. |
-| `Copy comments without username` | Chỉ sao chép nội dung văn bản thuần túy của bình luận mà không dính kèm tên người dùng. Bật sẵn mặc định. |
-| `Custom launcher icon` | Đổi biểu tượng ứng dụng ngoài màn hình chính sang biểu tượng theo chủ đề màu hệ thống (Themed icon) hoặc hình tùy chọn. Áp dụng lúc vá. |
-| `Custom offline videos limit` | Mở rộng giới hạn tải video xem ngoại tuyến (từ 1 đến 10,000 video) và lưu trữ không giới hạn thời gian. Mặc định tắt. |
-| `Device privacy guard` | Chặn TikTok đọc khay nhớ tạm (Clipboard), ẩn mã quảng cáo (GAID), ẩn kết nối VPN và trạng thái Root. Mặc định tắt. |
-| `Diagnostic tools` | Cung cấp hệ thống ghi nhật ký và xuất báo cáo chẩn đoán chi tiết khi gặp lỗi. Mặc định tắt. |
-| `Disable login requirement` | Gỡ bỏ yêu cầu bắt buộc đăng nhập tài khoản mới được xem video. Tự động hoạt động. |
-| `Disable screen capture detection` | Ngăn chặn TikTok phát hiện hành động chụp ảnh màn hình hoặc quay video màn hình của bạn. Tự động hoạt động. |
-| `Disable telemetry` | Vô hiệu hóa toàn bộ tiến trình gửi dữ liệu phân tích sử dụng và báo cáo lỗi về máy chủ TikTok và bên thứ ba. Mặc định tắt. |
-| `Disable the long press quick share` | Vô hiệu hóa menu chia sẻ nhanh khi nhấn giữ nút Chia sẻ, tránh gửi nhầm video. Mặc định tắt. |
-| `Disable the long press repost` | Vô hiệu hóa tính năng đăng lại nhanh khi nhấn giữ nút Thích. Mặc định tắt. |
-| `Double-tap controls` | Tùy biến cử chỉ chạm 2 lần vào màn hình: không làm gì, mở bình luận, sao chép link, lưu âm thanh, tua nhanh hoặc hẹn giờ ngủ thay vì tự động thả tim. Mặc định tắt. |
-| `Downloads` | Tải video và hình ảnh chất lượng cao không có watermark, tự do chọn thư mục lưu và cấu trúc đặt tên file. Bật sẵn mặc định. |
-| `Drop the animated image cache` | Tối ưu hóa RAM bằng cách giải mã nhãn dán động và GIF theo từng khung hình phát thay vì nạp trước ồ ạt. Mặc định tắt. |
-| `Enable voice comments` | Kích hoạt tính năng bình luận bằng giọng nói cho các tài khoản chưa được TikTok mở tính năng này. Mặc định tắt. |
-| `Expand activity list` | Luôn tự động mở rộng danh sách Hoạt động và Người theo dõi mới trong Hộp thư đến. Mặc định tắt. |
-| `Feature Gate Lab` | Trang thí nghiệm nâng cao cho phép can thiệp và bật/tắt các cờ tính năng ẩn thử nghiệm của TikTok. Mặc định tắt. |
-| `Feature Gate Recorder` | Ghi lại các cờ thử nghiệm mà TikTok truy xuất trong quá trình bạn sử dụng app. Mặc định tắt. |
-| `Feed filter` | Lọc sạch quảng cáo trên bảng tin, cho phép ẩn phòng LIVE, TikTok Shop, video gắn nhãn AI hoặc lọc theo từ khóa, tác giả. Chặn quảng cáo được bật sẵn. |
-| `Feed tab navigation` | Tùy biến ẩn/hiện các tab trên đầu feed và thanh điều hướng bên dưới, đổi tên tab, chọn tab mặc định khi mở app. Quản lý trong Cài đặt Buwin. |
-| `Feed text sizes` | Cho phép tăng/giảm kích thước phông chữ của phần mô tả video, tên tác giả và ngày đăng để dễ đọc hơn. Mặc định tắt. |
-| `Fit the video to the screen` | Hiển thị trọn vẹn toàn bộ khung hình video mà không bị cắt hai bên trên màn hình gập, màn hình vuông hoặc đa nhiệm chia đôi màn hình. Mặc định tắt. |
-| `Fix Google login` | Sửa lỗi không đăng nhập được bằng tài khoản Google trên các bản ứng dụng đã vá. Tự động hoạt động. |
-| `Foldable split comment view` | Trên màn hình gập hoặc máy tính bảng, hiển thị bảng bình luận nằm song song bên cạnh video thay vì phủ đè lên video. Mặc định tắt. |
-| `Follow diagnostics` | Hiển thị thông báo giải thích lý do cụ thể khi hành động Theo dõi bị hệ thống TikTok từ chối. Tự động hoạt động. |
-| `Ghost mode` | Chế độ ẩn danh hoàn toàn: xem Story và Hồ sơ không để lại dấu vết, ẩn chỉ báo đang gõ tin nhắn và ẩn trạng thái online. Mặc định tắt. |
-| `Hide already seen videos` | Ghi nhớ danh sách video đã xem và tự động ẩn khi feed phân phối lại, giúp bảng tin luôn luôn mới 100%. Mặc định tắt. |
-| `Hide CAPTCHA popups` | Bỏ qua các thử thách giải đố CAPTCHA phiền toái hiện lên ngẫu nhiên khi đang lướt xem video. Mặc định tắt. |
-| `Hide comment popup ads` | Chặn các hình động quảng cáo nhãn hàng tự nhảy lên khung bình luận khi gõ từ khóa được tài trợ. Mặc định tắt. |
-| `Hide feed follow button` | Ẩn nút dấu cộng (+) Theo dõi nhanh bên dưới ảnh đại diện tác giả trên bảng tin để tránh bấm nhầm. Mặc định tắt. |
-| `Hide feed LIVE button` | Ẩn nút LIVE và menu bên ở góc trên bên trái màn hình bảng tin. Mặc định tắt. |
-| `Hide feed save button` | Ẩn nút Lưu video (Bookmark) ở cột chức năng bên phải để màn hình thoáng đãng hơn. Mặc định tắt. |
-| `Hide feed search button` | Ẩn nút Tìm kiếm ở góc trên bên phải màn hình bảng tin. Mặc định tắt. |
-| `Hide floating promotions` | Ẩn các huy hiệu khuyến mãi nổi, hộp quà, đồng xu và đồng hồ đếm ngược trên bảng tin. Mặc định tắt. |
-| `Hide inbox items` | Ẩn các mục không dùng trong Hộp thư đến như Yêu cầu tin nhắn, TikTok Shop, hàng Stories, nút gọi điện. Mặc định tắt. |
-| `Hide inbox stories` | Ẩn hàng bong bóng Stories trên đầu Hộp thư đến. Mặc định tắt. |
-| `Hide comment typing suggestions` | Ẩn thanh gợi ý biểu tượng cảm xúc và nhãn dán tự nhảy lên phía trên ô nhập bình luận khi gõ phím. Mặc định tắt. |
-| `Hide profile shortcuts` | Ẩn các nút lối tắt bên dưới tiểu sử hồ sơ như TikTok Studio, Đơn hàng của bạn, bong bóng Thoughts. Mặc định tắt. |
-| `Hide search suggestions` | Ẩn danh sách tìm kiếm xu hướng gợi ý sẵn trước khi gõ từ khóa. Mặc định tắt. |
-| `Hide suggested accounts` | Ẩn mục gợi ý "Những người bạn có thể biết" trong Hộp thư đến, Hồ sơ, tab Bạn bè và trên Bảng tin. Mặc định tắt. |
-| `Hide the launcher shortcuts` | Ẩn các lối tắt xuất hiện khi nhấn giữ biểu tượng ứng dụng TikTok ngoài màn hình chính điện thoại. Mặc định tắt. |
-| `Hide Play Store update offer` | Ngăn chặn Google Play đề xuất cập nhật đè bản ứng dụng chính thức lên bản đã vá. Áp dụng lúc vá. |
-| `Hide the risk control CAPTCHA` | Bỏ qua các câu đố kiểm tra rủi ro tài khoản khi lướt thông thường. Dành cho người dùng chuyên sâu. |
-| `Hide video overlays` | Cho phép ẩn từng thành phần chữ trên video như phần mô tả, thanh nhạc, các nút bên phải, nhãn địa điểm... để xem trọn vẹn video. Mặc định tắt. |
-| `Hold-and-slide 2x lock` | Nhấn giữ video rồi kéo nhẹ ngón tay xuống dưới để khóa tốc độ phát nhanh $2\times$ rảnh tay mà không cần giữ liên tục. Mặc định tắt. |
-| `In-app browser privacy guard` | Ngăn chặn các trang web mở trong trình duyệt nội bộ của TikTok truy cập trái phép vào dữ liệu ứng dụng. Mặc định tắt. |
-| `Keep a streak going` | Tự động gửi tin nhắn mẫu cho những người bạn chỉ định vào khung giờ định kỳ mỗi ngày để duy trì chuỗi tia sét (Streak). Mặc định tắt. |
-| `Keep playing in the background` | Cho phép video tiếp tục phát âm thanh khi chuyển sang ứng dụng khác hoặc khóa màn hình, kèm thông báo tạm dừng tiện lợi. Mặc định tắt. |
-| `Keep pulled sounds` | Tiếp tục phát âm thanh đối với những video bị TikTok tắt tiếng do bản quyền hoặc hạn chế khu vực. Mặc định tắt. |
-| `Keep the app language` | Khóa cố định ngôn ngữ bạn đã chọn trong cài đặt TikTok, ngăn app tự đổi theo ngôn ngữ hệ thống. Mặc định tắt. |
-| `Keep the Favorites tab` | Giữ lại tab Mục yêu thích và video đã lưu trên hồ sơ khi TikTok thử nghiệm giao diện ẩn tab này. Bật sẵn mặc định. |
-| `Keep the screen's refresh rate` | Ngăn TikTok tự hạ tần số quét màn hình theo khung hình video, duy trì độ mượt 90Hz hoặc 120Hz ổn định khi cuộn lướt. Mặc định tắt. |
-| `Lift text length limits` | Mở rộng giới hạn ký tự tối đa cho phép viết bình luận, ghi chú đăng lại và tiểu sử cá nhân dài hơn mặc định. Mặc định tắt. |
-| `Limit background traffic` | Ngăn TikTok tải trước video phía sau khi chạy nền, tiết kiệm dung lượng 4G/5G đáng kể. Mặc định tắt. |
-| `LIVE controls` | Chặn phòng LIVE trên bảng tin tự phóng to sau khi đếm ngược; hiển thị số người xem chính xác, cung cấp tùy chọn chất lượng và nút Ghi hình trực tiếp buổi phát. Mặc định tắt. |
-| `Location access governor` | Trả về vị trí trống khi TikTok yêu cầu tọa độ GPS, bảo vệ vị trí thực của bạn. Mặc định tắt. |
-| `Long-press controls` | Tùy biến cử chỉ nhấn giữ vào video: thả tim, mở bình luận, sao chép link, lưu âm thanh, chụp ảnh khung hình hoặc hẹn giờ tắt. Mặc định tắt. |
-| `Look like the store app` | Giả lập chữ ký phản hồi với hệ thống TikTok như thể ứng dụng tải từ Google Play Store, hỗ trợ chống bị nhả Follow. Áp dụng lúc vá. |
-| `Mute feed videos` | Tắt tiếng video trên bảng tin mà không làm ảnh hưởng đến âm lượng phát nhạc của các ứng dụng khác đang chạy ngầm. Mặc định tắt. |
-| `Network proxy` | Định tuyến toàn bộ kết nối bảng tin, tìm kiếm và bình luận qua máy chủ Proxy cá nhân của bạn mà không ảnh hưởng ứng dụng khác. Mặc định tắt. |
-| `Network request report` | Thống kê số lượng yêu cầu mạng gửi đến các máy chủ và thêm vào báo cáo chẩn đoán. Dành cho nghiên cứu chuyên sâu. |
-| `Not interested button` | Gắn nút "Không quan tâm" trực tiếp trên màn hình video để chặn các nội dung tương tự với một chạm. Mặc định tắt. |
-| `Notification controls` | Cho phép tắt riêng lẻ thông báo có người theo dõi mới, nhắc nhở chuỗi tia sét hoặc tắt hoàn toàn mọi thông báo đẩy. Mặc định tắt. |
-| `Open external links directly` | Mở liên kết trang web từ tiểu sử hoặc story trực tiếp bằng trình duyệt ngoài của điện thoại. Bật sẵn mặc định. |
-| `Picture-in-picture` | Kích hoạt chế độ Hình trong hình (PiP), video thu nhỏ thành cửa sổ nổi góc màn hình khi bạn thoát ra ngoài làm việc khác. Mặc định tắt. |
-| `Play SDR instead of HDR` | Luôn phát phiên bản SDR tiêu chuẩn của các video HDR, tránh việc màn hình bị đẩy độ sáng đột ngột gây chói mắt vào ban đêm. Mặc định tắt. |
-| `Playback quality` | Tự do chọn chất lượng phát video mặc định (Cao nhất, Thấp nhất, 720p...) và đặt chất lượng thấp hơn khi dùng dữ liệu di động. Mặc định tắt. |
-| `Playback speed` | Ghi nhớ tốc độ phát đã chọn cho các video tiếp theo, cho phép đặt tốc độ phát mặc định, mở rộng tốc độ lên đến $3\times$. Bật sẵn mặc định. |
-| `Prefer H.264 playback` | Ưu tiên giải mã định dạng video H.264 giúp thiết bị chạy mát hơn và tiêu thụ ít pin hơn. Mặc định tắt. |
-| `Profile background` | Mở khóa trình chỉnh sửa ảnh nền trang cá nhân và hiển thị hình nền cá nhân của người khác. Mặc định tắt. |
-| `Region spoof` | Giả lập mã quốc gia và nhà mạng theo quốc gia bạn chọn để mở khóa nội dung của vùng đó. Mặc định tắt. |
-| `Remember clear display` | Tự động duy trì chế độ màn hình sạch (Clear display) khi vuốt sang các video tiếp theo, hỗ trợ hẹn giờ tự bật sau vài giây. Mặc định tắt. |
-| `Remove avatar rings` | Gỡ bỏ vòng hào quang Story và LIVE xung quanh ảnh đại diện, chạm vào ảnh là mở thẳng trang hồ sơ. Mặc định tắt. |
-| `Remove content credential and card scanner assets` | Loại bỏ các thư viện quét thẻ thanh toán và chứng thực bản quyền thừa thãi, giảm kích thước APK ~11 MB. Áp dụng lúc vá. |
-| `Remove creation tools` | Loại bỏ toàn bộ camera, trình dựng video và hiệu ứng của TikTok, giảm dung lượng cài đặt ~38 MB (chỉ nên dùng nếu bạn không quay video). Áp dụng lúc vá. |
-| `Remove LIVE extras` | Loại bỏ hiệu ứng quà tặng, trò chơi mini và khách mời trong phòng LIVE, giảm dung lượng APK thêm ~3 MB. Áp dụng lúc vá. |
-| `Remove unused language packs` | Loại bỏ toàn bộ các gói ngôn ngữ không sử dụng, giảm dung lượng bộ nhớ đến ~26 MB. Tiếng Anh và tiếng Việt được giữ lại an toàn. Áp dụng lúc vá. |
-| `Repost diagnostics` | Ghi lại trạng thái phản hồi của máy chủ TikTok khi đăng lại video để theo dõi các trường hợp video đăng lại không hiển thị. Tự động hoạt động. |
-| `Resource and battery governor` | Ngăn chặn TikTok đọc con quay hồi chuyển/chuyển động và tắt bài kiểm tra tốc độ mạng chạy ngầm để tiết kiệm pin tối đa. Mặc định tắt. |
-| `Resume videos after scrolling` | Khi vuốt quay trở lại video trước đó, video sẽ tiếp tục phát từ đoạn đang xem dở thay vì phát lại từ đầu. Bật sẵn mặc định. |
-| `Run beside the store app` | Cho phép cài đặt bản TikTok đã vá song song độc lập với bản TikTok gốc tải từ CH Play mà không xung đột mã thiết bị. Áp dụng lúc vá. |
-| `Sanitize sharing links` | Tự động loại bỏ toàn bộ các đoạn mã theo dõi cá nhân khỏi liên kết chia sẻ video trước khi gửi đi. Bật sẵn mặc định. |
-| `Settings` | Tích hợp toàn bộ hệ thống menu Cài đặt Buwin vào ứng dụng TikTok, kích hoạt phím tắt nhấn giữ Dành cho bạn. Bản vá cốt lõi bắt buộc. |
-| `Share sheet tools` | Tùy biến ẩn những người và ứng dụng không dùng khỏi bảng chia sẻ, bổ sung các ứng dụng bạn hay dùng và sao chép link nhanh một chạm. Mặc định tắt. |
-| `Show author region` | Hiển thị quốc gia phát hành của video ngay bên cạnh tên tác giả. Mặc định tắt. |
-| `Show commenter handle and region` | Hiển thị ID người dùng (@username) và quốc gia của người bình luận ngay sau mốc thời gian. Mặc định tắt. |
-| `Show engagement rate` | Hiển thị tỷ lệ tương tác (tổng tương tác so với lượt xem) ngay cạnh tên tác giả. Mặc định tắt. |
-| `Show exact counts` | Hiển thị số lượt thích, bình luận và chia sẻ dưới dạng số đếm chi tiết đầy đủ (ví dụ $1,234,567$ thay vì $1.2\text{M}$). Mặc định tắt. |
-| `Show follow status` | Hiển thị rõ trên trang cá nhân của người khác xem họ có đang theo dõi lại bạn hay không. Bật sẵn mặc định. |
-| `Show LIVE search` | Bổ sung thanh tìm kiếm phòng phát trực tiếp chuyên biệt bên trong mục LIVE. Mặc định tắt. |
-| `Show the progress bar` | Luôn hiển thị thanh thời gian tiến trình trên mọi video để dễ dàng theo dõi và tua nhanh. Bật sẵn mặc định. |
-| `Show the progress bar thumbnail` | Hiển thị khung hình xem trước nhỏ gọn khi kéo thanh tiến trình để tìm chính xác phân đoạn cần xem. Bật sẵn mặc định. |
-| `SIM spoof` | Giả lập thông tin thẻ SIM và nhà mạng quốc tế mà bạn chỉ định. Mặc định tắt. |
-| `Skip content warnings` | Bỏ qua các màn hình cảnh báo nhạy cảm phiền toái để phát thẳng video. Mặc định tắt. |
-| `Skip first-launch setup` | Tự động bỏ qua các màn hình thiết lập ban đầu khi mới cài đặt ứng dụng (chọn sở thích, hướng dẫn vuốt tay). Bật sẵn mặc định. |
-| `Skip passkey sign-in` | Chuyển hướng sang các phương thức đăng nhập khác khi TikTok yêu cầu mã khóa bảo mật Passkey. Mặc định tắt. |
-| `Skip the splash ad` | Chặn hoàn toàn quảng cáo toàn màn hình hiển thị mỗi khi mở ứng dụng TikTok. Mặc định tắt. |
-| `Skip update checks` | Vô hiệu hóa các tác vụ ngầm kiểm tra cập nhật, ngăn chặn thông báo nhắc cập nhật trong app. Mặc định tắt. |
-| `Stay on the video in full screen` | Khi video kết thúc trong chế độ toàn màn hình, giữ nguyên ở video đó thay vì tự động chuyển sang video khác. Mặc định tắt. |
-| `Stop on-device AI profiling` | Ngăn chặn công cụ trí tuệ nhân tạo (AI) chạy ngầm trên máy của TikTok thu thập hồ sơ hành vi người dùng. Mặc định tắt. |
-| `Stop recording watch history` | Ngăn chặn TikTok ghi nhận các video đang xem vào danh sách Lịch sử xem tài khoản. Mặc định tắt. |
-| `Stop saving search history` | Không lưu lại các từ khóa tìm kiếm mới trên điện thoại của bạn. Mặc định tắt. |
-| `Stop search autoplay` | Ngăn video trong kết quả tìm kiếm tự động phát âm thanh. Mặc định tắt. |
-| `Stop video looping` | Tự động dừng video khi phát hết thay vì lặp lại liên tục. Mặc định tắt. |
-| `Story controls` | Cho phép phát lại Story khi kết thúc và giữ bài đăng ảnh trên màn hình cho đến khi bạn chạm hoặc vuốt. Mặc định tắt. |
-| `Subtitle tools` | Tùy biến phóng to phụ đề, đổi màu nền phụ đề, giữ hiển thị trong chế độ màn hình sạch và lưu kèm file SRT khi tải video. Mặc định tắt. |
-| `Swipe-left controls` | Tùy biến cử chỉ vuốt sang trái trên video: mở bình luận hoặc không làm gì, thay vì tự mở trang cá nhân của tác giả. Mặc định tắt. |
-| `Translate comments` | Tự động dịch bình luận sang tiếng Việt ngay khi cuộn tới bằng chính bộ dịch gốc của TikTok. Mặc định tắt. |
-| `Trust user certificates` | Cho phép TikTok tin cậy các chứng chỉ bảo mật người dùng tự cài đặt trên máy để phân tích gói tin mạng. Áp dụng lúc vá. |
-| `Turn off haptics` | Tắt phản hồi rung xúc giác của TikTok khi chạm hoặc nhấn giữ nút. Mặc định tắt. |
-| `Turn off screen transitions` | Vô hiệu hóa hiệu ứng chuyển cảnh giữa các màn hình giúp thao tác điều hướng nhanh và nhạy hơn. Mặc định tắt. |
-| `Use non-personalized search` | Hiển thị kết quả tìm kiếm tiêu chuẩn khách quan, không bị thuật toán cá nhân hóa theo tài khoản. Mặc định tắt. |
-| `Use system font` | Sử dụng phông chữ mặc định của hệ thống điện thoại hoặc file `.ttf`/`.otf` tùy chỉnh thay vì font mặc định của TikTok. Mặc định tắt. |
+| Feed filter | [View](assets/settings/feed_filter.png) |
+| Local creator list | [View](assets/settings/creator-list.png) |
+| Feed tabs | [View](assets/settings/feed_navigation.png) |
+| Feed screen | [View](assets/settings/interface.png) |
+| Playback | [View](assets/settings/playback.png) |
+| Playback sound | [Dark](assets/settings/playback-sound.png), [light](assets/settings/playback-sound-light.png) |
+| Screen time | [View](assets/settings/screen_time.png) |
+| Comments | [View](assets/settings/comments.png) |
+| Downloads | [View](assets/settings/downloads.png) |
+| Share sheet | [View](assets/settings/share.png) |
+| Inbox | [View](assets/settings/inbox.png) |
+| Privacy | [View](assets/settings/privacy.png) |
+| Region | [View](assets/settings/region.png) |
+| App | [View](assets/settings/behavior.png) |
+| Diagnostics | [View](assets/settings/diagnostics.png) |
+| Backup and restore | [View](assets/settings/backup.png) |
+| Settings search | [View](assets/settings/search.png) |
+| Settings recovery | [View](assets/settings/settings-error.png) |
+| What's new | [Dark](assets/settings/whats-new.png), [light](assets/settings/whats-new-light.png) |
+| Feature Gate Lab | [View](assets/settings/lab.png) |
+| Twice the text size | [View](assets/settings/two-times-text.png) |
+| Mirrored layout at twice the text size | [View](assets/settings/rtl-large.png) |
 
----
+</details>
 
-## ❓ Hướng dẫn trợ giúp & Xử lý sự cố thường gặp
+## Patches
 
-### 1. Đăng nhập tài khoản thất bại
-- **Tắt DNS riêng tư và AdGuard:** Tạm thời tắt Private DNS, AdGuard, NextDNS hoặc VPN khi đăng nhập, vì chúng có thể chặn nhầm các máy chủ xác thực tài khoản của ByteDance.
-- **Đăng nhập bằng Facebook:** Facebook kiểm tra chữ ký gốc của ứng dụng khi cấp quyền, trong khi bản vá sử dụng khóa ký riêng của bạn. Hãy đăng nhập bằng **Google**, **Email**, **Số điện thoại** hoặc **Tên người dùng** kèm mã SMS/Email.
-- **Nếu bị kẹt ở màn hình CAPTCHA:** Tạm thời tắt bản vá *Hide CAPTCHA popups*, khởi động lại TikTok để vượt qua câu đố xác minh ban đầu.
+Simple mode in Morphe Manager selects 128 of these patches. Each row says what the patch does, whether its switch starts on or off, and where to find it. The other 19 stay out of the default selection, and you pick them in Expert mode:
 
-### 2. Quá trình vá bị đứng ở 24% hoặc 25%
-Nguyên nhân do Morphe Manager bị thiếu bộ nhớ RAM:
-- Hủy tiến trình vá.
-- Vào mục **Cài đặt trong Morphe Manager (Settings) > Tiến trình thực thi (Process runtime)** $\to$ nâng mức RAM lên **1,024 MB** rồi tiến hành vá lại. Bạn có thể chọn tất cả bản vá cùng lúc mà không lo xung đột.
+- Change app name, Custom launcher icon, Hide Play Store update offer, Look like the store app and Run beside the store app change the app's name, icon, signature, package or version code.
+- Accent color, Block P2P video relay, Remove content credential and card scanner assets, Remove creation tools, Remove LIVE extras, Remove unused language packs and Remove voice tools change TikTok's files while patching. Only a fresh patch takes that back.
+- AMOLED dark theme repaints dark mode as soon as it's included, because its switch starts on.
+- Trust user certificates changes TikTok with no switch in front of it.
+- Feature Gate Recorder and Network request report only record what TikTok does, for research. Hide the risk control CAPTCHA sits on TikTok's account checks.
+- Region spoof changes the region TikTok sees on every read, sign-in included. Skip first-launch setup only helps when it's picked before TikTok's first start, so its switch starts on.
 
-### 3. Cài đặt 2 ứng dụng TikTok chạy song song độc lập
-- Trong Morphe Manager, chọn thêm bản vá **Clone app** của Morphe (giữ nguyên tùy chọn Update permissions và Update providers).
-- Đồng thời tích chọn thêm bản vá **Run beside the store app** của Buwin.
-- Bạn có thể đổi tên ứng dụng qua bản vá **Change app name** để dễ phân biệt hai icon ngoài màn hình chính.
+| Patch | Description |
+|---|---|
+| `Accent color` | Swaps the red of TikTok's main buttons and red text for blue, green, purple, orange, teal or a color code you type in this patch's options, or for the color of the phone's wallpaper theme on Android 12 and up. Unread dots and counts change with it. Warnings stay red, and so can icons with the red drawn in. The feed's like heart and save bookmark can take colors of their own. It's built in while patching, so only patching again without it undoes it. |
+| `Account cleanup` | Adds Remove all reposts, Remove all likes and Clear Favorites to Hushfeed settings > Privacy. Each one takes items off your account one at a time through TikTok's own requests, with a pause between them, and stops on the first error. |
+| `Advanced downloads` | Adds more ways to save: pick the video quality, save full-size photos, the sound on its own or a photo post as one video, hold a profile picture or story to save it, save a story or a video's cover from the share sheet, put a save button on the video, and pick videos on a profile grid to save in one run. Starts off. Turn it on in Hushfeed settings > Downloads. |
+| `Allow Duet and Stitch` | Shows the Duet and Stitch buttons on videos whose creator turned them off, so you can still make one, and Add to Story in the share sheet and on stories when the creator turned off content reuse. TikTok may still refuse some videos or the upload. Starts off. Turn it on in Hushfeed settings > Share sheet. |
+| `Allow screenshots and Circle to Search` | Lets screenshots, screen recordings and Circle to Search work on TikTok screens that would otherwise come out black. Starts off. Turn it on in Hushfeed settings > App, then restart TikTok. |
+| `Always show publish date` | Shows the date a video was posted next to the creator's name, so you can tell how old it is. It can also show the exact time, dates and lengths on profile grids, sort the videos a grid has loaded, start your Liked grid at a year or month you pick, or add a drag handle and jump buttons to long grids. On by default. Turn it off in Hushfeed settings > Feed screen. |
+| `Always upload in HD` | Posts every video you upload in HD, as if you'd turned on TikTok's own HD upload setting each time. Videos TikTok doesn't count as high quality post as usual. Starts off. Turn it on in Hushfeed settings > App. |
+| `AMOLED dark theme` | Makes TikTok's dark mode backgrounds pure black, or a dark color you pick in this patch's options. Black lets OLED screens switch those pixels off. Light mode doesn't change. On by default. Turn it off in Hushfeed settings > App, then restart TikTok, and dark mode goes back to TikTok's own grays. |
+| `App lock` | Asks for your fingerprint, face or PIN before TikTok opens, and again when you come back after a time you pick, so nobody else can open it on your phone. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Automatic video advance` | Moves on to the next video by itself when one ends, so you can watch hands-free. It can also turn on TikTok's auto scroll in search results. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Block author button` | Adds buttons on videos to block the creator, hide them only on your phone, or block the sound, so you can get rid of what you don't want in one tap. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Block contact list access` | Gives TikTok an empty contact list when it tries to read your phone's contacts, so it can't use them to suggest friends. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Block installed app scanning` | Gives TikTok an empty list when it asks which apps are on your phone, so it learns less about you. Opening another app from TikTok still works. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Block P2P video relay` | Removes the files TikTok uses to pass videos on to other viewers through your phone's internet connection. The app gets about 4.5 MB smaller. It's built in while patching, so only patching again without it brings them back. |
+| `Block popups` | Lets you stop TikTok's popups, like friend suggestions and offers. Each one joins a checklist after it first appears, and once ticked it won't come back. Sign-in, age and verification screens are never blocked. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Block suggested video notifications` | Stops TikTok's "Videos you might like" notifications about popular videos it picked for you. Messages, comments, likes and posts from people you follow still come through. On by default. Turn it off in Hushfeed settings > Inbox. |
+| `Camera and microphone indicator` | Shows a small mark in the top corner while TikTok is using the camera or microphone, so you always know when it is. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Change app name` | Shows a name you choose under the app icon, so the patched TikTok is easy to tell apart from another copy. Type the name in this patch's options. Inside the app it still says TikTok. |
+| `Comment publish diagnostics` | Adds a note to Hushfeed's diagnostic report about how far a comment got when it fails to post, which helps track down comments that vanish without an error. Works as soon as you patch it in, with no switch. |
+| `Comment send fix` | Fixes comments that TikTok sometimes drops without any message, so the comment you send actually posts. Works as soon as you patch it in, with no switch. |
+| `Comment sort controls` | Shows TikTok's full comment sort menu on every video, with hot, newest, media and creator options, even when your account only got a cut-down version. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Comment tools` | Hides comments with words you pick or from accounts you pick, and adds a search box for a video's comments. It can also make links tappable and show poll results before you vote. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Confirm feed interactions` | Asks for a second tap before Follow, a like, or a quick repost goes through, so a stray tap doesn't count. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Copy bio and IDs` | Lets you long-press a bio to copy it, makes the @names in a bio open those profiles on a tap, and adds share sheet buttons that copy a display name, username, user ID or video ID. On a profile card inside a LIVE room, long-press the bio or the name to copy it, long-press the username for the user ID, or tap the copy mark by the username. On by default. Turn it off in Hushfeed settings > App. |
+| `Copy comments without username` | When you copy a comment, you get just its text, without the username in front. On by default. Turn it off in Hushfeed settings > Comments. |
+| `Create stickers` | Adds a Create button to the Saved page of the comment sticker panel. Pick a photo and it turns into one of your saved stickers. Make sticker in a video's share sheet opens TikTok's sticker editor for any video, or uses its cover when the editor can't open. Profiles that have stickers keep their Stickers tab, and it opens their sticker sets. Works as soon as you patch it in, with no switch. |
+| `Custom launcher icon` | Gives TikTok's home screen icon a themed version that takes your wallpaper's color on Android 13 and up. The options can also make it black, plain, Material You, any background color or your own picture, and put Hushfeed's H in the status bar. Only patching again without it puts the old icons back. |
+| `Custom offline videos limit` | Lets you pick how many videos TikTok saves for watching offline, from 1 to 10,000, and keep them until you delete them. Handy when you're often without internet. Starts off. Turn it on in Hushfeed settings > Downloads. |
+| `Device privacy guard` | Stops TikTok reading what you copied and gives it a blank advertising ID. Can also hide a VPN connection and root status with details about root tools, and give TikTok a new device identity. Each switch starts off in Hushfeed settings > Privacy. Changing Hide root needs a restart. |
+| `Diagnostic tools` | Adds logs and reports you can save or share when something goes wrong, so a problem is easier to report and fix. Starts off. Turn it on in Hushfeed settings > Diagnostics. |
+| `Disable login requirement` | Stops TikTok from forcing you to sign in before you can keep browsing. Works as soon as you patch it in, with no switch. |
+| `Disable screen capture detection` | Stops TikTok from noticing and reacting when you take a screenshot or record the screen. Works as soon as you patch it in, with no switch. |
+| `Disable telemetry` | Stops TikTok sending usage statistics and crash reports to TikTok and the tracking services it uses, so less of what you do in the app leaves your phone. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Disable the long press quick share` | Stops a long press on Share from opening TikTok's quick share, so you don't send a video by accident. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Disable the long press repost` | Stops a long press on Like from opening TikTok's repost option, so you don't repost by accident. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Double-tap controls` | Lets a double tap on a video do nothing, open its comments, copy the link, save the sound or the frame on screen, speed the video up, or set a sleep timer instead of liking it, so you don't like videos by accident. Each corner of the video can get its own action too. Starts off. Pick an action in Hushfeed settings > Feed screen. |
+| `Downloads` | Saves videos and photos without TikTok's watermark, even when the creator turned downloads off. You can also choose the folders and file names. On by default. Turn it off in Hushfeed settings > Downloads. |
+| `Drop the animated image cache` | Lets you make TikTok decode animated stickers and GIFs one frame at a time as they play, instead of a few frames ahead, so they use a little less memory. Starts off. Turn it on in Hushfeed settings > App. |
+| `Enable voice comments` | Lets you turn on TikTok's voice comments, so you can record and post a spoken comment, for accounts that don't have them yet. It hasn't been tried on a real account, so it may not work. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Expand activity list` | Shows the whole Activity and New followers lists in the Inbox, so you don't have to tap View all. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Feature Gate Lab` | Adds an advanced page that lists the hidden settings TikTok uses to test features and lets you change them. It's for people who like to experiment. Starts off. Turn it on in Hushfeed settings > Diagnostics. |
+| `Feature Gate Recorder` | Records which hidden TikTok settings the app reads while you use it, and which ones changed. It's a research tool and changes nothing in TikTok. Start a recording in Hushfeed settings > Diagnostics. |
+| `Feed filter` | Hides ads in the feed, and lets you hide other things you don't want to see, like LIVEs, Shop posts, AI videos or videos with words, creators or sounds you pick. Hiding ads is on by default. Everything else starts off in Hushfeed settings > Feed filter. |
+| `Feed tab navigation` | Lets you hide feed and bottom tabs you don't use, put Discover in the bottom bar and Friends in the top tabs, rename the bottom tabs, pick the bottom bar's icons, choose the tab TikTok opens on, stop For You reloading when you tap Home and hold Profile to open your Watch history. Starts off, except holding Home to open Hushfeed settings. Find it in Hushfeed settings > Feed tabs. |
+| `Feed text sizes` | Lets you make video descriptions, creator names and post dates bigger or smaller, or give them a color and a backdrop, so they're easier to read. Starts off. Pick them in Hushfeed settings > Feed screen. |
+| `Fit the video to the screen` | Shows the whole video instead of cutting off its sides on folding phones, squarer screens and split screen, and fits photo slideshows whole on squarer screens. A second switch does the opposite and fills the screen. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Fix Google login` | Makes Sign in with Google work in the patched app, where it would otherwise fail. Works as soon as you patch it in, with no switch. |
+| `Foldable split comment view` | On a folding phone or tablet, shows comments beside the video instead of over it when the screen is wide enough. Starts off. Turn it on in Hushfeed settings > App. |
+| `Follow diagnostics` | Tells you when TikTok quietly turned down a follow, and why, since the app shows it as if it worked. With diagnostic logging on, the details go in the report too. Works as soon as you patch it in, with no switch. |
+| `Freeze TikTok's experiments` | Lets you keep the settings TikTok's servers sent it so far. TikTok tests new layouts and features on people by sending new ones all the time, and with this on it ignores them. Starts off. Turn it on in Hushfeed settings > App. |
+| `Ghost mode` | Stops TikTok telling people you viewed their story or profile, or that you're typing. What TikTok already recorded stays. Each of the three has its own switch under it, and a separate one hides your online status. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Hide already seen videos` | Remembers the videos you've watched and hides them when the feed sends them again, so you only see new ones. It can also keep a watch history you can search and reopen videos from. Both stay on your phone. Starts off. Turn them on in Hushfeed settings > Feed filter. |
+| `Hide CAPTCHA popups` | Skips the puzzle TikTok shows while you're just browsing. A puzzle right after you like, follow, comment or repost still shows, and so do sign-in, SMS and two-step checks. Starts off. Turn it on in Hushfeed settings > Feed screen, then restart TikTok. While it's off, the first browsing puzzle of a session shows a short note naming it. |
+| `Hide comment popup ads` | Stops the brand animation that pops up over the comments when someone types a word or emoji an advertiser paid for. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Hide feed follow button` | Removes the + follow button under creators' pictures on the feed, so you don't follow someone by accident. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Hide feed LIVE button` | Removes the LIVE button and the side menu button from the top left of the feed, for a cleaner screen, and can stop a right swipe on For You from opening the side menu. Each has its own switch, and all start off. Turn them on in Hushfeed settings > Feed screen. |
+| `Hide feed save button` | Removes the save button from the right side of the feed, for a cleaner screen. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Hide feed search button` | Removes the search button from the top right of the feed and the one over the video while comments are open. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Hide floating promotions` | Hides the floating promotion badges, coins and timers on the feed, and can hide the rewards button on your profile. Starts off. Turn it on in Hushfeed settings > Feed screen, and App for the rewards button. |
+| `Hide inbox items` | Lets you hide Inbox rows you don't use, like message requests, TikTok Shop, the stories row and the On this day memory in it, plus call buttons and suggested replies in chats. Each has its own switch. Also offers search in loaded Activity notifications and lets you pin more than 5 chats. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Hide inbox stories` | Hides the row of stories at the top of the Inbox. It uses the same switch as Hide inbox items. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Hide comment typing suggestions` | Hides the emoji and sticker suggestions that pop up above the comment box while you type. The emoji and sticker buttons still work. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Hide profile shortcuts` | Hides the shortcuts you pick from the row under a profile's bio, like TikTok Studio or Your orders, and can hide the Thoughts bubble, and Balance and the TikTok Minis icons in your profile's menu. It can also turn Thoughts on for accounts TikTok left out. Starts off. Turn it on in Hushfeed settings > App, then restart TikTok. |
+| `Hide read receipts` | Stops TikTok telling people you've read their messages. Your own unread badges still clear as usual. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Hide search suggestions` | Hides the searches TikTok suggests before you type, and can hide the search rewards banner. Your own search history stays. Starts off. Turn it on in Hushfeed settings > App. |
+| `Hide suggested accounts` | Hides TikTok's People you may like suggestions in the Inbox, on profiles, on the Friends tab and in the feed. It uses the same switch as Hide inbox items. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Hide the launcher shortcuts` | Empties the menu that pops up when you press and hold TikTok's icon on your home screen. Tapping the icon still opens the app. Starts off. Turn it on in Hushfeed settings > App. |
+| `Hide Play Store update offer` | Stops the Play Store offering to swap the patched TikTok for the store version. The catch: a build with a lower version number won't install over it, and uninstalling to go back can erase TikTok's data on your phone. |
+| `Hide the risk control CAPTCHA` | Lets Hide CAPTCHA popups also skip the puzzle TikTok's account safety check raises while you're just browsing. SMS and two-step checks always show. It sits on TikTok's account checks, which is why it isn't picked for you. |
+| `Hide video overlays` | Lets you hide clutter over videos, like the caption, the music line, buttons on the right, surveys and location labels, so you see more of the video. It can also make the music disc spin again or keep it still. Each has its own switch. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Hold-and-slide 2x lock` | Turns on TikTok's own gesture where you hold a video, slide down and let go to keep it playing fast without holding. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `In-app browser privacy guard` | Stops websites you open in TikTok's built-in browser from reaching into the TikTok app. TikTok's own pages, like Watch history and checkout, keep working. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Keep a streak going` | Sends a daily message you choose to people you pick, at a time you set, so your message streaks keep going on days you don't open TikTok. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Keep playing in the background` | Keeps the video playing when you leave TikTok or turn the screen off, with a notification to pause it. It can also start the video over when it ends. Handy for music and talks. If you only want it on some videos, a second switch adds TikTok's own row to the long-press menu. Starts off. Turn it on in Hushfeed settings > Playback, then restart TikTok. |
+| `Keep pulled sounds` | Plays the sound on videos TikTok muted for copyright or because of where you live. TikTok may still say the sound isn't available. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Keep recent stickers` | Adds Recently used above Saved in the comment sticker panel, with the last stickers you sent, and keeps it when you close and reopen the app. Works as soon as you patch it in, with no switch. |
+| `Keep the app language` | Lets you keep the language you picked in TikTok's own settings. When TikTok starts and decides the phone's language changed, it drops that pick and follows the phone, which can leave it in the wrong language after a reboot. Starts off. Turn it on in Hushfeed settings > App. |
+| `Keep the Favorites tab` | Keeps the Favorites tab and your saved videos on your profile when TikTok tries out a version of the app that hides them, and makes the collections popup you get by holding the Favorites button dark when TikTok is. Both are on by default. Turn them off in Hushfeed settings > App. |
+| `Keep the next videos in full screen` | From most pages, TikTok's full screen view opens with only the video you were on, so there's nothing to swipe to and it can't move on by itself. This brings the videos after it along. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Keep the screen's brightness in the camera` | Stops TikTok from turning your screen brighter while you film, edit or post a video. Starts off. Turn it on in Hushfeed settings > App. |
+| `Keep unsent messages` | Keeps a message in your chat when the other person unsends it, instead of removing it, and can mark it as unsent. A button removes the kept messages. Messages you unsend yourself are still removed. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Report a newer phone to effects` | Tells TikTok's effects server you have a newer phone, so effects it turns down on older phones get another chance. It says Galaxy S24 Ultra, or the phone you pick or type under it. Starts off. Turn it on in Hushfeed settings > App. |
+| `Keep the screen's refresh rate` | Stops TikTok slowing your screen down to the video's frame rate, so scrolling stays smooth on 90 or 120 Hz phones. TikTok doesn't ask on every phone, and where it doesn't, this changes nothing. Starts off. Turn it on in Hushfeed settings > App. |
+| `Lift text length limits` | Lets you write longer comments, repost notes and bios than the app normally allows. TikTok can still refuse one that's too long. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Limit background traffic` | Lets you stop TikTok loading upcoming videos ahead of time, which uses less data in the background, but videos may take a moment longer to start. Starts off. Turn it on in Hushfeed settings > App. |
+| `LIVE controls` | Stops a LIVE in the feed from opening by itself after a countdown. It can show a LIVE's exact viewer count instead of a rounded one, offer a quality choice and clear screen in more LIVE rooms, keep clear screen on as you swipe to the next room, and keep your quality pick after TikTok restarts (on by itself once the quality choice is). Starts off. Turn it on in Hushfeed settings > Playback. It also keeps a LIVE in the feed from showing the Service+ row of the LIVE before it (or hides that row altogether), and can add a Record button to a LIVE room that saves what you watch from when you tap it. |
+| `Load all saved stickers` | Loads every sticker you saved in one go when you open the sticker panel, instead of the first 100. Works as soon as you patch it in, with no switch. |
+| `Location access governor` | Gives TikTok no location when it asks, so it can't see where you are from your phone's location services. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Long-press controls` | Lets a long press on a video like it, open the comments, copy the link, save the sound or the frame on screen, or set a sleep timer, and can give a creator's videos For You's full long-press menu. Starts off. Pick an action in Hushfeed settings > Feed screen. |
+| `Look like the store app` | Makes the patched app answer TikTok's checks as if it came from the Play Store, which can help when follows or likes undo themselves. TikTok has other checks, so it may not be enough. On once picked. Turn it off in Hushfeed settings > App. |
+| `Mute feed videos` | Mutes feed videos without changing your phone's volume, so music from another app keeps playing. You can also add a mute button on videos, or keep the sound and let other apps play until a video starts and after you leave it. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Network proxy` | Sends TikTok's feed, search and comments through a proxy server you set up. Videos and LIVEs still load directly, and so do Hushfeed's own saves and short-link lookups. HTTP and SOCKS5 both work, with or without a password. Other apps aren't affected. Starts off. Turn it on in Hushfeed settings > Region, then restart TikTok. |
+| `Network request report` | Counts the requests TikTok sends to its servers and adds the totals to the diagnostic report. It changes nothing in TikTok, but it has no switch and most people don't need it. |
+| `Not interested button` | Adds a button on videos that tells TikTok you're not interested in one tap, so it can show you fewer like it. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Notification controls` | Lets you turn off new follower notifications and streak reminders, which TikTok has no switch for, or turn off TikTok's notifications altogether. Starts off. Turn it on in Hushfeed settings > Inbox. |
+| `Open external links directly` | Opens website links from profiles and stories in your phone's own browser instead of TikTok's built-in one. On by default. Turn it off in Hushfeed settings > Privacy. |
+| `Open the comments at full height` | Opens the comment sheet at the full height of the screen instead of part way up. Starts off. Turn it on in Hushfeed settings > Comments. |
+| `Picture-in-picture` | Keeps the video playing in a small window when you leave TikTok, so you can keep watching while you use other apps. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Play SDR instead of HDR` | Plays the normal version of HDR videos, so your screen doesn't suddenly jump to full brightness. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Playback quality` | Lets you choose the video quality, like highest, lowest or 720p, and set a lower quality for mobile data to use less data. Starts off. Pick a quality in Hushfeed settings > Playback. |
+| `Playback speed` | Remembers the speed you picked for the next video, and lets you set a default speed, add speeds up to 3x to the menu and choose the speed for press and hold. On by default. Turn it off in Hushfeed settings > Playback. |
+| `Prefer H.264 playback` | Plays videos in an older format your phone decodes more easily, which can help older phones play smoothly and run cooler. Videos without it play as before. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Profile background` | Opens TikTok's own profile background editor in Edit profile on accounts TikTok hasn't offered it to yet, and shows the backgrounds other profiles have set. TikTok's servers may still refuse to save one for such an account. Starts off. Turn it on in Hushfeed settings > App. |
+| `Region spoof` | Makes TikTok's region and time zone match the country you set for SIM spoof. It changes every region check, sign-in included, and its store region switch is experimental, so it isn't picked for you. Starts off. Turn it on in Hushfeed settings > Region. Its `LIVE feed countries` row asks the LIVE feed for rooms from the countries you list, with or without the switches. |
+| `Remember clear display` | Keeps clear display, TikTok's mode that hides the buttons over a video, on as you swipe to the next video (`Keep Clear display across videos` turns that part off). It can also turn on by itself after a delay you pick, which starts off in Hushfeed settings > Feed screen. When clear display ends, the Following stories bubble TikTok hid comes back too. |
+| `Remove avatar rings` | Takes the story and LIVE rings off profile pictures, so tapping a picture opens the profile instead of a story or LIVE. It can also open a LIVE creator's Story from their profile picture or their chat in the Inbox. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Remove content credential and card scanner assets` | Removes TikTok's payment card scanner and content credential files, saving about 11 MB of storage. Anything in TikTok that needs them may stop working. Only patching again without it brings them back. |
+| `Remove creation tools` | Removes two effects engine libraries TikTok doesn't load for the camera, effects, Retouch or the video editor, saving about 45 MB. Those all keep working. If a creation tool ever closes TikTok, repatch without this one. |
+| `Remove LIVE extras` | Removes the script for games inside LIVEs and turns off animated gift effects. It saves very little space. The catch: LIVE games and animated gifts may stop working. Co-hosting, joining a LIVE as a guest, invitations and battle scores aren't touched. |
+| `Remove unused language packs` | Removes the app languages you don't list in this patch's options, saving up to about 26 MB of storage. English is always kept. With no list it keeps them all. Only patching again brings removed ones back. |
+| `Remove voice tools` | Removes TikTok's speech recognition files, saving about 16 MB of storage. The catch: voice search, naming a song by listening, talking to TikTok's AI assistant and TikTok's music check on videos you post all stop working. Only patching again without it brings them back. |
+| `Repost diagnostics` | With diagnostic logging on, notes when you repost a video and what TikTok answered, to help track down reposts that don't stick. Works as soon as you patch it in, with no switch. |
+| `Resource and battery governor` | Stops TikTok reading your phone's motion sensors, which it can use to identify your phone, and stops a background speed test that can use a lot of memory. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Resume videos after scrolling` | When you scroll back to a video, it picks up where you left off instead of starting over. On by default. Turn it off in Hushfeed settings > Playback. |
+| `Run beside the store app` | Lets a renamed copy of TikTok, made with Morphe's Clone app patch, sign in while the regular TikTok stays installed. Pick it together with Clone app. Google and Facebook sign-in won't work in the copy, so use email or phone. |
+| `Sanitize sharing links` | Removes the tracking codes from TikTok links you share, so the link carries less about you. It can also swap tiktok.com for another site. On by default. Turn it off in Hushfeed settings > Privacy. |
+| `Settings` | Adds the Hushfeed settings page to TikTok, at the top of Settings and privacy. Pressing and holding For You at the top of the feed opens it too. That's where you turn Hushfeed's features on and off. Works as soon as you patch it in, with no switch. |
+| `Share sheet tools` | Lets you hide people, apps and buttons you don't use from the share sheet, add apps you do use, and copy a video's link with one press on Share. Starts off. Turn it on in Hushfeed settings > Share sheet. |
+| `Show author region` | Shows the country a video was posted from next to the creator's name. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Show commenter handle and region` | Shows a commenter's @username in place of their display name and the country their account is set to after the comment's time. It can also give each commenter's name a color of its own. Each starts off. Turn them on in Hushfeed settings > Comments. |
+| `Show engagement rate` | Shows how many people liked, commented on, shared or saved a video compared with how many watched it, next to the creator's name. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Show exact counts` | Shows likes, comments and other counts as full numbers, like 1,234,567 instead of 1.2M. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Show follow status` | Shows on a profile whether that person follows you back, and marks accounts in your follow lists that don't. On by default. Turn it off in Hushfeed settings > App. A separate switch adds the month an account was made. Optional local counts and appearance controls apply to your own profile. |
+| `Show LIVE search` | Adds TikTok's search button inside the LIVE section where TikTok supports it, so you can look for LIVEs. Starts off. Turn it on in Hushfeed settings > App. |
+| `Show the progress bar` | Shows the progress bar on videos where TikTok hides it, so you can see how long a video is and skip around. On by default. Turn it off in Hushfeed settings > Playback, where you can also show the time beside the bar or give it a bigger handle. Seek bars for video stories and sound previews are there too. |
+| `Show the progress bar thumbnail` | Shows a small preview picture while you drag the progress bar, so you can find the part you want. On by default. Turn it off in Hushfeed settings > Playback. |
+| `SIM spoof` | Makes TikTok see the SIM country and carrier you choose. It may not change your region, since TikTok also goes by your internet connection and account. Starts off. Turn it on in Hushfeed settings > Region. |
+| `Skip content warnings` | Plays videos without the warning screen you'd have to tap through first, and can hide the Check sources and Check your sources banners. Starts off. Turn it on in Hushfeed settings > Feed screen. |
+| `Skip first-launch setup` | Skips TikTok's setup screens on a fresh install, like the interest picker and the swipe tutorial. Sign-in and age screens still show. Its switch is on once picked, since setup runs before you can reach settings. Turn it off in Hushfeed settings > App. |
+| `Skip passkey sign-in` | Lets you sign in another way, like your password or a code by email or text, when TikTok wants a passkey. Password managers won't hand a passkey to a patched app, so that step can't finish here. With the switch on, TikTok treats your phone as one without passkeys. Starts off. Turn it on in Hushfeed settings > App. |
+| `Skip the splash ad` | Lets you stop the full-screen ad TikTok can show while it starts up. Starts off. Turn it on in Hushfeed settings > App. |
+| `Skip update checks` | Lets you stop two background tasks TikTok uses to check for updates, one of them when your phone starts. Some in-app update prompts may stop. Play Store updates still work. Starts off. Turn it on in Hushfeed settings > App. |
+| `Stay on the video in full screen` | When a video ends in TikTok's full screen view, it stays on that video instead of moving to the next one. Swiping still moves on. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Stop on-device AI profiling` | Lets you stop TikTok's built-in AI engine from starting, so it doesn't get a copy of everything TikTok logs about your use. TikTok works as if the engine weren't there. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Stop recording watch history` | Stops TikTok adding the videos you watch to your Watch history. The catch: your views stop counting, and For You learns less about what you like. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Stop saving search history` | Stops TikTok saving your new searches on your phone. Older searches stay until you delete them, and TikTok's servers may keep their own record. Starts off. Turn it on in Hushfeed settings > Privacy. |
+| `Stop search autoplay` | Stops videos in search results from playing by themselves. Each one shows its cover until you open it, so searching stays quiet. Starts off. Turn it on in Hushfeed settings > App. |
+| `Stop video looping` | Stops a video at its end instead of playing it again. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Story controls` | Lets a story replay when it ends instead of moving on, and keeps a photo story on screen until you tap or swipe. Starts off. Turn it on in Hushfeed settings > Playback. |
+| `Subtitle tools` | Lets you make captions bigger, change their background and keep them in clear display, bring back TikTok's captions switch where it's missing, and save subtitle files with downloaded videos. Starts off. Turn it on in Hushfeed settings > Feed screen, and Downloads for subtitle files. |
+| `Swipe-left controls` | Lets a left swipe on a video open its comments or do nothing, instead of opening the creator's profile. Starts off. Pick an action in Hushfeed settings > Feed screen. |
+| `Translate comments` | Translates comments as they load, using TikTok's own translator, so you don't have to tap Translate on each one. Starts off. Turn it on in Hushfeed settings > Comments, where more rows list languages TikTok's automatic translation should leave alone, keep videos in the language they were made in, pick the language translations come out in, and add TikTok's translate button beside the comment count. |
+| `Trust user certificates` | Lets TikTok trust security certificates you install yourself, so a tool like mitmproxy can show what the app sends. The risk: anyone who gets a certificate onto your phone can read TikTok's traffic too. Use it only on a test phone. |
+| `Turn off haptics` | Stops the little vibrations TikTok makes when you tap or hold things. Your keyboard and your phone's own vibrations stay. Starts off. Turn it on in Hushfeed settings > App. |
+| `Turn off screen transitions` | Opens and closes TikTok's screens without the sliding animation, so moving around feels quicker. Swipes still follow your finger. Starts off. Turn it on in Hushfeed settings > App. |
+| `Use non-personalized search` | Shows search results that aren't tailored to your account. Starts off. Turn it on in Hushfeed settings > App. |
+| `Use system font` | Shows TikTok's text in your phone's own font or in a .ttf or .otf font file you import, instead of TikTok's, and can use your phone's emoji too. Starts off. Turn it on in Hushfeed settings > App, then restart TikTok. |
 
-### 4. Kiểm tra nghi ngờ lỗi do bản vá (Tính năng Pause Buwin)
-Vào **Cài đặt Buwin > Tạm dừng Buwin (Pause Buwin)** rồi khởi động lại app. Thao tác này sẽ tạm ngưng toàn bộ can thiệp smali thời gian chạy nhưng vẫn bảo toàn nguyên vẹn mọi cấu hình bạn đã chọn. Nếu lỗi vẫn xảy ra khi Buwin đang tạm dừng, nguyên nhân xuất phát từ chính phiên bản APK TikTok gốc.
+Unreleased builds keep a profile grid's sort menu available after you choose Original order.
 
-### 5. Cơ chế tự cứu khi ứng dụng bị Crash (Chế độ Safe Mode)
-Nếu TikTok bị đóng đột ngột trong vòng 1 phút sau khi mở liên tiếp 3 lần, Buwin sẽ tự động kích hoạt **Safe Mode** và tạm dừng hoạt động ở lần mở tiếp theo để bạn có thể vào cài đặt hoàn tác tùy chọn gây lỗi.
-Nếu ứng dụng bị văng liên tục không thể mở, bạn chỉ cần tạo một tệp tin trống có tên:
-- `buwin-safe-mode` tại thư mục `/sdcard/Android/data/com.zhiliaoapp.musically/files/`
-- Hoặc chạy qua máy tính bằng adb:
-  ```bash
-  adb shell touch /sdcard/Android/data/com.zhiliaoapp.musically/files/buwin-safe-mode
-  ```
-Buwin sẽ tự động tạm dừng mọi can thiệp khi phát hiện tệp này. Sau khi khắc phục xong, nhấn nút **Bật lại Buwin** trong menu để hệ thống tự xóa tệp cờ.
+## Help
 
----
+### Logging in fails
 
-## 🔒 Cam kết quyền riêng tư & An toàn dữ liệu
+- Turn off Private DNS, AdGuard or any other ad blocker while you log in. They can block the addresses TikTok checks a login against.
+- After several failed tries TikTok stops taking new ones for a while. Wait an hour, then try again.
+- Facebook login can't work on a patched build, because Facebook checks the app's signing key and yours isn't TikTok's. Log in with your email or phone number and a code, or with Google.
+- If a login stalls with Hide CAPTCHA popups on, turn it off and restart TikTok. None of the Feature Gate Lab presets touch a CAPTCHA.
 
-Buwin **không sở hữu máy chủ trung gian và không thu thập bất kỳ dữ liệu cá nhân nào của bạn**. Toàn bộ mã nguồn bổ sung hoạt động 100% cục bộ trên thiết bị của bạn:
-- **Tải tệp trực tiếp an toàn:** Khi bấm tải video, hình ảnh, âm thanh, phụ đề hoặc nhãn dán, ứng dụng kết nối trực tiếp qua HTTPS bảo mật đến máy chủ CDN chính thức của TikTok.
-- **Làm sạch liên kết:** Loại bỏ toàn bộ các tham số tiếp thị và theo dõi cá nhân trong liên kết chia sẻ trực tiếp trên máy trước khi tạo link.
-- **Bảo vệ chẩn đoán:** Báo cáo chẩn đoán chỉ lưu cục bộ trên bộ nhớ máy và tự động loại trừ mọi Token đăng nhập, Cookie, ID thiết bị và thông tin nhạy cảm.
+### Patching stalls partway
 
----
+The manager has probably run short of memory. If it says the patcher ran out of memory with a 1024 MB heap, patch the bundle (`.apkm`) from [step 1](#install) instead of the APK. It needs less memory, and on a 3 GB device it finished where the APK failed. In Manager 2.0, also check that **Use embedded VM** is on under **Settings > Patcher**, close other apps and start again. If it stops while Manager is in the background, allow it under **Battery optimization** on that same page. On an older Manager, set **Settings > Process runtime** to 1,024 MB instead, or 512 MB if it still stalls. If you turned on both `AMOLED dark theme` and `Region spoof`, turn one of them off and patch again. Each one changes TikTok's code across the whole app, and with every patch on, the two together went past 1 GB in tests. Change app name, Custom launcher icon and Hide Play Store update offer decode resources too. You can leave them out if memory stays tight, except for Hide Play Store update offer when the installed copy already used it.
 
-## ❤️ Lời cảm ơn & Bản quyền
+### Choosing patches
 
-Buwin được phát triển và kế thừa từ những cống hiến to lớn của cộng đồng mã nguồn mở:
-- Dự án [icysymmetra/tiktok-patches-for-morphe](https://github.com/icysymmetra/tiktok-patches-for-morphe) về cấu trúc smali nền tảng và khung cài đặt trực quan.
-- Dự án [kveld9/kveld-morphe-patches](https://github.com/kveld9/kveld-morphe-patches) về các giải pháp tối ưu hóa thời gian chạy.
-- Cộng đồng [ReVanced](https://gitlab.com/revanced/revanced-patches) và [RookieEnough/De-Vanced](https://github.com/RookieEnough/De-Vanced) về kỹ thuật vá ứng dụng di động.
-- Dự án [hxreborn/hxreborn-tiktok-patches](https://github.com/hxreborn/hxreborn-tiktok-patches), [BlueDragon4251](https://github.com/BlueDragon4251/tiktok-patches-for-morphe), [eduardo3677-ai](https://github.com/eduardo3677-ai/tiktok-patches-for-morphe), [na-x-ril](https://github.com/na-x-ril/onlynazril-patches), [@lyyako](https://github.com/lyyako), [@oscski](https://github.com/oscski).
-- Đội ngũ phát triển [Morphe](https://github.com/MorpheApp) về trình quản lý Morphe Manager và bộ công cụ mã nguồn mở tuyệt vời.
+Start with the recommended patches in Simple mode. Optional removal patches come with the feature losses listed in their descriptions. The release checks apply all compatible patches together. They don't cover every sign-in method or runtime combination.
 
-### Miễn trừ trách nhiệm & Bản quyền
-- Buwin là dự án tùy biến độc lập mã nguồn mở và không có bất kỳ liên kết thương mại nào với ByteDance, TikTok hay Morphe.
-- Mã nguồn chính thức của dự án được lưu trữ tại: [minh-quann/buwin-tiktok-patches](https://github.com/minh-quann/buwin-tiktok-patches).
-- Phát hành dưới giấy phép mã nguồn mở [GNU General Public License v3.0](LICENSE).
+Pause can't put removed files back. To restore them, patch the original file from [step 1](#install) with those removal patches left out. Use the same signing key and the same package name as the installed copy, including the Clone app package name if you used it. Install over your existing copy without uninstalling it. If that copy used Hide Play Store update offer, keep it selected so the version code doesn't drop.
+
+### TikTok stays in English after removing language packs
+
+Remove unused language packs keeps every TikTok language until you list some in its **Languages to keep** option. `all` or a blank option keeps them all, and a list such as `en,tr` keeps just those. English always stays as the fallback. If you first picked this patch with a bundle older than v0.67.0, the option may still say `en`, so check it. Hushfeed's own settings translations are separate from TikTok's language packs.
+
+Pause and a settings import can't bring back a language removed at patch time. Repatch a clean official APK with that language kept, using the same package name (Clone app included) and the same signing key, and install it over the existing app so your account stays. If you used Hide Play Store update offer, keep it selected so the version code doesn't drop.
+
+### A second TikTok beside the store app
+
+Select Morphe's Clone app patch, with its Update permissions and Update providers options left on, and Hushfeed's Run beside the store app with it. Clone app alone gives the copy a new package name that TikTok's servers won't issue a device ID to, so logging in fails. Change app name helps tell the two icons apart. Google and Facebook sign-in check the package name and signing key, so log in to the copy with your email or phone number and a code.
+
+### Is it Hushfeed? Pause it and see
+
+**Hushfeed settings > Pause Hushfeed** (under the Hushfeed heading) turns off the runtime features from the next start. Your settings stay as they were, and turning Pause off brings them back after a restart. A diagnostic export made while paused says so at the top. If a problem stays while paused, compare with an official TikTok build before you blame any patch.
+
+Pausing turns off the screen-time budget as well, so with Wait a day to loosen the budget on, Pause is refused until the day starts over. App lock stays on, so pausing can't be used to get past it.
+
+A few patches change TikTok with no switch in front of them, and Pause can't reach those:
+
+- Settings itself, which is how you get back to the switch.
+- Accent color, Hide Play Store update offer, Change app name and Custom launcher icon.
+- Disable screen capture detection, Disable login requirement and Fix Google login.
+- Block P2P video relay and the five patches that take files out of the app: Remove content credential and card scanner assets, Remove unused language packs, Remove creation tools, Remove LIVE extras and Remove voice tools.
+- In Downloads, the folder and file name you picked still apply, as do the fallback to a clean video address and the save button on stickers.
+
+### TikTok closes right after it opens
+
+If TikTok crashes within a minute of starting three times in a row, Hushfeed pauses itself on the next start, and the top of Hushfeed settings offers **Turn Hushfeed back on**. TikTok may clear most of what it has saved after those crashes, so you might see its interest picker again, but your Hushfeed settings survive.
+
+If you can't reach the settings at all, create an empty file named `hushfeed-safe-mode` in `Android/data/com.zhiliaoapp.musically/files/`. From a computer with adb that's `adb shell touch /sdcard/Android/data/com.zhiliaoapp.musically/files/hushfeed-safe-mode`. Hushfeed stays paused while the file is there, and Turn Hushfeed back on deletes it.
+
+### A save didn't finish
+
+If TikTok closes while saves are still going, the next time you open it the download recovery banner names the ones that didn't finish, or that Hushfeed can't confirm, and how many of their files are missing. Files that already reached your gallery count as saved and are left alone. Nothing picks a save up again by itself, so save it again if you still want it. The note Hushfeed keeps for this stays inside TikTok's own storage and holds no links or tokens. On Android 9 and older, a file that's still being written is noted by its own path, which is the name it's saved under and can include the creator and the video ID, until it's confirmed. Each save's entry goes when the save ends or once the banner has named it.
+
+In unreleased source builds, LIVE recordings keep recovery files inside the app until Hushfeed verifies the saved copy. After an interruption, Hushfeed tries to save the complete part. If it can't, Retry opens the retained recording's actions. You can retry saving it, export its files or delete them. Older files with an unknown save history and damaged recovery records offer export or deletion. Finish that recovery before starting another recording. Clearing the app's data or uninstalling it removes these files.
+
+For one-app recording on Android 14 or newer, unreleased builds keep TikTok in the recording prompt's recent-apps list. Choose its preview there. Each new recording opens Android's permission prompt again.
+
+### A photo post saved as a video still has TikTok's watermark
+
+A post that's one photo with a sound has no video on TikTok's servers, so TikTok's own Download builds one on your phone and adds its logo, the creator's handle and an end card. Choose Download image for a clean copy of the photo. Or turn on **Save photo posts as a video** under **Hushfeed settings > Downloads**, and Download video makes the MP4 itself from the original photo and the post's sound, with no marks.
+
+### A LIVE bid or a payment fails
+
+A bid from a patched TikTok can fail with "Bidding is temporarily unavailable", and other payments may be refused the same way. TikTok's security library reads the app's signing certificate while it signs those requests, and a patched TikTok carries your manager's. Bid and buy from the official app.
+
+### Profile and Inbox are pure black, but I didn't pick AMOLED dark theme
+
+That's TikTok's own dark mode. It paints Profile and Inbox black and leaves the comment, share and search sheets dark gray. AMOLED dark theme is what turns those sheets black as well, and with a color picked in its options, Profile and Inbox take that color too. If you patched it in and want the grays back, turn off AMOLED dark mode in Hushfeed settings > App and restart TikTok.
+
+### Coming from Kveld
+
+Hushfeed includes the eight Kveld TikTok optimizers it didn't already have, and its Feed filter and Disable telemetry cover Kveld's Feed Ad Blocker and Npth telemetry. Remove or turn off Kveld's TikTok patches after you switch. Kveld marks those eight shared names on by default, so keeping both sources selects them whether you wanted them or not.
+
+## Going back
+
+- **To plain TikTok.** Save your settings first if you might come back (**Backup and restore > Back up settings**). Then uninstall the patched TikTok and install TikTok from Google Play. Android won't put one over the other because they're signed with different keys, and uninstalling clears the app's data, so you'll log in again.
+- **To an older Hushfeed.** Download that release's `.mpp` from the [releases page](https://github.com/SysAdminDoc/hushfeed/releases), load it in Morphe Manager as a local bundle, then patch and install as usual. With the same signing key it installs over the current build and keeps your login and settings.
+- **Keep the signing key.** Android only installs an update over the old app when both carry the same key. Don't reset the manager's key, and take it with you when you move to a new phone or reinstall the manager. A build signed with a new key means uninstalling first.
+
+## Supported target
+
+- App: TikTok, the global package `com.zhiliaoapp.musically`
+- Version: [47.7.2](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-7-2-release/), on APKMirror since 2026-11-04.
+- Build: version code 2024707020, arm64-v8a and armeabi-v7a, nodpi, minSdk 23
+- SHA-256 of the APK every patch was verified against: `6852b0ced20274018403dfdc30fb9fac3e168b5be733603cfd9c0d634d8a1544` (47.7.2)
+- Next release: TikTok 47.7.3, [on APKMirror](https://www.apkmirror.com/apk/tiktok-pte-ltd/tik-tok-including-musical-ly/tiktok-47-7-3-release/) since 2026-11-07 (version code 2024707030), SHA-256 `9b35d4caed14ae54938eca1fa27fc89ce8307a9cf8350b80f66a9968fc3684e9`.
+- PineDrama, TikTok's drama app, has its own patches in [HushPine](https://github.com/SysAdminDoc/HushPine).
+
+On Windows, check your download with `Get-FileHash -Algorithm SHA256 .\tiktok.apk`. On Linux or macOS it's `sha256sum tiktok.apk`.
+
+Hushfeed declares one TikTok build at a time, the newest stable one it's been checked against. When a newer build is supported, the old one is dropped in the same release. On any other build a patch can fail loudly when its anchor moves, or worse, land in the wrong place.
+
+### Why you have to fetch that APK yourself
+
+Google Play only ever serves the newest build it thinks your device can run, so the copy on your phone may not be 47.7.2, and Play can't be asked for an older one. Take the file from APKMirror (step 1 of [Install](#install) says which of its two) and patch that, not the installed app.
+
+APKMirror also offers some TikTok releases as bundles, using an `.apkm` file, and 47.7.2 has one beside the APK. Morphe Manager merges a bundle into a single APK and keeps TikTok's file paths, so everything works on it, and it needs less memory for the bundle than for the APK. The desktop CLI's merge moves the resource files around, and Accent color, AMOLED dark theme and Custom launcher icon refuse that result, so on a computer patch the plain 47.7.2 APK instead.
+
+## Verify a download
+
+The [latest release](https://github.com/SysAdminDoc/hushfeed/releases/latest) ships `SHA256SUMS.txt` beside the `.mpp`. Hash your download with `Get-FileHash -Algorithm SHA256 .\patches-<version>.mpp` (or `sha256sum` elsewhere) and compare it with the line for that file.
+
+The bundle is byte reproducible, so you can also build the release's tag yourself and compare the checksum.
+
+## Building from source
+
+You need JDK 21 or newer, an Android SDK set in `local.properties`, and `GITHUB_ACTOR` plus a `GITHUB_TOKEN` with `read:packages` for the Morphe dependencies on GitHub Packages. On Windows, run the runtime tests on JDK 25, since JDK 21 there couldn't replace a file through `File.renameTo`.
+
+```bash
+pwsh -File scripts/gen-patch-defaults.ps1
+./gradlew :patches:generatePatchesList
+./gradlew :extensions:tiktok:test
+./gradlew :patches:test
+./gradlew :patches:buildAndroid
+```
+
+The patch tests read the stock TikTok APKs from the folder `HUSHFEED_FIXTURE_DIR` names, which [CONTRIBUTING.md](CONTRIBUTING.md) covers along with the release steps. The finished bundle is `patches/build/release/patches-<version>.mpp`, with `bundle.sha256` beside it. Publish that one. The copy in `patches/build/libs` gets turned back into a plain jar by later Gradle tasks, and Morphe Manager then shows zero patches. Two clean builds of the same commit give the same file and checksum.
+
+For Android 17 emulator checks, use Android SDK Command-line Tools 23 and inspect the new AVD's `.ini` target before launching it. Tools 12 can misread `android-37.1` as `android-0` even when creation succeeds. Run `python scripts/verify-native-alignment.py <apk>` to check native LOAD alignment, stored ZIP offsets and RELRO ranges that overlap writable data on 16 KB pages. Safely isolated RELRO LOAD segments are accepted. A 16 KB image still needs actual TikTok launch and playback checks. A static pass doesn't prove it runs.
+
+To add a language to the settings screen, copy one of the tables under `extensions/tiktok/src/main/l10n/` (the tab separated `de.tsv` or the Weblate style `in.csv`) to your language code, translate the right column, then run `python scripts/gen-l10n.py` and `./gradlew :extensions:tiktok:test`. Use the code Android reports, so `in` rather than `id`. The tests fail on any settings text that's missing from a table.
+
+The patch audit's catalog check is `pwsh -File audit/run-audit.ps1 -Validate`. To check a saved report without changing it, use `-ValidateResults -Results <report> -OutDir <evidence folder>`. A current result needs its exact definition, build receipt and APK identity, unchanged evidence files, and the same executable inputs as the build being qualified. Each check keeps its own input digest, so a partial rerun cannot qualify older checks. Documentation or release-script changes alone leave the digest unchanged. Old or mixed-build records stay historical. The [audit routine](concepts/patch-development.md#patch-audit) covers the device builder's `.audit-build.json`, shared device leases and receipt-bound screenshot verdicts.
+
+On Windows, device builds, probe installation, the probe tools, the injected-register check and audit runs need `-LeaseDir <shared lease folder>` and `-ChatIdentity <task identifier>`, or `HUSHFEED_DEVICE_LEASE_DIR` and `HUSHFEED_CHAT_IDENTITY`. Every device command checks the exact serial and current ownership. Existing leases are never reclaimed automatically, including expired ones. Local builds and offline audit checks don't acquire a device lease.
+
+Where things live:
+
+- `patches/`: the Kotlin patches and their fingerprints.
+- `extensions/tiktok/`: the Java code that runs inside TikTok, with its Robolectric tests. The settings translations are in `src/main/l10n/`.
+- `scripts/`: patching and checking scripts. `release/release.ps1` runs a release from one command and picks up from the step that stopped.
+- `tools/`: release text and What's new generation, plus the test-only verification probe a device check drives.
+- `audit/`: the patch audit. `catalog.json` says how to prove each patch works on a phone, `run-audit.ps1` runs those checks, and `results/` keeps what each TikTok version showed. The steps for a new version are in the [development map](concepts/patch-development.md#patch-audit).
+- `patches-list.json` is the generated patch catalog. `patches-bundle.json` is the Morphe source index for the published bundle and only changes at release time. Its description includes that release's grouped change list so Morphe Manager can show it right away.
+- [App and patch development map](concepts/patch-development.md): the target boundary, the source modules and how to add a patch. The research lives beside it in the [TikTok app audit](concepts/tiktok-app-audit.md), the [network and power measurements](concepts/runtime-observation.md) and the [measured TikTok runtime](concepts/runtime-results-2026-10-09.md).
+
+### Add-on bundles
+
+A bundle patched in beside Hushfeed can hang its own settings off Hushfeed's. These stay put, and `AddonContractTest` fails if one changes: `TikTokPreferenceFragment`'s `createMasterMenu(Context, PreferenceScreen)` and `onResume()`, the home page rows keyed `section_interface`, `section_feed_filter`, `section_feed_navigation`, `section_playback` and `section_screen_time` above the Hushfeed heading, and the public `SettingsMenuPreference`, `SectionHeadingPreference`, `SettingsHeaderPreference`, `SettingsUi`, `L10n` and `HushfeedPause` members that test lists. Anything else in the settings code can move between releases.
+
+## Privacy
+
+Hushfeed has no server of its own and collects nothing. Everything it adds runs inside TikTok on your phone.
+
+It goes online by itself for one job. When you save a video, a photo, a sound, subtitles, a sticker or a profile picture, it downloads that file over HTTPS from the address TikTok's own data holds for it. It won't fetch from an address on your own network, and those downloads connect directly even when Network proxy is on. Copy the full link for short links, which is off unless you turn it on, uses the same path to see where a vt.tiktok.com, vm.tiktok.com or tiktok.com/t/ link leads. Network proxy, once you turn it on, also checks that your proxy answers when TikTok starts and when it comes back to the screen. If your proxy has a password, TikTok signs in through a small relay on the phone's own loopback address, and another app on the phone could reach that relay while TikTok is open, though it never sees the password. Check for Hushfeed updates (Hushfeed settings > App) is off too until you turn it on. Then, at most once a day when TikTok opens, it asks api.github.com for this project's latest release and shows a card if there's a newer one. GitHub sees that request like any other visit, with your Hushfeed version in it and nothing else about you. Anything else, like translating a comment or blocking a creator, goes through TikTok's own code to TikTok's servers.
+
+The only web addresses written into Hushfeed's code are github.com and api.github.com for this project, ko-fi.com for the Support Hushfeed row, which opens in your browser only when you tap it, gitlab.com, gnu.org and apache.org for licence texts, git.iem.at and central.sonatype.com for the source links in the MP3 encoder's notice, tiktok.com for the share links TikTok itself uses, and music.youtube.com for the Find the sound on YouTube Music gesture. A test fails the build if another one turns up.
+
+The diagnostic report and a feed capture stay on your phone until you copy or save them. They leave out web addresses, login tokens and cookies, device ids, the ids of videos, comments and messages, and creator names and handles. The report does name the Hushfeed settings you've changed, so a bug report shows which switches are on, but never the words, names or addresses you typed into one. If you patched TikTok with another bundle as well, the report names that bundle's code by its package name, which helps tell whose code a crash came from. Read one through before you share it anyway.
+
+## Credits
+
+Hushfeed stands on a lot of other people's work, and the licence asks that this stays visible.
+
+- [icysymmetra/tiktok-patches-for-morphe](https://github.com/icysymmetra/tiktok-patches-for-morphe), the Metra patches this project was forked from. Most of the original patch set, the settings framework and the Feature Gate Lab come from there, as does the release history below 0.8.0 in the changelog.
+- [kveld9/kveld-morphe-patches](https://github.com/kveld9/kveld-morphe-patches/tree/fcb1768620b8f98a6dd31e801074589ce9a63356) for the eight optional TikTok optimizer patches and the extra Npth telemetry coverage, adapted from v1.23.1 at commit `fcb1768620b8f98a6dd31e801074589ce9a63356`.
+- [ReVanced](https://gitlab.com/revanced/revanced-patches), whose TikTok patches the whole lineage continues, and [RookieEnough/De-Vanced](https://github.com/RookieEnough/De-Vanced), which upstream was built from.
+- [hxreborn/hxreborn-tiktok-patches](https://github.com/hxreborn/hxreborn-tiktok-patches) for the inbox injectors, the telemetry patch, the risk control CAPTCHA hook and several feed card filters.
+- [BlueDragon4251/tiktok-patches-for-morphe](https://github.com/BlueDragon4251/tiktok-patches-for-morphe) for the seen video filter, the gate recorder and the download quality ideas.
+- [eduardo3677-ai/tiktok-patches-for-morphe](https://github.com/eduardo3677-ai/tiktok-patches-for-morphe) for Ghost mode.
+- [na-x-ril/onlynazril-patches](https://github.com/na-x-ril/onlynazril-patches) for the rule Hide CAPTCHA popups uses to tell a browsing puzzle from a sign-in one, Show commenter handle and region, the imported font in Use system font, and Profile background.
+- [@lyyako](https://github.com/lyyako) for the sanitize sharing links hook, the seekbar patch, the anti-recording patch, `Open external links directly` and `Always show publish date`.
+- [@oscski](https://github.com/oscski) for `Disable the long press repost`.
+- The [Morphe](https://github.com/MorpheApp) team for the patcher, the manager and the patches template.
+
+Files that came from another project keep their original notices, and files written here say so in their header. A test holds every source file the bundle ships to having one, so a file cannot arrive without saying where it came from.
+
+The notices are also in the app, under Hushfeed settings > About Hushfeed > Licenses, because Morphe asks that they reach the person using the software and not just the person reading the source.
+
+## Notes
+
+- Hushfeed is not affiliated with TikTok, ByteDance or Morphe. "For Morphe" describes compatibility, nothing more.
+- Patching a client TikTok didn't ship is your call. Some accounts see CAPTCHA checks or find that follows don't land on patched builds. Follow diagnostics says so when it happens.
+- Everything Hushfeed adds runs inside TikTok, as TikTok, with TikTok's permissions. Installing a patched build is the same trust decision as installing any app, and the source is here so you can read it first.
+- This repository and its [GitHub releases](https://github.com/SysAdminDoc/hushfeed/releases) are the only official source. Anything else offering a Hushfeed build wasn't made here.
+- Bugs and concrete feature requests go in the [issue tracker](https://github.com/SysAdminDoc/hushfeed/issues), with the TikTok version and the patch involved. Questions and general chat go in [Discussions](https://github.com/SysAdminDoc/hushfeed/discussions), where release news is posted too.
+
+## License
+
+GPLv3, inherited from the projects Hushfeed was built on. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The same notices are reachable on a patched phone under Hushfeed settings > About Hushfeed > Licenses.

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.shared.settings;
 
@@ -14,7 +14,7 @@ import java.io.File;
 import app.morphe.extension.shared.Logger;
 
 /**
- * A switch read straight from Buwin's preferences file, for a hook that runs before the
+ * A switch read straight from Hushfeed's preferences file, for a hook that runs before the
  * settings context exists.
  *
  * <p>Reading a setting then would build the settings registry without a context, and the class
@@ -23,9 +23,10 @@ import app.morphe.extension.shared.Logger;
  * every setting is saved to, and reads the key. The names it uses are compile-time constants, so
  * naming them loads none of the classes they come from.
  *
- * <p>It answers off when there is no application yet, when the file can't be read, and whenever
- * the start would run paused (the marker file, safe mode or the Pause switch), which is the same
- * answer the setting gives once the context is up.
+ * <p>A switch never saved reads the default a patch option gave it, off when none did. It answers
+ * off when there is no application yet, when the file can't be read, and whenever the start would
+ * run paused (the marker file, safe mode or the Pause switch), which is the same answer the
+ * setting gives once the context is up.
  */
 public final class EarlySwitch {
     /** {@link BaseSettings#PAUSED}'s key. */
@@ -66,11 +67,15 @@ public final class EarlySwitch {
         try {
             SharedPreferences preferences =
                     application.getSharedPreferences(Setting.PREFERENCES_NAME, Context.MODE_PRIVATE);
-            if (!preferences.getBoolean(key, false)) return false;
+            // A switch never saved reads its patch-option default, as the setting will.
+            boolean on = preferences.contains(key)
+                    ? preferences.getBoolean(key, false)
+                    : PatchDefaults.resolve(application, key, Boolean.FALSE);
+            if (!on) return false;
             if (preferences.getBoolean(PAUSED_KEY, false) || preferences.getBoolean(SAFE_MODE_KEY, false)) {
                 return false;
             }
-            File marker = BuwinPause.markerFile(application);
+            File marker = HushfeedPause.markerFile(application);
             if (marker != null && marker.exists()) return false;
             Logger.printInfo(() -> "Early switch: " + key + " is on before the settings context");
             return true;
@@ -78,6 +83,16 @@ public final class EarlySwitch {
             Logger.printException(() -> "Early switch: could not read " + key, unreadable);
             return false;
         }
+    }
+
+    /**
+     * The application the early reads open the preferences file through, or null before Android
+     * has made it. For a hook that has to save something before the settings context, into the
+     * same file under {@link Setting#PREFERENCES_NAME}.
+     */
+    @Nullable
+    public static Context application() {
+        return source.application();
     }
 
     /** The process's application, or null before Android has made it. */

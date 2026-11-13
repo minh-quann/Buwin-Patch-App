@@ -5,6 +5,8 @@
 package app.morphe.patches.tiktok.interaction.downloads
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -13,21 +15,21 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 internal object AclCommonShareFingerprint : Fingerprint(
-    definingClass = "/ACLCommonShare;",
+    definingClass = "Lcom/ss/android/ugc/aweme/feed/model/ACLCommonShare;",
     name = "getCode",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
 )
 
 internal object AclCommonShare2Fingerprint : Fingerprint(
-    definingClass = "/ACLCommonShare;",
+    definingClass = "Lcom/ss/android/ugc/aweme/feed/model/ACLCommonShare;",
     name = "getShowType",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
 )
 
 internal object AclCommonShare3Fingerprint : Fingerprint(
-    definingClass = "/ACLCommonShare;",
+    definingClass = "Lcom/ss/android/ugc/aweme/feed/model/ACLCommonShare;",
     name = "getTranscode",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
@@ -59,13 +61,11 @@ internal object VideoDownloadUriFingerprint : Fingerprint(
 )
 
 internal object AwemeGetVideoFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;",
+    name = "getVideo",
     accessFlags = listOf(AccessFlags.PUBLIC),
     returnType = "Lcom/ss/android/ugc/aweme/feed/model/Video;",
-    custom = { method, classDef ->
-        classDef.endsWith("/Aweme;") &&
-            method.name == "getVideo" &&
-            method.parameterTypes.isEmpty()
-    },
+    parameters = emptyList(),
 )
 
 internal fun Method.drawsCommentImageWatermark(): Boolean =
@@ -130,14 +130,9 @@ internal object VideoMediaStoreInsertFingerprint : Fingerprint(
         "Ljava/lang/String;",
         "Ljava/lang/String;",
     ),
-    custom = { method, _ ->
-        method.implementation?.instructions?.any { instruction ->
-            instruction.getReference<MethodReference>()?.let { reference ->
-                reference.definingClass == "Landroid/provider/MediaStore\$Video\$Media;" &&
-                    reference.name == "getContentUri"
-            } == true
-        } == true
-    },
+    filters = listOf(
+        methodCall(definingClass = "Landroid/provider/MediaStore\$Video\$Media;", name = "getContentUri"),
+    ),
 )
 
 internal object PhotoMediaStoreInsertFingerprint : Fingerprint(
@@ -149,20 +144,15 @@ internal object PhotoMediaStoreInsertFingerprint : Fingerprint(
         "Ljava/lang/String;",
         "Ljava/lang/String;",
     ),
-    custom = { method, _ ->
-        method.implementation?.instructions?.any { instruction ->
-            instruction.getReference<MethodReference>()?.let { reference ->
-                reference.definingClass == "Landroid/provider/MediaStore\$Images\$Media;" &&
-                    reference.name == "getContentUri"
-            } == true
-        } == true
-    },
+    filters = listOf(
+        methodCall(definingClass = "Landroid/provider/MediaStore\$Images\$Media;", name = "getContentUri"),
+    ),
 )
 
 /**
  * The copy that puts a saved image or video into the gallery.
  *
- * <p>It was `LX/0L4G;` and it delegated to `LX/0L4Q;`, both written here. They are `LX/0LEA;` and
+ * <p>It was `LX/0Mqc;` and it delegated to `LX/05w6;`, both written here. They are `LX/0N0m;` and
  * `LX/0LEM;` on 46.8.3. The six-parameter signature and the three media types together name one
  * method on all three builds without either, and what is left of the delegation check is that the
  * two MediaStore inserts it calls are on one class, whatever that class is called.
@@ -221,14 +211,21 @@ internal object StickerPreviewSourceFingerprint : Fingerprint(
         "Lkotlin/jvm/functions/Function0;",
         "Lkotlin/jvm/functions/Function0;",
         "Lkotlin/jvm/functions/Function0;",
+        "Lkotlin/jvm/functions/Function2;",
+        "Ljava/lang/Long;",
     ),
     // The parameter list names StickerItem, which TikTok does not rename, and no other method
-    // in any of the three builds shares it. The class was `LX/0UL9;` on 46.2.3 and is `LX/0WU6;`
-    // and `LX/0m0M;` on the two builds since, its own name `LJ` throughout, so what is left is
+    // shares it. The class was `LX/0UL9;` on 46.2.3, `LX/0WU6;` and `LX/0m0M;` on the two builds
+    // after, and is `LX/0MG8;->LJI` on 47.7.3. 47.7.2 added the Function2 and the Long at the end
+    // (the patcher matches the whole list, so the old nine took nothing there). What is left is
     // that it calls the preview bind, by that bind's shape rather than by its name.
     //
     // Instance, because the source hook reads the StickerItem out of p2 and a static method of
     // the same declared parameter list would have the View there.
+    //
+    // It reads the item's StickerBase for the sticker type first thing, and the patcher can look
+    // that read up, so it reads only the classes that make it rather than every class of TikTok.
+    filters = listOf(fieldAccess(definingClass = "Lcom/ss/android/ugc/aweme/im/common/model/StickerItem;", name = "stickerBase")),
     custom = { method, _ ->
         AccessFlags.STATIC.value and method.accessFlags == 0 &&
             method.implementation?.instructions?.any { instruction ->
@@ -238,6 +235,7 @@ internal object StickerPreviewSourceFingerprint : Fingerprint(
 )
 
 internal object DownloadSuccessCoroutineFingerprint : Fingerprint(
+    name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Ljava/lang/Object;"),
     strings = listOf(
@@ -245,5 +243,18 @@ internal object DownloadSuccessCoroutineFingerprint : Fingerprint(
         "filePath",
         "fileExist",
     ),
-    custom = { method, _ -> method.name == "invokeSuspend" },
+)
+
+/**
+ * The Share to sheet TikTok opens a few seconds after its own downloader saves a video. The
+ * fragment's show method builds the sheet, logs this event name and hands it to the fragment
+ * manager; it is the only method of the fragment holding the string on 47.5.3
+ * (PostDownloadShareSheetAnchorsTest). Its two parameters are obfuscated types, so the
+ * class, the string and the void return are what it is known by.
+ */
+internal object PostDownloadShareSheetFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/internalshare/impl/fragment/DownloadAndShareFragment;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    strings = listOf("after_video_saved_share_to_nscreen"),
 )

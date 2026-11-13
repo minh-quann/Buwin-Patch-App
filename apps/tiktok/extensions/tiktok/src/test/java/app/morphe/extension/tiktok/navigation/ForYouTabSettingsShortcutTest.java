@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
@@ -15,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -23,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.PausedProcess;
+import app.morphe.extension.tiktok.settings.Settings;
 
 import org.junit.After;
 import org.junit.Before;
@@ -34,10 +37,11 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowLooper;
 
 /**
- * A long press on For You at the top of the feed opens Buwin's settings. The settings patch hands
+ * A long press on For You at the top of the feed opens Hushfeed's settings. The settings patch hands
  * every top tab TikTok binds to {@link ForYouTabSettingsShortcut#onTopTab} with its tag. These build
  * the tab the way TikTok 47.1.4 does: a clickable LinearLayout that takes its tap in performClick,
  * with no listener of its own.
@@ -80,6 +84,10 @@ public class ForYouTabSettingsShortcutTest {
 
     @After public void tearDown() {
         PausedProcess.set(false);
+        Settings.LOCAL_WATCH_HISTORY.resetToDefault();
+        Settings.FOR_YOU_HOLD_OPENS_WATCH_HISTORY.resetToDefault();
+        AlertDialog shown = ShadowAlertDialog.getLatestAlertDialog();
+        if (shown != null) shown.dismiss();
         ForYouTabSettingsShortcut.resetForTests();
         owner.pause().stop().destroy();
     }
@@ -117,13 +125,13 @@ public class ForYouTabSettingsShortcutTest {
 
     private static void assertOpenedSettings() {
         Intent opened = nextStarted();
-        assertNotNull("a long press on For You didn't open Buwin settings", opened);
+        assertNotNull("a long press on For You didn't open Hushfeed settings", opened);
         assertEquals("morphe_settings", opened.getAction());
         assertNull("it opened settings somewhere other than their home page",
                 opened.getStringExtra("morphe_settings_section"));
     }
 
-    @Test public void aLongPressOnForYouOpensBuwinSettings() {
+    @Test public void aLongPressOnForYouOpensHushfeedSettings() {
         TopTab tab = tab();
         ForYouTabSettingsShortcut.onTopTab(tab, FOR_YOU);
 
@@ -261,13 +269,13 @@ public class ForYouTabSettingsShortcutTest {
         assertNotNull("the bind after TikTok's delegate didn't bring the action back", openAction(info));
         assertEquals("TikTok's later delegate was lost", "For You, selected", String.valueOf(info.getContentDescription()));
         long offered = info.getActionList().stream()
-                .filter(action -> "Open Buwin settings".equals(String.valueOf(action.getLabel()))).count();
+                .filter(action -> "Open Hushfeed settings".equals(String.valueOf(action.getLabel()))).count();
         assertEquals("binding again stacked the action", 1, offered);
     }
 
     private static AccessibilityNodeInfo.AccessibilityAction openAction(AccessibilityNodeInfo info) {
         for (AccessibilityNodeInfo.AccessibilityAction action : info.getActionList()) {
-            if ("Open Buwin settings".equals(String.valueOf(action.getLabel()))) return action;
+            if ("Open Hushfeed settings".equals(String.valueOf(action.getLabel()))) return action;
         }
         return null;
     }
@@ -287,8 +295,9 @@ public class ForYouTabSettingsShortcutTest {
         assertEquals("letting go off the tab was a tap", 0, tab.taps);
     }
 
-    /** No switch reads it, so it's still the way back to the switch while Buwin is paused. */
+    /** Paused, the switches answer their defaults, so it's still the way back to the pause switch. */
     @Test public void pauseLeavesItWorking() {
+        historyOnLongPress();
         PausedProcess.set(true);
         TopTab tab = tab();
         ForYouTabSettingsShortcut.onTopTab(tab, FOR_YOU);
@@ -296,6 +305,63 @@ public class ForYouTabSettingsShortcutTest {
         press(tab, longPress());
 
         assertOpenedSettings();
+        assertNull("paused, the long press showed the watch history", ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+    private static void historyOnLongPress() {
+        Settings.LOCAL_WATCH_HISTORY.save(true);
+        Settings.FOR_YOU_HOLD_OPENS_WATCH_HISTORY.save(true);
+    }
+
+    /** One switch sends the long press to the watch history over the feed (#172). */
+    @Test public void withTheSwitchOnALongPressShowsTheWatchHistoryWithAWayToSettings() {
+        historyOnLongPress();
+        TopTab tab = tab();
+        ForYouTabSettingsShortcut.onTopTab(tab, FOR_YOU);
+
+        press(tab, longPress());
+
+        assertNull("the long press opened the settings over the watch history", nextStarted());
+        assertEquals("letting go after the long press was also a tap", 0, tab.taps);
+        AlertDialog history = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the long press showed no watch history", history);
+        assertTrue(history.isShowing());
+        assertEquals("My watch history", String.valueOf(Shadows.shadowOf(history).getTitle()));
+
+        Button toSettings = history.getButton(AlertDialog.BUTTON_NEGATIVE);
+        assertNotNull("the watch history over the feed has no way to the settings", toSettings);
+        assertEquals("Open Hushfeed settings", String.valueOf(toSettings.getText()));
+        assertTrue(toSettings.performClick());
+        ShadowLooper.idleMainLooper();
+
+        assertOpenedSettings();
+        assertFalse("the watch history stayed over the settings", history.isShowing());
+    }
+
+    /** With no history kept there's nothing to show, so the press opens the settings as before. */
+    @Test public void theSwitchNeedsTheHistoryKept() {
+        Settings.FOR_YOU_HOLD_OPENS_WATCH_HISTORY.save(true);
+        TopTab tab = tab();
+        ForYouTabSettingsShortcut.onTopTab(tab, FOR_YOU);
+
+        press(tab, longPress());
+
+        assertOpenedSettings();
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+    /** TalkBack's named action keeps its name: it opens the settings whichever way the press goes. */
+    @Test public void talkBacksActionStillOpensTheSettingsWithTheSwitchOn() {
+        historyOnLongPress();
+        TopTab tab = tab();
+        ForYouTabSettingsShortcut.onTopTab(tab, FOR_YOU);
+
+        AccessibilityNodeInfo.AccessibilityAction action = openAction(tab.createAccessibilityNodeInfo());
+        assertNotNull(action);
+        assertTrue(tab.performAccessibilityAction(action.getId(), null));
+
+        assertOpenedSettings();
+        assertNull("TalkBack's settings action showed the watch history", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test public void aMissingTabOrTagChangesNothing() {

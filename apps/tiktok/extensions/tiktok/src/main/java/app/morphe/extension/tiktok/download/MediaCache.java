@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -140,6 +140,11 @@ public final class MediaCache {
             Uri collection,
             ContentValues values
     ) throws IOException {
+        return insertPending(context, resolver, collection, values, null);
+    }
+
+    static Uri insertPending(Context context, ContentResolver resolver, Uri collection, ContentValues values,
+            MediaFileWriter.Publication owner) throws IOException {
         String displayName = values == null
                 ? null : values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME);
         if (displayName == null || displayName.isEmpty()) {
@@ -156,10 +161,12 @@ public final class MediaCache {
         String token = beginPending(context, collection, temporaryName, relativePath);
         Uri uri = null;
         try {
+            if (owner != null) owner.intent(token, collection.toString(), temporaryName, relativePath);
             ContentValues pending = new ContentValues(values);
             pending.put(MediaStore.MediaColumns.DISPLAY_NAME, temporaryName);
             uri = resolver.insert(collection, pending);
             if (uri == null) throw new IOException("MediaStore returned no URI");
+            if (owner != null) owner.located(uri);
             markPending(context, token, uri);
             return uri;
         } catch (IOException | RuntimeException error) {
@@ -263,6 +270,7 @@ public final class MediaCache {
             Context app = applicationOr(context);
             synchronized (LOCK) {
                 File directory = directory(app);
+                RecordingRetention retained = RecordingRetention.in(app);
                 long cutoff = System.currentTimeMillis() - STALE_AFTER_MS;
                 File pendingBase = new File(directory, PENDING_FILE_NAME);
                 File pendingBackup = new File(directory, PENDING_FILE_NAME + ".bak");
@@ -273,6 +281,7 @@ public final class MediaCache {
                         if (!file.isFile() || file.equals(pendingBase) || file.equals(pendingBackup)
                                 || file.equals(pendingNew)
                                 || ACTIVE_FILES.contains(file.getAbsolutePath())) continue;
+                        if (RecordingRetention.legacyCandidate(file) || retained.protectsCache(file)) continue;
                         if (file.lastModified() < cutoff && !file.delete()) {
                             Logger.printInfo(() -> "Could not remove stale media file " + file.getName());
                         }
@@ -288,7 +297,7 @@ public final class MediaCache {
                     Iterator<Map.Entry<String, Long>> iterator = records.entrySet().iterator();
                     while (iterator.hasNext()) {
                         Map.Entry<String, Long> entry = iterator.next();
-                        if (entry.getValue() >= cutoff) continue;
+                        if (entry.getValue() >= cutoff || retained.protectsPending(entry.getKey())) continue;
                         if (reconcilePendingEntry(app.getContentResolver(), entry.getKey())) {
                             iterator.remove();
                             changed = true;
@@ -367,7 +376,17 @@ public final class MediaCache {
             File file = new File(directory, PENDING_FILE_NAME + suffix);
             if (file.exists() && !file.isFile()) throw new IOException("Unreadable media publication journal");
         }
-        if (!base.exists() && !backup.exists()) throw new IOException("Uncommitted media publication journal");
+        if (!base.exists() && !backup.exists()) {
+            // Only the file a write was going into, with nothing committed before it: the first
+            // write ever died before its rename, or a stale .new outlived a journal cleared to
+            // nothing. Either way the committed map is empty. Reading it as unreadable instead
+            // failed every save from then on, since no write could get past the read.
+            File uncommitted = new File(directory, PENDING_FILE_NAME + ".new");
+            if (uncommitted.exists() && !uncommitted.delete()) {
+                throw new IOException("Could not discard an uncommitted media publication journal");
+            }
+            return records;
+        }
         try {
             // A backup is the committed record until a write retires it. AtomicFile.openRead
             // replaces base/deletes .new before decoding; an unreadable source must stay intact.

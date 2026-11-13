@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -24,7 +24,7 @@ public final class L10nTranslations {
     }
 
     /** The language tags with a table, lower case, in the order they are tried. */
-    static final String[] LANGUAGES = {"az", "de", "es", "in", "it", "pt-rbr", "ru", "tr", "zh-hans"};
+    static final String[] LANGUAGES = {"az", "de", "es", "in", "it", "pt-rbr", "ru", "th", "tr", "vi", "zh-hans"};
 
     /**
      * The table for one language tag, or null when nothing was translated into it.
@@ -48,8 +48,12 @@ public final class L10nTranslations {
                 return L10nTranslationsPt_rBR.build();
             case "ru":
                 return L10nTranslationsRu.build();
+            case "th":
+                return L10nTranslationsTh.build();
             case "tr":
                 return L10nTranslationsTr.build();
+            case "vi":
+                return L10nTranslationsVi.build();
             case "zh-hans":
                 return L10nTranslationsZh_Hans.build();
             default:

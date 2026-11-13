@@ -5,16 +5,21 @@
  */
 
 /*
- * Forked from:
- * https://gitlab.com/ReVanced/revanced-patches/-/blob/main/patches/src/main/kotlin/app/revanced/patches/tiktok/misc/extension/SharedExtensionPatch.kt
+ * By way of
+ * https://github.com/RookieEnough/De-Vanced/blob/9ac979883a6b6eeab5cefb4fc5d955073f2f2bc2/patches/src/main/kotlin/app/morphe/patches/tiktok/misc/extension/SharedExtensionPatch.kt
+ * (GPL-3.0) and
+ * https://github.com/icysymmetra/tiktok-patches-for-morphe/blob/ebf6296845cb889608cdc6681348ccb2e550f2bc/patches/src/main/kotlin/app/morphe/patches/tiktok/misc/extension/SharedExtensionPatch.kt
+ * The tiktok-patches-for-morphe copy adds a second Forked from line naming a ReVanced
+ * SharedExtensionPatch.kt that never existed.
  */
 package app.morphe.patches.tiktok.misc.extension
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.misc.extension.ExtensionHook
 import app.morphe.patches.shared.misc.extension.sharedExtensionPatch as extendShared
 import app.morphe.patches.tiktok.misc.diagnostics.buildDetailsPatch
+import app.morphe.patches.tiktok.misc.diagnostics.ownClassesPatch
 import app.morphe.util.getReference
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -53,7 +58,7 @@ internal object StoreRegionInitTaskRunFingerprint : Fingerprint(
     parameters = listOf("Landroid/content/Context;"),
 )
 
-// The Home tab's long press into Buwin's settings follows the main activity from here; it
+// The Home tab's long press into Hushfeed's settings follows the main activity from here; it
 // stays inert unless Feed tab navigation is in the bundle.
 private val initHook = ExtensionHook(
     fingerprint = MainActivityOnCreateFingerprint,
@@ -97,5 +102,5 @@ private val tiktokExtensionPatch = extendShared(
 )
 
 val sharedExtensionPatch = bytecodePatch {
-    dependsOn(buildDetailsPatch, tiktokExtensionPatch)
+    dependsOn(buildDetailsPatch, ownClassesPatch, tiktokExtensionPatch)
 }

@@ -1,13 +1,14 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.exactcounts
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
@@ -69,6 +70,7 @@ internal fun Method.compactNumberFormatterCalls(): Int =
 internal object CompactCountFormatterFingerprint : Fingerprint(
     returnType = "Ljava/lang/String;",
     parameters = listOf("J"),
+    filters = listOf(literal(10_000L)),
     custom = { method, _ ->
         method.isCountFormatter() && method.compactNumberFormatterCalls() == 2 &&
             method.implementation!!.instructions.any { (it as? WideLiteralInstruction)?.wideLiteral == 10_000L }
@@ -82,7 +84,7 @@ internal val COMPACT_COUNT_FORMATTERS = 4..5
 val showExactCountsPatch = bytecodePatch(
     name = "Show exact counts",
     description = "Shows likes, comments and other counts as full numbers, like 1,234,567 " +
-        "instead of 1.2M. Starts off. Turn it on in Buwin settings > Feed screen.",
+        "instead of 1.2M. Starts off. Turn it on in Hushfeed settings > Feed screen.",
     default = true,
 ) {
     category("Feed")

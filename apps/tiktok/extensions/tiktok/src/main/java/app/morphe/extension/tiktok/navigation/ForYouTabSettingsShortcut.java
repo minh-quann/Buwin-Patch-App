@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.navigation;
 
@@ -24,11 +24,13 @@ import java.util.WeakHashMap;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.settings.L10n;
+import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.TikTokActivityHook;
+import app.morphe.extension.tiktok.settings.preference.LocalWatchHistoryPreference;
 
 /**
  * A long press on For You, the feed's name in the strip of tabs across the top of TikTok's home
- * screen, opens Buwin's settings. The other Hush packages open theirs from the app's logo, and
+ * screen, opens Hushfeed's settings. The other Hush packages open theirs from the app's logo, and
  * TikTok's feed shows none, so For You stands in for it. {@link HomeTabSettingsShortcut} is the
  * other way in, from the bottom bar.
  *
@@ -40,12 +42,13 @@ import app.morphe.extension.tiktok.settings.TikTokActivityHook;
  * vibration. The rest of that touch is kept from the tab, so letting go doesn't also reload the
  * feed.
  *
- * <p>TalkBack can't time a press, so For You also carries a named action, Open Buwin settings,
+ * <p>TalkBack can't time a press, so For You also carries a named action, Open Hushfeed settings,
  * in the actions TalkBack lists for it ({@link OpenAction}).
  *
- * <p>No switch reads this, so Pause leaves it working: it's a way back to the switch that resumes
- * Buwin. The other top tabs are left alone, and a tab TikTok makes long-clickable keeps its own
- * long press.
+ * <p>One switch can send the press to the watch history kept on the phone instead (#172). Pause
+ * answers that switch's default, so a paused Hushfeed opens the settings: it's a way back to the
+ * switch that resumes Hushfeed. The other top tabs are left alone, and a tab TikTok makes
+ * long-clickable keeps its own long press.
  */
 public final class ForYouTabSettingsShortcut {
     /** The timer on each top tab that has shown For You, so a tab bound again keeps the one it has. */
@@ -70,7 +73,7 @@ public final class ForYouTabSettingsShortcut {
                     press = new Press();
                     tab.setOnTouchListener(press);
                     PRESSES.put(tab, press);
-                    Logger.printInfo(() -> "A long press on For You opens Buwin settings");
+                    Logger.printInfo(() -> "A long press on For You opens Hushfeed settings");
                 }
                 press.forYou = forYou;
                 if (forYou) offerToTalkBack(tab, press);
@@ -81,18 +84,38 @@ public final class ForYouTabSettingsShortcut {
     }
 
     /**
-     * Opens the settings page the way its row in Settings and privacy does.
+     * Opens the settings page the way its row in Settings and privacy does, or the watch history
+     * kept on the phone over the feed when `Long press on For You opens my watch history` is on
+     * (#172).
      *
-     * @return whether the page was asked for. False leaves the press to TikTok.
+     * @param tab the pressed tab, or null for TalkBack's named action, which always means settings
+     * @return whether something was opened. False leaves the press to TikTok.
      */
-    static boolean open() {
+    static boolean open(View tab) {
         if (Utils.getContext() == null) {
             Logger.printInfo(() -> "No app context yet, so the long press on For You stays TikTok's");
             return false;
         }
+        if (tab != null && opensWatchHistory()) {
+            try {
+                Logger.printInfo(() -> "Watch history requested by a long press on For You");
+                LocalWatchHistoryPreference.showOverFeed(tab.getContext());
+                return true;
+            } catch (Throwable error) {
+                Logger.printException(() -> "Could not show the watch history, so the settings open", error);
+            }
+        }
         Logger.printInfo(() -> "Settings requested by a long press on For You");
         TikTokActivityHook.openSettings();
         return true;
+    }
+
+    /**
+     * Whether the press opens the watch history. Pause answers both switches' defaults, so a paused
+     * Hushfeed still opens the settings, where Pause is turned off.
+     */
+    static boolean opensWatchHistory() {
+        return Settings.FOR_YOU_HOLD_OPENS_WATCH_HISTORY.get() && Settings.LOCAL_WATCH_HISTORY.get();
     }
 
     /** Times a press on one top tab, and opens the settings when the tab is For You. */
@@ -158,8 +181,8 @@ public final class ForYouTabSettingsShortcut {
             pressed = null;
             if (tab == null || !tab.isAttachedToWindow() || !forYou) return;
             try {
-                // Not asked for, and letting go is TikTok's tap, as it is without Buwin.
-                if (!open()) return;
+                // Not asked for, and letting go is TikTok's tap, as it is without Hushfeed.
+                if (!open(tab)) return;
                 opened = true;
                 tab.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 // The tab lets go of its press here, so letting go of the screen isn't a tap on it.
@@ -225,13 +248,13 @@ public final class ForYouTabSettingsShortcut {
             else super.onInitializeAccessibilityNodeInfo(host, info);
             if (offered(host)) {
                 info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ID,
-                        L10n.t(host.getContext(), "Open Buwin settings")));
+                        L10n.t(host.getContext(), "Open Hushfeed settings")));
             }
         }
 
         @Override
         public boolean performAccessibilityAction(View host, int action, Bundle arguments) {
-            if (action == ID) return offered(host) && open();
+            if (action == ID) return offered(host) && open(null);
             return tikTok != null ? tikTok.performAccessibilityAction(host, action, arguments)
                     : super.performAccessibilityAction(host, action, arguments);
         }

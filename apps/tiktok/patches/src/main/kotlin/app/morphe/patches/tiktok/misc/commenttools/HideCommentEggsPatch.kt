@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -11,7 +11,7 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -101,6 +101,7 @@ internal object CommentPageSurpriseFingerprint : Fingerprint(
 /** The publish response: builds the struct from the surprise the server sent with a typed comment. */
 private object PublishedSurpriseFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
+    filters = listOf(fieldAccess(definingClass = COMMENT_RESPONSE, name = "commentSurprise")),
     custom = { method, _ ->
         val references = method.references()
         references.constructTheStruct() && references.readField(COMMENT_RESPONSE, "commentSurprise")
@@ -110,6 +111,7 @@ private object PublishedSurpriseFingerprint : Fingerprint(
 /** The milestone builder: replays a cached first-comment surprise for the scene it names. */
 private object MilestoneSurpriseFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
+    filters = listOf(fieldAccess(name = "FIRST_COMMENT_MILESTONE")),
     custom = { method, _ ->
         val references = method.references()
         references.constructTheStruct() &&
@@ -134,12 +136,12 @@ private val MOVES = setOf(Opcode.MOVE, Opcode.MOVE_FROM16, Opcode.MOVE_16)
 val hideCommentEggsPatch = bytecodePatch(
     name = "Hide comment popup ads",
     description = "Stops the brand animation that pops up over the comments when someone " +
-        "types a word or emoji an advertiser paid for. Starts off. Turn it on in Buwin " +
+        "types a word or emoji an advertiser paid for. Starts off. Turn it on in Hushfeed " +
         "settings > Comments.",
 ) {
     category("Comments")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

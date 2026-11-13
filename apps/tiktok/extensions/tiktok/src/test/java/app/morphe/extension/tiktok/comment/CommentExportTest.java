@@ -17,10 +17,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.preference.LogBufferManager;
 import app.morphe.extension.tiktok.DocumentExportProvider;
 import app.morphe.extension.tiktok.SettingsContextRule;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.preference.DocumentOperation;
+import app.morphe.extension.tiktok.settings.preference.DocumentOperationTest;
 import app.morphe.extension.tiktok.settings.preference.SettingsActionBanner;
 
 import org.json.JSONArray;
@@ -152,7 +154,7 @@ public class CommentExportTest {
         assertEquals("=HYPERLINK(\"x\")", whole.getJSONArray("comments").getJSONObject(0).getString("text"));
         JSONObject cut = new JSONObject(CommentExport.toJson(rows, "2026-10-07T00:00:00Z", true));
         assertEquals(true, cut.getBoolean("truncated"));
-        assertTrue(cut.getString("note"), cut.getString("note").contains("more comments loaded than Buwin keeps"));
+        assertTrue(cut.getString("note"), cut.getString("note").contains("more comments loaded than Hushfeed keeps"));
     }
 
     @Test public void csvFileLeadsWithAByteOrderMarkAndJsonDoesNot() throws Exception {
@@ -341,6 +343,7 @@ public class CommentExportTest {
             var provider = DocumentExportProvider.register(activity);
             provider.honorCancel = true;
             var release = provider.holdOpens();
+            LogBufferManager.clearLogBuffer();
             try {
                 json.performClick();
                 shadowOf(Looper.getMainLooper()).idle();
@@ -358,8 +361,9 @@ public class CommentExportTest {
                 assertTrue(stop.performClick());
                 awaitWorker(DocumentOperation.Kind.COMMENT_FILE);
                 // The write was at the file app's open, past the gate, so the stop can't say it was clean.
-                assertEquals("The export wasn't saved. Export again when the file app is ready.",
+                assertEquals("The export wasn't saved. Try again.",
                         bannerText(activity));
+                DocumentOperationTest.assertStopLoggedAsInfo("Comment export failed");
             } finally {
                 release.countDown();
             }

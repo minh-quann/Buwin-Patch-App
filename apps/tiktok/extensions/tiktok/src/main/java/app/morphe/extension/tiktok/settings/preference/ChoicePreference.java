@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -41,22 +41,25 @@ public final class ChoicePreference extends ListPreference {
      */
     void showValue() {
         String summary = "%s";
-        // ListPreference formats this template with the selected entry. Notes are
-        // literal user-facing text, so percent signs must not become format tokens.
-        if (note != null) summary += "\n" + note.toString().replace("%", "%%");
+        if (note != null) summary += "\n" + note;
         if (needsRestart) summary += "\n" + L10n.t(getContext(), TogglePreference.RESTART_SENTENCE);
         super.setSummary(summary);
     }
 
     /**
      * Keeps {@code note} on a line under the value, where the screen's sync can't write over
-     * it. Escape percent signs when assembling the ListPreference summary template so
-     * translated notes can contain literal percentages.
+     * it. ListPreference formats the summary with the chosen label, so the note can't carry a
+     * percent sign.
      */
     public ChoicePreference withNote(CharSequence note) {
         this.note = L10n.t(getContext(), note);
         showValue();
         return this;
+    }
+
+    /** Opens the list of choices, for a search that found this row by one of its labels. */
+    void openChoices() {
+        if (getDialog() == null || !getDialog().isShowing()) showDialog(null);
     }
 
     @Override protected void showDialog(android.os.Bundle state) {
@@ -76,11 +79,7 @@ public final class ChoicePreference extends ListPreference {
 
     @Override
     public void setSummary(CharSequence summary) {
-        // External callers pass the already-expanded summary (for example when adding
-        // Restart pending). ListPreference will format it again, so preserve literal %.
-        // showValue() alone supplies our internal %s template directly to the superclass.
-        CharSequence translated = L10n.t(getContext(), summary);
-        super.setSummary(translated == null ? null : translated.toString().replace("%", "%%"));
+        super.setSummary(L10n.t(getContext(), summary));
     }
 
     @Override

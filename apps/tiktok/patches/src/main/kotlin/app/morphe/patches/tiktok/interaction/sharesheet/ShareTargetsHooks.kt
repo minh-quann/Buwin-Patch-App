@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.sharesheet
 
@@ -214,12 +214,20 @@ private fun Method.iconMapRead(): Pair<FieldReference, MethodReference>? {
     return null
 }
 
+private object GenericShareChannelInitFingerprint : Fingerprint(
+    name = "<init>",
+    parameters = listOf(SHARE_CHANNEL_INFO),
+    returnType = "V",
+    // Every channel keeps the info it was built from, and the field's type is one the patcher
+    // can look up, where a constructor's parameters alone meant walking every method.
+    filters = listOf(fieldAccess(opcode = Opcode.IPUT_OBJECT, type = SHARE_CHANNEL_INFO)),
+)
+
 /** Writes TikTok's members into the bodies of ShareTargets' three bridges. */
 internal fun BytecodePatchContext.hookShareTargets() {
-    val candidates = mutableListOf<ClassDef>()
-    classDefForEach { classDef ->
-        if (classDef.isGenericShareChannel()) candidates += classDef
-    }
+    val candidates = GenericShareChannelInitFingerprint.matchAllOrNull().orEmpty()
+        .map { it.originalClassDef }
+        .filter { it.isGenericShareChannel() }
     val members = shareTargetMembers(candidates) { type -> classDefByOrNull(type) }
     val channel = members.channel.type
     val base = members.base.type

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -8,7 +8,7 @@ package app.morphe.patches.tiktok.misc.inbox
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.util.addInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -63,10 +63,12 @@ internal fun MutableMethod.installInboxLayoutFilter() {
 @Suppress("unused")
 val inboxFilterPatch = bytecodePatch(
     name = "Hide inbox items",
-    description = "Lets you hide Inbox rows you don't use, like message requests, TikTok Shop " +
-        "and the stories row, plus call buttons and suggested replies in chats. Each has its own " +
-        "switch. Also offers search in loaded Activity notifications. Starts off. " +
-        "Turn it on in Buwin settings > Inbox.",
+    description = "Lets you hide Inbox rows you don't use, like message requests, TikTok Shop, " +
+        "the stories row and the On this day memory in it, plus call buttons and suggested replies in chats. Each has its own " +
+        "switch. Also offers search in loaded Activity notifications and TikTok's Main, Requests, " +
+        "Unread and Starred tabs on any account, a way to rebuild message search and room to pin " +
+        "more than 5 chats. Starts off. " +
+        "Turn it on in Hushfeed settings > Inbox.",
 ) {
     category("Inbox")
     dependsOn(settingsPatch, sharedExtensionPatch)
@@ -89,6 +91,38 @@ val inboxFilterPatch = bytecodePatch(
         } catch (problem: Exception) {
             if (packageMetadata.versionName in declaredVersions()) throw problem
             println("[$PATCH_NAME] Left out the group chat prompt switch on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // The On this day cell in the stories tray, held the same way by InboxOnThisDayAnchorsTest.
+        val onThisDay = try {
+            StoryOnThisDayBindFingerprint.method
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out the On this day switch on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // Show inbox filters, held the same way by InboxFilterTabsAnchorsTest.
+        val filterTabs = try {
+            inboxFilterTabHooks()
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out the inbox filters switch on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // Rebuild message search, held the same way by MessageSearchRebuildAnchorsTest.
+        val searchRebuild = try {
+            messageSearchBridges()
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out Rebuild message search on ${packageMetadata.versionName}: ${problem.message}")
+            null
+        }
+        // Pin more chats, held the same way by PinMoreChatsAnchorsTest.
+        val pinLimit = try {
+            PinChatLimitFingerprint.method
+        } catch (problem: Exception) {
+            if (packageMetadata.versionName in declaredVersions()) throw problem
+            println("[$PATCH_NAME] Left out Pin more chats on ${packageMetadata.versionName}: ${problem.message}")
             null
         }
         val binding = InboxRowBindingFingerprint.method
@@ -135,6 +169,45 @@ val inboxFilterPatch = bytecodePatch(
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableGroupChatBanner()V",
+            )
+        }
+
+        // The On this day cell at the front of the stories tray (#358).
+        if (onThisDay != null) {
+            onThisDay.reportOnThisDayBind(PATCH_NAME)
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableInboxOnThisDay()V",
+            )
+        }
+
+        // TikTok's own filter tabs above the chat list, which it gives creator and business
+        // accounts. The Inbox is told the creator mode while the stored mode stays personal.
+        if (filterTabs != null) {
+            filterTabs.install(PATCH_NAME)
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableInboxFilterTabs()V",
+            )
+        }
+
+        // The settings action that clears TikTok's message search and has its own catch-up
+        // index every saved message again with no search page open.
+        if (searchRebuild != null) {
+            installMessageSearchRebuild(searchRebuild)
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enableMessageSearchRebuild()V",
+            )
+        }
+
+        // The cap on pinned chats (#385). TikTok checks it on the phone before any pin reaches
+        // its server, and the server setting it reads defaults to 5.
+        if (pinLimit != null) {
+            pinLimit.liftPinChatLimit(PATCH_NAME)
+            SettingsStatusLoadFingerprint.method.addInstruction(
+                0,
+                "invoke-static {}, Lapp/morphe/extension/tiktok/settings/SettingsStatus;->enablePinMoreChats()V",
             )
         }
     }

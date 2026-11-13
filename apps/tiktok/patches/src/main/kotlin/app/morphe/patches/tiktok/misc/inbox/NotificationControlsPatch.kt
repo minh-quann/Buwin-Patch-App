@@ -1,15 +1,18 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.patches.tiktok.misc.inbox
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.anyInstruction
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.util.addInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.optimizer.InitPushTaskFingerprint
@@ -59,28 +62,61 @@ internal object PushNotifyFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/awemepushlib/manager/MessageShowHandler;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V",
-    custom = { method, _ ->
-        method.implementation?.instructions?.any { instruction ->
-            instruction.getReference<MethodReference>()?.postsNotification() == true
-        } == true
-    },
+    filters = listOf(
+        anyInstruction(
+            methodCall(
+                name = "notify",
+                definingClass = "Landroid/app/NotificationManager;",
+            ),
+            methodCall(
+                name = "notify",
+                definingClass = "Lapp/morphe/extension/tiktok/inbox/SuggestedVideoPushBlock;",
+            ),
+        ),
+    ),
 )
 
 /**
- * Whether a conversation offers the streak button, and whether it carries the streak
- * reminder message. Both names survived on several copies of the same Kotlin model, so
- * every one of them is taken.
+ * TikTok's answer to whether a scene shows the streak button: the chat page, the share panel,
+ * the Friends tab, stories and the two in-app message alerts each ask it with their own scene,
+ * and the chat list asks it for the reminder flag its cells carry. It is the only reader of the
+ * server's `enableStreakBtn`, so that read finds it. This replaced a guard on the cell model's
+ * `getHasStreakReminderInlineMsg`, which nothing calls on 47.5.3 or 47.6.3.
  */
-private object ShowStreakButtonFingerprint : Fingerprint(
-    name = "getShowStreakButton",
+internal object StreakButtonFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/im/streak/impl/StreakService;",
     returnType = "Z",
-    parameters = emptyList(),
+    filters = listOf(
+        fieldAccess(
+            definingClass = "Lcom/ss/android/ugc/aweme/im/common/experiment/DMStreakConfig;",
+            name = "enableStreakBtn",
+        ),
+    ),
 )
 
-private object StreakReminderFingerprint : Fingerprint(
-    name = "getHasStreakReminderInlineMsg",
+/**
+ * StreakInnerPushHelper's insertRemindInAppPush: the streak alert that slides in over the app.
+ * It logs its own name, which no other method holds.
+ */
+internal object StreakInAppPushFingerprint : Fingerprint(
     returnType = "Z",
-    parameters = emptyList(),
+    parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;", "Ljava/util/Map;"),
+    strings = listOf("StreakInnerPushHelper start to insertRemindInAppPush, convId="),
+)
+
+/**
+ * The streak helper's one void method taking a conversation id that reads the server's
+ * `enableInlineMsg`: it queues the streak message TikTok inserts into the chat.
+ */
+internal object StreakInlineMessageFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"),
+    filters = listOf(
+        fieldAccess(
+            definingClass = "Lcom/ss/android/ugc/aweme/im/common/experiment/DMStreakConfig;",
+            name = "enableInlineMsg",
+        ),
+    ),
 )
 
 @Suppress("unused")
@@ -88,13 +124,13 @@ val notificationControlsPatch = bytecodePatch(
     name = "Notification controls",
     description = "Lets you turn off new follower notifications and streak reminders, which " +
         "TikTok has no switch for, or turn off TikTok's notifications altogether. Starts off. " +
-        "Turn it on in Buwin settings > Inbox.",
+        "Turn it on in Hushfeed settings > Inbox.",
 ) {
     category("Inbox")
     // The notify filter carries the drawer half of Turn off push notifications.
-    dependsOn(settingsPatch, sharedExtensionPatch, notificationFilterPatch)
+    dependsOn(settingsPatch, sharedExtensionPatch, notificationFilterPatch, pushDeliveryDiagnosticsPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         PushNotifyFingerprint.method.apply {
@@ -111,33 +147,34 @@ val notificationControlsPatch = bytecodePatch(
                 "Notification controls: the push handler no longer takes the message in p1."
             }
             guardAtEntry(
-                "getShowStreakButton",
+                "Notification controls",
                 "invoke-static/range { p1 .. p1 }, $EXTENSION->shouldDropPush(Ljava/lang/Object;)Z",
                 "return-void",
             )
         }
 
-        for (fingerprint in listOf(ShowStreakButtonFingerprint, StreakReminderFingerprint)) {
-            val matches = fingerprint.matchAll().filter { it.method.implementation != null }
-            check(matches.isNotEmpty()) {
-                "Notification controls: no match for ${fingerprint.javaClass.simpleName} to take over."
-            }
-            matches.forEach { match ->
-                // A Kotlin getter this small can be compiled with only its own receiver, and
-                // then v0 is that receiver rather than a spare.
-                check(match.method.implementation!!.registerCount > 1) {
-                    "Notification controls: ${match.method.definingClass}->${match.method.name} has no free local register."
-                }
-                match.method.guardAtEntry(
-                    "getShowStreakButton",
-                    "invoke-static {}, $EXTENSION->hideMessageStreaks()Z",
-                    """
-                        const/4 v0, 0x0
-                        return v0
-                    """,
-                )
-            }
-        }
+        StreakButtonFingerprint.method.guardAtEntry(
+            "Notification controls",
+            "invoke-static {}, $EXTENSION->hideMessageStreaks()Z",
+            """
+                const/4 v0, 0x0
+                return v0
+            """,
+        )
+
+        StreakInAppPushFingerprint.method.guardAtEntry(
+            "Notification controls",
+            "invoke-static {}, $EXTENSION->hideStreakPopups()Z",
+            """
+                const/4 v0, 0x0
+                return v0
+            """,
+        )
+        StreakInlineMessageFingerprint.method.guardAtEntry(
+            "Notification controls",
+            "invoke-static {}, $EXTENSION->hideStreakPopups()Z",
+            "return-void",
+        )
 
         // Turn off push notifications. TikTok's push setup is one startup task, so a guard at its
         // entry keeps the push service from starting for a launch with the switch on, and the

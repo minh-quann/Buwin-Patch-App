@@ -57,7 +57,7 @@ public class FeedOverlayControlsTest {
 
     /**
      * The Footnotes banner's gate is closed only by its own switch, is left to TikTok while
-     * Buwin is paused, and says it ran so the build report can tell a bound hook from a
+     * Hushfeed is paused, and says it ran so the build report can tell a bound hook from a
      * missing one.
      */
     @Test public void theFootnotesGateIsClosedOnlyByItsOwnSwitchAndHonoursPause() {
@@ -74,7 +74,7 @@ public class FeedOverlayControlsTest {
             assertFalse("the Footnotes switch closed the Report gate",
                     FeedOverlayControls.shouldHideReportButton());
             PausedProcess.set(true);
-            assertFalse("a paused Buwin still closed the gate", FeedOverlayControls.shouldHideFootnotes());
+            assertFalse("a paused Hushfeed still closed the gate", FeedOverlayControls.shouldHideFootnotes());
             PausedProcess.set(false);
             assertTrue(String.join(" ", HookStatus.report()).contains("footnote banner"));
         } finally {
@@ -83,6 +83,112 @@ public class FeedOverlayControlsTest {
             Settings.HIDE_FOOTNOTES.resetToDefault();
             Settings.HIDE_FEED_REPORT_BUTTON.resetToDefault();
             Settings.HIDE_FEED_SURVEYS.resetToDefault();
+        }
+    }
+
+    /**
+     * Issue #262: the Following tab's LIVE row is kept folded only by its own switch. A fold
+     * TikTok asked for stays a fold, and Pause hands TikTok's answer back.
+     */
+    @Test public void theFollowingLiveRowIsFoldedOnlyByItsOwnSwitchAndHonoursPause() {
+        try {
+            assertEquals(Boolean.FALSE, Settings.HIDE_FOLLOWING_LIVE_ROW.defaultValue);
+            Settings.HIDE_FOOTNOTES.save(true);
+            assertTrue("another overlay switch folded the row", FeedOverlayControls.skylightShown(true));
+            assertFalse(FeedOverlayControls.skylightShown(false));
+            Settings.HIDE_FOOTNOTES.save(false);
+            Settings.HIDE_FOLLOWING_LIVE_ROW.save(true);
+            assertFalse(FeedOverlayControls.skylightShown(true));
+            assertFalse(FeedOverlayControls.skylightShown(false));
+            PausedProcess.set(true);
+            assertTrue("a paused Hushfeed still folded the row", FeedOverlayControls.skylightShown(true));
+            PausedProcess.set(false);
+            assertTrue(String.join(" ", HookStatus.report()).contains("following live row"));
+        } finally {
+            PausedProcess.set(false);
+            HookStatus.clear();
+            Settings.HIDE_FOLLOWING_LIVE_ROW.resetToDefault();
+            Settings.HIDE_FOOTNOTES.resetToDefault();
+        }
+    }
+
+    /** Issue #293: a report names the kinds of component a video was given, each kind once. */
+    @Test public void eachFeedComponentKindIsNamedInTheReportOnce() {
+        try {
+            HookStatus.clear();
+            FeedOverlayControls.feedComponentBuilt("issue293_component");
+            FeedOverlayControls.feedComponentBuilt("issue293_component");
+            FeedOverlayControls.feedComponentBuilt(null);
+            String report = String.join("\n", HookStatus.report());
+            assertTrue(report, report.contains("feed component issue293_component: 1 found"));
+        } finally {
+            HookStatus.clear();
+        }
+    }
+
+    /**
+     * Issue #293: the Not interested and Interested buttons go with Hide surveys. Another
+     * component type stays unmatched whatever the switch says, and Pause hands TikTok's match back.
+     */
+    @Test public void theInterestButtonsGoWithSurveysAndHonourPause() {
+        try {
+            assertEquals(Boolean.FALSE, Settings.HIDE_FEED_SURVEYS.defaultValue);
+            Settings.HIDE_FOOTNOTES.save(true);
+            assertTrue("another overlay switch dropped the buttons", FeedOverlayControls.interestButtonsShown(1));
+            assertFalse(FeedOverlayControls.interestButtonsShown(0));
+            Settings.HIDE_FOOTNOTES.save(false);
+            Settings.HIDE_FEED_SURVEYS.save(true);
+            assertFalse(FeedOverlayControls.interestButtonsShown(1));
+            assertFalse("another component turned into the button group", FeedOverlayControls.interestButtonsShown(0));
+            PausedProcess.set(true);
+            assertTrue("a paused Hushfeed still dropped the buttons", FeedOverlayControls.interestButtonsShown(1));
+            PausedProcess.set(false);
+            assertTrue(String.join(" ", HookStatus.report()).contains("interest buttons"));
+        } finally {
+            PausedProcess.set(false);
+            HookStatus.clear();
+            Settings.HIDE_FEED_SURVEYS.resetToDefault();
+            Settings.HIDE_FOOTNOTES.resetToDefault();
+        }
+    }
+
+    /** Issue #319: a video TikTok gives no chip stays that way, and Pause hands TikTok's answer back. */
+    @Test public void theRepostChipGoesWithItsOwnSwitchAndHonoursPause() {
+        try {
+            assertEquals(Boolean.FALSE, Settings.HIDE_REPOST_CHIP.defaultValue);
+            Settings.HIDE_FEED_SURVEYS.save(true);
+            assertTrue("another overlay switch dropped the chip", FeedOverlayControls.repostChipShown(1));
+            assertFalse(FeedOverlayControls.repostChipShown(0));
+            Settings.HIDE_FEED_SURVEYS.save(false);
+            Settings.HIDE_REPOST_CHIP.save(true);
+            assertFalse(FeedOverlayControls.repostChipShown(1));
+            assertFalse("a video with no chip got one", FeedOverlayControls.repostChipShown(0));
+            PausedProcess.set(true);
+            assertTrue("a paused Hushfeed still dropped the chip", FeedOverlayControls.repostChipShown(1));
+            PausedProcess.set(false);
+            assertTrue(String.join(" ", HookStatus.report()).contains("repost chip"));
+        } finally {
+            PausedProcess.set(false);
+            HookStatus.clear();
+            Settings.HIDE_REPOST_CHIP.resetToDefault();
+            Settings.HIDE_FEED_SURVEYS.resetToDefault();
+        }
+    }
+
+    /** The prompt to repost reaches the same bar without going through the chip's question. */
+    @Test public void theRepostBarStaysOffWithTheChipsSwitchAndHonoursPause() {
+        try {
+            assertEquals(View.VISIBLE, FeedOverlayControls.repostBarVisibility(View.VISIBLE));
+            Settings.HIDE_REPOST_CHIP.save(true);
+            assertEquals(View.GONE, FeedOverlayControls.repostBarVisibility(View.VISIBLE));
+            assertEquals("TikTok taking the bar down still does", View.GONE, FeedOverlayControls.repostBarVisibility(View.GONE));
+            assertEquals(View.INVISIBLE, FeedOverlayControls.repostBarVisibility(View.INVISIBLE));
+            PausedProcess.set(true);
+            assertEquals("a paused Hushfeed still kept the bar off", View.VISIBLE, FeedOverlayControls.repostBarVisibility(View.VISIBLE));
+        } finally {
+            PausedProcess.set(false);
+            HookStatus.clear();
+            Settings.HIDE_REPOST_CHIP.resetToDefault();
         }
     }
 

@@ -126,7 +126,7 @@ public class ShareTargetsTest {
         shadowOf(context.getPackageManager()).addIntentFilterForActivity(share, filter);
     }
 
-    /** The row as the patched sheet builds it: Buwin's filter on the model, the picked apps on the finished row. */
+    /** The row as the patched sheet builds it: Hushfeed's filter on the model, the picked apps on the finished row. */
     private static List<?> sheet(List<?> row) {
         return ShareTargets.withPicked(ShareModelFilter.channels(row));
     }

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -41,7 +41,7 @@ internal fun MethodReference.isStickerPreviewBind() =
 /**
  * The row that shows a sticker in the message sheet, found by what it is built from.
  *
- * <p>It was `LX/0ULN;` with its payload `LX/0ULM;`, and the patch named both, along with two more
+ * <p>It was `LX/0SOE;` with its payload `LX/0SC0;`, and the patch named both, along with two more
  * obfuscated classes it happens to call. It is `LX/0WTz;` on 46.7.3 and `LX/0m0P;` on 46.8.3.
  *
  * <p>What holds is that it is a LinearLayout holding a `SmartImageView` and a `TuxTextView`, which
@@ -52,9 +52,11 @@ internal fun MethodReference.isStickerPreviewBind() =
 internal fun BytecodePatchContext.resolveStickerPreviewBind(): MutableMethod {
     val found = mutableListOf<Pair<ClassDef, Method>>()
     classDefForEach { classDef ->
-        if (!extendsLinearLayout(classDef)) return@classDefForEach
+        // The field check first: it reads the class alone, where the superclass walk looks up
+        // every ancestor, and few classes hold both views.
         val fieldTypes = classDef.fields.mapTo(HashSet()) { it.type }
         if (SMART_IMAGE_VIEW !in fieldTypes || TUX_TEXT_VIEW !in fieldTypes) return@classDefForEach
+        if (!extendsLinearLayout(classDef)) return@classDefForEach
         classDef.methods.forEach { method ->
             if (!method.isStickerPreviewBind()) return@forEach
             // An instance method: the save button hook hands p0 and p1 to the extension as the

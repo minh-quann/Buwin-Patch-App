@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -29,7 +29,7 @@ private const val RUNNABLE = "Ljava/lang/Runnable;"
 /**
  * The story press-and-hold timer, found by what it is rather than what it is called.
  *
- * <p>It was `LX/0Qet;` with its view `LX/0R9T;` and the view field `LL`, all three written into
+ * <p>It was `LX/0UXs;` with its view `LX/049A;` and the view field `LL`, all three written into
  * this patch along with the exact registers its body happened to use. It is `LX/0QpH;` on 46.7.3
  * and `LX/0Qep;` on 46.8.3.
  *
@@ -45,9 +45,11 @@ internal fun BytecodePatchContext.resolveStoryLongPressTimer(): MutableMethod {
         if (RUNNABLE !in classDef.interfaces) return@classDefForEach
         val field = classDef.fields.singleOrNull() ?: return@classDefForEach
         val view = classDefByOrNull(field.type) ?: return@classDefForEach
-        if (!extendsAndroidView(view)) return@classDefForEach
+        // The view's own fields before its superclass walk, which looks up every ancestor of
+        // every one-field Runnable's field.
         if (view.fields.none { it.type == TOUCH_LISTENER }) return@classDefForEach
         if (view.fields.none { it.type == classDef.type }) return@classDefForEach
+        if (!extendsAndroidView(view)) return@classDefForEach
         if (classDef.methods.none {
                 it.name == "<init>" && it.parameterTypes.toList() == listOf(field.type)
             }

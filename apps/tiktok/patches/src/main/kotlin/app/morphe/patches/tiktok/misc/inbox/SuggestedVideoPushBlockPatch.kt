@@ -1,13 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.inbox
 
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -69,7 +69,7 @@ internal fun notifyThroughFilter(instruction: Instruction): String {
     }
 }
 
-/** Every TikTok method that posts a notification. Buwin's own code is left out, the filter included. */
+/** Every TikTok method that posts a notification. Hushfeed's own code is left out, the filter included. */
 internal fun notifyingMethods(classes: Iterable<ClassDef>): List<Pair<ClassDef, Method>> =
     classes.filterNot { it.type.startsWith("Lapp/morphe/") }.flatMap { classDef ->
         classDef.methods.filter { method -> method.implementation?.instructions?.any(::isNotifyCall) == true }
@@ -101,8 +101,7 @@ internal val notificationFilterPatch = bytecodePatch {
         // Only the classes the patcher's type index says call NotificationManager are read. On
         // 47.1.4 a full walk is about 40 million instructions for 22 calls in 66 classes (#54).
         val callers = classesCalling(listOf(NOTIFICATION_MANAGER))
-        val found = mutableListOf<ClassDef>()
-        classDefForEach { if (it.type in callers) found += it }
+        val found = callers.mapNotNull(::classDefByOrNull)
         val targets = notifyingMethods(found)
         if (targets.none { (classDef, _) -> classDef.type == PUSH_HANDLER }) {
             throw PatchException("Notification filter: TikTok's push handler no longer posts a notification.")
@@ -122,12 +121,12 @@ val suggestedVideoPushBlockPatch = bytecodePatch(
     name = "Block suggested video notifications",
     description = "Stops TikTok's \"Videos you might like\" notifications about popular videos " +
         "it picked for you. Messages, comments, likes and posts from people you follow still come " +
-        "through. On by default. Turn it off in Buwin settings > Inbox.",
+        "through. On by default. Turn it off in Hushfeed settings > Inbox.",
     default = true,
 ) {
     category("Inbox")
     dependsOn(settingsPatch, sharedExtensionPatch, notificationFilterPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

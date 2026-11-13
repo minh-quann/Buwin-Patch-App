@@ -1,15 +1,18 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.translation
 
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.tiktok.shared.LazyAbGateSearch
 import app.morphe.patches.tiktok.shared.checkBooleanWhenOn
+import app.morphe.patches.tiktok.shared.findLazyAbGate
 import app.morphe.patches.tiktok.shared.returnBooleanWhenOn
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -39,6 +42,10 @@ internal const val AUTO_TRANSLATION_KEY = "comment_auto_translation_enabled"
 
 /** The key TikTok keeps the comment header's translate toggle under, in its own storage. */
 internal const val TOGGLE_STATE_KEY = "key_is_comment_translation_on"
+
+private object CommentTranslateToggleFingerprint : Fingerprint(
+    strings = listOf(TOGGLE_STATE_KEY),
+)
 
 /**
  * Whether [method] is the gate's enabled read: static, takes nothing, answers a boolean, and
@@ -113,6 +120,12 @@ internal class CommentTranslateButtonTargets(
 internal fun findCommentTranslateButtonTargets(
     classOf: (String) -> ClassDef?,
     classes: ((ClassDef) -> Unit) -> Unit,
+): CommentTranslateButtonTargets = findCommentTranslateButtonTargets(classOf, null, classes)
+
+internal fun findCommentTranslateButtonTargets(
+    classOf: (String) -> ClassDef?,
+    toggleFingerprintMatches: (() -> List<Match>)?,
+    classes: ((ClassDef) -> Unit) -> Unit,
 ): CommentTranslateButtonTargets {
     val (gate, enabledRead) = LazyAbGateSearch(classOf).find(
         "$PATCH_NAME (translate button)",
@@ -130,10 +143,18 @@ internal fun findCommentTranslateButtonTargets(
 
     val reads = mutableListOf<Method>()
     val writes = mutableListOf<Method>()
-    classes { classDef ->
-        for (method in classDef.methods) {
+    if (toggleFingerprintMatches != null) {
+        for (match in toggleFingerprintMatches()) {
+            val method = match.originalMethod
             if (method.isToggleStateRead()) reads += method
             if (method.isToggleStateWrite()) writes += method
+        }
+    } else {
+        classes { classDef ->
+            for (method in classDef.methods) {
+                if (method.isToggleStateRead()) reads += method
+                if (method.isToggleStateWrite()) writes += method
+            }
         }
     }
     if (reads.size != 1 || writes.size != 1) {
@@ -152,12 +173,50 @@ internal fun findCommentTranslateButtonTargets(
 }
 
 /**
- * The write tells the extension what the toggle is being set to and where from, before TikTok
- * stores it. That is how the extension knows which toggle Buwin's button turned on.
+ * Where the write's report goes: right after the write reads the toggle through [stateRead] to
+ * compare the stored state with, so null when the write doesn't open with that read and its
+ * move-result into a register that isn't a parameter. TikTok refreshes the comment list only when
+ * the read after storing differs from that first one, and the report can change what the read
+ * answers (#282), so it has to come after the first read.
  */
-internal fun MutableMethod.reportToggleWrite() {
-    addInstructions(
-        0,
+internal fun Method.toggleWriteReportIndex(stateRead: Method): Int? {
+    val instructions = implementation?.instructions?.toList() ?: return null
+    if (instructions.size < 2) return null
+    val call = instructions[0]
+    val target = call.getReference<MethodReference>() ?: return null
+    if (call.opcode != Opcode.INVOKE_STATIC || target.definingClass != stateRead.definingClass ||
+        target.name != stateRead.name || target.parameterTypes.isNotEmpty() || target.returnType != "Z"
+    ) {
+        return null
+    }
+    val result = instructions[1]
+    if (result.opcode != Opcode.MOVE_RESULT) return null
+    val firstParameter = implementation!!.registerCount - 2
+    if ((result as OneRegisterInstruction).registerA >= firstParameter) return null
+    return 2
+}
+
+/** Refuses a write that doesn't read the toggle first, before anything is hooked. */
+internal fun Method.checkToggleStateWrite(stateRead: Method) {
+    if (toggleWriteReportIndex(stateRead) == null) {
+        throw PatchException(
+            "$PATCH_NAME: $definingClass->$name doesn't open with a read of the toggle " +
+                "(${stateRead.definingClass}->${stateRead.name}) to report the write after.",
+        )
+    }
+}
+
+/**
+ * The write tells the extension what the toggle is being set to and where from, right after
+ * TikTok reads the toggle to compare with and before it stores the new state. That is how the
+ * extension knows which toggle Hushfeed's button turned on, and when the reader turned comment
+ * translation off.
+ */
+internal fun MutableMethod.reportToggleWrite(stateRead: Method) {
+    val index = toggleWriteReportIndex(stateRead)
+        ?: throw PatchException("$PATCH_NAME: $definingClass->$name has no read of the toggle to report the write after.")
+    addInstructionsAtControlFlowLabel(
+        index,
         """
             invoke-static/range {p0 .. p1}, $COMMENT_TRANSLATE_BUTTON->onToggleWritten(Ljava/lang/Boolean;Ljava/lang/Object;)V
         """,
@@ -195,31 +254,70 @@ internal fun MutableMethod.sendToggleStateThroughExtension() {
  * enabled read is answered rather than the AB value under it, because it also turns the feature
  * off for accounts in TikTok's reverse translation rollout (the test account is one), and setting
  * that rollout's value would change See translation on captions too. The style answer is the
- * second condition on top. With the switch off, and while Buwin is paused, both read
+ * second condition on top. With the switch off, and while Hushfeed is paused, both read
  * TikTok's own values.
  *
  * <p>The toggle is TikTok's too, and it stays where TikTok stores it when the switch goes off.
  * A toggle left on would keep TikTok translating comments with no button left to turn it off, so
- * the read goes through the extension, which answers off for a toggle Buwin's button turned
- * on once the switch is off. Fails closed: everything is found before anything is changed.
+ * the read goes through the extension, which answers off for a toggle Hushfeed's button turned
+ * on once the switch is off. The toggle is also the one switch for comment translation across the
+ * app (#282), and the extension's answer to the read can change with a write, so the write is
+ * reported after TikTok's own comparison read: a change still refreshes the comment list. Fails
+ * closed: everything is found and checked before anything is changed.
  */
+internal fun BytecodePatchContext.commentTranslateButtonTargets(): CommentTranslateButtonTargets {
+    val (gate, enabledRead) = findLazyAbGate(
+        "$PATCH_NAME (translate button)",
+        AUTO_TRANSLATION_KEY,
+    ) { method, _ -> method.isAutoTranslationEnabledRead() }
+    val styleAnswers = gate.methods.filter { it.isButtonStyleAnswer(enabledRead) }
+    if (styleAnswers.size != 1) {
+        throw PatchException(
+            "$PATCH_NAME: expected one answer to whether the comment header shows the translate " +
+                "button on ${gate.type}, found ${styleAnswers.size}.",
+        )
+    }
+
+    val reads = mutableListOf<Method>()
+    val writes = mutableListOf<Method>()
+    for (match in CommentTranslateToggleFingerprint.matchAll()) {
+        val method = match.originalMethod
+        if (method.isToggleStateRead()) reads += method
+        if (method.isToggleStateWrite()) writes += method
+    }
+    if (reads.size != 1 || writes.size != 1) {
+        throw PatchException(
+            "$PATCH_NAME: expected one read and one write of \"$TOGGLE_STATE_KEY\", " +
+                "found ${reads.size} and ${writes.size}.",
+        )
+    }
+    if (reads.single().definingClass != writes.single().definingClass) {
+        throw PatchException(
+            "$PATCH_NAME: the translate toggle's read and write are on different classes: " +
+                "${reads.single().definingClass} and ${writes.single().definingClass}.",
+        )
+    }
+    return CommentTranslateButtonTargets(enabledRead, styleAnswers.single(), reads.single(), writes.single())
+}
+
 context(patchContext: BytecodePatchContext)
 internal fun installCommentTranslateButton() {
-    val targets = findCommentTranslateButtonTargets(patchContext::classDefByOrNull, patchContext::classDefForEach)
+    val targets = patchContext.commentTranslateButtonTargets()
     fun mutable(method: Method) = patchContext.mutableClassDefBy(method.definingClass).findMutableMethodOf(method)
 
     val enabledRead = mutable(targets.enabledRead)
     val styleAnswer = mutable(targets.styleAnswer)
     val stateRead = mutable(targets.stateRead)
     val stateWrite = mutable(targets.stateWrite)
-    // Both gates and the toggle's read are checked before anything is hooked, so a refusal leaves
-    // no hook behind. The write's shape was checked when it was found.
+    // Both gates and the toggle's read and write are checked before anything is hooked, so a
+    // refusal leaves no hook behind.
     enabledRead.checkBooleanWhenOn(PATCH_NAME)
     styleAnswer.checkBooleanWhenOn(PATCH_NAME)
     stateRead.checkToggleStateRead()
+    stateWrite.checkToggleStateWrite(targets.stateRead)
 
     enabledRead.returnBooleanWhenOn(PATCH_NAME, COMMENT_TRANSLATE_BUTTON_SWITCH, true)
     styleAnswer.returnBooleanWhenOn(PATCH_NAME, COMMENT_TRANSLATE_BUTTON_SWITCH, true)
-    stateWrite.reportToggleWrite()
+    stateWrite.reportToggleWrite(targets.stateRead)
     stateRead.sendToggleStateThroughExtension()
 }

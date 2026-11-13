@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -142,7 +142,7 @@ public class SavedVideoMarkTest {
         SettingsStatus.advancedDownloadsEnabled = true;
 
         PausedProcess.set(true);
-        assertEquals("Pause Buwin left the mark on", "12.3K", SavedVideoMark.gridText("12.3K", cell));
+        assertEquals("Pause Hushfeed left the mark on", "12.3K", SavedVideoMark.gridText("12.3K", cell));
         PausedProcess.set(false);
         assertEquals(MARKED, SavedVideoMark.gridText("12.3K", cell));
     }

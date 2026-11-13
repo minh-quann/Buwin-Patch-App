@@ -9,6 +9,7 @@ import app.morphe.patches.tiktok.misc.branding.changeAppNamePatch
 import app.morphe.patches.tiktok.misc.branding.customLauncherIconPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.optimizer.*
+import app.morphe.patches.tiktok.misc.settings.settingsPatch
 import app.morphe.patches.tiktok.misc.theme.accentColorPatch
 import app.morphe.patches.tiktok.misc.theme.amoledThemePatch
 import app.morphe.patches.tiktok.misc.update.hidePlayStoreUpdatePatch
@@ -27,7 +28,7 @@ import org.junit.rules.TemporaryFolder
 
 class BuildDetailsPatchTest {
     @get:Rule val temporary = TemporaryFolder()
-    private val target = packageMetadata("com.zhiliaoapp.musically", "47.4.3", "2024704030")
+    private val target = packageMetadata("com.zhiliaoapp.musically", "47.7.3", "2024707030")
     private val fingerprint = "A1234567890123456789B" + "c".repeat(43)
 
     @Test fun `bundle manifest paths preserve plus spaces percent and unicode and release the jar`() {
@@ -134,7 +135,7 @@ class BuildDetailsPatchTest {
 
     @Test fun `provenance keeps exact hashes and distinguishes dirty and legacy bundles`() {
         val first = record("clean")
-        val dirty = manifest().apply { putValue("Buwin-Source-Clean", "false"); putValue("Buwin-Source-End", "D".repeat(64)) }
+        val dirty = manifest().apply { putValue("Hushfeed-Source-Clean", "false"); putValue("Hushfeed-Source-End", "D".repeat(64)) }
         val second = record("dirty", facts = dirty)
         assertNotEquals(first.readText(), second.readText())
         assertEquals("false", second.facts()["source_clean"])
@@ -144,8 +145,8 @@ class BuildDetailsPatchTest {
         assertEquals("1.14.2", second.facts()["patcher_applying_engine"])
         val invalid = manifest().apply {
             putValue("Version", "https://SOURCE_SENTINEL.invalid/")
-            putValue("Buwin-Source-Commit", "account=SOURCE_SENTINEL")
-            putValue("Buwin-Source-End", "bad")
+            putValue("Hushfeed-Source-Commit", "account=SOURCE_SENTINEL")
+            putValue("Hushfeed-Source-End", "bad")
         }
         val third = record("invalid", facts = invalid)
         assertEquals("unknown", third.facts()["source_clean"])
@@ -157,7 +158,7 @@ class BuildDetailsPatchTest {
     }
 
     @Test fun `target facts match all declared builds and never capture unreviewed package names`() {
-        AppCompatibilities.tiktokAndPineDrama().forEach { compatibility ->
+        AppCompatibilities.tiktok().forEach { compatibility ->
             compatibility.targets.forEach { app ->
                 assertFalse(app.versionCodes.isNullOrEmpty())
                 app.versionCodes.orEmpty().values.distinct().forEach { code ->
@@ -181,7 +182,7 @@ class BuildDetailsPatchTest {
 
     /** The extension validates targets from its own copy. This fixture ties that copy to the catalog. */
     @Test fun `runtime target fixture is exactly the declared builds`() {
-        val declared = AppCompatibilities.tiktokAndPineDrama().flatMap { compatibility ->
+        val declared = AppCompatibilities.tiktok().flatMap { compatibility ->
             compatibility.targets.flatMap { app ->
                 app.versionCodes.orEmpty().values.distinct().map { "${compatibility.packageName}/${app.version}=$it" }
             }
@@ -232,26 +233,49 @@ class BuildDetailsPatchTest {
         listOf(BuildChoice.P2P, BuildChoice.CORE, BuildChoice.CREATION, BuildChoice.LIVE)
             .forEach { BuildDetails.stripped(output, it, StripSummary(1, 1, true)) }
         BuildDetails.raisedVersionCode(output)
-        listOf("accentColor", "changeAppName", "customLauncherIcon", "trustUserCertificates").forEach { BuildDetails.applied(output, it) }
+        listOf("accentColor", "changeAppName", "customLauncherIcon", "trustUserCertificates", "voiceToolsDebloat")
+            .forEach { BuildDetails.applied(output, it) }
         assertTrue("the record is ${output.length()} bytes", output.length() <= 4096)
     }
 
     @Test fun `resource choices add only raw metadata dependencies and live retains its existing bytecode`() {
-        listOf(accentColorPatch, p2pRelayBlockerPatch, coreAssetDebloatPatch, languagePackPurgerPatch,
+        listOf(p2pRelayBlockerPatch, languagePackPurgerPatch,
             studioCreationDebloatPatch, hidePlayStoreUpdatePatch, changeAppNamePatch, customLauncherIconPatch,
             trustUserCertificatesPatch).forEach { patch ->
             val closure = dependencies(patch)
             assertTrue("${patch.name} has no metadata dependency", buildDetailsPatch in closure)
             assertTrue("${patch.name} unexpectedly injects runtime hooks", closure.none { it is BytecodePatch })
         }
-        // AMOLED repaints one Compose palette builder in place (#152). That is bytecode, but it
-        // calls nothing of Buwin's, so the extension stays out of a build that only wants AMOLED.
+        // Accent color stopped being resources only with #163: text on Lynx pages carries its own
+        // colors, so each stored color asks the extension's LynxAccent first.
+        val accent = dependencies(accentColorPatch)
+        assertTrue("Accent color has no metadata dependency", buildDetailsPatch in accent)
+        assertTrue("Accent color lost the Lynx text hooks", sharedExtensionPatch in accent)
+        // AMOLED repaints one Compose palette builder in place (#152), and since #171 it also paints
+        // the see-through comment bar under an opened post, which goes through the extension. Since
+        // #263 it also hands its color to the activity center's web pages. Since #372 its switch in
+        // Hushfeed settings puts TikTok's grays back, through theme hooks of its own and settings.
         val amoled = dependencies(amoledThemePatch)
         assertTrue("AMOLED has no metadata dependency", buildDetailsPatch in amoled)
-        val amoledBytecode = amoled.filterIsInstance<BytecodePatch>()
-        assertEquals("AMOLED's bytecode is the palette repaint alone", 1, amoledBytecode.size)
-        assertEquals(null, amoledBytecode.single().name)
-        assertTrue("AMOLED unexpectedly injects runtime hooks", sharedExtensionPatch !in amoled)
+        assertTrue("AMOLED lost the comment bar hook", sharedExtensionPatch in amoled)
+        val shared = dependencies(sharedExtensionPatch) + dependencies(settingsPatch)
+        val amoledOwn = amoled.filterIsInstance<BytecodePatch>().filter { it !in shared }
+        assertEquals("AMOLED's own bytecode is the palette repaint, the comment bar, the web pages and the switch",
+            4, amoledOwn.size)
+        assertTrue(amoledOwn.all { it.name == null })
+        // The core asset strip returns out of the content credential service's start before it
+        // loads the emptied library (#211). Bytecode too, and just as free of Hushfeed's own code.
+        val core = dependencies(coreAssetDebloatPatch)
+        assertTrue("the asset strip has no metadata dependency", buildDetailsPatch in core)
+        assertEquals("the asset strip's bytecode is the C2PA guard alone",
+            setOf(c2paInitGuardPatch), core.filterIsInstance<BytecodePatch>().toSet())
+        assertTrue("the asset strip unexpectedly injects runtime hooks", sharedExtensionPatch !in core)
+        // The voice strip leaves TikTok's speech engine without its libraries (#213), same idea.
+        val voice = dependencies(voiceToolsDebloatPatch)
+        assertTrue("the voice strip has no metadata dependency", buildDetailsPatch in voice)
+        assertEquals("the voice strip's bytecode is the speech engine guard alone",
+            setOf(speechEngineGuardPatch), voice.filterIsInstance<BytecodePatch>().toSet())
+        assertTrue("the voice strip unexpectedly injects runtime hooks", sharedExtensionPatch !in voice)
         assertEquals(setOf(liveGiftEffectOptimizerPatch),
             dependencies(liveStreamSuiteOptimizerPatch).filterIsInstance<BytecodePatch>().toSet())
         assertTrue(buildDetailsPatch in dependencies(sharedExtensionPatch))
@@ -260,8 +284,8 @@ class BuildDetailsPatchTest {
         assertTrue(buildDetailsPatch in dependencies(liveStreamSuiteOptimizerPatch.dependencies.first()))
     }
 
-    private fun dependencies(patch: Patch<*>): Set<Patch<*>> = linkedSetOf<Patch<*>>().apply {
-        fun visit(current: Patch<*>) { if (add(current)) current.dependencies.forEach(::visit) }
+    private fun dependencies(patch: Patch): Set<Patch> = linkedSetOf<Patch>().apply {
+        fun visit(current: Patch) { if (add(current)) current.dependencies.forEach(::visit) }
         visit(patch)
     }
 
@@ -270,8 +294,8 @@ class BuildDetailsPatchTest {
 
     private fun manifest() = Attributes().apply {
         putValue("Version", "0.66.0"); putValue("Patcher-Version", "1.14.1")
-        putValue("Buwin-Source-Commit", "a".repeat(40)); putValue("Buwin-Source-Clean", "true")
-        putValue("Buwin-Source-Start", fingerprint); putValue("Buwin-Source-End", fingerprint)
+        putValue("Hushfeed-Source-Commit", "a".repeat(40)); putValue("Hushfeed-Source-Clean", "true")
+        putValue("Hushfeed-Source-Start", fingerprint); putValue("Hushfeed-Source-End", fingerprint)
     }
 
     private fun File.facts() = readLines().associate { it.substringBefore('=') to it.substringAfter('=') }

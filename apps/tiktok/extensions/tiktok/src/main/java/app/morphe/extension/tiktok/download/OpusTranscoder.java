@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -85,7 +85,7 @@ final class OpusTranscoder {
             throw refusal;
         } catch (IOException | RuntimeException failure) {
             Logger.printException(() -> "Opus encode failed, keeping the sound as TikTok sent it", failure);
-            Utils.showToastLong(L10n.t("Opus didn't work on this phone. Saving the sound as TikTok sent it instead."));
+            Utils.showToastLong(L10n.t("Opus didn't work. Saving TikTok's own file."));
             return false;
         }
     }

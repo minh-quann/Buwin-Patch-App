@@ -12,8 +12,10 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.assertEquals
@@ -100,24 +102,11 @@ class HoldSpeedAnchorsTest {
             }
 
             // The banners, from the receiver of the press method's event.
-            // Lazily: every method of every class in one list does not fit the test's heap.
-            val receivers = app.values.asSequence().flatMap { it.methods.asSequence() }.filter { method ->
-                method.returnType == "V" && strings(method).containsAll(HOLD_BANNER_RECEIVER_STRINGS)
-            }.toList()
-            assertEquals("banner receivers: ${receivers.map { it.definingClass + "->" + it.name }}", 1, receivers.size)
-            val receiverCalls = receivers.single().implementation!!.instructions.mapNotNull { instruction ->
+            val (receiver, lockBanner, lockShow) = banners(app)
+            val receiverCalls = receiver.implementation!!.instructions.mapNotNull { instruction ->
                 instruction.getReference<MethodReference>()?.let { instruction.opcode to it }
             }
-            val lockCall = receiverCalls.filter { (opcode, reference) ->
-                opcode == Opcode.INVOKE_INTERFACE && reference.parameterTypes == listOf("F", "Z") && reference.returnType == "V"
-            }.map { it.second.toString() }.distinct()
-            assertEquals("lock banner calls: $lockCall", 1, lockCall.size)
-            val lockInterface = receiverCalls.first { it.second.toString() == lockCall.single() }.second
-            val lockBanners = app.values.filter { lockInterface.definingClass in it.interfaces }
-            assertEquals("lock banner implementations", 1, lockBanners.size)
-            val lockShow = lockBanners.single().methods.single {
-                it.name == lockInterface.name && it.parameterTypes == listOf("F", "Z")
-            }
+            val lockBanners = listOf(lockBanner)
             assertEquals("2x literals in the lock banner", 1, floatLiterals(lockShow).size)
             // The four hold texts ("Pull down to lock 2x speed", "Release to lock 2x speed", "Pull down
             // for normal speed", "Release for normal speed"): read once each by the constructor to
@@ -139,7 +128,7 @@ class HoldSpeedAnchorsTest {
             assertTrue("every id is a constant: $textIds", textIds.none { it == null })
             val plain = receiverCalls.filter { (opcode, reference) ->
                 opcode == Opcode.INVOKE_VIRTUAL && reference.parameterTypes.isEmpty() && reference.returnType == "V" &&
-                    reference.definingClass != receivers.single().definingClass &&
+                    reference.definingClass != receiver.definingClass &&
                     app[reference.definingClass]?.superclass == "Landroid/widget/LinearLayout;"
             }.map { it.second.toString() }.distinct()
             assertEquals("the plain banner's show and hide: $plain", 2, plain.size)
@@ -195,6 +184,213 @@ class HoldSpeedAnchorsTest {
                 labelRegister < 16 && speedRegister < 16,
             )
         }
+    }
+
+    @Test
+    fun `each declared build carries the sites sliding the hold speed hooks`() {
+        Fixtures.forEachDeclared { apk ->
+            val app = load(apk)
+            val (press, release) = gestureMethods(app, apk)
+            // Press and release each open on the held flag and write it, so their hooks run once.
+            val pressAt = press.holdGuardEnd("press")
+            val releaseAt = release.holdGuardEnd("release")
+            assertTrue("${apk.name}: the press guard ends early, at $pressAt", pressAt in 1..12)
+            assertTrue("${apk.name}: the release guard ends early, at $releaseAt", releaseAt in 1..12)
+            // The press plays the hold speed through one public (F)V call on a public component.
+            val apply = press.holdApplyCall()
+            assertTrue("${apk.name}: the component is public", app.getValue(component).accessFlags and 0x1 != 0)
+            assertTrue(
+                "${apk.name}: ${apply.name} is public",
+                app.getValue(component).methods.single {
+                    it.name == apply.name && it.parameterTypes == listOf("F")
+                }.accessFlags and 0x1 != 0,
+            )
+            // One instance onTouch hands the finger to the edge speed-up ability.
+            val touches = app.values.asSequence().flatMap { it.methods.asSequence() }.filter { method ->
+                method.name == "onTouch" && method.returnType == "Z" &&
+                    method.parameterTypes == listOf("Landroid/view/View;", "Landroid/view/MotionEvent;") &&
+                    method.callsEdgeSpeedupAbility()
+            }.toList()
+            assertEquals("${apk.name}: touch listeners ${touches.map { it.definingClass }}", 1, touches.size)
+            assertTrue("${apk.name}: the touch listener is an instance method", touches.single().accessFlags and 0x8 == 0)
+        }
+    }
+
+    @Test
+    fun `each declared build has what locking a slid speed reads and writes (#248)`() {
+        Fixtures.forEachDeclared { apk ->
+            val app = load(apk)
+            val (press, release) = gestureMethods(app, apk)
+            // The press keeps the speed past its guard, so the extension has heard of the hold by
+            // then, and that field is what the release goes back to.
+            val kept = press.holdSpeedKept()
+            assertTrue("${apk.name}: kept at ${kept.index}", kept.index >= press.holdGuardEnd("press"))
+            assertEquals("${apk.name}: the kept speed's class", component, kept.field.definingClass)
+            assertTrue(
+                "${apk.name}: the release reads ${kept.field.name}",
+                release.implementation!!.instructions.any {
+                    it.opcode == Opcode.IGET && it.getReference<FieldReference>()?.name == kept.field.name
+                },
+            )
+            // The flags the release compares are the ones the press sets, on a public class, behind
+            // a public getter on the component, or the extension could not reach them.
+            val state = release.holdLockState()
+            val stateClass = app.getValue(state.first.definingClass)
+            assertTrue("${apk.name}: ${stateClass.type} is public", stateClass.accessFlags and 0x1 != 0)
+            assertTrue(
+                "${apk.name}: ${state.getter.name} is public",
+                app.getValue(component).methods.single {
+                    it.name == state.getter.name && it.parameterTypes.isEmpty() && it.returnType == stateClass.type
+                }.accessFlags and 0x1 != 0,
+            )
+            listOf(state.first, state.second).forEach { flag ->
+                assertTrue(
+                    "${apk.name}: the press writes ${flag.name}",
+                    press.implementation!!.instructions.any {
+                        it.opcode == Opcode.IPUT_BOOLEAN && it.getReference<FieldReference>() == flag
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `each declared build shows its speed messages through one call (#248)`() {
+        Fixtures.forEachDeclared { apk ->
+            val app = load(apk)
+            val (_, release) = gestureMethods(app, apk)
+            val holdShows = release.holdToastShows { reference ->
+                reference.parameterTypes == listOf("I") && reference.returnType == "V" &&
+                    app[reference.definingClass]?.methods?.any { method ->
+                        method.name == reference.name && method.parameterTypes == listOf("I") &&
+                            method.implementation?.instructions?.any(::isGetString) == true
+                    } == true
+            }.map { release.at(it).getReference<MethodReference>()!! }
+            assertEquals("${apk.name}: the hold's messages", 3, holdShows.size)
+
+            val basePackage = "Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;"
+            val menuClass = app.values.single { classDef ->
+                classDef.methods.any { it.parameterTypes == listOf(basePackage) && "is_highlight_fast_speed" in strings(it) }
+            }
+            val handler = menuClass.methods.single { method ->
+                method.parameterTypes == listOf("Landroid/view/View;", basePackage) && method.returnType == "V" &&
+                    method.implementation?.instructions?.count { it.opcode == Opcode.APUT_OBJECT } == 1
+            }
+            val shows = holdShows + handler.at(handler.menuToastShow()).getReference<MethodReference>()!!
+            val show = shows.distinctBy { it.toString() }.single()
+            assertTrue("${apk.name}: ${show.definingClass} is public", app.getValue(show.definingClass).accessFlags and 0x1 != 0)
+            assertTrue(
+                "${apk.name}: ${show.name} is public",
+                app.getValue(show.definingClass).methods.single {
+                    it.name == show.name && it.parameterTypes.isEmpty()
+                }.accessFlags and 0x1 != 0,
+            )
+        }
+    }
+
+    @Test
+    fun `each declared build carries the pull-down lock's sites (#248)`() {
+        Fixtures.forEachDeclared { apk ->
+            val app = load(apk)
+            val (_, release) = gestureMethods(app, apk)
+            // One instance (Z)V on the component names the pull: the slide freezes while it's armed.
+            val pulls = app.getValue(component).methods.filter { method ->
+                method.returnType == "V" && method.parameterTypes == listOf("Z") && "pull_down" in strings(method)
+            }
+            assertEquals("${apk.name}: pull-down signals ${pulls.map { it.name }}", 1, pulls.size)
+            assertTrue("${apk.name}: the pull-down signal is an instance method", pulls.single().accessFlags and 0x8 == 0)
+            // Undoing the lock: one 1x literal reaching the selection boundary, read only as a float.
+            val (index, register) = release.unlockSpeedLiteral()
+            assertTrue(
+                "${apk.name}: the unlock literal at $index reaches the selection boundary",
+                release.literalReads(index).any { read ->
+                    release.at(read).getReference<MethodReference>()?.parameterTypes ==
+                        listOf("F", aweme, "Ljava/lang/String;", "Ljava/lang/String;")
+                },
+            )
+            release.literalReads(index).forEach { read ->
+                assertTrue("${apk.name}: the unlock literal is read as a float at $read", release.readsRegisterAsFloat(read, register))
+            }
+            // The lock banner's show method keeps `this` in p0 to every return, where it gets hidden.
+            val (_, _, lockShow) = banners(app)
+            val code = lockShow.implementation!!
+            val self = code.registerCount - lockShow.parameterTypes.size - 1
+            assertTrue("${apk.name}: the show method takes no wide parameter", lockShow.parameterTypes.none { it == "J" || it == "D" })
+            val writes = code.instructions.withIndex().filter { (_, instruction) ->
+                instruction.opcode.setsRegister() && (instruction as? OneRegisterInstruction)?.registerA == self
+            }.map { it.index }
+            assertEquals("${apk.name}: writes to p0 in the lock banner's show method", emptyList<Int>(), writes)
+            assertTrue("${apk.name}: the show method returns", code.instructions.any { it.opcode == Opcode.RETURN_VOID })
+        }
+    }
+
+    @Test
+    fun `each declared build's pull-down lock state can follow a sideways slide (#248)`() {
+        Fixtures.forEachDeclared { apk ->
+            val app = load(apk)
+            val owner = app.getValue(component)
+            val signal = owner.methods.single { method ->
+                method.returnType == "V" && method.parameterTypes == listOf("Z") && "pull_down" in strings(method)
+            }
+            // The state the patch hooks and the extension calls is public, posts the signal, and
+            // names its flag once, in the branch that picks arm or let go.
+            val state = owner.holdPullState(signal)
+            val instructions = state.implementation!!.instructions.toList()
+            val flag = state.implementation!!.registerCount - 1
+            val uses = instructions.filter { it.namesRegister(flag) }
+            assertEquals("${apk.name}: uses of the flag", listOf(Opcode.IF_EQZ), uses.map { it.opcode })
+            // A hook goes in at its top, so nothing may branch there.
+            var address = 0
+            val targets = mutableSetOf<Int>()
+            instructions.forEach { instruction ->
+                if (instruction is OffsetInstruction) targets += address + instruction.codeOffset
+                address += instruction.codeUnits
+            }
+            assertTrue("${apk.name}: a branch lands on the state's first instruction", 0 !in targets)
+            // TikTok's own trigger, the finger's depth, reaches it through the ability from the
+            // touch listener, once to arm and once to let go, so the hook overrules both.
+            val touch = app.values.asSequence().flatMap { it.methods.asSequence() }.single { method ->
+                method.name == "onTouch" && method.returnType == "Z" &&
+                    method.parameterTypes == listOf("Landroid/view/View;", "Landroid/view/MotionEvent;") &&
+                    method.callsEdgeSpeedupAbility()
+            }
+            val calls = touch.implementation!!.instructions.mapNotNull { it.getReference<MethodReference>() }.filter {
+                it.definingClass.endsWith(EDGE_SPEEDUP_ABILITY) && it.name == state.name && it.parameterTypes == listOf("Z")
+            }
+            assertEquals("${apk.name}: the touch listener's calls to ${state.name}", 2, calls.size)
+            // What it writes is what the release reads to lock or unlock.
+            val (_, release) = gestureMethods(app, apk)
+            val lock = release.holdLockState()
+            val written = instructions.filter { it.opcode == Opcode.IPUT_BOOLEAN }
+                .mapNotNull { it.getReference<FieldReference>() }.filter { it.definingClass == lock.first.definingClass }
+                .map { it.name }.toSet()
+            assertTrue(
+                "${apk.name}: the state writes ${written}, the release reads ${lock.first.name} and ${lock.second.name}",
+                lock.first.name in written || lock.second.name in written,
+            )
+        }
+    }
+
+    /** The receiver of the press method's event, the lock banner class and its show method. */
+    private fun banners(app: Map<String, ClassDef>): Triple<Method, ClassDef, Method> {
+        // Lazily: every method of every class in one list does not fit the test's heap.
+        val receivers = app.values.asSequence().flatMap { it.methods.asSequence() }.filter { method ->
+            method.returnType == "V" && strings(method).containsAll(HOLD_BANNER_RECEIVER_STRINGS)
+        }.toList()
+        assertEquals("banner receivers: ${receivers.map { it.definingClass + "->" + it.name }}", 1, receivers.size)
+        val lockCalls = receivers.single().implementation!!.instructions.mapNotNull { instruction ->
+            instruction.getReference<MethodReference>()?.takeIf {
+                instruction.opcode == Opcode.INVOKE_INTERFACE && it.parameterTypes == listOf("F", "Z") && it.returnType == "V"
+            }
+        }.distinctBy(MethodReference::toString)
+        assertEquals("lock banner calls: $lockCalls", 1, lockCalls.size)
+        val lockInterface = lockCalls.single()
+        val lockBanners = app.values.filter { lockInterface.definingClass in it.interfaces }
+        assertEquals("lock banner implementations", 1, lockBanners.size)
+        val lockShow = lockBanners.single().methods.single {
+            it.name == lockInterface.name && it.parameterTypes == listOf("F", "Z")
+        }
+        return Triple(receivers.single(), lockBanners.single(), lockShow)
     }
 
     @Test

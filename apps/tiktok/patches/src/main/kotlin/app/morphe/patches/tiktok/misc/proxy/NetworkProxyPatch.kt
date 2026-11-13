@@ -1,13 +1,13 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.proxy
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.HostApplicationAttachBaseContextFingerprint
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -45,8 +45,8 @@ private const val CONFIG_LOOKBACK = 6
 /**
  * TTNet's one builder of TikTok's Cronet engine, org.chromium.CronetClient.tryCreateCronetEngine,
  * on every declared build. TikTok's API client goes through the engine this builds once a process;
- * whether its image loader and LIVE websocket share that engine is a device check. The read sits
- * behind isBOEProxyEnabled(), ByteDance's internal test environment, which is off in release.
+ * whether its image loader and LIVE websocket share that engine is a device check. The read runs
+ * when isBOEProxyEnabled(), ByteDance's internal test environment, is off, as it is in release.
  */
 internal object CronetEngineCreateFingerprint : Fingerprint(
     definingClass = "Lorg/chromium/CronetClient;",
@@ -66,7 +66,7 @@ internal fun ttnetConfigReads(method: Method): List<Int> {
     val instructions = method.implementation?.instructions?.toList() ?: return emptyList()
     return instructions.indices.mapNotNull { keyIndex ->
         val key = instructions[keyIndex]
-        if (key.opcode != Opcode.CONST_STRING || key.getReference<StringReference>()?.string != TTNET_PROXY_KEY) {
+        if (key.getReference<StringReference>()?.string != TTNET_PROXY_KEY) {
             return@mapNotNull null
         }
         val parseIndex = keyIndex - 1
@@ -122,13 +122,14 @@ internal fun proxyInstallIndex(method: Method): Int {
 val networkProxyPatch = bytecodePatch(
     name = "Network proxy",
     description = "Sends TikTok's feed, search and comments through a proxy server you set " +
-        "up. Videos and LIVEs still load directly, and so do Buwin's own saves and short-link " +
-        "lookups. Other apps aren't affected. Starts off. Turn it on in Buwin settings > " +
+        "up. Videos and LIVEs still load directly, and so do Hushfeed's own saves and short-link " +
+        "lookups. HTTP and SOCKS5 both work, with or without a password. Other apps aren't " +
+        "affected. Starts off. Turn it on in Hushfeed settings > " +
         "Region, then restart TikTok.",
 ) {
     category("Settings")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Everything is found and checked before the first write: the patcher doesn't take a

@@ -1,18 +1,19 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.patches.tiktok.misc.foldable
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.util.getReference
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -43,13 +44,18 @@ internal const val SPLIT_CONTAINER_MANAGER = "Lcom/ss/android/ugc/aweme/tablet/i
 
 /**
  * The feed fragment's view builder, which registers the feed's split container under a "HOME_"
- * key. Its class is renamed on every build (06ws on 47.1.4, 06wG on 47.4.3, 0arO in PineDrama).
+ * key. Its class is renamed on every build (06ws on 47.1.4, 06wG on 47.4.3).
  */
 internal object FeedSplitContainerFingerprint : Fingerprint(
     returnType = "Landroid/view/View;",
     parameters = listOf("Lcom/bytedance/ies/uikit/base/AbsFragment;", "Landroid/view/LayoutInflater;"),
     strings = listOf("HOME_"),
-    custom = { method, _ -> method.registersSplitContainer() },
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            definingClass = SPLIT_CONTAINER_MANAGER,
+        ),
+    ),
 )
 
 internal fun Method.registersSplitContainer(): Boolean = implementation?.instructions?.any { instruction ->
@@ -138,11 +144,11 @@ internal fun MutableMethod.handConfigurationChangesToSplitView() = addInstructio
 val foldableSplitViewPatch = bytecodePatch(
     name = "Foldable split comment view",
     description = "On a folding phone or tablet, shows comments beside the video instead of " +
-        "over it when the screen is wide enough. Starts off. Turn it on in Buwin settings > " +
+        "over it when the screen is wide enough. Starts off. Turn it on in Hushfeed settings > " +
         "App.",
 ) {
     category("Comments")
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(sharedExtensionPatch, settingsPatch)
     execute {
         // Found before anything is written.

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -53,7 +53,7 @@ import org.robolectric.annotation.RealObject;
 @Config(manifest = Config.NONE, sdk = 29)
 public class MediaCacheJournalHandoffTest {
     private static final Uri COLLECTION = Uri.parse("content://media/external_primary/downloads");
-    private static final String FOLDER = "Download/Buwin";
+    private static final String FOLDER = "Download/Hushfeed";
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
     private Context context;
     private File cache, durable;
@@ -79,7 +79,7 @@ public class MediaCacheJournalHandoffTest {
         MediaCacheRecoveryTest.FakeMediaProvider.add(7L, name, 0, FOLDER);
         MediaCacheRecoveryTest.FakeMediaProvider.add(8L, "native-pending.jpg", 1, FOLDER);
         MediaCacheRecoveryTest.FakeMediaProvider.add(9L, name, 1, FOLDER);
-        MediaCacheRecoveryTest.FakeMediaProvider.add(10L, name, 1, "Movies/Buwin");
+        MediaCacheRecoveryTest.FakeMediaProvider.add(10L, name, 1, "Movies/Hushfeed");
         String intent = MediaCache.beginPending(context, COLLECTION, name, FOLDER);
         write(journal(durable), stale() + "\t" + intent + "\n");
         remove(cache);
@@ -127,6 +127,34 @@ public class MediaCacheJournalHandoffTest {
         assertEquals(List.of(), MediaCacheRecoveryTest.FakeMediaProvider.ids());
         assertEquals(List.of(9L), MediaCacheRecoveryTest.FakeMediaProvider.deletedIds());
         assertTrue("fresh row's record was lost", text(journal(durable)).contains(uri(10).toString()));
+    }
+
+    /**
+     * The first write to the journal died before its rename, so only the file it was going into
+     * is there. That is no committed record, and the next save must not fail on it for good.
+     */
+    @Test @Config(sdk = {29, 33})
+    public void anUncommittedFirstWriteDoesNotLockEveryLaterSaveOut() throws Exception {
+        File uncommitted = new File(journal(durable).getPath() + ".new");
+        write(uncommitted, stale() + "\t" + uri(12));
+
+        MediaCache.markPending(context, uri(10));
+
+        assertTrue("the save's record was not journaled", text(journal(durable)).contains(uri(10).toString()));
+        assertFalse("a write that never committed was adopted", text(journal(durable)).contains(uri(12).toString()));
+        assertFalse(uncommitted.exists());
+    }
+
+    @Test @Config(sdk = {29, 33})
+    public void anUncommittedLegacyWriteIsRetiredWithoutBlockingTheHandoff() throws Exception {
+        File uncommitted = new File(journal(cache).getPath() + ".new");
+        write(uncommitted, stale() + "\t" + uri(12));
+
+        MediaCache.markPending(context, uri(10));
+
+        assertTrue(text(journal(durable)).contains(uri(10).toString()));
+        assertFalse(text(journal(durable)).contains(uri(12).toString()));
+        assertFalse("the legacy directory still claims a journal", uncommitted.exists());
     }
 
     @Test public void unreadableLegacyRecordsPreventReplacementOrPartialHandoff() throws Exception {

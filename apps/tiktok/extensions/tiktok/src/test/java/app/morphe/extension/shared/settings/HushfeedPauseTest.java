@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.shared.settings;
 
@@ -13,6 +13,8 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.pm.ApplicationInfo;
 import android.os.Looper;
 
 import app.morphe.extension.shared.Utils;
@@ -30,10 +32,10 @@ import org.robolectric.shadows.ShadowSystemClock;
 import java.io.File;
 import java.util.concurrent.TimeUnit;
 
-/** Three crashed starts in a row, the marker file and the way back, for Pause Buwin. */
+/** Three crashed starts in a row, the marker file and the way back, for Pause Hushfeed. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
-public class BuwinPauseTest {
+public class HushfeedPauseTest {
     private Context context;
     private File record;
     private File streak;
@@ -41,12 +43,12 @@ public class BuwinPauseTest {
     @Before public void setUp() {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
-        BuwinPause.resetForTests();
-        record = new File(context.getFilesDir(), BuwinPause.START_RECORD_NAME);
-        streak = new File(context.getFilesDir(), BuwinPause.CRASH_STREAK_NAME);
+        HushfeedPause.resetForTests();
+        record = new File(context.getFilesDir(), HushfeedPause.START_RECORD_NAME);
+        streak = new File(context.getFilesDir(), HushfeedPause.CRASH_STREAK_NAME);
         record.delete();
         streak.delete();
-        File marker = BuwinPause.markerFile(context);
+        File marker = HushfeedPause.markerFile(context);
         if (marker != null) marker.delete();
         BaseSettings.SAFE_MODE.save(false);
         BaseSettings.PAUSED.save(false);
@@ -54,15 +56,15 @@ public class BuwinPauseTest {
 
     @After public void tearDown() {
         setUp();
-        BuwinPause.resetForTests();
+        HushfeedPause.resetForTests();
     }
 
     /** One start that ended the way [lastRecord] says, then this start. */
     private void start(String lastRecord) {
-        BuwinPause.resetForTests();
+        HushfeedPause.resetForTests();
         if (lastRecord == null) record.delete();
-        else BuwinPause.write(record, lastRecord);
-        BuwinPause.onProcessStart(context);
+        else HushfeedPause.write(record, lastRecord);
+        HushfeedPause.onProcessStart(context);
     }
 
     @Test public void threeStartsThatCrashedInTheirFirstMinuteTurnSafeModeOn() {
@@ -70,87 +72,87 @@ public class BuwinPauseTest {
         assertFalse(Setting.isPaused());
 
         start("4101 1000 crashed");
-        assertEquals("1", BuwinPause.read(streak));
+        assertEquals("1", HushfeedPause.read(streak));
         start("4102 2000 crashed");
-        assertEquals("2", BuwinPause.read(streak));
+        assertEquals("2", HushfeedPause.read(streak));
         assertFalse("two crashes are not yet a loop", Setting.isPaused());
 
         start("4103 3000 crashed");
         assertTrue("the fourth start runs in safe mode", Setting.isPaused());
-        assertEquals(BuwinPause.Reason.CRASH_LOOP, BuwinPause.reason());
+        assertEquals(HushfeedPause.Reason.CRASH_LOOP, HushfeedPause.reason());
         assertTrue(BaseSettings.SAFE_MODE.savedValue());
-        assertEquals("the count starts again once safe mode is on", "0", BuwinPause.read(streak));
+        assertEquals("the count starts again once safe mode is on", "0", HushfeedPause.read(streak));
 
-        // Safe mode holds for every later start until someone turns Buwin back on.
+        // Safe mode holds for every later start until someone turns Hushfeed back on.
         start(null);
-        assertEquals(BuwinPause.Reason.CRASH_LOOP, BuwinPause.reason());
+        assertEquals(HushfeedPause.Reason.CRASH_LOOP, HushfeedPause.reason());
     }
 
     @Test public void aStartThatDiedWithoutACrashEndsTheStreak() {
         start("4101 1000 crashed");
         start("4102 2000 crashed");
-        assertEquals("2", BuwinPause.read(streak));
+        assertEquals("2", HushfeedPause.read(streak));
 
         // Swiped away inside its first minute: no crash mark, and the streak is over.
         start("4103 3000");
-        assertEquals("0", BuwinPause.read(streak));
+        assertEquals("0", HushfeedPause.read(streak));
         start("4104 4000 crashed");
-        assertEquals("1", BuwinPause.read(streak));
+        assertEquals("1", HushfeedPause.read(streak));
         assertFalse(Setting.isPaused());
     }
 
     @Test public void aStartThatRanForAMinuteClearsItsRecordAndTheStreak() {
         start("4101 1000 crashed");
         assertTrue("this start left its own record", record.exists());
-        shadowOf(Looper.getMainLooper()).idleFor(BuwinPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
+        shadowOf(Looper.getMainLooper()).idleFor(HushfeedPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
         assertFalse("the record of a start that survived is gone", record.exists());
-        assertEquals("0", BuwinPause.read(streak));
+        assertEquals("0", HushfeedPause.read(streak));
     }
 
     @Test public void aCrashAndroidHoldsOpenPastTheMinuteStillCounts() {
         start("4101 1000 crashed");
         start("4102 2000 crashed");
-        assertEquals("2", BuwinPause.read(streak));
+        assertEquals("2", HushfeedPause.read(streak));
 
         // This start crashes off the main thread, and Android holds it open behind "keeps
         // stopping" while the main looper runs on past the minute.
-        BuwinPause.markCrash();
-        BuwinPause.crashState = () -> true;
-        shadowOf(Looper.getMainLooper()).idleFor(BuwinPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
+        HushfeedPause.markCrash();
+        HushfeedPause.crashState = () -> true;
+        shadowOf(Looper.getMainLooper()).idleFor(HushfeedPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
         assertTrue("the minute cleared the record of a start that crashed", record.exists());
-        assertEquals("2", BuwinPause.read(streak));
+        assertEquals("2", HushfeedPause.read(streak));
 
         // The next start judges the record this one left: the third crash in a row.
-        BuwinPause.resetForTests();
-        BuwinPause.onProcessStart(context);
-        assertEquals(BuwinPause.Reason.CRASH_LOOP, BuwinPause.reason());
+        HushfeedPause.resetForTests();
+        HushfeedPause.onProcessStart(context);
+        assertEquals(HushfeedPause.Reason.CRASH_LOOP, HushfeedPause.reason());
     }
 
     @Test public void anExceptionAHandlerSwallowedDoesNotEndTheStart() {
         start("4101 1000 crashed");
-        assertEquals("1", BuwinPause.read(streak));
-        BuwinPause.markCrash();
-        BuwinPause.crashState = () -> false;
-        shadowOf(Looper.getMainLooper()).idleFor(BuwinPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
+        assertEquals("1", HushfeedPause.read(streak));
+        HushfeedPause.markCrash();
+        HushfeedPause.crashState = () -> false;
+        shadowOf(Looper.getMainLooper()).idleFor(HushfeedPause.START_WINDOW_MS + 1, TimeUnit.MILLISECONDS);
         assertFalse("a start still running after the minute kept its record", record.exists());
-        assertEquals("0", BuwinPause.read(streak));
+        assertEquals("0", HushfeedPause.read(streak));
     }
 
     @Test public void onlyACrashInsideTheFirstMinuteMarksTheStart() {
         start(null);
-        ShadowSystemClock.advanceBy(BuwinPause.START_WINDOW_MS - 1000, TimeUnit.MILLISECONDS);
-        BuwinPause.markCrash();
+        ShadowSystemClock.advanceBy(HushfeedPause.START_WINDOW_MS - 1000, TimeUnit.MILLISECONDS);
+        HushfeedPause.markCrash();
         assertTrue("a crash inside the minute was not marked",
-                BuwinPause.read(record).trim().endsWith("crashed"));
+                HushfeedPause.read(record).trim().endsWith("crashed"));
 
         // The clock runs past the minute before the looper gets to clear the record: a crash
         // this late is not a start crash.
         start(null);
-        ShadowSystemClock.advanceBy(BuwinPause.START_WINDOW_MS + 1000, TimeUnit.MILLISECONDS);
-        BuwinPause.markCrash();
+        ShadowSystemClock.advanceBy(HushfeedPause.START_WINDOW_MS + 1000, TimeUnit.MILLISECONDS);
+        HushfeedPause.markCrash();
         assertTrue(record.exists());
         assertFalse("a crash after the minute was marked",
-                BuwinPause.read(record).trim().endsWith("crashed"));
+                HushfeedPause.read(record).trim().endsWith("crashed"));
     }
 
     /** An exit Android wrote down for the pid at the wall-clock moment [at]. */
@@ -173,16 +175,16 @@ public class BuwinPauseTest {
         exited(5104, ApplicationExitInfo.REASON_USER_REQUESTED, 14_000);
         exited(5105, ApplicationExitInfo.REASON_LOW_MEMORY, 15_000);
 
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "5101 1000"));
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "5102 1000"));
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "5103 1000"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "5101 1000"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "5102 1000"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "5103 1000"));
         // Android's own reason wins over the handler's mark: a force stop is not a crash.
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "5104 1000 crashed"));
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "5105 1000"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "5104 1000 crashed"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "5105 1000"));
         // No reason on record for the process, so the handler's mark decides.
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "5199 1000 crashed"));
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "5199 1000"));
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "not a pid"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "5199 1000 crashed"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "5199 1000"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "not a pid"));
     }
 
     @Test @Config(sdk = 30)
@@ -191,55 +193,77 @@ public class BuwinPauseTest {
         // that ended the dialog five minutes later. The first record is the crash.
         exited(6101, ApplicationExitInfo.REASON_CRASH, 1000 + 30_000);
         exited(6101, ApplicationExitInfo.REASON_CRASH, 1000 + 330_000);
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "6101 1000"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "6101 1000"));
 
         // The device slept before the process saw a minute of uptime, so the record was still
         // there when it crashed two minutes of wall time after its start: not a young crash.
         exited(6102, ApplicationExitInfo.REASON_CRASH, 1000 + 120_000);
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "6102 1000 crashed"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "6102 1000 crashed"));
 
         // A pid handed out again: the crash on record is older than this start, so it belonged
         // to another process, and only the handler's mark can speak for this one.
         exited(6103, ApplicationExitInfo.REASON_CRASH, 500);
-        assertFalse(BuwinPause.diedYoungFromACrash(context, "6103 1000"));
-        assertTrue(BuwinPause.diedYoungFromACrash(context, "6103 1000 crashed"));
+        assertFalse(HushfeedPause.diedYoungFromACrash(context, "6103 1000"));
+        assertTrue(HushfeedPause.diedYoungFromACrash(context, "6103 1000 crashed"));
     }
 
     @Test public void theMarkerFilePausesEveryStartUntilItIsGone() throws Exception {
-        File marker = BuwinPause.markerFile(context);
+        File marker = HushfeedPause.markerFile(context);
         assertTrue(marker.getParentFile().exists() || marker.getParentFile().mkdirs());
         assertTrue(marker.createNewFile());
 
         start(null);
-        assertEquals(BuwinPause.Reason.MARKER_FILE, BuwinPause.reason());
+        assertEquals(HushfeedPause.Reason.MARKER_FILE, HushfeedPause.reason());
         assertTrue(Setting.isPaused());
 
-        assertTrue("turning back on could not remove the marker", BuwinPause.turnBackOn(context));
+        assertTrue("turning back on could not remove the marker", HushfeedPause.turnBackOn(context));
         assertFalse(marker.exists());
         start(null);
-        assertEquals(BuwinPause.Reason.NONE, BuwinPause.reason());
+        assertEquals(HushfeedPause.Reason.NONE, HushfeedPause.reason());
     }
 
     @Test public void thePauseSwitchPausesTheNextStartAndTurningBackOnUndoesEverything() {
         BaseSettings.PAUSED.save(true);
         start(null);
-        assertEquals(BuwinPause.Reason.SWITCH, BuwinPause.reason());
+        assertEquals(HushfeedPause.Reason.SWITCH, HushfeedPause.reason());
 
         BaseSettings.SAFE_MODE.save(true);
-        BuwinPause.write(streak, "2");
-        assertTrue(BuwinPause.turnBackOn(context));
+        HushfeedPause.write(streak, "2");
+        assertTrue(HushfeedPause.turnBackOn(context));
         assertFalse(BaseSettings.PAUSED.savedValue());
         assertFalse(BaseSettings.SAFE_MODE.savedValue());
-        assertEquals("0", BuwinPause.read(streak));
+        assertEquals("0", HushfeedPause.read(streak));
         start(null);
         assertFalse(Setting.isPaused());
     }
 
+    @Test public void turningBackOnSaysSoWhenTheSwitchCouldNotBeSaved() {
+        BaseSettings.PAUSED.save(true);
+        // Only the main process writes settings, so a save from another one doesn't land.
+        Utils.setContext(new ContextWrapper(context) {
+            @Override public ApplicationInfo getApplicationInfo() {
+                ApplicationInfo info = new ApplicationInfo(super.getApplicationInfo());
+                info.processName = context.getPackageName() + ":push";
+                return info;
+            }
+        });
+        try {
+            assertFalse("the switch is still on", HushfeedPause.turnBackOn(context));
+            assertTrue(BaseSettings.PAUSED.savedValue());
+            assertEquals("the reset kept what the failed save left",
+                    Boolean.TRUE, BaseSettings.PAUSED.resetToDefault());
+        } finally {
+            Utils.setContext(context);
+        }
+        assertTrue(HushfeedPause.turnBackOn(context));
+        assertFalse(BaseSettings.PAUSED.savedValue());
+    }
+
     @Test public void theStreakFileSurvivesNonsense() {
-        BuwinPause.write(streak, "not a number");
-        assertEquals(0, BuwinPause.parseCount(BuwinPause.read(streak)));
-        assertEquals(0, BuwinPause.parseCount("-4"));
-        assertEquals(0, BuwinPause.parseCount(null));
-        assertNull(BuwinPause.read(new File(context.getFilesDir(), "never-written")));
+        HushfeedPause.write(streak, "not a number");
+        assertEquals(0, HushfeedPause.parseCount(HushfeedPause.read(streak)));
+        assertEquals(0, HushfeedPause.parseCount("-4"));
+        assertEquals(0, HushfeedPause.parseCount(null));
+        assertNull(HushfeedPause.read(new File(context.getFilesDir(), "never-written")));
     }
 }

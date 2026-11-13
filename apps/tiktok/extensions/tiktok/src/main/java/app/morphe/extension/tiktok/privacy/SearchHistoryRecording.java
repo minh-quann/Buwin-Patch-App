@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.privacy;
 
@@ -15,7 +15,7 @@ import app.morphe.extension.tiktok.settings.SettingsStatus;
  * which every search path reaches, and ManualSearchPvStore's per-query search log. Neither is
  * reached for reading, deleting or clearing, so history already saved keeps showing and can
  * still be removed. Read on every call, so a change applies to the next search, and while
- * Buwin is paused the switch answers off and TikTok records as it ships.
+ * Hushfeed is paused the switch answers off and TikTok records as it ships.
  */
 @SuppressWarnings("unused")
 public final class SearchHistoryRecording {

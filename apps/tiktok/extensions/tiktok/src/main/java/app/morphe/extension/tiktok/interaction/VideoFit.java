@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -98,15 +98,6 @@ public final class VideoFit {
     public static Object fitted(View view, Object result) {
         if (view == null || result == null) return result;
         try {
-            // The feed's status-bar fill is decided before TikTok applies or compares its
-            // adaption result, rather than scaling an already displayed surface afterwards.
-            Object statusFill = StatusBarVideoFill.fitted(view, result);
-            if (statusFill != null) {
-                unwatch(view);
-                uncentre(view);
-                return statusFill;
-            }
-            StatusBarVideoFill.release(view);
             // The switches before the reads: this runs twice for every video the feed binds, off
             // is the default, and the reflection below is only worth paying for with one on.
             Mode mode = mode();
@@ -133,7 +124,6 @@ public final class VideoFit {
             if (centred) watch(view, videoWidth, videoHeight, width, height);
             return copy;
         } catch (Exception exception) {
-            StatusBarVideoFill.release(view);
             Logger.printException(() -> "Could not fit the video to the window", exception);
             return untouched(view, result);
         }
@@ -145,7 +135,7 @@ public final class VideoFit {
      * operator travels across unchanged. Null when the class has no {@code copy} of the shape a
      * data class generates, which is what says the result is not one this knows how to remake.
      */
-    static Object copyOf(Object result, int width, int height, float[] offsets) {
+    private static Object copyOf(Object result, int width, int height, float[] offsets) {
         Method copy = copyMethodOf(result.getClass());
         if (copy == null) return null;
         Object operator = Reflect.invoke(result, "getResultOperator");
@@ -228,7 +218,7 @@ public final class VideoFit {
      * fill on never showed TikTok keeping the centring, so this is for a build or a screen that
      * does.
      */
-    static void uncentre(View view) {
+    private static void uncentre(View view) {
         if (GRAVITY_BEFORE.isEmpty()) return;
         Integer before = GRAVITY_BEFORE.remove(view);
         if (before == null) return;
@@ -674,7 +664,7 @@ public final class VideoFit {
             lines.add("Fit the video to the screen: " + (fit ? "on" : "off"));
             lines.add("Fill the screen with the video: " + (fill ? "on" : "off"));
             if ((fit || fill) && !Settings.FIT_VIDEO_TO_SCREEN.get() && !Settings.FILL_VIDEO_TO_SCREEN.get()) {
-                lines.add("Buwin is paused, so videos keep TikTok's size");
+                lines.add("Hushfeed is paused, so videos keep TikTok's size");
             }
             // Counted per check, and the feed checks twice for each video it shows.
             lines.add("Fit checks since TikTok started: " + RESIZED.get() + " resized the video, "

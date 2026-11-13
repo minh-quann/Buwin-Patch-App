@@ -10,7 +10,7 @@ import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -75,13 +75,13 @@ internal val commentClipDataBuilderFingerprint = Fingerprint(
 val copyCommentsWithoutUsernamePatch = bytecodePatch(
     name = "Copy comments without username",
     description = "When you copy a comment, you get just its text, without the username in " +
-        "front. On by default. Turn it off in Buwin settings > Comments.",
+        "front. On by default. Turn it off in Hushfeed settings > Comments.",
     default = true,
 ) {
     category("Comments")
     dependsOn(settingsPatch, sharedExtensionPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -99,6 +99,14 @@ val copyCommentsWithoutUsernamePatch = bytecodePatch(
         )
 
         val commentCopyFingerprint = Fingerprint(
+            filters = listOf(
+                methodCall(
+                    definingClass = clipboardHelper.definingClass,
+                    name = clipboardHelper.name,
+                    parameters = clipboardHelper.parameters,
+                    returnType = clipboardHelper.returnType,
+                ),
+            ),
             custom = { method, _ ->
                 method.isCommentCopyBuilder(clipboardHelper)
             },

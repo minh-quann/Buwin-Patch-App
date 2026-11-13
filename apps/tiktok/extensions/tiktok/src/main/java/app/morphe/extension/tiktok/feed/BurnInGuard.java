@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Buwin contributors
+ * Copyright 2026 Hushfeed contributors and Buwin contributors
  * https://github.com/minh-quann/buwin-tiktok-patches
  */
 package app.morphe.extension.tiktok.feed;
@@ -33,7 +33,7 @@ import java.util.WeakHashMap;
  * as TikTok-Q, TikTokAntiBurn and TikTok You do.
  *
  * <p>The dim is the overlay pass's own fade at a lower level. Once the screen has gone
- * {@link #IDLE_AFTER_MS} without a touch, the buttons, caption, music disc, search bar and tabs
+ * the configured idle delay without a touch, the buttons, caption, music disc, search bar and tabs
  * the fade covers are drawn at {@link #IDLE_LEVEL} (or at the chosen fade, if that's lower), and
  * the next finger brings them back. It only lowers what's drawn: Clear display, and whether a
  * faded control lets taps through, still follow Fade the video controls alone, so a dim never
@@ -53,8 +53,6 @@ public final class BurnInGuard {
     public static final String DIM = "dim";
     public static final String DIM_AND_SHIFT = "dim_shift";
 
-    /** How long the screen goes untouched before the controls dim. */
-    static final long IDLE_AFTER_MS = 5_000L;
     /** Default opacity the controls dim to, as a percentage of what TikTok draws. */
     static final int IDLE_LEVEL = 25;
     static final long FADE_OUT_MS = 600L;
@@ -88,7 +86,6 @@ public final class BurnInGuard {
     private static boolean fingerDown;
     /** The last pass guarded a window, so a lifted finger asks for one to start the wait. */
     private static boolean guarding;
-    private static boolean dimmed;
     private static float dimAmount, fadeFrom, fadeTarget;
     private static long fadeStartedAt, fadeDuration;
     private static int chosenLevel = 100, idleLevel = IDLE_LEVEL;
@@ -140,7 +137,7 @@ public final class BurnInGuard {
         long idleAfterMs = idleAfterMs();
         int targetIdleLevel = Math.max(0, Math.min(100, Settings.BURN_IN_IDLE_LEVEL.get()));
         boolean canDim = on && chosen > targetIdleLevel;
-        dimmed = canDim && !fingerDown && now - touchedAt >= idleAfterMs;
+        boolean dimmed = canDim && !fingerDown && now - touchedAt >= idleAfterMs;
         chosenLevel = chosen;
         idleLevel = Math.min(chosen, targetIdleLevel);
         updateFade(now, dimmed ? 1f : 0f);
@@ -268,16 +265,11 @@ public final class BurnInGuard {
         boolean lifted = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || action < 0;
         if (action == MotionEvent.ACTION_DOWN) fingerDown = true;
         else if (lifted) fingerDown = false;
-        if (!guarding || !(dimmed || lifted)) return;
-        dimmed = false;
+        if (!guarding || !(dimAmount > 0f || fadeTarget > 0f || lifted)) return;
         Handler main = handler();
         main.removeCallbacks(TICK);
         tickAt = -1L;
         main.post(TICK);
-        if (lifted) {
-            // Re-apply once the next video settling animation has completed after a swipe
-            main.postDelayed(TICK, 350L);
-        }
     }
 
     private static Handler handler() {
@@ -326,9 +318,9 @@ public final class BurnInGuard {
         touchedAt = 0L;
         fingerDown = false;
         guarding = false;
-        dimmed = false;
         resetFade();
-        chosenLevel = 100; idleLevel = IDLE_LEVEL;
+        chosenLevel = 100;
+        idleLevel = IDLE_LEVEL;
         passed = new WeakReference<>(null);
         for (View view : new ArrayList<>(MOVED.keySet())) restore(view);
         CONTROLS.clear();

@@ -1,11 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.quality
 
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
 import app.morphe.patches.tiktok.misc.settings.SettingsStatusLoadFingerprint
@@ -76,11 +76,11 @@ val h264PlaybackPatch = bytecodePatch(
     name = "Prefer H.264 playback",
     description = "Plays videos in an older format your phone decodes more easily, which can " +
         "help older phones play smoothly and run cooler. Videos without it play as before. Starts " +
-        "off. Turn it on in Buwin settings > Playback.",
+        "off. Turn it on in Hushfeed settings > Playback.",
     default = true,
 ) {
     category("Playback")
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
     dependsOn(settingsPatch, sharedExtensionPatch)
     execute {
         requireGearCodecField { classDefByOrNull(it) }

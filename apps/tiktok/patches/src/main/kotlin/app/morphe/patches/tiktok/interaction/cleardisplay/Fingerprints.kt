@@ -5,12 +5,15 @@
 package app.morphe.patches.tiktok.interaction.cleardisplay
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+
+private const val MESSAGE = "Landroid/os/Message;"
 
 internal object OnClearDisplayEventFingerprint : Fingerprint(
-    custom = { method, classDef ->
-        classDef.endsWith("/ClearModePanelComponent;") && method.name == "onClearModeEvent"
-    },
+    definingClass = "Lcom/ss/android/ugc/feed/platform/panel/clearmode/ClearModePanelComponent;",
+    name = "onClearModeEvent",
 )
 
 internal object ClearDisplayCellFingerprint : Fingerprint(
@@ -59,4 +62,20 @@ internal object ClearModeLogStateFingerprint : Fingerprint(
         "I",
         "I",
     ),
+    // The handler it takes is how it waits: it numbers a Message (101 on 47.6.3) and posts it a
+    // second later. Message is Android's, so the write is named in full and the patcher's index
+    // finds the methods that make it.
+    filters = listOf(fieldAccess(definingClass = MESSAGE, name = "what", opcode = Opcode.IPUT)),
+)
+
+/**
+ * TikTok's video pager telling its listeners a new video is picked (`LJIJJLI` on 47.5.3), which it
+ * does as a swipe lets go and the pager starts settling. The boolean says whether it tells them at
+ * all. Its own log line names it.
+ */
+internal object FeedPagerPageSelectedFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/common/widget/VerticalViewPager;",
+    returnType = "V",
+    parameters = listOf("I", "Z"),
+    strings = listOf("VerticalViewPagercheckMultiInvokePageSelected>>>pos:"),
 )

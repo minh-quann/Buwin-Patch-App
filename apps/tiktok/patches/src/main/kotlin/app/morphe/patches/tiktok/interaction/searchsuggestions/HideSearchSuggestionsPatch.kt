@@ -1,18 +1,20 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
 package app.morphe.patches.tiktok.interaction.searchsuggestions
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.checkCast
+import app.morphe.patcher.methodCall
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -62,6 +64,8 @@ internal fun isSearchRewardsAccessor(method: Method): Boolean =
 private object SearchRewardsServiceFingerprint : Fingerprint(
     returnType = SEARCH_REWARDS_SERVICE,
     parameters = listOf(),
+    // The accessor casts what it loads to the service, so the type index finds it.
+    filters = listOf(checkCast(SEARCH_REWARDS_SERVICE)),
     custom = { method, _ -> isSearchRewardsAccessor(method) },
 )
 
@@ -119,17 +123,13 @@ private const val FIRST_SCREEN_KEY = "search_lynx_recommend_first_screen"
  * behind a lambda, and exactly one `<clinit>` in the app holds that key on all three builds.
  */
 private object LynxFirstScreenCacheFingerprint : Fingerprint(
+    classFingerprint = Fingerprint(
+        name = "<clinit>",
+        strings = listOf(FIRST_SCREEN_KEY),
+    ),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     parameters = emptyList(),
     returnType = "Z",
-    custom = { _, classDef ->
-        classDef.methods.any { candidate ->
-            candidate.name == "<clinit>" &&
-                candidate.implementation?.instructions?.any {
-                    it.getReference<StringReference>()?.string == FIRST_SCREEN_KEY
-                } == true
-        }
-    },
 )
 
 /**
@@ -161,7 +161,7 @@ private object LynxParameterFingerprint : Fingerprint(
  * Whether the search page draws "You may like" itself instead of through the Lynx page the
  * hooks above cover. 47.1.4 turned it on for some accounts, and its own list has a Refresh
  * button that none of the Lynx hooks reach. The AB key defaults to false, so refusing keeps
- * TikTok on its stock path. The class is renamed per build (0HAN on 47.1.4, 04wz in PineDrama),
+ * TikTok on its stock path. The class is renamed per build (0HAN on 47.1.4),
  * and one public static no-argument boolean reads the key in each.
  */
 internal const val NATIVE_GUESS_KEY = "ttk_guess_use_native"
@@ -181,11 +181,25 @@ private object NativeGuessSearchFingerprint : Fingerprint(
     custom = { method, _ -> isNativeGuessSearchGate(method) },
 )
 
+private const val SEARCH_INTERMEDIATE_FRAGMENT =
+    "Lcom/ss/android/ugc/aweme/search/middle/DynamicSingleIntermediateFragmentNew;"
+
+/**
+ * The page's re-entry request: the one body holding both the `show_suggest_search_words` key and
+ * `searchTransferEnter` that works on the intermediate fragment. It is a method of the fragment
+ * itself on 47.4.3, and a lambda's `invoke` in a renamed class since 47.5.3 (the
+ * ecommerce suggest assem holds both strings too, but never touches the fragment).
+ */
+internal fun isSearchReentry(method: Method): Boolean =
+    method.definingClass == SEARCH_INTERMEDIATE_FRAGMENT ||
+        method.implementation?.instructions?.any {
+            it.getReference<FieldReference>()?.definingClass == SEARCH_INTERMEDIATE_FRAGMENT ||
+                it.getReference<MethodReference>()?.definingClass == SEARCH_INTERMEDIATE_FRAGMENT
+        } == true
+
 private object SearchReentryFingerprint : Fingerprint(
-    definingClass = "Lcom/ss/android/ugc/aweme/search/middle/DynamicSingleIntermediateFragmentNew;",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "V",
     strings = listOf("show_suggest_search_words", "searchTransferEnter"),
+    custom = { method, _ -> isSearchReentry(method) },
 )
 
 private const val SUGGEST_WORD = "Lcom/ss/android/ugc/aweme/discover/model/suggest/Word;"
@@ -193,9 +207,8 @@ private const val SUGGEST_WORD = "Lcom/ss/android/ugc/aweme/discover/model/sugge
 /**
  * The observer that writes TikTok's trending word into the search box placeholder ("costco
  * finds") and stores it as what an empty submit searches for. It sits in a renamed class on each
- * build: an instance `onChanged` in `0EcI` on 47.4.3, and a static `onChanged$42` that PineDrama
- * merged into a shared observer class. What names it is its content: it is the one method in the
- * app that reads `Word.checkAndResetIsFromRefresh` and calls a `setSearchHint(String)`.
+ * build (an instance `onChanged` in `0EcI` on 47.4.3). What names it is its content: it is the
+ * one method in the app that reads `Word.checkAndResetIsFromRefresh` and calls a `setSearchHint(String)`.
  */
 internal fun isSearchHintObserver(method: Method): Boolean =
     method.returnType == "V" && method.implementation?.instructions?.let { instructions ->
@@ -213,6 +226,7 @@ internal fun isSearchHintObserver(method: Method): Boolean =
 
 private object SearchHintObserverFingerprint : Fingerprint(
     returnType = "V",
+    filters = listOf(methodCall(definingClass = SUGGEST_WORD, name = "checkAndResetIsFromRefresh")),
     custom = { method, _ -> isSearchHintObserver(method) },
 )
 
@@ -222,7 +236,7 @@ private const val SEARCH_FRAGMENT = "Lcom/ss/android/ugc/aweme/search/middle/Bas
  * Where the search page writes a word into the box placeholder and keeps it as the `Word` an
  * empty submit searches for. Every word reaches the box through here: the one the feed hands the
  * page as it opens (the observer above only fills the box when that is empty) and the ones the
- * page's own observers pass in. `iZ` on 47.4.3, `Yw` in PineDrama. It is the one method in the
+ * page's own observers pass in. `iZ` on 47.4.3. It is the one method in the
  * fragment that takes one argument, builds a `Word` and sets the box hint.
  */
 internal fun isSearchHintApplier(method: Method): Boolean =
@@ -239,7 +253,7 @@ internal fun isSearchHintApplier(method: Method): Boolean =
 
 /**
  * TikTok's own placeholder ("Search"), which the page passes to the method above whenever it has
- * no word. `IX` on 47.4.3, `ev` in PineDrama: the fragment's one no-argument string method that
+ * no word. `IX` on 47.4.3: the fragment's one no-argument string method that
  * reads the shop's `defaultHintWord` before falling back to the string resource.
  */
 internal fun isDefaultSearchHint(method: Method): Boolean =
@@ -262,6 +276,29 @@ private object DefaultSearchHintFingerprint : Fingerprint(
     custom = { method, _ -> isDefaultSearchHint(method) },
 )
 
+internal const val DISCOVER_PAGE = "Lcom/ss/android/ugc/aweme/discover/ui/DiscoverAndSearchFragment;"
+private const val DISCOVER_EXTENSION = "Lapp/morphe/extension/tiktok/search/DiscoverSearchBarOnly;"
+
+/**
+ * The Discover tab's page (#338), which TikTok's bottom bar opens for the DISCOVER tab in the
+ * regions that get one: a search box over a pager of trending hashtags and banners. A real name
+ * on a real class. Its view is fully built by onViewCreated, so the extension gets the page there.
+ */
+internal object DiscoverViewCreatedFingerprint : Fingerprint(
+    definingClass = DISCOVER_PAGE,
+    name = "onViewCreated",
+    returnType = "V",
+    parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
+)
+
+/**
+ * Hands the Discover page's view to the extension first thing, before anything can branch, so
+ * one straight-line call is all that's added and TikTok's own code runs after it unchanged.
+ */
+internal fun MutableMethod.hookDiscoverPage() {
+    addInstruction(0, "invoke-static/range {p1 .. p1}, $DISCOVER_EXTENSION->onViewCreated(Landroid/view/View;)V")
+}
+
 /**
  * Stops the search page filling itself with things to search for. TikTok asks for suggested
  * words before you have typed anything and shows them as "You might be interested in" and
@@ -272,12 +309,12 @@ private object DefaultSearchHintFingerprint : Fingerprint(
 val hideSearchSuggestionsPatch = bytecodePatch(
     name = "Hide search suggestions",
     description = "Hides the searches TikTok suggests before you type, and can hide the " +
-        "search rewards banner. Your own search history stays. Starts off. Turn it on in Buwin " +
+        "search rewards banner. Your own search history stays. Starts off. Turn it on in Hushfeed " +
         "settings > App.",
 ) {
     category("Search")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Resolved before anything is written, so a build without it leaves the patch unapplied
@@ -288,6 +325,7 @@ val hideSearchSuggestionsPatch = bytecodePatch(
         val searchHint = SearchHintObserverFingerprint.method
         val hintApplier = SearchHintApplierFingerprint.method
         val defaultHint = DefaultSearchHintFingerprint.method
+        val discoverPage = DiscoverViewCreatedFingerprint.method
         val hintModel = hintApplier.parameterTypes.single().toString()
         if (classDefBy(hintModel).methods.none {
                 it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;")
@@ -322,6 +360,7 @@ val hideSearchSuggestionsPatch = bytecodePatch(
         LynxFirstScreenCacheFingerprint.method.hookFirstScreenCache()
         LynxParameterFingerprint.method.hookInitialLynxParameter()
         SearchReentryFingerprint.method.hookReentryVisibility()
+        discoverPage.hookDiscoverPage()
     }
 }
 
@@ -364,7 +403,7 @@ internal fun MutableMethod.hookReentryVisibility() {
     val read = instructions.getOrNull(keyIndex + 1)
     val reference = read?.getReference<MethodReference>()
     val result = instructions.getOrNull(keyIndex + 2)
-    // The settings reader was named here as LX/0BZD;->LJIIJJI, both of which R8 assigns. Its
+    // The settings reader was named here as LX/0Cu8;->LJIIJJI, both of which R8 assigns. Its
     // signature is what identifies it at this call site: two ints, the key this method just
     // loaded, a boolean, and an int back.
     if (read !is FiveRegisterInstruction || read.registerCount != 5 || read.registerF != keyRegister ||

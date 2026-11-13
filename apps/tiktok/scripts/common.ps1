@@ -61,99 +61,6 @@ function Remove-GeneratedPath {
     }
 }
 
-$script:KeptRunMarker = '.hushfeed-kept-run'
-$script:KeptRunFiles = @('.hushfeed-kept-run', 'patched.apk', 'result.json', 'stamp.json')
-
-function Test-KeptRunDirectory {
-    <#
-    .SYNOPSIS
-        The folder a passing verify-all-patches.ps1 run is kept in, resolved, or a throw. Reads
-        only; nothing is deleted here.
-    .DESCRIPTION
-        -KeepIn gets emptied, so a mistyped value used to take whatever it named with a recursive
-        delete: a fixture folder, the repository, a drive root. A folder qualifies when it's
-        missing, empty, or one this claimed before (its marker names it) holding nothing but a
-        kept run. Roots, the profile, a repository, a folder holding any input, and any path
-        through a junction or symbolic link are refused. A relative path resolves from the
-        current location.
-    #>
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [string[]]$Inputs = @(),
-        [string]$RepositoryRoot
-    )
-    $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
-    $absolute = [IO.Path]::GetFullPath($resolved).TrimEnd('\')
-    if ($absolute.StartsWith('\\?\') -or $absolute.StartsWith('\\.\')) {
-        throw "Refusing to keep runs in ${Path}: it's a device path."
-    }
-    $protected = @([IO.Path]::GetPathRoot($absolute), [Environment]::GetFolderPath('UserProfile'), $RepositoryRoot) + $Inputs
-    foreach ($entry in $protected) {
-        if (-not $entry) { continue }
-        $full = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($entry)).TrimEnd('\')
-        if ([string]::Equals($full, $absolute, [StringComparison]::OrdinalIgnoreCase) -or
-                $full.StartsWith($absolute + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            throw "Refusing to keep runs in ${absolute}: emptying it would delete $full."
-        }
-    }
-    if (Test-Path -LiteralPath (Join-Path $absolute '.git')) {
-        throw "Refusing to keep runs in ${absolute}: it's a repository."
-    }
-    # GetFullPath is lexical, so every existing ancestor is checked for a link before it's trusted.
-    $cursor = $absolute
-    while ($cursor) {
-        if (Test-Path -LiteralPath $cursor) {
-            if ((Get-Item -LiteralPath $cursor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                throw "Refusing to keep runs in ${absolute}: $cursor is a link."
-            }
-        }
-        $cursor = Split-Path -Parent $cursor
-    }
-    if (-not (Test-Path -LiteralPath $absolute)) { return $absolute }
-    if (-not (Test-Path -LiteralPath $absolute -PathType Container)) {
-        throw "Refusing to keep runs in ${absolute}: it's a file."
-    }
-    $children = @(Get-ChildItem -LiteralPath $absolute -Force)
-    if ($children.Count -eq 0) { return $absolute }
-    $marker = Join-Path $absolute $script:KeptRunMarker
-    $owned = (Test-Path -LiteralPath $marker -PathType Leaf) -and
-        [string]::Equals([IO.File]::ReadAllText($marker), "hushfeed-kept-run-v1`n$absolute", [StringComparison]::OrdinalIgnoreCase)
-    if (-not $owned) {
-        throw "Refusing to keep runs in ${absolute}: it holds files this script didn't put there. Choose an empty folder."
-    }
-    foreach ($child in $children) {
-        if (($child.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $child.PSIsContainer -or
-                -not ($script:KeptRunFiles -contains $child.Name)) {
-            throw "Refusing to keep runs in ${absolute}: $($child.Name) isn't part of a kept run."
-        }
-    }
-    return $absolute
-}
-
-function Initialize-KeptRunDirectory {
-    <#
-    .SYNOPSIS
-        Empty the kept-run folder Test-KeptRunDirectory accepted and claim it with a marker.
-        Returns its absolute path.
-    #>
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [string[]]$Inputs = @(),
-        [string]$RepositoryRoot
-    )
-    $absolute = Test-KeptRunDirectory -Path $Path -Inputs $Inputs -RepositoryRoot $RepositoryRoot
-    if (Test-Path -LiteralPath $absolute) {
-        # Only the files a kept run holds are here, checked one level deep with no links.
-        foreach ($child in @(Get-ChildItem -LiteralPath $absolute -Force)) {
-            Remove-Item -LiteralPath $child.FullName -Force
-        }
-    } else {
-        New-Item -ItemType Directory -Path $absolute | Out-Null
-    }
-    [IO.File]::WriteAllText((Join-Path $absolute $script:KeptRunMarker), "hushfeed-kept-run-v1`n$absolute")
-    return $absolute
-}
-
 function Get-BundleVersion {
     <#
     .SYNOPSIS
@@ -263,7 +170,7 @@ function Resolve-DesktopCli {
     .SYNOPSIS
         The Morphe desktop CLI jar, or $null, or a throw when the caller cannot do without it.
     .DESCRIPTION
-        One search order for both callers: -Explicit, BUWIN_DESKTOP_JAR, BUWIN_WORKDIR,
+        One search order for both callers: -Explicit, HUSHFEED_DESKTOP_JAR, HUSHFEED_WORKDIR,
         then the repository's own build/morphe-tools. Newest by write time rather than by name,
         because the jar ships under its version and sorting those as text puts 1.9.0 above
         1.15.0. -Required turns "nothing found" into a throw naming what to set, which is what
@@ -277,11 +184,11 @@ function Resolve-DesktopCli {
     } elseif ($Explicit) {
         # Named and not there: say so rather than quietly searching somewhere else.
         throw "No Morphe desktop CLI at the path given: $Explicit"
-    } elseif ($env:BUWIN_DESKTOP_JAR -and
-            (Test-Path -LiteralPath $env:BUWIN_DESKTOP_JAR -PathType Leaf)) {
-        $found = [System.IO.Path]::GetFullPath($env:BUWIN_DESKTOP_JAR)
+    } elseif ($env:HUSHFEED_DESKTOP_JAR -and
+            (Test-Path -LiteralPath $env:HUSHFEED_DESKTOP_JAR -PathType Leaf)) {
+        $found = [System.IO.Path]::GetFullPath($env:HUSHFEED_DESKTOP_JAR)
     } else {
-        $directories = @($env:BUWIN_WORKDIR)
+        $directories = @($env:HUSHFEED_WORKDIR)
         if ($Root) { $directories += (Join-Path $Root 'build/morphe-tools') }
         foreach ($directory in $directories) {
             if (-not $directory -or -not (Test-Path -LiteralPath $directory -PathType Container)) { continue }
@@ -293,8 +200,51 @@ function Resolve-DesktopCli {
     }
 
     if (-not $found -and $Required) {
-        throw ('No Morphe desktop CLI. Pass -DesktopJar, or set BUWIN_DESKTOP_JAR or ' +
-            'BUWIN_WORKDIR, or put the jar in build/morphe-tools.')
+        throw ('No Morphe desktop CLI. Pass -DesktopJar, or set HUSHFEED_DESKTOP_JAR or ' +
+            'HUSHFEED_WORKDIR, or put the jar in build/morphe-tools.')
     }
     return $found
+}
+
+function Get-BundlePublicKey {
+    <#
+    .SYNOPSIS
+        The Base64 public key morphe-signing.pub publishes for the bundle signature.
+    #>
+    param([Parameter(Mandatory = $true)][string]$Root)
+
+    $path = Join-Path $Root 'morphe-signing.pub'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "There is no morphe-signing.pub at $path." }
+    $key = (Get-Content -LiteralPath $path -Raw).Trim()
+    if ($key -notmatch '^[A-Za-z0-9+/]{43}=$') { throw "morphe-signing.pub is not a Base64 Ed25519 public key: $key" }
+    return $key
+}
+
+function Get-BundleSignature {
+    <#
+    .SYNOPSIS
+        The MorpheSig1 signature in a bundle's zip comment, or $null when it has none.
+    .DESCRIPTION
+        The comment is "MorpheSig1 <public key> <signature>", both Base64, written by the build
+        (patches/build.gradle.kts signBundle, the same bytes PatchBundleSignature.sign writes).
+        This reads the shape only. The build verifies its own signature before it keeps it, and
+        Morphe's patcher verifies it again when a Manager loads the bundle.
+    #>
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $last = $bytes.Length - 22
+    for ($at = $last; $at -ge [Math]::Max(0, $last - 0xFFFF); $at--) {
+        if ($bytes[$at] -eq 0x50 -and $bytes[$at + 1] -eq 0x4b -and $bytes[$at + 2] -eq 5 -and $bytes[$at + 3] -eq 6 -and
+            ($bytes[$at + 20] + 256 * $bytes[$at + 21]) -eq $bytes.Length - $at - 22) {
+            $size = $bytes.Length - $at - 22
+            if ($size -eq 0) { return $null }
+            $comment = [Text.Encoding]::ASCII.GetString($bytes, $at + 22, $size)
+            if ($comment -notmatch '^MorpheSig1 ([A-Za-z0-9+/]{43}=) ([A-Za-z0-9+/]{86}==)$') {
+                throw "$Path has a zip comment that is not a MorpheSig1 signature."
+            }
+            return [pscustomobject]@{ PublicKey = $Matches[1]; Signature = $Matches[2] }
+        }
+    }
+    throw "$Path is not a zip archive."
 }

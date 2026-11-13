@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.diagnostics.HookStatus;
 import app.morphe.extension.shared.settings.PausedProcess;
 import app.morphe.extension.tiktok.settings.Settings;
 
@@ -51,16 +52,50 @@ public class SeeThroughBottomBarTest {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
         VideoOverlayHider.resolveForTests("view_rootview", CELL_ID);
-        VideoOverlayHider.resolveForTests("47.4.3:duc", SPACER_ID);
-        VideoOverlayHider.resolveForTests("47.4.3:onp", BAR_ID);
-        VideoOverlayHider.resolveForTests("47.4.3:bqr", ANCHOR_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:dve", SPACER_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:opn", BAR_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:bs2", ANCHOR_ID);
+        VideoOverlayHider.resolveForTests("47.7.3:o5n", LIVE_CAPTION_ID);
         SeeThroughBottomBar.reset();
+    }
+
+    private static final int LIVE_CAPTION_ID = 0x7f0a0c24;
+
+    /**
+     * A LIVE preview in the feed has no widget layer, so with the see-through bar its caption
+     * block sat behind the tabs. It goes up until its bottom meets the bar's top, and back down
+     * with the switch off.
+     */
+    @Test
+    public void aLivePreviewsCaptionStaysAboveTheSeeThroughBar() {
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            Scene scene = new Scene(activity, View.GONE, Color.BLACK);
+            FrameLayout cell = (FrameLayout) scene.root.getChildAt(0);
+            View caption = new View(activity);
+            caption.setId(LIVE_CAPTION_ID);
+            cell.addView(caption);
+            cell.layout(0, 0, 1080, 1000);
+            caption.layout(0, 700, 1080, 950);
+            scene.bar.layout(0, 900, 1080, 1000);
+
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the caption still reaches under the bar", -50f, caption.getTranslationY(), 0f);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("a second pass lifted it again", -50f, caption.getTranslationY(), 0f);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(0f, caption.getTranslationY(), 0f);
+        }
     }
 
     @After
     public void tearDown() {
         Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
-        Settings.FLOATING_BOTTOM_BAR.save(false);
+        Settings.LIQUID_GLASS_BOTTOM_BAR.save(false);
         SeeThroughBottomBar.reset();
         VideoOverlayHider.resolveForTests("view_rootview", 0);
     }
@@ -127,67 +162,40 @@ public class SeeThroughBottomBarTest {
     }
 
     /**
-     * Floating bottom bar (#124): with See-through bottom bar on, the bar's background is a
-     * rounded see-through pill drawn in from its sides and bottom. The bar keeps its padding, so
-     * the tabs stay where TikTok put them, and every way out gives TikTok's own background back.
+     * The lens sits behind the selected tab, in from the pill's top and bottom and the tab's
+     * sides, and with animations off it jumps straight to the next tab picked. A selection change
+     * is noticed before the next frame, and the listener that notices it goes once the bar has
+     * another background.
      */
-    @Test
-    public void aFloatingBarIsAPillInsideTheBarAndEveryWayOutGivesTikToksBack() {
-        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
-            Activity activity = controller.get();
-            Utils.setContext(activity);
-            Scene scene = new Scene(activity, View.VISIBLE, Color.BLACK);
-            scene.bar.setPadding(5, 6, 7, 8);
-            android.graphics.drawable.Drawable original = scene.bar.getBackground();
 
-            Settings.FLOATING_BOTTOM_BAR.save(true);
-            VideoOverlayHider.applyTo(activity);
-            assertSame("the pill showed without See-through bottom bar", original, scene.bar.getBackground());
 
-            Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
-            VideoOverlayHider.applyTo(activity);
-            assertTrue(scene.bar.getBackground() instanceof SeeThroughBottomBar.FloatingBackground);
-            SeeThroughBottomBar.FloatingBackground floating = (SeeThroughBottomBar.FloatingBackground) scene.bar.getBackground();
-            assertEquals("the pill moved the tabs", Arrays.asList(5, 6, 7, 8), padding(scene.bar));
-            GradientDrawable pill = (GradientDrawable) floating.getDrawable();
-            assertEquals(SeeThroughBottomBar.PILL_COLOR, pill.getColor().getDefaultColor());
-            float density = activity.getResources().getDisplayMetrics().density;
-            floating.setBounds(0, 0, 1080, 150);
-            assertEquals(new Rect(Math.round(12 * density), Math.round(2 * density),
-                    1080 - Math.round(12 * density), 150 - Math.round(6 * density)), pill.getBounds());
+    /** With animations on, the lens slides to the next tab, quick off the mark and easing in. */
 
-            VideoOverlayHider.applyTo(activity);
-            assertSame("a pass swapped the pill for a new one", floating, scene.bar.getBackground());
 
-            Settings.FLOATING_BOTTOM_BAR.save(false);
-            VideoOverlayHider.applyTo(activity);
-            assertTrue(scene.bar.getBackground() instanceof ColorDrawable);
-            assertEquals(Color.TRANSPARENT, ((ColorDrawable) scene.bar.getBackground()).getColor());
+    /**
+     * Picking a tab can hand the bar a new lens. It slides on from where the bar's last lens was
+     * moments ago, and a lens that comes back after a while just appears behind its tab.
+     */
 
-            Settings.FLOATING_BOTTOM_BAR.save(true);
-            VideoOverlayHider.applyTo(activity);
-            assertTrue(scene.bar.getBackground() instanceof SeeThroughBottomBar.FloatingBackground);
-            PausedProcess.set(true);
-            VideoOverlayHider.applyTo(activity);
-            assertSame("Pause kept the pill", original, scene.bar.getBackground());
-            PausedProcess.set(false);
-            VideoOverlayHider.applyTo(activity);
-            assertTrue(scene.bar.getBackground() instanceof SeeThroughBottomBar.FloatingBackground);
 
-            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
-            VideoOverlayHider.applyTo(activity);
-            assertSame("the bar's own background must be the very drawable TikTok set",
-                    original, scene.bar.getBackground());
-            assertEquals(Arrays.asList(5, 6, 7, 8), padding(scene.bar));
-        } finally {
-            PausedProcess.set(false);
-            Settings.FLOATING_BOTTOM_BAR.save(false);
-        }
-    }
+    /**
+     * A still screen draws nothing, so a lens that sat behind its tab for a while had last been
+     * drawn long before the next tap. The lens that replaced it then jumped (S22, 2026-10-23, #231).
+     * The frame after the tap counts as the old lens's last moment on screen.
+     */
 
-    private static java.util.List<Integer> padding(View view) {
-        return Arrays.asList(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), view.getPaddingBottom());
-    }
+
+    /** A frame with no tab selected between two taps doesn't make the lens jump either. */
+
+
+    /**
+     * TikTok's main thread stalls for a few hundred ms building a tab's page the first time it
+     * opens, and a slide timed by the clock alone finished unseen: the frame after the stall
+     * showed the lens already behind the new tab (S22, 2026-10-23, the first tap from Home onto
+     * Inbox, #231). The slide carries on from where it was shown, and a bar out of sight for
+     * longer than its memory lets the slide finish.
+     */
+
 
     @Test
     public void aBackgroundTikTokSetInTheMeantimeIsNotOverwrittenOnTheWayBack() {
@@ -218,6 +226,55 @@ public class SeeThroughBottomBarTest {
             Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
             VideoOverlayHider.applyTo(activity);
             assertEquals(View.GONE, scene.spacer.getVisibility());
+        }
+    }
+
+    private static final int BAND_ID = 0x7f0a0c30;
+
+    /**
+     * The Following tab (#232): TikTok sizes a band at the foot of that feed to the bar's height
+     * and paints it with the theme's background, so with the bar clear the video still ended at
+     * a black strip there. The band goes invisible, keeps the height TikTok writes into it, and
+     * comes back with the switch off. A page without one isn't called a broken hook.
+     */
+    @Test
+    public void theFollowingFeedsBandUnderTheBarGoesAndComesBack() {
+        VideoOverlayHider.resolveForTests("47.7.3:wwo", BAND_ID);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            Scene scene = new Scene(activity, View.GONE, Color.BLACK);
+            View band = new View(activity);
+            band.setId(BAND_ID);
+            band.setBackgroundColor(Color.BLACK);
+            scene.root.addView(band, 1, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
+
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the band still covers the video under the clear bar",
+                    View.INVISIBLE, band.getVisibility());
+            // TikTok writes the bar's height into it again whenever the bar changes.
+            band.getLayoutParams().height = 140;
+            band.requestLayout();
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.INVISIBLE, band.getVisibility());
+            assertEquals(140, band.getLayoutParams().height);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.VISIBLE, band.getVisibility());
+
+            scene.root.removeView(band);
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+            HookStatus.clear();
+            VideoOverlayHider.applyTo(activity);
+            assertTrue("a page without the band called the overlay hooks broken: "
+                            + HookStatus.missing("overlay"),
+                    HookStatus.missing("overlay").stream().noneMatch(line -> line.contains("47.7.3:wwo")));
+        } finally {
+            VideoOverlayHider.resolveForTests("47.7.3:wwo", 0);
+            HookStatus.clear();
         }
     }
 
@@ -273,6 +330,7 @@ public class SeeThroughBottomBarTest {
     }
 
     private static final int STRIP_ID = 0x7f0a0c24;
+    private static final int SEEK_BAR_ID = 0x7f0a0c2f;
     private static final int COLUMN_ID = 0x7f0a0c25;
     private static final int LAYER_ID = 0x7f0a0c26;
 
@@ -283,9 +341,245 @@ public class SeeThroughBottomBarTest {
      * and the cell's widget layer goes up by the same 138 so the caption stays where it was. The
      * guard, measuring after that lift, keeps the collapse. Off puts the strip and the layer back.
      */
+
+
+    private static final int LIVE_NAME_ID = 0x7f0a0c27;
+
+    /**
+     * A LIVE preview in For You (#250, the reporter's S23 Ultra layout): the cell has no widget
+     * layer, and the room's name and card sit in a cell-wide layer of their own, laid out against
+     * the cell's bottom. That layer goes up by the strip's height like a video's widget layer, the
+     * picture behind it stays where it is, and off puts it back.
+     */
     @Test
-    public void theMainFeedStripGoesAndTheCaptionStaysAboveTheBar() {
-        VideoOverlayHider.resolveForTests("47.4.3:cnc", STRIP_ID);
+    public void aLivePreviewsCardStaysAboveTheBar() {
+        VideoOverlayHider.resolveForTests("47.7.3:col", STRIP_ID);
+        VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
+        VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
+        VideoOverlayHider.resolveForTests("tv_live_nickname", LIVE_NAME_ID);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            FrameLayout root = new FrameLayout(activity);
+            LinearLayout column = new LinearLayout(activity);
+            column.setId(COLUMN_ID);
+            column.setOrientation(LinearLayout.VERTICAL);
+            FrameLayout cell = new FrameLayout(activity);
+            cell.setId(CELL_ID);
+            column.addView(cell, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            View strip = new View(activity);
+            strip.setId(STRIP_ID);
+            column.addView(strip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 138));
+            View picture = new FrameLayout(activity);
+            cell.addView(picture);
+            FrameLayout info = new FrameLayout(activity);
+            cell.addView(info);
+            FrameLayout card = new FrameLayout(activity);
+            info.addView(card, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 305, android.view.Gravity.BOTTOM));
+            View name = new View(activity);
+            name.setId(LIVE_NAME_ID);
+            card.addView(name, new FrameLayout.LayoutParams(191, 62));
+            root.addView(column);
+            View bar = new FrameLayout(activity);
+            bar.setId(BAR_ID);
+            bar.setBackgroundColor(Color.BLACK);
+            root.addView(bar, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
+            activity.setContentView(root);
+            layOut(root);
+            assertEquals(2043, card.getBottom());
+
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.GONE, strip.getVisibility());
+            assertEquals(2181, cell.getHeight());
+            assertEquals("the LIVE card went under the bar with the room", -138f, info.getTranslationY(), 0f);
+            assertEquals("the picture fills the room", 0f, picture.getTranslationY(), 0f);
+
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the card ends where it did, on the bar's top edge",
+                    2043f, card.getBottom() + info.getTranslationY(), 0f);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.VISIBLE, strip.getVisibility());
+            assertEquals(0f, info.getTranslationY(), 0f);
+        } finally {
+            VideoOverlayHider.resolveForTests("47.7.3:col", 0);
+            VideoOverlayHider.resolveForTests("viewpager_container", 0);
+            VideoOverlayHider.resolveForTests("widget_container", 0);
+            VideoOverlayHider.resolveForTests("tv_live_nickname", 0);
+        }
+    }
+
+    private static final int DRAMA_TIPS_ID = 0x7f0a0c28;
+
+    /**
+     * A mini drama in For You (#250): its "Tap to watch this drama" row and title sit in a layer
+     * beside the widget layer, so both go up by the strip's height, and a cell whose drama row
+     * TikTok left gone keeps that layer where it is.
+     */
+    @Test
+    public void aDramasInfoBesideTheWidgetLayerGoesUpWithIt() {
+        VideoOverlayHider.resolveForTests("47.7.3:col", STRIP_ID);
+        VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
+        VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
+        VideoOverlayHider.resolveForTests("tv_drama_tips", DRAMA_TIPS_ID);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            FrameLayout root = new FrameLayout(activity);
+            LinearLayout column = new LinearLayout(activity);
+            column.setId(COLUMN_ID);
+            column.setOrientation(LinearLayout.VERTICAL);
+            StackedPager pager = new StackedPager(activity);
+            column.addView(pager, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            View strip = new View(activity);
+            strip.setId(STRIP_ID);
+            column.addView(strip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 138));
+            FrameLayout[] layers = new FrameLayout[2];
+            FrameLayout[] infos = new FrameLayout[2];
+            View[] tips = new View[2];
+            for (int i = 0; i < 2; i++) {
+                FrameLayout cell = new FrameLayout(activity);
+                cell.setId(CELL_ID);
+                layers[i] = new FrameLayout(activity);
+                layers[i].setId(LAYER_ID);
+                cell.addView(layers[i]);
+                infos[i] = new FrameLayout(activity);
+                cell.addView(infos[i]);
+                tips[i] = new View(activity);
+                tips[i].setId(DRAMA_TIPS_ID);
+                infos[i].addView(tips[i], new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, 62, android.view.Gravity.BOTTOM));
+                pager.addView(cell);
+            }
+            tips[1].setVisibility(View.GONE);
+            root.addView(column);
+            View bar = new FrameLayout(activity);
+            bar.setId(BAR_ID);
+            bar.setBackgroundColor(Color.BLACK);
+            root.addView(bar, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
+            activity.setContentView(root);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.GONE, strip.getVisibility());
+            assertEquals(-138f, layers[0].getTranslationY(), 0f);
+            assertEquals("the drama row went under the bar with the room", -138f, infos[0].getTranslationY(), 0f);
+            assertEquals("a layer with no drama row shown stays put", 0f, infos[1].getTranslationY(), 0f);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(0f, infos[0].getTranslationY(), 0f);
+            assertEquals(0f, layers[0].getTranslationY(), 0f);
+        } finally {
+            VideoOverlayHider.resolveForTests("47.7.3:col", 0);
+            VideoOverlayHider.resolveForTests("viewpager_container", 0);
+            VideoOverlayHider.resolveForTests("widget_container", 0);
+            VideoOverlayHider.resolveForTests("tv_drama_tips", 0);
+        }
+    }
+
+    private static final int SWIPE_HINT_ID = 0x7f0a95f2;
+
+    /**
+     * A suggested account card in For You (#261, S22 2026-10-27): the page has no cell id and its
+     * "Swipe up to skip" line sits on the page's bottom edge inside one full-size layout, so that
+     * layout goes up by the strip's height. A card whose line TikTok left gone stays put.
+     */
+    @Test
+    public void aCardsSwipeHintGoesUpWithTheRoom() {
+        VideoOverlayHider.resolveForTests("47.7.3:col", STRIP_ID);
+        VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
+        VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
+        VideoOverlayHider.resolveForTests("tv_swipe_up", SWIPE_HINT_ID);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            FrameLayout root = new FrameLayout(activity);
+            LinearLayout column = new LinearLayout(activity);
+            column.setId(COLUMN_ID);
+            column.setOrientation(LinearLayout.VERTICAL);
+            StackedPager pager = new StackedPager(activity);
+            column.addView(pager, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            View strip = new View(activity);
+            strip.setId(STRIP_ID);
+            column.addView(strip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 138));
+            FrameLayout cell = new FrameLayout(activity);
+            cell.setId(CELL_ID);
+            FrameLayout layer = new FrameLayout(activity);
+            layer.setId(LAYER_ID);
+            cell.addView(layer);
+            View cellHint = new View(activity);
+            cellHint.setId(SWIPE_HINT_ID);
+            cell.addView(cellHint);
+            pager.addView(cell);
+            FrameLayout[] cards = new FrameLayout[2];
+            View[] hints = new View[2];
+            for (int i = 0; i < 2; i++) {
+                FrameLayout page = new FrameLayout(activity);
+                cards[i] = new FrameLayout(activity);
+                page.addView(cards[i]);
+                hints[i] = new View(activity);
+                hints[i].setId(SWIPE_HINT_ID);
+                cards[i].addView(hints[i], new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, 51, android.view.Gravity.BOTTOM));
+                pager.addView(page);
+            }
+            hints[1].setVisibility(View.GONE);
+            root.addView(column);
+            View bar = new FrameLayout(activity);
+            bar.setId(BAR_ID);
+            bar.setBackgroundColor(Color.BLACK);
+            root.addView(bar, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
+            activity.setContentView(root);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(View.GONE, strip.getVisibility());
+            assertEquals(-138f, layer.getTranslationY(), 0f);
+            assertEquals("the swipe hint went under the bar with the room", -138f, cards[0].getTranslationY(), 0f);
+            assertEquals("a card with no hint shown stays put", 0f, cards[1].getTranslationY(), 0f);
+            assertEquals("a video cell holding the line moves by its layers only", 0f, cell.getTranslationY(), 0f);
+
+            hints[0].setVisibility(View.GONE);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals("the card goes back once its line is gone", 0f, cards[0].getTranslationY(), 0f);
+            hints[0].setVisibility(View.VISIBLE);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(-138f, cards[0].getTranslationY(), 0f);
+
+            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(0f, cards[0].getTranslationY(), 0f);
+            assertEquals(0f, layer.getTranslationY(), 0f);
+        } finally {
+            VideoOverlayHider.resolveForTests("47.7.3:col", 0);
+            VideoOverlayHider.resolveForTests("viewpager_container", 0);
+            VideoOverlayHider.resolveForTests("widget_container", 0);
+            VideoOverlayHider.resolveForTests("tv_swipe_up", 0);
+        }
+    }
+
+    /**
+     * The switch turned on with TikTok running (S22, 2026-10-20): the guard had measured the
+     * caption clear of the bar, so it was armed, and TikTok then showed the strip again. The pass
+     * before TikTok's layout found the strip shown and the layer no longer lifted while the cell
+     * still had the strip's room, blamed the caption and kept the strip until a restart. Until
+     * the column has given the pager the room again nothing is judged.
+     */
+    @Test
+    public void aStripTikTokShowsAgainDoesNotEndTheCollapse() {
+        VideoOverlayHider.resolveForTests("47.7.3:col", STRIP_ID);
         VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
         VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
         Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
@@ -317,28 +611,118 @@ public class SeeThroughBottomBarTest {
                     FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
             activity.setContentView(root);
             layOut(root);
-            assertEquals(1882, anchor.getTop() + cell.getTop());
-
             VideoOverlayHider.applyTo(activity);
-            assertEquals(View.GONE, strip.getVisibility());
-            assertEquals("nothing moves before the pager has the room", 0f, layer.getTranslationY(), 0f);
-
             layOut(root);
-            assertEquals(2181, cell.getHeight());
             VideoOverlayHider.applyTo(activity);
             assertEquals(-138f, layer.getTranslationY(), 0f);
-            assertEquals("the caption ends where it did, on the bar's top edge",
-                    2043f, anchor.getBottom() + layer.getTranslationY(), 0f);
-            assertTrue("the guard kept the collapse", SeeThroughBottomBar.collapseAllowed());
-            assertEquals(View.GONE, strip.getVisibility());
-            assertEquals(Color.TRANSPARENT, ((ColorDrawable) bar.getBackground()).getColor());
 
-            Settings.SEE_THROUGH_BOTTOM_BAR.save(false);
+            strip.setVisibility(View.VISIBLE);
             VideoOverlayHider.applyTo(activity);
-            assertEquals(View.VISIBLE, strip.getVisibility());
-            assertEquals(0f, layer.getTranslationY(), 0f);
+            assertTrue("a strip waiting for TikTok's layout isn't blamed on the caption",
+                    SeeThroughBottomBar.collapseAllowed());
+            assertEquals(View.GONE, strip.getVisibility());
+
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(2181, cell.getHeight());
+            assertEquals(-138f, layer.getTranslationY(), 0f);
+            assertTrue(SeeThroughBottomBar.collapseAllowed());
         } finally {
-            VideoOverlayHider.resolveForTests("47.4.3:cnc", 0);
+            VideoOverlayHider.resolveForTests("47.7.3:col", 0);
+            VideoOverlayHider.resolveForTests("viewpager_container", 0);
+            VideoOverlayHider.resolveForTests("widget_container", 0);
+        }
+    }
+
+    /**
+     * TikTok's pager in short: the cells stacked a page apart and the pager scrolled to the
+     * current one, the way VerticalViewPager lays them out (S22, 2026-10-21: cells at 6129, 8172
+     * and 10215 in a 2043 pager).
+     */
+    private static final class StackedPager extends FrameLayout {
+        StackedPager(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int page = bottom - top;
+            for (int i = 0; i < getChildCount(); i++) {
+                getChildAt(i).layout(0, i * page, right - left, (i + 1) * page);
+            }
+        }
+    }
+
+    /**
+     * The switch turned on with TikTok running, then a swipe (S22, 2026-10-21): the first pass
+     * measured the next cell's caption clear of the bar while it waited a page below, and halfway
+     * through the swipe that caption crossed the bar's top edge (1555 to 2744 against 2043), so
+     * the guard blamed the collapse and kept the strip until a restart. Only a cell the pager has
+     * settled on is judged.
+     */
+    @Test
+    public void aCellHalfwayThroughASwipeDoesNotEndTheCollapse() {
+        VideoOverlayHider.resolveForTests("47.7.3:col", STRIP_ID);
+        VideoOverlayHider.resolveForTests("viewpager_container", COLUMN_ID);
+        VideoOverlayHider.resolveForTests("widget_container", LAYER_ID);
+        Settings.SEE_THROUGH_BOTTOM_BAR.save(true);
+        try (var controller = Robolectric.buildActivity(Activity.class).setup().visible()) {
+            Activity activity = controller.get();
+            Utils.setContext(activity);
+            FrameLayout root = new FrameLayout(activity);
+            LinearLayout column = new LinearLayout(activity);
+            column.setId(COLUMN_ID);
+            column.setOrientation(LinearLayout.VERTICAL);
+            StackedPager pager = new StackedPager(activity);
+            column.addView(pager, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            View strip = new View(activity);
+            strip.setId(STRIP_ID);
+            column.addView(strip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 138));
+            FrameLayout[] layers = new FrameLayout[2];
+            View[] anchors = new View[2];
+            for (int i = 0; i < layers.length; i++) {
+                FrameLayout cell = new FrameLayout(activity);
+                cell.setId(CELL_ID);
+                layers[i] = new FrameLayout(activity);
+                layers[i].setId(LAYER_ID);
+                cell.addView(layers[i]);
+                anchors[i] = new FrameLayout(activity);
+                anchors[i].setId(ANCHOR_ID);
+                layers[i].addView(anchors[i], new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, 1189, android.view.Gravity.BOTTOM));
+                pager.addView(cell);
+            }
+            root.addView(column);
+            View bar = new FrameLayout(activity);
+            bar.setId(BAR_ID);
+            bar.setBackgroundColor(Color.BLACK);
+            root.addView(bar, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 138, android.view.Gravity.BOTTOM));
+            activity.setContentView(root);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            layOut(root);
+            VideoOverlayHider.applyTo(activity);
+            assertEquals(2181, pager.getHeight());
+            assertEquals(-138f, layers[1].getTranslationY(), 0f);
+            assertTrue(SeeThroughBottomBar.collapseAllowed());
+
+            // Halfway up to the next video, that cell's top at 701.
+            pager.scrollTo(0, 2181 - 701);
+            VideoOverlayHider.applyTo(activity);
+            assertTrue("a cell still moving isn't blamed on the collapse",
+                    SeeThroughBottomBar.collapseAllowed());
+            assertEquals(View.GONE, strip.getVisibility());
+
+            pager.scrollTo(0, 2181);
+            VideoOverlayHider.applyTo(activity);
+            assertTrue(SeeThroughBottomBar.collapseAllowed());
+            assertEquals(View.GONE, strip.getVisibility());
+            assertEquals("the next caption ends on the bar's top edge", 2043f,
+                    ((View) anchors[1].getParent().getParent()).getTop() - pager.getScrollY()
+                            + anchors[1].getBottom() + layers[1].getTranslationY(), 0f);
+        } finally {
+            VideoOverlayHider.resolveForTests("47.7.3:col", 0);
             VideoOverlayHider.resolveForTests("viewpager_container", 0);
             VideoOverlayHider.resolveForTests("widget_container", 0);
         }

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.settings;
 
@@ -12,6 +12,7 @@ import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.tiktok.SettingsContextRule;
 import app.morphe.extension.tiktok.diagnostics.JavaCrashCapture;
 import app.morphe.extension.tiktok.featuregatelab.FeatureGateLabStore;
+import app.morphe.extension.tiktok.privacy.DeviceIdentity;
 import app.morphe.extension.tiktok.settings.preference.ReleaseNotes;
 
 import org.junit.Rule;
@@ -36,7 +37,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Buwin's preferences files on the keep-list of TikTok's launch-crash cleanup. */
+/** Hushfeed's preferences files on the keep-list of TikTok's launch-crash cleanup. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28)
 public class LaunchCrashCleanupTest {
@@ -59,25 +60,30 @@ public class LaunchCrashCleanupTest {
             "(?:getSharedPreferences|new SharedPrefCategory|getDefaultSharedPreferences"
                     + "|getPreferences|setSharedPreferencesName)\\s*\\(");
 
-    @Test public void tiktoksListKeepsItsOrderAndGainsBuwinsFiles() {
-        String[] kept = LaunchCrashCleanup.keepBuwinFiles(TIKTOK_KEEPS.clone());
+    @Test public void tiktoksListKeepsItsOrderAndGainsHushfeedsFiles() {
+        String[] kept = LaunchCrashCleanup.keepHushfeedFiles(TIKTOK_KEEPS.clone());
         assertArrayEquals("TikTok's own names moved or went", TIKTOK_KEEPS,
                 Arrays.copyOf(kept, TIKTOK_KEEPS.length));
-        assertEquals(Arrays.asList("morphe_prefs", "morphe_feature_gate_lab", "hushfeed-calm-feed-preset",
-                        "hushfeed_release_notes"),
+        assertEquals(Arrays.asList("morphe_prefs", "morphe_feature_gate_lab",
+                        "hushfeed_release_notes", "hushfeed_device_identity", "hushfeed_group_chats",
+                        "hushfeed_sticker_recents", "hushfeed_new_dots"),
                 Arrays.asList(kept).subList(TIKTOK_KEEPS.length, kept.length));
-        assertArrayEquals(LaunchCrashCleanup.BUWIN_FILES, LaunchCrashCleanup.keepBuwinFiles(null));
+        assertArrayEquals(LaunchCrashCleanup.HUSHFEED_FILES, LaunchCrashCleanup.keepHushfeedFiles(null));
     }
 
-    @Test public void everyPreferencesFileBuwinOpensIsKept() throws Exception {
+    @Test public void everyPreferencesFileHushfeedOpensIsKept() throws Exception {
         // The first argument of every opening call: a kept constant, or the one field that a
         // kept constant is handed to. Anything else is a file TikTok's cleanup would delete.
         Map<String, List<String>> expected = new TreeMap<>();
+        expected.put("comment/StickerRecents.java", Arrays.asList("PREFS_NAME"));
         expected.put("diagnostics/JavaCrashCapture.java", Arrays.asList("PREFS_NAME"));
         expected.put("featuregatelab/FeatureGateLabStore.java", Arrays.asList("PREFS_NAME"));
+        expected.put("settings/preference/NewSettingDots.java", Arrays.asList("FILE"));
         expected.put("settings/preference/ReleaseNotes.java", Arrays.asList(
                 "PREFS_NAME", "PREFS_NAME", "PREFS_NAME"));
-        expected.put("settings/CalmFeedPreset.java", Arrays.asList("PREFERENCES"));
+        expected.put("inbox/GroupChats.java", Arrays.asList("PREFS_NAME", "PREFS_NAME"));
+        expected.put("misc/RemoteConfigFreeze.java", Arrays.asList("Setting.PREFERENCES_NAME"));
+        expected.put("privacy/DeviceIdentity.java", Arrays.asList("PREFERENCES", "PREFERENCES"));
         expected.put("translation/DmTranslationPreview.java", Arrays.asList("Setting.preferences.name"));
         expected.put("translation/ReceivedDmTranslationPreview.java", Arrays.asList("Setting.preferences.name"));
         expected.put("shared/settings/EarlySwitch.java", Arrays.asList("Setting.PREFERENCES_NAME"));
@@ -85,15 +91,18 @@ public class LaunchCrashCleanupTest {
         expected.put("shared/settings/preference/AbstractPreferenceFragment.java", Arrays.asList("Setting.preferences.name"));
         expected.put("shared/settings/preference/SharedPrefCategory.java", Arrays.asList("name"));
         assertEquals("a call opens preferences that TikTok's launch-crash cleanup would delete; "
-                        + "add the file's name to LaunchCrashCleanup.BUWIN_FILES and the call to this list",
+                        + "add the file's name to LaunchCrashCleanup.HUSHFEED_FILES and the call to this list",
                 expected, openersByName());
 
-        List<String> kept = Arrays.asList(LaunchCrashCleanup.BUWIN_FILES);
+        List<String> kept = Arrays.asList(LaunchCrashCleanup.HUSHFEED_FILES);
         assertTrue(kept.contains(Setting.preferences.name));
         assertTrue(kept.contains(constant(JavaCrashCapture.class, "PREFS_NAME")));
         assertTrue(kept.contains(FeatureGateLabStore.PREFS_NAME));
-        assertTrue(kept.contains(CalmFeedPreset.PREFERENCES));
         assertTrue(kept.contains(ReleaseNotes.PREFS_NAME));
+        assertTrue(kept.contains(DeviceIdentity.PREFERENCES));
+        assertTrue(kept.contains(app.morphe.extension.tiktok.inbox.GroupChats.PREFS_NAME));
+        assertTrue(kept.contains(app.morphe.extension.tiktok.comment.StickerRecents.PREFS_NAME));
+        assertTrue(kept.contains(app.morphe.extension.tiktok.settings.preference.NewSettingDots.FILE));
     }
 
     private static String constant(Class<?> owner, String name) throws ReflectiveOperationException {

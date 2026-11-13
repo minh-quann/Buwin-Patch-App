@@ -1,9 +1,9 @@
 [
   {
     "app": "tiktok",
-    "source": "https://github.com/minh-quann/buwin-tiktok-patches.git",
-    "commit": "e45927cd9edd411c5d0ff87a5a5b3da509f378c5",
-    "local_source": "/home/quan/Honor/buwin-tiktok-patches"
+    "source": "https://github.com/SysAdminDoc/HushFeed.git",
+    "commit": "83517b2b7a74565960b330c7a7abe9703b2b9747",
+    "local_source": null
   },
   {
     "app": "facebook",

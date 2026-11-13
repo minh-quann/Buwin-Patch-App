@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.diagnostics
 
@@ -65,7 +65,7 @@ internal object BuildDetails {
     }
 
     private fun base(context: PackageMetadata): Map<String, String> {
-        val target = AppCompatibilities.tiktokAndPineDrama().any { compatibility ->
+        val target = AppCompatibilities.tiktok().any { compatibility ->
             context.packageName == compatibility.packageName && compatibility.targets.any {
                 it.version == context.versionName && it.versionCodes.orEmpty().values.any { code -> code.toString() == context.versionCode }
             }
@@ -153,10 +153,10 @@ internal object BuildDetails {
         facts["bundle_version"] = manifest.getValue("Version").validated(version)
         facts["patcher_bundle_compat"] = manifest.getValue("Patcher-Version").validated(version)
         facts["patcher_applying_engine"] = applyingVersion.validated(version)
-        facts["source_commit"] = manifest.getValue("Buwin-Source-Commit").validated(commit)
-        facts["source_start"] = manifest.getValue("Buwin-Source-Start").validated(hash)
-        facts["source_end"] = manifest.getValue("Buwin-Source-End").validated(hash)
-        val clean = manifest.getValue("Buwin-Source-Clean")
+        facts["source_commit"] = manifest.getValue("Hushfeed-Source-Commit").validated(commit)
+        facts["source_start"] = manifest.getValue("Hushfeed-Source-Start").validated(hash)
+        facts["source_end"] = manifest.getValue("Hushfeed-Source-End").validated(hash)
+        val clean = manifest.getValue("Hushfeed-Source-Clean")
         facts["source_clean"] = when {
             clean == "false" -> "false"
             clean == "true" && facts["source_commit"] != "unknown" && facts["source_start"] != "unknown" &&

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.settings.preference.categories;
 
@@ -8,11 +8,15 @@ import android.content.Context;
 import android.preference.PreferenceScreen;
 
 import app.morphe.extension.shared.settings.BaseSettings;
+import app.morphe.extension.tiktok.privacy.AccountCleanupSources.Kind;
 import app.morphe.extension.tiktok.privacy.BenchmarkRuns;
+import app.morphe.extension.tiktok.privacy.DeviceIdentity;
 import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 import app.morphe.extension.tiktok.settings.L10n;
+import app.morphe.extension.tiktok.settings.preference.AccountCleanupPreference;
 import app.morphe.extension.tiktok.settings.preference.ChoicePreference;
+import app.morphe.extension.tiktok.settings.preference.DeviceIdentityPreference;
 import app.morphe.extension.tiktok.settings.preference.GhostModePreference;
 import app.morphe.extension.tiktok.settings.preference.HookStatusPreference;
 import app.morphe.extension.tiktok.settings.preference.InputTextPreference;
@@ -33,7 +37,8 @@ public final class PrivacyPreferenceCategory extends ConditionalPreferenceCatego
 
     /** Whether this page has anything on it. The row into it asks the same question. */
     public static boolean isAvailable() {
-        return SettingsStatus.appLockEnabled || hasTracking() || hasDeviceAccess() || hasLinks();
+        return SettingsStatus.appLockEnabled || hasTracking() || hasDeviceAccess() || hasLinks()
+                || SettingsStatus.accountCleanupEnabled;
     }
 
     private static boolean hasTracking() {
@@ -103,6 +108,25 @@ public final class PrivacyPreferenceCategory extends ConditionalPreferenceCatego
         }
         if (SettingsStatus.ghostModeEnabled) {
             addPreference(new GhostModePreference(context));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide story views",
+                    "You stay off the viewer list of stories you watch. Needs Ghost mode on.",
+                    Settings.GHOST_HIDE_STORY_VIEWS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide profile visits",
+                    "You stay off the Profile views list of people whose profile you open. Needs "
+                            + "Ghost mode on.",
+                    Settings.GHOST_HIDE_PROFILE_VISITS
+            ));
+            addPreference(new TogglePreference(
+                    context,
+                    "Hide typing",
+                    "People you chat with won't see that you're typing. Needs Ghost mode on.",
+                    Settings.GHOST_HIDE_TYPING
+            ));
             addPreference(new TogglePreference(
                     context,
                     "Hide online status",
@@ -196,6 +220,8 @@ public final class PrivacyPreferenceCategory extends ConditionalPreferenceCatego
                     "Hide root status and details about root tools from TikTok.",
                     Settings.HIDE_ROOT
             ));
+            addPreference(new DeviceIdentityPreference(context));
+            if (DeviceIdentity.hasIdentity(context)) addPreference(DeviceIdentityPreference.ownIds(context));
         }
         if (SettingsStatus.resourceGovernorEnabled) {
             addPreference(new TogglePreference(
@@ -250,7 +276,7 @@ public final class PrivacyPreferenceCategory extends ConditionalPreferenceCatego
             addPreference(new TogglePreference(
                     context,
                     "Copy the full link for short links",
-                    "When Copy link gives a short vt.tiktok.com or vm.tiktok.com link, Buwin "
+                    "When Copy link gives a short vt.tiktok.com or vm.tiktok.com link, Hushfeed "
                             + "opens it once in the background to find the full video link and "
                             + "copies that instead. TikTok sees that visit, and it connects directly "
                             + "even when a proxy is on. Links you send to "
@@ -276,6 +302,12 @@ public final class PrivacyPreferenceCategory extends ConditionalPreferenceCatego
                     Settings.BLOCK_WEBVIEW_JS_INTERFACES
             ));
         }
-
+        if (SettingsStatus.accountCleanupEnabled) {
+            // Actions, not switches: each tap counts down with Cancel, then runs (#332).
+            addPreference(new SectionHeadingPreference(context, "Clean up your account"));
+            addPreference(new AccountCleanupPreference(context, Kind.REPOSTS));
+            addPreference(new AccountCleanupPreference(context, Kind.LIKES));
+            addPreference(new AccountCleanupPreference(context, Kind.FAVORITES));
+        }
     }
 }

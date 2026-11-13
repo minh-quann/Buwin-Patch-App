@@ -1,13 +1,14 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.interaction.sharesheet
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.tiktok.interaction.downloads.addShareActionToSnapshot
 import app.morphe.patches.tiktok.interaction.downloads.snapshotActionFields
@@ -33,6 +34,8 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 internal const val OWNED_SHARE_ACTIONS = "Lapp/morphe/extension/tiktok/share/OwnedShareActions;"
 internal const val SHARE_BLOCK_AUTHOR = "Lapp/morphe/extension/tiktok/share/ShareBlockAuthor;"
 internal const val SHARE_SAVE_COVER = "Lapp/morphe/extension/tiktok/share/ShareSaveCover;"
+internal const val SHARE_LIVE_QUALITY = "Lapp/morphe/extension/tiktok/share/ShareLiveQuality;"
+internal const val SHARE_MAKE_STICKER = "Lapp/morphe/extension/tiktok/share/ShareMakeSticker;"
 private const val BLOCK = "Owned share actions"
 private const val AWEME = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
 private const val BASE_PACKAGE = "Lcom/ss/android/ugc/aweme/share/base/model/BaseSharePackage;"
@@ -111,7 +114,10 @@ internal fun ClassDef.isNativeReportAction(): Boolean {
 }
 
 internal object NativeReportActionFingerprint : Fingerprint(
+    name = "<init>",
     returnType = "V",
+    parameters = listOf(AWEME, "L", STRING, STRING, ACTIVITY, "Landroidx/fragment/app/Fragment;"),
+    filters = listOf(fieldAccess(opcode = Opcode.IPUT_OBJECT, type = AWEME)),
     custom = { method, classDef -> method.isReportActionConstructor() && classDef.isNativeReportAction() },
 )
 
@@ -254,8 +260,9 @@ internal fun BytecodePatchContext.hookOwnedShareActions() {
     val imageViews = mutableMapOf<String, Boolean>()
     val isImageView = { type: String -> imageViews.getOrPut(type) { extendsClass(type, IMAGE) } }
     val iconBinders = mutableListOf<Pair<Method, OwnedShareIconBind>>()
-    classDefForEach { classDef ->
-        if (classDef.type in callers) classDef.methods.forEach { method ->
+    for (callerType in callers) {
+        val classDef = classDefByOrNull(callerType) ?: continue
+        classDef.methods.forEach { method ->
             method.ownedShareIconBind(action, isImageView)?.let { bind -> iconBinders += method to bind }
         }
     }
@@ -290,8 +297,9 @@ internal fun BytecodePatchContext.addOwnedShareAction(extension: String) {
 
 /**
  * The native Report carrier's key, label, click and icon hooks and its constructor bridge, which
- * Block this creator (Share sheet tools) and Save cover (Advanced downloads) share. A build with
- * both installs them once, and each patch adds its own action to the finished row.
+ * Block this creator (Share sheet tools), Save cover (Advanced downloads) and Make sticker (Create
+ * stickers) share. A build with several installs them once, and each patch adds its own action to
+ * the finished row.
  */
 internal val ownedShareActionsPatch = bytecodePatch {
     dependsOn(sharedExtensionPatch)

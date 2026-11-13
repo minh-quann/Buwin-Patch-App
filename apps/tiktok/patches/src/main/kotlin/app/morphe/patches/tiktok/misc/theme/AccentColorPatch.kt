@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.misc.theme
 
@@ -42,9 +42,10 @@ val accentColorPatch = resourcePatch(
     name = "Accent color",
     description = "Swaps the red of TikTok's main buttons and red text for blue, green, purple, " +
         "orange, teal or a color code you type in this patch's options, or for the color of the " +
-        "phone's wallpaper theme on Android 12 and up. Warnings stay red, and so can icons with " +
-        "the red drawn in. It's built in while patching, so only patching again without it " +
-        "undoes it.",
+        "phone's wallpaper theme on Android 12 and up. Unread dots and counts change with it. " +
+        "Warnings stay red, and so can icons with the red drawn in. The feed's like heart and save " +
+        "bookmark can take colors of their own. It's built in while patching, so only patching " +
+        "again without it undoes it.",
     default = false,
 ) {
     category("Interface")
@@ -58,6 +59,23 @@ val accentColorPatch = resourcePatch(
             "leaves the red as it is. TikTok's lighter and darker reds follow the color you pick.",
         values = ACCENT_PRESETS,
     )
+    val likeColor by colorOption(
+        key = "likeColor",
+        default = TIKTOK_ACCENT,
+        title = "Like color",
+        description = "The heart on a video you liked, in the feed and in its tap animation. " +
+            "TikTok original leaves it red. It works in light, dark and AMOLED alike, with or " +
+            "without a new accent.",
+        values = LIKE_PRESETS,
+    )
+    val saveColor by colorOption(
+        key = "saveColor",
+        default = TIKTOK_SAVE,
+        title = "Save color",
+        description = "The bookmark on a video you saved to Favorites, in the feed and in its " +
+            "animation. TikTok original leaves it yellow.",
+        values = SAVE_PRESETS,
+    )
     val followWallpaper by booleanOption(
         key = "followWallpaper",
         default = false,
@@ -67,22 +85,60 @@ val accentColorPatch = resourcePatch(
             "Android 11 and older keep TikTok's red. The soft see-through reds stay as they are.",
         required = false,
     )
+    // The text on Lynx pages, the search page's suggested words among them, carries its own colors (#163).
+    dependsOn(lynxTextAccentPatch { followWallpaper == true || solidAccent(accent) != TIKTOK_ACCENT })
     execute {
         // Checked before anything is read or written, so a refused color changes nothing.
         val target = checkedAccent(accent)
+        val likeTarget = checkedAccent(likeColor, "Like color")
+        val saveTarget = checkedAccent(saveColor, "Save color")
         val wallpaper = followWallpaper == true
         val packageRoot = get("res").parentFile
         val decodedRoots = decodedPackageRoots(packageRoot)
+        val decodable by lazy { listDecodableFiles("res/**").toSet() }
         val collisions = renamedPathCollisions(
             entries = listApkEntries("res/"),
             decodedDirectories = decodedResourceDirectories(decodedRoots),
-            aliasOf = { name -> get(name).relativeTo(packageRoot).invariantSeparatorsPath },
-            isDecoded = { name -> decodedRoots.any { it.resolve(name).isFile } },
+            aliasOf = { name -> get(name, false).relativeTo(packageRoot).invariantSeparatorsPath },
+            isDecoded = { name -> name in decodable || decodedRoots.any { it.resolve(name).isFile } },
         )
         if (collisions.isNotEmpty()) throw PatchException(renamedPathsRefusal(collisions.size, "Accent color"))
+        // The like heart and the save bookmark (#369), recolored in memory before anything is written.
+        val reactionPictures = mutableListOf<Pair<File, ByteArray>>()
+        for (reaction in reactionRecolors(packageMetadata.versionName, likeTarget, saveTarget)) {
+            val shade = reactionShade(reaction.source, reaction.target)
+            val files = reaction.files
+            decode(
+                *files.rawIcons.map { "res/raw*/$it.png" }.toTypedArray(),
+                *files.drawables.map { "res/drawable*/$it.png" }.toTypedArray(),
+                *(files.pictures + files.animations).map { "assets/$it" }.toTypedArray(),
+            )
+            val folders = get("res").listFiles().orEmpty().filter { it.isDirectory }
+            val named = files.rawIcons.map { it to "raw" } + files.drawables.map { it to "drawable" }
+            for ((name, type) in named) {
+                val pictures = folders.filter { it.name == type || it.name.startsWith("$type-") }
+                    .map { it.resolve("$name.png") }.filter { it.isFile }
+                    .ifEmpty { throw PatchException(missingReactionRefusal(reaction.label, name)) }
+                pictures.mapTo(reactionPictures) {
+                    it to (recolorPng(it.readBytes(), shade) ?: throw PatchException(missingReactionRefusal(reaction.label, name)))
+                }
+            }
+            for (path in files.pictures) {
+                val picture = get("assets/$path").takeIf { it.isFile } ?: throw PatchException(missingReactionRefusal(reaction.label, path))
+                reactionPictures += picture to (recolorPng(picture.readBytes(), shade) ?: throw PatchException(missingReactionRefusal(reaction.label, path)))
+            }
+            for (path in files.animations) {
+                val animation = get("assets/$path").takeIf { it.isFile } ?: throw PatchException(missingReactionRefusal(reaction.label, path))
+                val json = recolorLottie(animation.readText(Charsets.UTF_8), shade)
+                    ?: throw PatchException(missingReactionRefusal(reaction.label, path))
+                reactionPictures += animation to json.toByteArray(Charsets.UTF_8)
+            }
+        }
         if (wallpaper || target != TIKTOK_ACCENT) {
             // This build's accent tokens, or a refusal: a name carried over from another build is a guess.
             val tokens = accentTokens(packageMetadata.versionName)
+            val iconNames = accentIcons(packageMetadata.versionName)
+            decode("res/values*/styles.xml")
             val files = get("res").listFiles().orEmpty()
                 .filter { it.isDirectory && it.name.startsWith("values") }
                 .map { it.resolve("styles.xml") }.filter { it.exists() }
@@ -94,8 +150,9 @@ val accentColorPatch = resourcePatch(
             // Icons with the red drawn in, each recolored in memory first for the same reason. A picture
             // can't take a color the phone picks later, so with the wallpaper choice each one splits into
             // a white layer and a red one the phone tints.
+            decode(*iconNames.map { "res/drawable*/$it.png" }.toTypedArray())
             val drawables = get("res").listFiles().orEmpty().filter { it.isDirectory && it.name.startsWith("drawable") }
-            val pictures = accentIcons(packageMetadata.versionName).map { name ->
+            val pictures = iconNames.map { name ->
                 name to drawables.map { it.resolve("$name.png") }.filter { it.isFile }
                     .ifEmpty { throw PatchException(missingAccentIconRefusal(name)) }
             }
@@ -105,12 +162,29 @@ val accentColorPatch = resourcePatch(
             val layers = if (!wallpaper) emptyList() else pictures.flatMap { (name, files) ->
                 files.map { Triple(name, it, splitRedPalette(it.readBytes()) ?: throw PatchException(missingAccentIconRefusal(name))) }
             }
+            // The unread dots and counts fill with a color that much else shares, warnings among
+            // them, so each badge's own fill takes the accent instead (#192). Read first, like the rest.
+            decode("res/values/$WALLPAPER_COLORS_FILE", "res/values-v31/$WALLPAPER_COLORS_FILE")
+            decode(*accentBadges(packageMetadata.versionName).map { "res/drawable*/$it.xml" }.toTypedArray())
+            val colorsFile = get("res").resolve("values").resolve(WALLPAPER_COLORS_FILE)
+            val namedColors = if (colorsFile.isFile) colorLiterals(readXml(colorsFile)) else emptyMap()
+            val badges = accentBadges(packageMetadata.versionName).flatMap { name ->
+                drawables.map { it.resolve("$name.xml") }.filter { it.isFile }
+                    .ifEmpty { throw PatchException(missingAccentBadgeRefusal(name)) }
+                    .map { it to (badgeFill(readXml(it), namedColors) ?: throw PatchException(missingAccentBadgeRefusal(name))) }
+            }
             val wallpaperLiterals = mutableSetOf<String>()
             val colorFiles = if (wallpaper) wallpaperColorPaths(get("res")) else null
+            val lynxFiles = wallpaperColorPaths(get("res"), LYNX_COLOR_PREFIX)
+            val (lynxPlain, lynxSystem) = lynxColorEntries(wallpaper, target)
             for (file in files) {
                 document(file.relativeTo(get(".")).invariantSeparatorsPath).use {
                     recolorAccentItems(it, tokens, accentRecolor(wallpaper, target, wallpaperLiterals))
                 }
+            }
+            for ((badge, literal) in badges) {
+                val color = accentRecolor(wallpaper, target, wallpaperLiterals)(literal) ?: continue
+                document(badge.relativeTo(get(".")).invariantSeparatorsPath).use { setBadgeFill(it, color) }
             }
             for ((picture, bytes) in icons) picture.writeBytes(bytes)
             for ((name, picture, split) in layers) {
@@ -125,29 +199,33 @@ val accentColorPatch = resourcePatch(
                     .writeText(wallpaperIconDrawable(name, wallpaperReference(TIKTOK_ACCENT)!!), Charsets.UTF_8)
             }
             if (colorFiles != null) writeWallpaperColors(colorFiles, wallpaperLiterals)
+            // The names the Lynx text hook looks up when a page asks for one of these reds.
+            appendColorEntries(lynxFiles.first, lynxPlain)
+            if (lynxSystem != null) appendColorEntries(lynxFiles.second, lynxSystem)
         }
+        for ((file, bytes) in reactionPictures) file.writeBytes(bytes)
         BuildDetails.applied(get(BUILD_DETAILS_ASSET), "accentColor")
     }
 }
 
 /**
  * The accent tokens per build, by the name TikTok's TUX token table gives each (the method that
- * returns an attr id per token name maps "UIShapePrimary" to attr a0x on 47.4.3): its dark palette
+ * returns an attr id per token name maps "UIShapePrimary" to attr a0y on 47.7.3): its dark palette
  * literal, then its light one. The semantic attrs point at `?attr/<dark>` in the dark themes and
  * `?attr/<light>` in the light ones, and a few themes send UIShapePrimary and UITextPrimaryDisplay
- * to `?attr/e7`, a green of their own that stays. UIShapeDanger (agt and aw2) is red too and isn't
- * listed: warnings keep it. Every name moves a place or three from one build to the next.
+ * to `?attr/e7`, a green of their own that stays. UIShapeDanger is red too and isn't listed:
+ * warnings keep it. Every name moves a place or three from one build to the next.
  * AccentColorPaletteTest holds each declared build's fixture to its entry here.
  */
 internal val ACCENT_TOKENS: Map<String, Map<String, Pair<String, String>>> = linkedMapOf(
-    "47.4.3" to linkedMapOf(
-        "UIShapePrimary" to ("ah5" to "awd"),
-        "UIShapePrimary2" to ("ah6" to "awe"),
-        "UIShapePrimary3" to ("ah7" to "awf"),
-        "UIShapePrimary4" to ("ah8" to "awg"),
-        "UIShapePrimary5" to ("ah9" to "awh"),
-        "UITextPrimary" to ("aix" to "ay6"),
-        "UITextPrimaryDisplay" to ("aiy" to "ay7"),
+    "47.7.3" to linkedMapOf(
+        "UIShapePrimary" to ("ah8" to "awi"),
+        "UIShapePrimary2" to ("ah9" to "awj"),
+        "UIShapePrimary3" to ("ah_" to "awk"),
+        "UIShapePrimary4" to ("aha" to "awl"),
+        "UIShapePrimary5" to ("ahb" to "awm"),
+        "UITextPrimary" to ("aj0" to "aya"),
+        "UITextPrimaryDisplay" to ("aj1" to "ayb"),
     ),
 )
 
@@ -168,13 +246,13 @@ internal fun unreadAccentRefusal(versionName: String?): String {
 
 /**
  * Drawables with TikTok's red drawn into their pixels, per build, which the palette rewrite can't
- * reach. On 47.4.3 `bty` is the follow plus under each feed avatar (FeedAvatarDefaultAssem sets it
+ * reach. On 47.7.3 `bte` is the follow plus under each feed avatar (FeedAvatarDefaultAssem sets it
  * as an icon res, or as a TuxIcon behind a flag) and on a DM's profile card (#84). Each is a
  * palette PNG of TikTok's red, white and the blends between them, so only its palette changes.
  * AccentColorPaletteTest holds each declared build's fixture to its entry here.
  */
 internal val ACCENT_ICONS: Map<String, List<String>> = linkedMapOf(
-    "47.4.3" to listOf("bty"),
+    "47.7.3" to listOf("bte"),
 )
 
 /** The drawables to recolor on this build, or a refusal. */
@@ -184,6 +262,54 @@ internal fun accentIcons(versionName: String?): List<String> =
 internal fun missingAccentIconRefusal(name: String): String =
     "Accent color: this TikTok has no red follow plus picture where the patch looked ($name), so its " +
         "resources aren't the ones this patch read. Nothing was changed."
+
+/**
+ * The unread badges per build: shape drawables filled with TikTok's red through a color that many
+ * other views use, warnings among them, so the palette rewrite can't reach them and the color itself
+ * can't change. On 47.7.3 `bv1` is the count pill the bottom bar puts on the Inbox tab (the tab
+ * logic builds it in code and loads it through PreDrawableInflate) and `bw7` is the plain dot on a
+ * tab or beside a list row. The LIVE bubble over the Inbox tab reads UIShapePrimary, so without
+ * these it took the accent while the count under it stayed red (#192). AccentColorPaletteTest holds
+ * each declared build's fixture to its entry here.
+ */
+internal val ACCENT_BADGES: Map<String, List<String>> = linkedMapOf(
+    "47.7.3" to listOf("bv1", "bw7"),
+)
+
+/** The badge drawables to recolor on this build, or a refusal. */
+internal fun accentBadges(versionName: String?): List<String> =
+    versionName?.let { ACCENT_BADGES[it] } ?: throw PatchException(unreadAccentRefusal(versionName))
+
+internal fun missingAccentBadgeRefusal(name: String): String =
+    "Accent color: this TikTok has no red unread badge where the patch looked ($name), so its " +
+        "resources aren't the ones this patch read. Nothing was changed."
+
+/** Each `<color>` in a values file whose value is a literal, by name. */
+internal fun colorLiterals(colors: Document): Map<String, String> {
+    val entries = colors.getElementsByTagName("color")
+    return (0 until entries.length).map { entries.item(it) as Element }
+        .filter { it.textContent.trim().startsWith("#") }
+        .associate { it.getAttribute("name") to it.textContent.trim() }
+}
+
+/**
+ * The red a badge [drawable] fills with: the color of its one `solid`, given as a literal or as a
+ * `@color/` name that [colors] holds a literal for. Null when it isn't a shape with one solid fill
+ * in TikTok's red family.
+ */
+internal fun badgeFill(drawable: Document, colors: Map<String, String>): String? {
+    if (drawable.documentElement.tagName != "shape") return null
+    val solids = drawable.getElementsByTagName("solid")
+    if (solids.length != 1) return null
+    val value = (solids.item(0) as Element).getAttribute("android:color").trim()
+    val literal = if (value.startsWith("@color/")) colors[value.removePrefix("@color/")] else value
+    return literal?.takeIf(::isRedLiteral)
+}
+
+/** Fills the badge shape [drawable] with [color], a literal or a color reference. */
+internal fun setBadgeFill(drawable: Document, color: String) {
+    (drawable.getElementsByTagName("solid").item(0) as Element).setAttribute("android:color", color)
+}
 
 /**
  * [png] with every palette entry that is TikTok's red, white or a blend of the two moved the same
@@ -343,8 +469,8 @@ internal fun incompleteAccentRefusal(missing: Set<String>): String =
         "its palette isn't the one this patch read. Nothing was changed."
 
 /** The color as `#RRGGBB`, or a refusal that says what to type. */
-internal fun checkedAccent(raw: String?): String = solidAccent(raw) ?: throw PatchException(
-    "Accent color: '${raw.orEmpty()}' isn't a solid color code. Pick a preset or type six hex " +
+internal fun checkedAccent(raw: String?, option: String = "Accent color"): String = solidAccent(raw) ?: throw PatchException(
+    "$option: '${raw.orEmpty()}' isn't a solid color code. Pick a preset or type six hex " +
         "digits like #2D7FF9. Nothing was changed.",
 )
 
@@ -432,16 +558,53 @@ internal fun wallpaperColorName(literal: String): String =
 internal fun wallpaperReference(literal: String): String? =
     if (isOpaqueLiteral(literal)) "@color/" + wallpaperColorName(literal) else null
 
-/** The two color files the wallpaper choice adds to, or a refusal when either already holds one of its names. */
-internal fun wallpaperColorPaths(res: File): Pair<File, File> {
+/**
+ * The two color files the patch adds names starting with [prefix] to, or a refusal when either
+ * already holds one of them or has no closing tag to add them before. It runs before anything is
+ * written, so a refusal leaves the APK as it was.
+ */
+internal fun wallpaperColorPaths(res: File, prefix: String = WALLPAPER_COLOR_PREFIX): Pair<File, File> {
     val files = res.resolve("values").resolve(WALLPAPER_COLORS_FILE) to res.resolve("values-v31").resolve(WALLPAPER_COLORS_FILE)
-    if (listOf(files.first, files.second).any { it.isFile && it.readText(Charsets.UTF_8).contains("name=\"$WALLPAPER_COLOR_PREFIX") }) {
-        throw PatchException(
-            "Accent color: this TikTok already has colors named $WALLPAPER_COLOR_PREFIX* in its resources, so the " +
-                "wallpaper choice would write over them. Nothing was changed.",
-        )
+    for (file in listOf(files.first, files.second).filter { it.isFile }) {
+        val text = file.readText(Charsets.UTF_8)
+        if (text.contains("name=\"$prefix")) {
+            throw PatchException(
+                "Accent color: this TikTok already has colors named $prefix* in its resources, so the " +
+                    "patch would write over them. Nothing was changed.",
+            )
+        }
+        if (!text.contains("</resources>")) {
+            throw PatchException("Accent color: ${file.parentFile.name}/${file.name} has no closing resources tag. Nothing was changed.")
+        }
     }
     return files
+}
+
+/**
+ * The reds Lynx pages draw text in, which no resource holds (#163): the "You may like" words in
+ * search are the first on dark and the second on light, the same pair as the palettes' red text.
+ */
+internal val LYNX_TEXT_REDS = listOf("#FF576F", "#E10543")
+
+/** What the color each Lynx red becomes is named from. The extension looks these names up. */
+internal const val LYNX_COLOR_PREFIX = "hushfeed_lynx_"
+
+internal fun lynxColorName(literal: String): String =
+    LYNX_COLOR_PREFIX + String.format(Locale.ROOT, "%06x", literalRgb(literal) ?: throw IllegalArgumentException("not a color literal: $literal"))
+
+/**
+ * The `<color>` lines for the Lynx reds. In `values` each is the preset's shade, or under the
+ * wallpaper choice the red itself, and then `values-v31` points it at the system step for that
+ * red as the palette's references do. Without the wallpaper choice there are no `values-v31` lines.
+ */
+internal fun lynxColorEntries(wallpaper: Boolean, target: String): Pair<String, String?> {
+    fun lines(value: (String) -> String) = buildString {
+        for (literal in LYNX_TEXT_REDS.sortedBy(::lynxColorName)) {
+            append("    <color name=\"${lynxColorName(literal)}\">${value(literal).lowercase(Locale.ROOT)}</color>\n")
+        }
+    }
+    val plain = lines { if (wallpaper) it else accentShade(it, target) }
+    return plain to if (wallpaper) lines { "@android:color/system_accent1_${wallpaperStep(it)}" } else null
 }
 
 /**
@@ -468,18 +631,22 @@ internal fun wallpaperColorEntries(literals: Collection<String>): Pair<String, S
 /** Adds each table's entries to the end of its file's `resources`, or writes a new file where there is none. */
 internal fun writeWallpaperColors(files: Pair<File, File>, literals: Collection<String>) {
     val (plain, system) = wallpaperColorEntries(literals)
-    for ((file, entries) in listOf(files.first to plain, files.second to system)) {
-        file.parentFile.mkdirs()
-        if (!file.isFile) {
-            file.writeText(newColorsFile(entries), Charsets.UTF_8)
-            continue
-        }
-        val text = file.readText(Charsets.UTF_8)
-        val end = text.lastIndexOf("</resources>")
-        if (end < 0) throw PatchException("Accent color: ${file.name} has no closing resources tag. Nothing was changed.")
-        val lead = if (text.substring(0, end).endsWith("\n")) "" else "\n"
-        file.writeText(text.substring(0, end) + lead + entries + text.substring(end), Charsets.UTF_8)
+    appendColorEntries(files.first, plain)
+    appendColorEntries(files.second, system)
+}
+
+/** Adds [entries] to the end of the file's `resources`, or writes a new file where there is none. */
+internal fun appendColorEntries(file: File, entries: String) {
+    file.parentFile.mkdirs()
+    if (!file.isFile) {
+        file.writeText(newColorsFile(entries), Charsets.UTF_8)
+        return
     }
+    val text = file.readText(Charsets.UTF_8)
+    val end = text.lastIndexOf("</resources>")
+    if (end < 0) throw PatchException("Accent color: ${file.name} has no closing resources tag. Nothing was changed.")
+    val lead = if (text.substring(0, end).endsWith("\n")) "" else "\n"
+    file.writeText(text.substring(0, end) + lead + entries + text.substring(end), Charsets.UTF_8)
 }
 
 /** A `#RRGGBB` or `#AARRGGBB` literal in the red family: a saturated hue within 40 degrees of red. */

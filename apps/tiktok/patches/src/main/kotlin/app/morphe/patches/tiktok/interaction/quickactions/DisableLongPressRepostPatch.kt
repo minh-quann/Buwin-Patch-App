@@ -7,7 +7,7 @@ package app.morphe.patches.tiktok.interaction.quickactions
 import app.morphe.util.addInstruction
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -22,12 +22,12 @@ private const val FEATURE_CONTROLS_DESCRIPTOR =
 val disableLongPressRepostPatch = bytecodePatch(
     name = "Disable the long press repost",
     description = "Stops a long press on Like from opening TikTok's repost option, so you " +
-        "don't repost by accident. Starts off. Turn it on in Buwin settings > Feed screen.",
+        "don't repost by accident. Starts off. Turn it on in Hushfeed settings > Feed screen.",
     default = true,
 ) {
     category("Interaction")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(

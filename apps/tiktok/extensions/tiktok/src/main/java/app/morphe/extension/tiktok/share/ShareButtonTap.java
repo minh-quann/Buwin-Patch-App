@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.share;
 
@@ -48,7 +48,7 @@ public final class ShareButtonTap {
 
     /**
      * Called first thing in TikTok's Share button click, with the cell's bound item (TikTok's
-     * VideoItemParams, or null before one is bound). True when the press was Buwin's and TikTok's
+     * VideoItemParams, or null before one is bound). True when the press was Hushfeed's and TikTok's
      * sheet stays shut.
      */
     public static boolean onTap(View button, @Nullable Object item) {

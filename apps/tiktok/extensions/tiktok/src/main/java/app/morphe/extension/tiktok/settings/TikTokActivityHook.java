@@ -14,6 +14,8 @@ import android.preference.PreferenceFragment;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import java.util.List;
+
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.diagnostics.BuildDetails;
@@ -38,6 +40,34 @@ public class TikTokActivityHook {
     /** The page a restart left ({@link SettingsReturn}), opened over the home page. */
     private static final String SETTINGS_PAGE_EXTRA = "hushfeed_settings_page";
 
+    /**
+     * Whether Settings and privacy lists the Hushfeed row (#264). The patch asks each time the
+     * list is built, so the switch applies the next time that screen opens.
+     */
+    public static boolean showSettingsRow() {
+        try {
+            return !Settings.HIDE_SETTINGS_ROW.get();
+        } catch (Throwable failure) {
+            Logger.printException(() -> "showSettingsRow failure", failure);
+            return true;
+        }
+    }
+
+    /**
+     * Puts the Hushfeed row first in Settings and privacy unless {@link #showSettingsRow()} says
+     * no. The patch calls this rather than branching inside TikTok's list builder: that branch
+     * made ART's JIT crash (SIGSEGV in HScheduler::Schedule) compiling the builder once the
+     * switch was on, and TikTok then offered its "Restore your experience" safe mode.
+     */
+    public static void addSettingsRowFirst(List<Object> rows, Object row) {
+        if (showSettingsRow()) rows.add(0, row);
+    }
+
+    /** Same as {@link #addSettingsRowFirst} for builds that append the row at the end. */
+    public static void addSettingsRowLast(List<Object> rows, Object row) {
+        if (showSettingsRow()) rows.add(row);
+    }
+
     /***
      * Initialize the settings menu.
      * @param base The activity to initialize the settings menu on.
@@ -61,6 +91,8 @@ public class TikTokActivityHook {
         app.morphe.extension.tiktok.network.NetworkRoutes.install();
         // Which settings the reader changed, so an export answers "which switch is on" itself.
         ChangedSettingsReport.install();
+        // Whether TikTok runs on an identity made here, and how often it was wiped for one.
+        app.morphe.extension.tiktok.privacy.DeviceIdentity.installReport();
         // Build details and the full log export list the switches the patcher registered, read
         // here for the same reason. Both open from this screen.
         BuildDetails.setRegisteredSwitches(SettingsStatus.registered());
@@ -106,15 +138,15 @@ public class TikTokActivityHook {
             }
             base.getFragmentManager().beginTransaction()
                     .replace(fragmentId, preferenceFragment, SETTINGS_ROOT_TAG).commit();
-            // Back to the page a restart was pressed on, with the home page under it, so Back
-            // goes where it went before the restart rather than out of settings.
-            PreferenceFragment returned = section == null || section.isEmpty()
-                    ? TikTokPreferenceFragment.forPage(intent.getStringExtra(SETTINGS_PAGE_EXTRA)) : null;
-            if (returned != null) {
-                base.getFragmentManager().beginTransaction()
-                        .replace(fragmentId, returned)
-                        .addToBackStack("restart_return")
-                        .commit();
+            // A restart pressed in the Lab comes back to the Lab, over home so Back still lands
+            // there. The Lab finds its container by the page inside it, so it opens once the
+            // home page has been put in, which the post waits for.
+            if (TikTokPreferenceFragment.PAGE_LAB.equals(intent.getStringExtra(SETTINGS_PAGE_EXTRA))) {
+                settingsSurface.post(() -> {
+                    if (!base.isFinishing() && !base.isDestroyed()) {
+                        app.morphe.extension.tiktok.featuregatelab.FeatureGateLabFragment.open(base);
+                    }
+                });
             }
         }
 
@@ -123,7 +155,7 @@ public class TikTokActivityHook {
         // Lab has registered a dispatcher callback since API 33; this screen had not, so it
         // would have lost Back the day that attribute goes. The hook below stays as the path
         // for everything older.
-        new SystemBackHandler("BuwinSettingsBackCallback")
+        new SystemBackHandler("HushfeedSettingsBackCallback")
                 .registerUntilDetached(base, settingsSurface, () -> handleBackPressed(base));
 
         return true;
@@ -140,6 +172,9 @@ public class TikTokActivityHook {
         if (activity.getFragmentManager().getBackStackEntryCount() > 0) {
             activity.getFragmentManager().popBackStack();
         } else {
+            Fragment root = activity.getFragmentManager().findFragmentByTag(SETTINGS_ROOT_TAG);
+            if (root instanceof TikTokPreferenceFragment
+                    && ((TikTokPreferenceFragment) root).closeInlineSearch()) return true;
             activity.finish();
         }
         return true;

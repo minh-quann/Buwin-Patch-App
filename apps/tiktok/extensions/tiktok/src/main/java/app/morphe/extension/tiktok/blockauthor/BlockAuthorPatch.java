@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -65,6 +65,21 @@ public final class BlockAuthorPatch {
             app.morphe.extension.tiktok.wellbeing.SessionPlaybackHold.onFirstFrame(controller);
         } catch (Throwable ex) {
             Logger.printException(() -> "Could not stop the first frame for the session hold", ex);
+        }
+    }
+
+    /**
+     * Called when a LIVE cell holder in the feed is given its item, so the host can be blocked
+     * from the For You preview. The player never names a LIVE, so this is the only signal for it.
+     *
+     * @param holder the LIVE cell holder
+     * @param aweme the LIVE item it was given
+     */
+    public static void onLiveCellBound(Object holder, Object aweme) {
+        try {
+            LiveFeedCells.onBind(holder, aweme);
+        } catch (Throwable ex) {
+            Logger.printException(() -> "Could not track the LIVE preview", ex);
         }
     }
 

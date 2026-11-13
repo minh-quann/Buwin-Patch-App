@@ -5,6 +5,8 @@
 package app.morphe.patches.tiktok.feedfilter
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -126,7 +128,7 @@ internal fun com.android.tools.smali.dexlib2.iface.instruction.Instruction.isMod
 /**
  * Where a list the reader opened from a grid becomes the list TikTok's profile model plays: a
  * collection, or another grid handing its loaded videos to the video page (X.0OfL.LJIIL on 47.1.4,
- * called through X.0OfJ from the collection click and one other grid). It copies the grid's list
+ * called through X.0OfH from the collection click and one other grid). It copies the grid's list
  * into the model's FeedItemList with setItems, then writes the paging on it. That FeedItemList
  * carries no profile uid and no profile parse saw it, so its getItems read ran the main feed's
  * rules (#135). R8 names the class and method; the shape and the maxCursor write name it.
@@ -134,6 +136,13 @@ internal fun com.android.tools.smali.dexlib2.iface.instruction.Instruction.isMod
 internal object OpenedListFillFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/util/List;", "J", "Z", "Ljava/lang/String;"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_WIDE,
+            definingClass = "Lcom/ss/android/ugc/aweme/feed/model/FeedItemList;",
+            name = "maxCursor",
+        ),
+    ),
     custom = { method, _ ->
         method.implementation?.instructions?.let { instructions ->
             instructions.any { it.isModelSetItems() } && instructions.any { it.isModelDataRead() } &&
@@ -148,12 +157,20 @@ internal object OpenedListFillFingerprint : Fingerprint(
     },
 )
 
+/**
+ * The Following feed's loader: the static method that builds a `FollowFeedList` from the request
+ * and reads its items back. It took the request and a cache on 47.5.3 (`LX/0NMJ;->LIZ`) and
+ * five on 47.6.3 (`LX/0NHh;->LIZ`, a tag, a cursor and a count joining), and four on 47.7.2
+ * (`LX/1Pba;->LIZ`, the cache gone), so only
+ * "more than one" is asked of the parameter list. The one-argument cache lookup beside it also
+ * reads the items, but never logs the "feed" it was asked for.
+ */
 internal object FollowFeedFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;",
     strings = listOf("feed"),
     custom = { method, _ ->
-        method.parameterTypes.size == 2 && method.implementation?.instructions?.any {
+        method.parameterTypes.size >= 2 && method.implementation?.instructions?.any {
             it.getReference<MethodReference>()?.let { reference ->
                 reference.definingClass == "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;" &&
                     reference.name == "getItems"
@@ -172,6 +189,59 @@ internal object FollowFeedListGetItemsFingerprint : Fingerprint(
     name = "getItems",
     returnType = "Ljava/util/List;",
     parameters = emptyList(),
+)
+
+private const val FOLLOW_FEED_API_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/follow/api/FollowFeedApiV2;"
+
+/**
+ * The static helper that calls the Following feed API with a count it writes as the literal 20
+ * ([raiseFollowFeedFirstReadCount]). R8 names the class and method; the API interface keeps its
+ * real name and its request methods. 47.6.3's helper called followFeedGet and followFeedPost;
+ * 47.7.3 dropped followFeedGet from the interface, so the POST is the call every build shares.
+ */
+internal object FollowFeedRequestFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    filters = listOf(methodCall(definingClass = FOLLOW_FEED_API_DESCRIPTOR, name = "followFeedPost")),
+)
+
+internal const val FOLLOWING_CACHE_DESCRIPTOR =
+    "Lcom/ss/android/ugc/aweme/cache/FollowingFeedCacheService\$FollowingCache;"
+
+/**
+ * The Following feed's restore of the list TikTok saved last run ([skipSavedFollowingFirstVideo]).
+ * It takes the saved cache, checks its age against FollowingCacheConfigModel.expiredTime and shows
+ * the saved list's first post. R8 names the class and method; the cache and its fields keep their
+ * real names.
+ */
+internal object FollowingCacheRestoreFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf(FOLLOWING_CACHE_DESCRIPTOR, "Ljava/util/List;", "Z"),
+    // The field the custom check needs, so the patcher's index finds the few methods reading it.
+    filters = listOf(fieldAccess(definingClass = FOLLOWING_CACHE_DESCRIPTOR, name = "updateTime")),
+    custom = { method, _ ->
+        method.implementation?.instructions?.any { instruction ->
+            instruction.getReference<FieldReference>()?.let {
+                it.definingClass == FOLLOWING_CACHE_DESCRIPTOR && it.name == "updateTime"
+            } == true
+        } == true
+    },
+)
+
+internal const val FULL_FEED_FRAGMENT_PANEL_DESCRIPTOR =
+    "Lcom/ss/android/ugc/aweme/feed/panel/FullFeedFragmentPanel;"
+internal const val FOLLOW_FEED_FRAGMENT_PANEL_DESCRIPTOR =
+    "Lcom/ss/android/ugc/aweme/feed/panel/FollowFeedFragmentPanelMT;"
+
+/**
+ * The feed pager's load-more check ([loadFollowingFurtherAhead]), run on every page select of
+ * every full-screen feed. The class and the method keep their real names.
+ */
+internal object FeedCheckLoadMoreFingerprint : Fingerprint(
+    definingClass = FULL_FEED_FRAGMENT_PANEL_DESCRIPTOR,
+    name = "checkLoadMore",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    returnType = "V",
+    parameters = listOf(),
 )
 
 internal object InsertedFeedItemsFingerprint : Fingerprint(
@@ -305,6 +375,15 @@ internal object CacheResultClassFingerprint : Fingerprint(
 internal object CacheResultNormalizerFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(
+            definingClass = AWEME_DESCRIPTOR,
+            name = "clearSurveyInfoForCacheConsume",
+            parameters = emptyList(),
+            returnType = "V",
+        ),
+    ),
     custom = custom@{ method, _ ->
         if (method.parameterTypes.size != 1) return@custom false
 
@@ -322,6 +401,7 @@ internal object CacheResultNormalizerFingerprint : Fingerprint(
 internal object CacheChainDeliveryFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
+    parameters = listOf("L"),
     custom = custom@{ method, classDef ->
         if (method.parameterTypes.size != 1 || classDef.fields.count() != 2) return@custom false
 
@@ -561,7 +641,7 @@ internal const val DYNAMIC_PATCH_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/discove
 internal const val LYNX_SSR_INFO_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/search/pages/result/topsearch/core/model/LynxSSRInfo;"
 
 /**
- * The Top results list's own Lynx card holder binding a card's data into its row (LX/0J8X;->P5
+ * The Top results list's own Lynx card holder binding a card's data into its row (LX/0Kar;->P5
  * on 47.0.3, called by the results adapter's bind). The Short Drama block is bound here: TikTok
  * builds it from a streamed chunk's patches and slots it into the adapter, past the result list
  * [SearchResultRequestIdFingerprint] filters. Named by the real types among its ten parameters:
@@ -569,13 +649,23 @@ internal const val LYNX_SSR_INFO_DESCRIPTOR = "Lcom/ss/android/ugc/aweme/search/
  */
 internal object SearchLynxHolderBindFingerprint : Fingerprint(
     returnType = "V",
-    custom = { method, _ ->
-        val parameters = method.parameterTypes.map { it.toString() }
-        parameters.size == 10 &&
-            parameters[1] == DYNAMIC_PATCH_DESCRIPTOR &&
-            parameters[4] == LYNX_SSR_INFO_DESCRIPTOR &&
-            parameters[8] == SEARCH_MIX_FEED_DESCRIPTOR
-    },
+    parameters = listOf(
+        "L",
+        DYNAMIC_PATCH_DESCRIPTOR,
+        "L",
+        "L",
+        LYNX_SSR_INFO_DESCRIPTOR,
+        "L",
+        "Z",
+        "Z",
+        SEARCH_MIX_FEED_DESCRIPTOR,
+        "I",
+    ),
+    filters = listOf(
+        methodCall(
+            definingClass = DYNAMIC_PATCH_DESCRIPTOR,
+        ),
+    ),
 )
 
 /**
@@ -634,6 +724,12 @@ internal object FriendsFeedSuccessFingerprint : Fingerprint(
     name = "onSuccess",
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        fieldAccess(
+            definingClass = "Lcom/ss/android/ugc/aweme/friendstab/api/FriendsFeedResponse;",
+            name = "friendFeedData",
+        ),
+    ),
     custom = { method, _ ->
         method.implementation?.instructions?.any { instruction ->
             instruction.getReference<FieldReference>()?.let { reference ->
@@ -876,6 +972,21 @@ internal object TakoCommentTopBarBridgeFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
+internal const val SHORT_VIDEO_CONTEXT = "Lcom/ss/android/ugc/aweme/shortvideo/ShortVideoContext;"
+
+/**
+ * The camera's AI Cast gate (AI Self; AI Theater in TikTok's code), X.0twO.LIZ on 47.4.3. The
+ * recorder registers the AI Theater toolbar component, the AI Cast button, only when this says
+ * yes. It already says no for minors, stories, duets, the DM camera, templates and the
+ * trend_button and anchor_combine_tts shoot ways, and logs its own name before a yes.
+ */
+internal object AiTheaterRecordEntranceFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf(SHORT_VIDEO_CONTEXT),
+    strings = listOf("enableAITheaterRecordEntrance", "trend_button", "anchor_combine_tts"),
+)
+
 internal const val VISUAL_SEARCH_SERVICE =
     "Lcom/ss/android/ugc/aweme/search/df/api/visualsearch/ISearchVisualSearchService;"
 internal const val SMART_SEARCH_INFO = "Lcom/ss/android/ugc/aweme/feed/model/search/SmartSearchInfoStruct;"
@@ -941,6 +1052,7 @@ internal object CaptionSearchPanelFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Z", "Ljava/lang/String;", POST_MODE_ENTRANCE),
+    filters = listOf(methodCall(definingClass = VISUAL_SEARCH_SERVICE, returnType = "Z")),
     custom = { method, _ -> method.captionSearchPanelGate() != null },
 )
 
@@ -981,6 +1093,7 @@ internal object SmartSearchCaptionFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "Z",
     parameters = listOf(AWEME_DESCRIPTOR, "Ljava/lang/String;", "Z"),
+    filters = listOf(methodCall(returnType = "Z", parameters = listOf(AWEME_DESCRIPTOR))),
     custom = { method, classDef -> method.asksSmartSearchCaption(classDef) },
 )
 
@@ -1033,9 +1146,53 @@ internal object SearchContainerFragmentOnViewCreatedFingerprint : Fingerprint(
     parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"),
 )
 
+/**
+ * The "People also ask Tako" card in the search results on 47.4.3, a native card (not Lynx) with a
+ * Tako header over a list of questions, in a full-width row between the video rows. Its slot
+ * component finds the header and the question list in {@code onViewCreated}; real-named class and
+ * method, so the extension is handed the view at every return.
+ */
+internal object SearchTakoSugCardCreatedFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/search/pages/result/topsearch/tako/SearchTakoSugCardAssem;",
+    name = "onViewCreated",
+    returnType = "V",
+    parameters = listOf("Landroid/view/View;"),
+)
+
+/** The search result card protocol every native search card is built from. */
+internal const val SEARCH_CARD_PROTOCOL_CLASS_DESCRIPTOR =
+    "Lcom/ss/android/ugc/aweme/search/arch/v2/protocol/card/ISearchCardProtocol;"
+
+/**
+ * The view holder every native search result card sits in, built once per card protocol with the
+ * holder's view (p1) and that protocol (p4). The AI answer card at the top of the Top tab comes
+ * from a plugin TikTok downloads (df_search_top1), so its own classes aren't in the APK, but its
+ * holder is built here like every other card's. Real-named class; the third parameter is
+ * R8-named, so it's matched by kind.
+ */
+internal object SearchCardViewHolderConstructorFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/search/arch/v2/protocol/card/parser/SearchCardViewHolder;",
+    name = "<init>",
+    returnType = "V",
+    parameters = listOf(
+        "Landroid/view/View;",
+        "Landroidx/lifecycle/LifecycleOwner;",
+        "L",
+        SEARCH_CARD_PROTOCOL_CLASS_DESCRIPTOR,
+        "Lkotlin/jvm/functions/Function0;",
+        "Lcom/ss/android/ugc/aweme/search/arch/v2/services/signal/impl/SearchContextAbilityImpl;",
+    ),
+)
+
 internal object FollowFeedPresenterPostProcessFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/ss/android/ugc/aweme/follow/presenter/FollowFeedList;",
+            name = "setInsertedResults",
+        ),
+    ),
     custom = { method, _ ->
         val references = method.implementation?.instructions
             ?.mapNotNull { it.getReference<MethodReference>() }
@@ -1068,11 +1225,71 @@ internal object PlaylistBottomBarAvailableFingerprint : Fingerprint(
     parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;"),
 )
 
+/**
+ * The shop's "Find <product>" bar along the bottom of a video (#271). It isn't one of the common
+ * banners: its words come from the video's own ttec_suggest_words, and this trigger alone decides
+ * whether it shows, both for the cell's own bind and for the bottom bar's priority pick.
+ */
+internal object ShopFindBarAvailableFingerprint : Fingerprint(
+    definingClass = "/FeedEcSearchBottomBarAssemTrigger;",
+    returnType = "Z",
+    parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;"),
+)
+
+/**
+ * The show check of the shop's "Find <product>" button above the bottom bar on videos with no
+ * product cart (#271). TikTok carries two versions of its trigger and runs one per experiment arm.
+ */
+internal object ShopFindButtonAvailableFingerprint : Fingerprint(
+    definingClass = "/EcSearchNoCartFypBottomButtonTrigger;",
+    returnType = "Z",
+    parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;"),
+)
+
+internal object ShopFindButtonAvailableV2Fingerprint : Fingerprint(
+    definingClass = "/EcSearchNoCartFypBottomButtonTriggerV2;",
+    returnType = "Z",
+    parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/VideoItemParams;"),
+)
+
 /** Answers whether an item is a short drama advert that locks scrolling until it ends. */
 internal object DramaBlockingAdFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/impl/DramaBlockingAdServiceImpl;",
     returnType = "Z",
     parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/Aweme;"),
+)
+
+/**
+ * The series player's check that an advert its ad server returned is usable. A false answer is the
+ * app's own "no advert came back", and it moves on without inserting one.
+ */
+internal object SeriesRealtimeAdValidFingerprint : Fingerprint(
+    definingClass = "/innerfeed/realtimead/ShortDramaRealtimeAdRequester;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Z",
+    parameters = listOf("Lcom/ss/android/ugc/aweme/feed/model/Aweme;"),
+)
+internal const val SERIES_FEED_RESP_CLASS_DESCRIPTOR =
+    "Lcom/ss/android/ugc/aweme/minidrama/common/component/topfeed/common/arch/SeriesFeedResp;"
+
+/**
+ * The drama tab's feed answer (#294). That feed comes from requests of its own, which convert the
+ * answer straight into this object, so the list never reaches FeedItemList.getItems.
+ * Every converter, the preload, the end-of-drama picks and the copy helper build it through this
+ * one constructor. Real-named class and field.
+ */
+internal object SeriesFeedRespConstructorFingerprint : Fingerprint(
+    definingClass = SERIES_FEED_RESP_CLASS_DESCRIPTOR,
+    name = "<init>",
+    returnType = "V",
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = SERIES_FEED_RESP_CLASS_DESCRIPTOR,
+            name = "feedItemList",
+            type = "Ljava/util/List;",
+        ),
+    ),
 )
 
 /** Attaches the floating promotional event badge to the feed. */
@@ -1144,25 +1361,45 @@ internal object ShareGuideFingerprint : Fingerprint(
  * hands each page of /webcast/feed/ items to this static Kotlin default-argument bridge, which
  * turns them into rooms. {@code LX/0KGC;->LJJLIL} on 47.0.3, {@code LX/0KJ1;->LJJLIIIJLLLLLLLZ} on
  * 47.1.3, {@code LX/0KJ5;} on 47.1.4. A class initializer holds the same two strings, so the
- * shape is pinned too: the provider itself first, then the page and its FeedExtra.
+ * shape is pinned too: the provider itself first, then the page, its FeedExtra and a String, an
+ * int, the booleans and the default-argument mask last. Only the number of booleans is left
+ * open, since 47.5.3 added a fifth one ({@code LX/0IkF;->LJJLIIJ}).
  */
 internal object LiveDrawRoomPageFingerprint : Fingerprint(
     returnType = "V",
-    parameters = listOf(
-        "L",
-        "Ljava/util/List;",
-        "Lcom/bytedance/android/live/base/model/feed/FeedExtra;",
-        "Ljava/lang/String;",
-        "I",
-        "Z",
-        "Z",
-        "Z",
-        "Z",
-        "I",
-    ),
     strings = listOf("following_window_live_cell_loadmore", "tiktok_message_inner_loadmore"),
     custom = { method, classDef ->
-        AccessFlags.STATIC.isSet(method.accessFlags) &&
-            method.parameterTypes.firstOrNull()?.toString() == classDef.type
+        val parameters = method.parameterTypes.map(CharSequence::toString)
+        AccessFlags.STATIC.isSet(method.accessFlags) && parameters.size >= 7 &&
+            parameters.take(5) == listOf(classDef.type, "Ljava/util/List;",
+                "Lcom/bytedance/android/live/base/model/feed/FeedExtra;", "Ljava/lang/String;", "I") &&
+            parameters.last() == "I" && parameters.subList(5, parameters.size - 1).all { it == "Z" }
     },
+)
+
+internal object RecUserCardSurfaceFingerprint : Fingerprint(
+    strings = listOf("friend_recommend_card"),
+)
+
+internal object ProfileAdResponseReadFingerprint : Fingerprint(
+    filters = listOf(
+        fieldAccess(
+            definingClass = PROFILE_AD_RESPONSE_DESCRIPTOR,
+            name = "awemeList",
+            type = "Ljava/util/List;",
+        ),
+    ),
+)
+
+
+/**
+ * The series player's builder of the PineDrama mid-insert request (#286): it asks the card
+ * component for the request and answers null when there is no component, which the callers
+ * already take as "nothing to ask for". Keyed by the string it logs.
+ */
+internal object PineDramaMidInsertRequestFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/aweme/series/innerfeed/viewmodel/SeriesInnerFeedViewModel;",
+    returnType = "L",
+    parameters = listOf(),
+    strings = listOf("buildPineDramaMidInsertRequestInfo manager="),
 )

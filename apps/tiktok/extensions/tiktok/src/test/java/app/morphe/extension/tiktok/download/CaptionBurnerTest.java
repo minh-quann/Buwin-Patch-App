@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -180,7 +180,7 @@ public class CaptionBurnerTest {
             assertFalse(CaptionBurner.burnOrKeep(source, output, "@alice", "Hello", null));
             Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertEquals(1, ShadowToast.shownToastCount());
-            assertEquals(L10n.t("Couldn't write the caption on this video. Saving it without."),
+            assertEquals(L10n.t("Couldn't add the caption. Saving without it."),
                     ShadowToast.getTextOfLatestToast());
             assertArrayEquals(VIDEO, Files.readAllBytes(source.toPath()));
         }
@@ -230,7 +230,7 @@ public class CaptionBurnerTest {
         assertTrue(kept[0]);
         assertFalse("the rest of the save has time again", deadline.expired());
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(L10n.t("Couldn't write the caption on this video. Saving it without."),
+        assertEquals(L10n.t("Couldn't add the caption. Saving without it."),
                 ShadowToast.getTextOfLatestToast());
         assertArrayEquals(VIDEO, Files.readAllBytes(source.toPath()));
     }
@@ -245,7 +245,7 @@ public class CaptionBurnerTest {
     }
 
     /** Paused, the switch answers off like every other one, so a save never reaches the encoder. */
-    @Test public void pausedBuwinReadsTheSwitchAsOff() {
+    @Test public void pausedHushfeedReadsTheSwitchAsOff() {
         Settings.DOWNLOAD_BURN_CAPTION.save(true);
         try {
             PausedProcess.set(true);

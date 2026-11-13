@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  *
  * Built on icysymmetra/tiktok-patches-for-morphe (GPL-3.0).
  */
@@ -8,7 +8,7 @@ package app.morphe.patches.tiktok.interaction.authorregion
 
 import app.morphe.util.addInstruction
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.blockauthor.blockAuthorPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -56,7 +56,7 @@ internal val authorRowPatch = bytecodePatch {
 val showAuthorRegionPatch = bytecodePatch(
     name = "Show author region",
     description = "Shows the country a video was posted from next to the creator's name. " +
-        "Starts off. Turn it on in Buwin settings > Feed screen.",
+        "Starts off. Turn it on in Hushfeed settings > Feed screen.",
 ) {
     category("Feed")
     dependsOn(settingsPatch, sharedExtensionPatch, authorRowPatch)

@@ -10,7 +10,7 @@ import app.morphe.util.addInstruction
 import app.morphe.util.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.interaction.engagement.profileGridCountPatch
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -41,15 +41,15 @@ private val FORMATTER_CALLS = setOf(
 val alwaysShowPublishDatePatch = bytecodePatch(
     name = "Always show publish date",
     description = "Shows the date a video was posted next to the creator's name, so you can " +
-        "tell how old it is. It can also show the exact time, or dates on profile grids. On by " +
-        "default. Turn it off in Buwin settings > Feed screen.",
+        "tell how old it is. It can also show the exact time, dates and lengths on profile grids, sort the videos a grid has loaded, start your Liked grid at a year or month you pick, or add a drag handle and jump buttons to long grids. On by " +
+        "default. Turn it off in Hushfeed settings > Feed screen.",
     default = true,
 ) {
     category("Feed")
     // The grid cell's count comes with the grid patch, which Show engagement rate shares.
     dependsOn(settingsPatch, sharedExtensionPatch, profileGridCountPatch)
 
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         SettingsStatusLoadFingerprint.method.addInstruction(
@@ -71,6 +71,7 @@ val alwaysShowPublishDatePatch = bytecodePatch(
             )
             showPostTimeForMainFeeds()
         }
+        hookGridSortOn(packageMetadata.versionName)
     }
 }
 

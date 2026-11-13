@@ -1,11 +1,11 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.patches.tiktok.privacy
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patches.tiktok.misc.settings.configurableBytecodePatch as bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.tiktok.misc.extension.sharedExtensionPatch
@@ -64,6 +64,8 @@ internal fun isManualSearchRecorder(method: Method): Boolean =
 private object SearchHistoryRecordFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(SEARCH_HISTORY, "Ljava/lang/String;"),
+    // The log line's whole literal, so the string index finds the manager without a full walk.
+    strings = listOf("recordSearchHistory, repo:"),
     custom = { method, _ -> isSearchHistoryRecorder(method) },
 )
 
@@ -92,11 +94,11 @@ val searchHistoryPatch = bytecodePatch(
     name = "Stop saving search history",
     description = "Stops TikTok saving your new searches on your phone. Older searches stay " +
         "until you delete them, and TikTok's servers may keep their own record. Starts off. Turn " +
-        "it on in Buwin settings > Privacy.",
+        "it on in Hushfeed settings > Privacy.",
 ) {
     category("Privacy")
     dependsOn(settingsPatch, sharedExtensionPatch)
-    compatibleWith(*AppCompatibilities.tiktokAndPineDrama())
+    compatibleWith(*AppCompatibilities.tiktok())
 
     execute {
         // Both resolved before anything is written, so a build missing either one leaves the

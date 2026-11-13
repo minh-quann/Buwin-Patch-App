@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.download;
 
@@ -57,7 +57,7 @@ import java.util.WeakHashMap;
  * has loaded (see {@link #pickAll}), so a whole Liked, Favorites or Reposts list saves in runs of
  * {@link #MAX_PICKED}, each one picking up where the last stopped. TikTok's own tap and long press on a cell are
  * never replaced: the circle and the cover are views of ours laid over the cell, and they go
- * (GONE, then removed on the next bind) when the switch is off or Buwin is paused.
+ * (GONE, then removed on the next bind) when the switch is off or Hushfeed is paused.
  *
  * <p>Main thread only: binds and taps both arrive there.
  */
@@ -335,11 +335,11 @@ public final class GridPicker {
             showBar(cell);
             if (full) {
                 Utils.showToastLong(L10n.f(cell.getContext(),
-                        "Picked the first %1$s. Save them, then tap Pick all again for the rest.",
+                        "Picked %1$s. Save, then tap Pick all for more.",
                         String.valueOf(MAX_PICKED)));
             } else if (added == 0) {
                 Utils.showToastLong(L10n.t(cell.getContext(),
-                        "Everything this list has loaded is picked or saved. Scroll down to load more."));
+                        "All loaded items are picked or saved. Scroll for more."));
             }
         } catch (Throwable failure) {
             Logger.printException(() -> "Could not pick a whole grid", failure);
@@ -440,7 +440,7 @@ public final class GridPicker {
         row.setTag(BAR_TAG);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(SettingsUi.dp(activity, 16), SettingsUi.dp(activity, 4),
+        row.setPaddingRelative(SettingsUi.dp(activity, 16), SettingsUi.dp(activity, 4),
                 SettingsUi.dp(activity, 8), SettingsUi.dp(activity, 4));
         row.setBackground(SettingsUi.overlayBanner(activity));
         // A tap between the buttons mustn't fall through to the grid under the bar.

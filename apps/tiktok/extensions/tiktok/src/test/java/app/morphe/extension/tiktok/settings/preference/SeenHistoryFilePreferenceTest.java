@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.preference.LogBufferManager;
 import app.morphe.extension.tiktok.DocumentExportProvider;
 import app.morphe.extension.tiktok.SettingsContextRule;
 import app.morphe.extension.tiktok.SignedInUser;
@@ -210,7 +211,7 @@ public class SeenHistoryFilePreferenceTest {
         fragment.onActivityResult(SeenHistoryFilePreference.REQUEST_RESTORE, Activity.RESULT_OK,
                 new Intent().setData(provider.uri));
         finishWorkers();
-        assertEquals("That isn't a seen-history file saved by Buwin. "
+        assertEquals("That isn't a seen-history file saved by Hushfeed. "
                 + "For TikTok's own data export, use Import watch history.", bannerMessage());
         assertEquals(0, rowsFor(account));
         assertResting();
@@ -323,6 +324,7 @@ public class SeenHistoryFilePreferenceTest {
         seed("{\"id\":\"7555000000000000501\",\"seen\":1700000000100}");
         DocumentExportProvider provider = DocumentExportProvider.register(activity);
         SlowTransfers transfers = SlowTransfers.install(provider, hold());
+        LogBufferManager.clearLogBuffer();
         SeenHistoryFilePreference.pickFile(fragment, SeenHistoryFilePreference.REQUEST_SAVE);
         fragment.onActivityResult(SeenHistoryFilePreference.REQUEST_SAVE, Activity.RESULT_OK,
                 new Intent().setData(provider.uri));
@@ -335,7 +337,8 @@ public class SeenHistoryFilePreferenceTest {
         assertEquals("Stopped waiting for the file app. It hasn't said yet whether the export was saved.",
                 bannerMessage());
         finishWorkers();
-        assertEquals("The export wasn't saved. Export again when the file app is ready.", bannerMessage());
+        assertEquals("The export wasn't saved. Try again.", bannerMessage());
+        DocumentOperationTest.assertStopLoggedAsInfo("Could not save the seen-history file");
         assertEquals("the partly written file was left behind", 1, provider.deleteCalls);
         assertFalse(provider.exists);
         assertResting();
@@ -354,9 +357,9 @@ public class SeenHistoryFilePreferenceTest {
                         + "Anyone who opens the file can see that viewing history.",
                 save.getSummary().toString());
         assertEquals(handle != null
-                        ? "Add a seen-history file saved by Buwin to the videos @" + handle + " has seen. "
+                        ? "Add a seen-history file saved by Hushfeed to the videos @" + handle + " has seen. "
                         + "A video in both keeps the newer date."
-                        : "Add a seen-history file saved by Buwin to this account's seen videos. "
+                        : "Add a seen-history file saved by Hushfeed to this account's seen videos. "
                         + "A video in both keeps the newer date.",
                 restore.getSummary().toString());
         assertFalse(DocumentOperation.busy(DocumentOperation.Kind.SEEN_HISTORY_FILE));

@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 Buwin contributors
- * https://github.com/minh-quann/buwin-tiktok-patches
+ * Copyright 2026 Hushfeed contributors
+ * https://github.com/SysAdminDoc/hushfeed
  */
 package app.morphe.extension.tiktok.misc;
 
@@ -26,7 +26,7 @@ import app.morphe.extension.tiktok.settings.SettingsStatus;
  * why the menu's switch comes and goes and why 2 set in the Feature Gate Lab can still fall back.
  * With Keep playing in the background on, the value reads as 2 and the remembered switch reads
  * as on, and TikTok does the rest: its player keeps going, its media notification pauses and
- * resumes, and it gives way when another app takes audio focus. Buwin starts no service of
+ * resumes, and it gives way when another app takes audio focus. Hushfeed starts no service of
  * its own. Which posts may play on stays TikTok's call too, with two exceptions: TikTok leaves
  * out photo posts and the videos on your own profile (where your private videos play), and the
  * switch lets both through. Ads, LIVE and paid posts still stop.
@@ -41,6 +41,8 @@ public final class BackgroundPlay {
     public static final String GATE_KEY = "background_play_enable";
     /** TikTok's value for background play the menu can leave on for good. */
     static final int ALWAYS = 2;
+    /** TikTok's value for background play the menu turns on one video at a time (#302). */
+    static final int ONE_VIDEO = 1;
     /** The event type TikTok gives the videos you open from your own profile. */
     static final String OWN_PROFILE = "personal_homepage";
     /**
@@ -92,7 +94,8 @@ public final class BackgroundPlay {
      * the life of the process, so the switch applies from the next start.
      */
     public static int mode(int served) {
-        return Settings.BACKGROUND_PLAY.get() ? ALWAYS : served;
+        if (Settings.BACKGROUND_PLAY.get()) return ALWAYS;
+        return Settings.BACKGROUND_PLAY_MENU.get() ? ONE_VIDEO : served;
     }
 
     /** Whether TikTok's remembered background play switch reads as on. */
@@ -194,5 +197,11 @@ public final class BackgroundPlay {
     /** Whether the switch is deciding {@code key} right now, which the Lab shows on that key. */
     public static boolean decidesGate(String key) {
         return SettingsStatus.backgroundPlayEnabled && GATE_KEY.equals(key) && Settings.BACKGROUND_PLAY.get();
+    }
+
+    /** Whether the long-press menu switch is deciding {@code key} right now, with the main switch off. */
+    public static boolean menuDecidesGate(String key) {
+        return SettingsStatus.backgroundPlayEnabled && GATE_KEY.equals(key)
+                && !Settings.BACKGROUND_PLAY.get() && Settings.BACKGROUND_PLAY_MENU.get();
     }
 }
