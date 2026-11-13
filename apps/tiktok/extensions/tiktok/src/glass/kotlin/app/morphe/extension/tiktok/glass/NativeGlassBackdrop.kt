@@ -5,8 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.Matrix
-import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.view.SurfaceView
 import android.view.TextureView
@@ -15,20 +13,10 @@ import android.view.ViewGroup
 
 /** Records only content behind the bar. Never draw the bar or take a window screenshot. Texture layers stay on the GPU. */
 object NativeGlassBackdrop {
-    private val framePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     @JvmStatic @JvmOverloads fun draw(root: View, excluded: View, canvas: Canvas, region: Rect,
-        video: View?, frame: Bitmap?, fallback: Int, frameBounds: Rect? = null, sampleOnly: Boolean = false,
-        videoCandidates: Collection<View>? = null): Int {
-        // Theme probing needs one background color, not another Canvas traversal of
-        // every view intersecting the full bar while a cold tab is being inflated.
-        if (sampleOnly) {
-            val at = IntArray(2)
-            root.getLocationInWindow(at)
-            return ColorProbe(excluded, fallback).apply {
-                visit(root, region.exactCenterX() - at[0], region.exactCenterY() - at[1], 1f)
-            }.color
-        }
-        val painter = Painter(excluded, canvas, region, video, frame, fallback, frameBounds, sampleOnly, videoCandidates)
+        video: View?, frame: Bitmap?, fallback: Int, frameBounds: Rect? = null, sampleOnly: Boolean = false): Int {
+        val painter = Painter(excluded, canvas, region, video, frame, fallback, frameBounds, sampleOnly)
+        painter.plan(root)
         if (!sampleOnly) canvas.drawColor(fallback)
         val location = IntArray(2)
         root.getLocationInWindow(location)
@@ -40,44 +28,63 @@ object NativeGlassBackdrop {
         return painter.background
     }
 
-    private class ColorProbe(val excluded: View, var color: Int) {
-        private var visited = 0
-        private val inverse = Matrix()
-        private val point = FloatArray(2)
-        fun visit(view: View, x: Float, y: Float, parentAlpha: Float) {
+    /** Observe native invalidations, excluding the entire glass branch and its ancestors.
+     * Compose's own draw must never create a backdrop repaint loop. */
+    @JvmStatic fun needsRefresh(root: View, excluded: View): Boolean {
+        val ancestors = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<View, Boolean>())
+        var ancestor: View? = excluded
+        while (ancestor != null && ancestors.add(ancestor)) ancestor = ancestor.parent as? View
+        val queue = java.util.ArrayDeque<View>()
+        // Window/system-bar decoration is not the source scene. In particular,
+        // zero-sized decor views can retain a dirty flag without ever being drawn.
+        queue.add(root.findViewById<View>(android.R.id.content) ?: root)
+        var budget = 1600
+        while (queue.isNotEmpty() && budget-- > 0) {
+            val view = queue.removeFirst()
             if (view === excluded || view.visibility != View.VISIBLE || view.alpha <= 0.01f
-                || view.width <= 0 || view.height <= 0 || visited++ >= 1600) return
-            val inside = x >= 0f && y >= 0f && x < view.width && y < view.height
-            if (!inside && (view !is ViewGroup || view.clipChildren)) return
-            val opacity = parentAlpha * view.alpha
-            val background = view.background
-            if (inside && background is ColorDrawable) {
-                val front = background.color
-                val alpha = Color.alpha(front) * opacity
-                fun channel(f: Int, b: Int) = ((f * alpha + b * (255 - alpha)) / 255).toInt()
-                color = Color.rgb(channel(Color.red(front), Color.red(color)),
-                    channel(Color.green(front), Color.green(color)), channel(Color.blue(front), Color.blue(color)))
-            }
-            if (view is ViewGroup) for (i in 0 until view.childCount) {
-                val child = view.getChildAt(i)
-                if (child === excluded || child.visibility != View.VISIBLE) continue
-                point[0] = x + view.scrollX - child.left
-                point[1] = y + view.scrollY - child.top
-                if (!child.matrix.isIdentity) {
-                    if (!child.matrix.invert(inverse)) continue
-                    inverse.mapPoints(point)
-                }
-                visit(child, point[0], point[1], opacity)
-            }
+                || view.width <= 0 || view.height <= 0) continue
+            if (!ancestors.contains(view) && view.isDirty) return true
+            if (view is ViewGroup) for (i in 0 until view.childCount) queue.add(view.getChildAt(i))
         }
+        return false
     }
 
     private class Painter(val excluded: View, val canvas: Canvas, val region: Rect,
-        val video: View?, val frame: Bitmap?, var background: Int, val frameBounds: Rect?, val sampleOnly: Boolean,
-        val videoCandidates: Collection<View>?) {
+        val video: View?, val frame: Bitmap?, var background: Int, val frameBounds: Rect?, val sampleOnly: Boolean) {
         private var visited = 0
+        private var scanComplete = true
+        private val traverse = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<View, Boolean>())
+
+        fun plan(root: View) {
+            fun mark(view: View) {
+                var current: View? = view
+                while (current != null && traverse.add(current)) current = current.parent as? View
+            }
+            mark(excluded)
+            val queue = java.util.ArrayDeque<View>()
+            queue.add(root)
+            var count = 0
+            while (queue.isNotEmpty() && count++ < 1600) {
+                val view = queue.removeFirst()
+                if (view === excluded || view.visibility != View.VISIBLE) continue
+                if (view is SurfaceView) mark(view)
+                else if (view is ViewGroup) for (i in 0 until view.childCount) queue.add(view.getChildAt(i))
+            }
+            // A truncated scan cannot prove the remaining subtree has no SurfaceView.
+            scanComplete = queue.isEmpty()
+        }
+        private fun isExcluded(view: View): Boolean {
+            if (view === excluded) return true
+            var p = view.parent
+            while (p is View) {
+                if (p === excluded) return true
+                p = p.parent
+            }
+            return false
+        }
+
         fun visit(view: View, x: Float, y: Float) {
-            if (view === excluded || view.visibility != View.VISIBLE || view.alpha <= 0.01f
+            if (isExcluded(view) || view.visibility != View.VISIBLE || view.alpha <= 0.01f
                 || view.width <= 0 || view.height <= 0 || visited++ >= 1600) return
             if (x >= region.right || y >= region.bottom || x+view.width <= region.left || y+view.height <= region.top) return
             val saved = canvas.save()
@@ -93,6 +100,17 @@ object NativeGlassBackdrop {
                         channel(Color.green(color), Color.green(background)), channel(Color.blue(color), Color.blue(background)))
                 }
                 if (view is ViewGroup) {
+                    // Custom page containers draw their own content, not
+                    // just Android child views. Record intact safe subtrees so text and
+                    // images appear in the glass. Never replay SurfaceView display lists.
+                    if (!sampleOnly && scanComplete && !traverse.contains(view)) {
+                        // View.draw(Canvas) bypasses the parent's drawChild transform.
+                        // Compensate the source's own scroll, including a scrolled pager:
+                        // otherwise every selected tab samples page zero's background.
+                        canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+                        view.draw(canvas)
+                        return
+                    }
                     drawBackground(view)
                     if (view.clipChildren) canvas.clipRect(0, 0, view.width, view.height)
                     for (i in 0 until view.childCount) {
@@ -109,16 +127,16 @@ object NativeGlassBackdrop {
                     }
                 } else if (view is TextureView) {
                     // Android's TextureView.draw(RecordingCanvas) records the existing
-                    // TextureLayer directly. During a pager transition, record every
-                    // visible feed texture in native z-order so the edge between adjacent
-                    // video cells cannot fall through to the black backdrop clear.
-                    if (!sampleOnly && (view === video || videoCandidates?.contains(view) == true)
-                        && canvas.isHardwareAccelerated) view.draw(canvas)
+                    // TextureLayer directly. No bitmap, readback or replacement listener.
+                    if (!sampleOnly && view === video && canvas.isHardwareAccelerated) view.draw(canvas)
                 } else if (view is SurfaceView) {
                     drawBackground(view)
                     if (!sampleOnly && view === video && frame != null && !frame.isRecycled)
-                        canvas.drawBitmap(frame, null, frameBounds ?: Rect(0, 0, view.width, view.height), framePaint)
-                } else if (!sampleOnly) view.draw(canvas)
+                        canvas.drawBitmap(frame, null, frameBounds ?: Rect(0, 0, view.width, view.height), null)
+                } else if (!sampleOnly) {
+                    canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+                    view.draw(canvas)
+                }
             } catch (_: RuntimeException) {
                 // A decorative capture must not break playback when a native custom view
                 // cannot be recorded offscreen. Continue with its siblings, as in MEBIECO.

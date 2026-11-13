@@ -9,6 +9,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.RenderNode
 import android.os.SystemClock
 import android.view.*
 import androidx.compose.foundation.Image
@@ -123,10 +124,13 @@ internal object NativeLiquidTabs {
         fun setHomeTab(value: Boolean) {
             if (home == value) return
             home = value
+            backdropDirty = true
             compact(false)
             (barRef.get()?.parent as? View)?.requestLayout()
         }
         private var darkPage by mutableStateOf(initialHome)
+        private val backdropNode = RenderNode("BuwinTikTokTabBackdrop")
+        private var backdropDirty = true
         private val backdropBounds = Rect()
         private val backdropLocation = IntArray(2)
         private var backdropVersion by mutableIntStateOf(0)
@@ -173,12 +177,8 @@ internal object NativeLiquidTabs {
                         val host = barRef.get() ?: return@drawIntoCanvas
                         if (home) {
                             canvas.nativeCanvas.drawColor(android.graphics.Color.BLACK)
-                        } else {
-                            compose.getLocationInWindow(backdropLocation)
-                            backdropBounds.set(backdropLocation[0], backdropLocation[1],
-                                backdropLocation[0] + compose.width, backdropLocation[1] + compose.height)
-                            NativeGlassBackdrop.draw(host.rootView, host, canvas.nativeCanvas, backdropBounds,
-                                null, null, android.graphics.Color.TRANSPARENT)
+                        } else if (backdropNode.hasDisplayList() && canvas.nativeCanvas.isHardwareAccelerated) {
+                            canvas.nativeCanvas.drawRenderNode(backdropNode)
                         }
                     }
                 })
@@ -264,6 +264,7 @@ internal object NativeLiquidTabs {
             // The original pill can grow beyond 56dp. Its Compose host owns the full 76dp
             // frame, including the source's shadow/press space, not just the capsule bounds.
             if (compose.measuredWidth != width || compose.measuredHeight != height) {
+                backdropDirty = true
                 compose.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             }
@@ -323,12 +324,29 @@ internal object NativeLiquidTabs {
             val bar = barRef.get()
             if (bar != null && !app.morphe.extension.tiktok.feed.NativeGlassBar.prepareFrame(bar)) return false
             darkPage = home || (bar?.resources?.configuration?.uiMode?.and(0x30) == 0x20)
-            if (!home && bar?.isShown == true && bar.rootView.isDirty) {
-                backdropVersion++
-                compose.invalidate()
+            if (!home && bar?.isShown == true && compose.width > 0 && compose.height > 0 &&
+                (backdropDirty || NativeGlassBackdrop.needsRefresh(bar.rootView, bar))) {
+                recordBackdrop(bar)
             }
             return true
         }
+        private fun recordBackdrop(bar: View) {
+            compose.getLocationInWindow(backdropLocation)
+            backdropBounds.set(backdropLocation[0], backdropLocation[1],
+                backdropLocation[0] + compose.width, backdropLocation[1] + compose.height)
+            backdropNode.setPosition(0, 0, compose.width, compose.height)
+            val canvas = backdropNode.beginRecording(compose.width, compose.height)
+            try {
+                NativeGlassBackdrop.draw(bar.rootView, bar, canvas, backdropBounds,
+                    null, null, android.graphics.Color.TRANSPARENT)
+            } finally {
+                backdropNode.endRecording()
+            }
+            backdropDirty = false
+            backdropVersion++
+            compose.invalidate()
+        }
+
         override fun observe(event: MotionEvent) {
             val bar = barRef.get() ?: return
             if (home || !bar.isShown || !bar.hasWindowFocus()) return
@@ -345,6 +363,7 @@ internal object NativeLiquidTabs {
                     val slop = ViewConfiguration.get(bar.context).scaledTouchSlop * 2
                     if (kotlin.math.abs(deltaY) > slop &&
                         kotlin.math.abs(deltaY) > kotlin.math.abs(event.rawX - scrollStartX)) {
+                        backdropDirty = true
                         compact(deltaY < 0)
                         scrollStartX = event.rawX
                         scrollStartY = event.rawY
@@ -426,6 +445,7 @@ internal object NativeLiquidTabs {
         }
         fun close() {
             closed = true
+            backdropNode.discardDisplayList()
             compactAnimator?.cancel()
             if (ownsTouch) barRef.get()?.parent?.requestDisallowInterceptTouchEvent(false)
             ownsTouch = false
