@@ -72,25 +72,9 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 internal object NativeLiquidTabs {
-    private fun isTabCandidate(view: View): Boolean {
-        if (view is MirrorView || view.visibility != View.VISIBLE) return false
-        if (!view.isClickable) return false
-        if (view is android.widget.ImageView) return true
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                if (view.getChildAt(i) is android.widget.ImageView) return true
-            }
-        }
-        return false
-    }
-
     private fun nativeTabs(bar: ViewGroup): List<View> {
-        val candidates = (0 until bar.childCount).map { bar.getChildAt(it) }
-            .filter { isTabCandidate(it) }
-        return if (candidates.isNotEmpty()) candidates else {
-            (0 until bar.childCount).map { bar.getChildAt(it) }
-                .filter { it !is MirrorView && it.visibility == View.VISIBLE && it.isClickable }
-        }
+        return (0 until bar.childCount).map { bar.getChildAt(it) }
+            .filter { it !is MirrorView && it.visibility == View.VISIBLE && it.isClickable }
     }
 
     private val hosts = WeakHashMap<View, Host>()

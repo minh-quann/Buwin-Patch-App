@@ -42,6 +42,7 @@ public final class MessengerGlass implements Application.ActivityLifecycleCallba
     @Override public void onActivitySaveInstanceState(Activity a,Bundle b) { }
 
     static boolean isTab(View view) {
+        if (!view.isClickable()) return false;
         if (view instanceof ImageView) return true;
         if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
@@ -62,7 +63,16 @@ public final class MessengerGlass implements Application.ActivityLifecycleCallba
     }
 
     static boolean isTabRow(ViewGroup row, int screenHeight) {
-        if (!row.getClass().getName().contains("LithoView") || !row.isShown()) return false;
+        if (!row.isShown()) return false;
+        boolean bottomHost = false;
+        for (android.view.ViewParent parent = row.getParent(); parent instanceof View;
+                parent = parent.getParent()) {
+            if (((View) parent).getId() == 0x7f0b090f) {
+                bottomHost = true;
+                break;
+            }
+        }
+        if (!bottomHost && !row.getClass().getName().contains("LithoView")) return false;
         android.view.ViewParent p = row.getParent();
         if (p instanceof LinearLayout parent) {
             if (parent.getOrientation() != LinearLayout.VERTICAL || parent.indexOfChild(row) < parent.getChildCount() - 2) return false;
@@ -79,7 +89,7 @@ public final class MessengerGlass implements Application.ActivityLifecycleCallba
         for(int i=0;i<count;i++) {
             View tab=row.getChildAt(i);
             if(tab.getVisibility()!=View.VISIBLE)continue;
-            if(!isTab(tab)) {
+            if(!isTab(tab) && !(bottomHost && tab.isClickable())) {
                 // Non-tab decoration (e.g. background indicator pill)
                 continue;
             }
@@ -88,7 +98,8 @@ public final class MessengerGlass implements Application.ActivityLifecycleCallba
             selected|=isSelectedTab(tab);
             tabCount++;
         }
-        return selected && tabCount>=2 && Math.abs(right-row.getWidth())<=density*4;
+        return selected && tabCount >= 2
+                && Math.abs(right - row.getWidth()) <= density * (bottomHost ? 20 : 4);
     }
     private static final class Watcher implements ViewTreeObserver.OnPreDrawListener {
         final WeakReference<View> root;
