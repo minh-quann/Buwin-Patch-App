@@ -1415,6 +1415,10 @@ public final class VideoOverlayHider {
                 && (soundBar || !(detailPager && resolves(ids, DETAIL_COMMENT_BAR_TARGET)))) {
             hidden[firstCandidate(DETAIL_COMMENT_STRIP_TARGET)] = false;
         }
+        if (strip && selectedViews(found, selected, DETAIL_COMMENT_STRIP_TARGET).stream()
+                .anyMatch(NativeBottomBar::isHomeSpacer)) {
+            hidden[firstCandidate(DETAIL_COMMENT_STRIP_TARGET)] = false;
+        }
         if (!(strip && hidden[firstCandidate(DETAIL_COMMENT_STRIP_TARGET)])) {
             hidden[firstCandidate(DETAIL_MESSAGE_BAR_TARGET)] = false;
         }
@@ -2348,6 +2352,8 @@ public final class VideoOverlayHider {
                     // so the pre-draw pass keeps the transparent row out of sight too.
                     if (target == PLAYER_VIEW_TARGET) {
                         SeeThroughStatusBar.fill(view, wanted, coverId);
+                    } else if (target == DETAIL_COMMENT_STRIP_TARGET && NativeBottomBar.isHomeSpacer(view)) {
+                        setHidden(view, false);
                     } else if (target == CLEAR_SEEK_BAR_TARGET) {
                         // TikTok lays the progress line on the bar's top edge, so a floating pill
                         // standing above the bar would cover it: it goes up by the pill's rise

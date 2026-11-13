@@ -10,6 +10,7 @@ import app.morphe.extension.shared.ResourceIdCache;
 public final class NativeBottomBar {
     private static final ResourceIdCache IDS = new ResourceIdCache();
     private static final WeakHashMap<View, int[]> OWNED = new WeakHashMap<>();
+    private static final WeakHashMap<View, Boolean> HELD_VISIBILITY = new WeakHashMap<>();
     private static final String[] SCRUB_CHROME = {"video_seek_duration_mask", "video_seek_duration"};
 
     private NativeBottomBar() {}
@@ -17,8 +18,8 @@ public final class NativeBottomBar {
     public static void measureFeed(ViewGroup mask) {
         View bar = tabs(mask);
         NativeGlassBar.clearPageFooters(mask);
-        boolean active = NativeGlassBar.isGlass() && bar != null && NativeGlassBar.isHome(bar)
-                && bar.getParent() == mask && bar.getVisibility() == View.VISIBLE;
+        // Pinch and hold-to-speed hide the tabs but the Home pager still owns their space.
+        boolean active = reservesHomeSpace(bar);
         int reserved = active ? NativeGlassBar.reservedHeight(bar) : 0;
         int nativeHeight = active ? bar.getLayoutParams().height : 0;
         View strip = find(mask, "47.7.3:col");
@@ -26,9 +27,17 @@ public final class NativeBottomBar {
         if (strip != null && pager != null && strip.getParent() == pager) {
             ViewGroup.LayoutParams params = strip.getLayoutParams();
             int base = original(strip, params.height);
-            if (base > 0) {
-                if (nativeHeight <= 0) nativeHeight = base;
-                params.height = owned(strip, base, active ? reserved : base, active);
+            if (nativeHeight <= 0) nativeHeight = Math.max(0, base);
+            params.height = owned(strip, base, reserved, active);
+            if (active && strip.getVisibility() == View.GONE) {
+                VideoOverlayHider.setHidden(strip, false);
+                if (strip.getVisibility() == View.GONE) {
+                    HELD_VISIBILITY.put(strip, true);
+                    strip.setVisibility(View.INVISIBLE);
+                }
+            } else if (!active && HELD_VISIBILITY.remove(strip) != null
+                    && strip.getVisibility() == View.INVISIBLE) {
+                strip.setVisibility(View.GONE);
             }
         }
 
@@ -51,6 +60,21 @@ public final class NativeBottomBar {
             int base = original(chrome, params.bottomMargin);
             params.bottomMargin = owned(chrome, base, base + lift, active);
         }
+    }
+
+    static boolean reservesHomeSpace(View bar) {
+        return NativeGlassBar.isGlass() && bar != null && NativeGlassBar.isHome(bar);
+    }
+
+    static boolean isHomeSpacer(View view) {
+        if (!(view.getParent() instanceof View)) return false;
+        View pager = (View) view.getParent();
+        for (android.view.ViewParent parent = pager.getParent(); parent instanceof ViewGroup; parent = parent.getParent()) {
+            ViewGroup container = (ViewGroup) parent;
+            View bar = tabs(container);
+            if (bar != null) return pager == find(container, "viewpager_container") && reservesHomeSpace(bar);
+        }
+        return false;
     }
 
     static View tabs(View mask) {

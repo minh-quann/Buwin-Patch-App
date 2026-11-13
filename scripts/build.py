@@ -174,7 +174,7 @@ def main():
     payloads['buwin/canonical-inputs.json']=(json.dumps(identity,sort_keys=True,indent=2)+'\n').encode()
     payloads['META-INF/MANIFEST.MF']=manifest_bytes({
         'Manifest-Version':'1.0','Name':'Buwin','Version':'0.1.1-local','Timestamp':'0',
-        'Description':'Buwin patches for TikTok, Facebook, Instagram, Messenger and Telegram',
+        'Description':'Buwin patches for ' + ', '.join(app.capitalize() for app in args.apps),
         'Author':'Buwin and upstream contributors','License':'GPL-3.0; see bundled notices',
         'Patcher-Version':'2.0.1','Buwin-Source-Commit':commit,
         'HushGram-Build-Identity':identity['id'],'Buwin-Build-Kind':'local-monorepo'})

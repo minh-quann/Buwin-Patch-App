@@ -169,7 +169,9 @@ val restoreTrustPatch = bytecodePatch(
 
         SystemBrowserLaunchFingerprint.method.routeFacebookBeforeBrowser()
         FacebookLinkLauncherFingerprint.method.routeFacebookLink()
-        FacebookIntentMutatorFingerprint.method.repairFacebookDestination()
+        // Some 586 builds omit this final transformer. The browser and native launcher
+        // hooks above still route Facebook links, and the signer repairs below still apply.
+        FacebookIntentMutatorFingerprint.methodOrNull?.repairFacebookDestination()
 
         method.restoreSigners(packageInfo, signers, FbnsPackageCheckFingerprint.method)
         threads.reportLinkLaunches(sites[0])
