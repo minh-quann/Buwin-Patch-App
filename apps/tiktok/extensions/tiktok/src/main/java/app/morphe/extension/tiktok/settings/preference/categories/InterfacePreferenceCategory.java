@@ -827,7 +827,7 @@ public final class InterfacePreferenceCategory extends ConditionalPreferenceCate
                     Settings.SEE_THROUGH_VIDEO_IN_WINDOW
             ));
             addPreference(new TogglePreference(context, "Buwin Liquid Glass",
-                    "Animated tab selector over a solid black bar. Requires Android 13 or newer and a restart.",
+                    "Refracting glass tabs with blur. Home uses a black background. Requires Android 13 or newer and a restart.",
                     Settings.LIQUID_GLASS_BOTTOM_BAR));
             addPreference(new TogglePreference(
                     context,

@@ -50,22 +50,26 @@ import kotlinx.coroutines.cancel
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
+import app.buwin.glass.AdaptiveGlassBarInk
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+
 internal object NativeLiquidTabs {
     fun nativeChildCount(bar: ViewGroup, count: Int): Int =
         if (count > 0 && bar.getChildAt(count - 1) is MirrorView) count - 1 else count
     private val hosts = WeakHashMap<View, Host>()
     private val queued = WeakHashMap<View, Any>()
     private val fadeLevels = WeakHashMap<View, Float>()
-    fun prepare(bar: View) {
+    fun prepare(bar: View, home: Boolean) {
         if (bar !is ViewGroup) return
-        hosts[bar]?.let { it.hideNativeTabs(); return }
+        hosts[bar]?.let { it.home = home; it.hideNativeTabs(); return }
         if (queued.containsKey(bar)) return
         val token = Any(); queued[bar] = token
         bar.post {
             if (queued[bar] !== token) return@post
             queued.remove(bar)
             if (bar.isAttachedToWindow && hosts[bar] == null) {
-                try { hosts[bar] = Host(bar) }
+                try { hosts[bar] = Host(bar, home) }
                 catch (e: RuntimeException) { android.util.Log.e("morphe: NativeGlass", "Original Kyant tabs could not attach", e) }
             }
         }
@@ -105,7 +109,13 @@ internal object NativeLiquidTabs {
         var mirror = false
         override fun dispatchTouchEvent(event: MotionEvent): Boolean = if (mirror) super.dispatchTouchEvent(event) else false
     }
-    private class Host(bar: ViewGroup) : ViewTreeObserver.OnPreDrawListener, NativeGlassTouchDispatcher.Receiver {
+    private class Host(bar: ViewGroup, initialHome: Boolean) : ViewTreeObserver.OnPreDrawListener, NativeGlassTouchDispatcher.Receiver {
+        var home by mutableStateOf(initialHome)
+        private var darkPage by mutableStateOf(initialHome)
+        private val backdropBounds = Rect()
+        private val backdropLocation = IntArray(2)
+        private var backdropVersion by mutableIntStateOf(0)
+
         private val barRef = WeakReference(bar)
         private val tabs = (0 until bar.childCount).map { bar.getChildAt(it) }
         private val nativeBadges = tabs.map { NativeTabBadges(it) }
@@ -142,10 +152,31 @@ internal object NativeLiquidTabs {
             compose.setParentCompositionContext(recomposer)
             scope.launch { recomposer.runRecomposeAndApplyChanges() }
             compose.setContent {
+                val source = rememberLayerBackdrop(onDraw = {
+                    @Suppress("UNUSED_VARIABLE") val version = backdropVersion
+                    drawIntoCanvas { canvas ->
+                        val host = barRef.get() ?: return@drawIntoCanvas
+                        if (home) {
+                            canvas.nativeCanvas.drawColor(android.graphics.Color.BLACK)
+                        } else {
+                            compose.getLocationInWindow(backdropLocation)
+                            backdropBounds.set(backdropLocation[0], backdropLocation[1],
+                                backdropLocation[0] + compose.width, backdropLocation[1] + compose.height)
+                            NativeGlassBackdrop.draw(host.rootView, host, canvas.nativeCanvas, backdropBounds,
+                                null, null, android.graphics.Color.TRANSPARENT)
+                        }
+                    }
+                })
+                source.graphicsLayer.compositingStrategy = CompositingStrategy.Offscreen
+                val backdrop = remember(source) { NativeFrameBackdrop(source) { backdropVersion } }
                 Box(Modifier.fillMaxSize()) {
-                val tabContent: @Composable RowScope.() -> Unit = {
+                Box(Modifier.fillMaxSize().layerBackdrop(source))
+                val ink = AdaptiveGlassBarInk(backdrop, Modifier.matchParentSize(),
+                    fallback = if (darkPage) Color.White else Color.Black,
+                    knownInk = if (home) Color.White else null)
+                val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                     tabs.forEachIndexed { index, tab ->
-                        val tabInk = if (selected == index) Color.White else Color(0xFFB0B0B0)
+                        val tabInk = ink.value.copy(alpha = if (active || selected == index) 1f else 0.82f)
                         LiquidBottomTab(
                             onClick = {
                                 if (!tab.isSelected) tab.performClick()
@@ -184,12 +215,17 @@ internal object NativeLiquidTabs {
                             && nativeIndex != index && selected != index) tabs[index].performClick()
                         selected = nativeSelection.request(index, nativeIndex, SystemClock.uptimeMillis())
                     },
+                    backdrop = backdrop,
                     tabsCount = tabs.size,
+                    isDark = darkPage,
+                    blurRadiusDp = 1f,
+                    tintActiveContent = false,
+                    activeContent = { tabContent(true) },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .graphicsLayer { alpha = foregroundAlpha }
                         .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)
                 ) {
-                    tabContent()
+                    tabContent(false)
                 }
                 }
             }
@@ -262,6 +298,12 @@ internal object NativeLiquidTabs {
         }
         override fun onPreDraw(): Boolean {
             layout(); sync()
+            val bar = barRef.get()
+            darkPage = home || (bar?.resources?.configuration?.uiMode?.and(0x30) == 0x20)
+            if (!home && bar?.isShown == true && bar.rootView.isDirty) {
+                backdropVersion++
+                compose.invalidate()
+            }
             return true
         }
         override fun dispatch(event: MotionEvent): Boolean {

@@ -7,8 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 
 object NativeGlassRenderer {
-    @JvmStatic fun prepare(bar: View) {
-        if (Build.VERSION.SDK_INT >= 33) NativeLiquidTabs.prepare(bar)
+    @JvmStatic fun prepare(bar: View, home: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) NativeLiquidTabs.prepare(bar, home)
     }
     @JvmStatic fun nativeChildCount(bar: ViewGroup, count: Int): Int =
         if (Build.VERSION.SDK_INT >= 33) NativeLiquidTabs.nativeChildCount(bar, count) else count

@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import app.morphe.extension.shared.settings.HushfeedPause;
 import app.morphe.extension.tiktok.glass.NativeGlassRenderer;
 import app.morphe.extension.tiktok.settings.Settings;
+import app.morphe.extension.tiktok.navigation.BottomTabLabels;
 import app.morphe.extension.tiktok.settings.SettingsStatus;
 
 public final class NativeGlassBar {
@@ -34,14 +35,27 @@ public final class NativeGlassBar {
 
     static void draw(View bar, Canvas canvas) {
         if (isGlass()) {
-            int save = canvas.save();
-            canvas.clipRect(0, 0, bar.getWidth(), bar.getHeight());
-            canvas.drawColor(Color.BLACK);
-            canvas.restoreToCount(save);
-            NativeGlassRenderer.prepare(bar);
+            boolean home = isHome(bar);
+            if (home) {
+                int save = canvas.save();
+                canvas.clipRect(0, 0, bar.getWidth(), bar.getHeight());
+                canvas.drawColor(Color.BLACK);
+                canvas.restoreToCount(save);
+            }
+            NativeGlassRenderer.prepare(bar, home);
         } else {
             release(bar);
         }
+    }
+
+    private static boolean isHome(View bar) {
+        if (!(bar instanceof ViewGroup)) return false;
+        ViewGroup tabs = (ViewGroup) bar;
+        for (int index = 0; index < tabs.getChildCount(); index++) {
+            View tab = tabs.getChildAt(index);
+            if (tab.isSelected() && "HOME".equals(BottomTabLabels.keyFor(tab))) return true;
+        }
+        return false;
     }
 
     public static boolean consumeTouch(View bar, MotionEvent event) {
