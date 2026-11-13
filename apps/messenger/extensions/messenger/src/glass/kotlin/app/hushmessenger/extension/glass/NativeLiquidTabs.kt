@@ -463,7 +463,6 @@ internal object NativeLiquidTabs {
 
         fun sync() {
             regularAppearance.followAppTheme(DarkMode.on(barRef.get()?.context))
-            if (!Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()) compact(false)
             tabs.forEach { if (it.alpha != 0f) it.alpha = 0f }
             barRef.get()?.let { if (it.alpha != 0f) it.alpha = 0f }
             if (tabs.indices.any { shifts.getOrNull(it) != Offset(tabs[it].translationX, tabs[it].translationY) }) {
@@ -575,9 +574,45 @@ internal object NativeLiquidTabs {
             return false
         }
 
+        private var trackingScroll = false
+        private var scrollX = 0f
+        private var scrollY = 0f
+
+        override fun observe(event: MotionEvent) {
+            val bar = barRef.get() ?: return
+            if (!bar.isShown || !bar.hasWindowFocus()) return
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val page = viewportState.contentView()
+                    trackingScroll = page != null && page.getGlobalVisibleRect(touchVisible) &&
+                        touchVisible.contains(event.rawX.toInt(), event.rawY.toInt())
+                    scrollX = event.rawX
+                    scrollY = event.rawY
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!trackingScroll) return
+                    val delta = event.rawY - scrollY
+                    val threshold = ViewConfiguration.get(bar.context).scaledTouchSlop * 2
+                    if (kotlin.math.abs(delta) > threshold &&
+                        kotlin.math.abs(delta) > kotlin.math.abs(event.rawX - scrollX)) {
+                        compact(delta < 0)
+                        scrollX = event.rawX
+                        scrollY = event.rawY
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN -> trackingScroll = false
+            }
+        }
+
+        private fun locateOverlay(bar: View) {
+            val anchor = overlayAnchor(bar)
+            anchor.getLocationInWindow(barAt)
+            barAt[1] += anchor.height - reservedHeight
+        }
+
         fun scrollAway(offset: Int) {
-            val enabled = Settings.LIQUID_GLASS_COLLAPSE_ON_SCROLL.get()
-            if (!enabled || offset == 0) compact(false)
+            if (offset == 0) compact(false)
             else if (offset != previousScrollOffset) compact(offset > previousScrollOffset)
             previousScrollOffset = offset
         }
@@ -608,11 +643,11 @@ internal object NativeLiquidTabs {
             val copied = MotionEvent.obtain(event)
             try {
                 if (fromWindow) {
-                    compose.getLocationInWindow(barAt)
+                    locateOverlay(bar)
                     copied.offsetLocation(-barAt[0].toFloat(), -barAt[1].toFloat())
                 } else {
                     bar.getLocationInWindow(overlayLocation)
-                    compose.getLocationInWindow(barAt)
+                    locateOverlay(bar)
                     copied.offsetLocation((overlayLocation[0] - barAt[0]).toFloat(),
                         (overlayLocation[1] - barAt[1]).toFloat())
                 }
@@ -629,9 +664,8 @@ internal object NativeLiquidTabs {
                     ownsTouch = right > left && copied.x >= left && copied.x < right
                         && copied.y >= top && copied.y < bottom
                         && (copied.x - cx) * (copied.x - cx) + (copied.y - cy) * (copied.y - cy) <= radius * radius
-                        && compose.getGlobalVisibleRect(touchVisible)
-                        && touchVisible.contains(event.rawX.toInt(), event.rawY.toInt())
-                        && (!fromWindow || !NativeGlassTouchDispatcher.covered(bar, event.rawX.toInt(), event.rawY.toInt()))
+                        && (!fromWindow || !NativeGlassTouchDispatcher.covered(
+                            overlayAnchor(bar), event.rawX.toInt(), event.rawY.toInt()))
                 }
                 if (!ownsTouch) return false
                 regularAppearance.setTouching(true, SystemClock.uptimeMillis())
@@ -689,7 +723,7 @@ internal object NativeLiquidTabs {
                 backdropDirty = false
                 return
             }
-            compose.getLocationInWindow(barAt)
+            locateOverlay(bar)
             viewport.set(barAt[0], barAt[1], barAt[0] + compose.width, barAt[1] + compose.height)
             backdropNode.setPosition(0, 0, compose.width, compose.height)
             val canvas = backdropNode.beginRecording(compose.width, compose.height)
@@ -712,7 +746,7 @@ internal object NativeLiquidTabs {
 
         /** Find a native video layer whose visible pixels actually sit behind the glass. */
         private fun updateVideoSource(bar: ViewGroup): View? {
-            compose.getLocationInWindow(barAt)
+            locateOverlay(bar)
             viewport.set(barAt[0], barAt[1], barAt[0] + compose.width, barAt[1] + compose.height)
             val current = videoSource.get()
             if (!videoProbeDirty && current != null && current.isShown

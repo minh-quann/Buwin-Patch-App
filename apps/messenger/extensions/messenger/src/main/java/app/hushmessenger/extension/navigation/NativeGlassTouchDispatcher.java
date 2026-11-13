@@ -17,7 +17,10 @@ import java.util.WeakHashMap;
 
 /** Gives the Compose detector one uninterrupted stream before native pagers see it. */
 public final class NativeGlassTouchDispatcher {
-    public interface Receiver { boolean dispatch(MotionEvent event); }
+    public interface Receiver {
+        boolean dispatch(MotionEvent event);
+        default void observe(MotionEvent event) {}
+    }
     private static final WeakHashMap<Window, WeakReference<Bridge>> WINDOWS = new WeakHashMap<>();
     private static final WeakHashMap<View, WeakReference<Window>> ROOTS = new WeakHashMap<>();
     private NativeGlassTouchDispatcher() { }
@@ -56,8 +59,10 @@ public final class NativeGlassTouchDispatcher {
             bridge.callback = (Window.Callback) Proxy.newProxyInstance(Window.Callback.class.getClassLoader(),
                     new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
                         if ("dispatchTouchEvent".equals(method.getName()) && args != null
-                                && args.length == 1 && args[0] instanceof MotionEvent event
-                                && bound.dispatch(event)) return true;
+                                && args.length == 1 && args[0] instanceof MotionEvent event) {
+                            if (bound.dispatch(event)) return true;
+                            bound.observe(event);
+                        }
                         try { return method.invoke(inner, args); }
                         catch (InvocationTargetException error) { throw error.getCause(); }
                     });
@@ -133,6 +138,12 @@ public final class NativeGlassTouchDispatcher {
         }
         WeakReference<Receiver> gesture = new WeakReference<>(null);
         boolean taken;
+        void observe(MotionEvent event) {
+            for (int i = receivers.size() - 1; i >= 0; i--) {
+                Receiver receiver = receivers.get(i).get();
+                if (receiver != null) receiver.observe(event);
+            }
+        }
         boolean dispatch(MotionEvent event) {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
