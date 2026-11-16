@@ -130,10 +130,12 @@ internal object NativeLiquidTabs {
         return true
     }
 
-    fun release(bar: View) {
+    fun release(bar: View) = release(bar, afterDetach = false)
+
+    private fun release(bar: View, afterDetach: Boolean) {
         queued.remove(bar)
         fadeLevels.remove(bar)
-        hosts.remove(bar)?.close()
+        hosts.remove(bar)?.close(afterDetach)
     }
 
     private class ScopedResources(private val original: Resources) :
@@ -536,6 +538,7 @@ internal object NativeLiquidTabs {
         }
 
         override fun onPreDraw(): Boolean {
+            if (closed) return true
             val bar = barRef.get() ?: return true
             if (!NativeGlassBar.isGlass()) { release(bar); return true }
             if (bar.alpha != 0f) bar.alpha = 0f
@@ -552,7 +555,7 @@ internal object NativeLiquidTabs {
         }
 
         override fun onViewAttachedToWindow(view: View) = Unit
-        override fun onViewDetachedFromWindow(view: View) { release(view) }
+        override fun onViewDetachedFromWindow(view: View) { release(view, afterDetach = true) }
 
         override fun dispatch(event: MotionEvent): Boolean {
             val bar = barRef.get() ?: return false
@@ -890,7 +893,7 @@ internal object NativeLiquidTabs {
             )
         }
 
-        fun close() {
+        fun close(afterDetach: Boolean = false) {
             if (closed) return
             cancelTouch()
             closed = true
@@ -927,12 +930,17 @@ internal object NativeLiquidTabs {
                     tab.alpha = original[i].first
                     tab.importantForAccessibility = original[i].second
                 }
-                compose.disposeComposition()
-                overlayParent.get()?.overlay?.remove(compose)
                 bar.alpha = originalBarAlpha
             }
-            owner.close()
-            scope.cancel()
+            val overlay = overlayParent.get()?.overlay
+            val removeCompose = Runnable {
+                overlay?.remove(compose)
+                compose.disposeComposition()
+                owner.close()
+                scope.cancel()
+            }
+            // A detach callback can run while Android is still traversing its children.
+            if (afterDetach) handler.post(removeCompose) else removeCompose.run()
             backdropNode.discardDisplayList()
             icons = emptyList()
             outlineIcons = emptyList()

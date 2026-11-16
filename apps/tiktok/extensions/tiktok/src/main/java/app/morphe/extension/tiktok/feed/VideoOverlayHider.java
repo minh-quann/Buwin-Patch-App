@@ -410,6 +410,8 @@ public final class VideoOverlayHider {
     private static final int DETAIL_BACK_BUTTON_TARGET = SKYLIGHT_TARGET + 1;
     private static final int FOLLOWING_BAND_TARGET = DETAIL_BACK_BUTTON_TARGET + 1;
     private static final int INTEREST_BUTTONS_TARGET = FOLLOWING_BAND_TARGET + 1;
+    private static final int AUTO_SCROLL_CONTROL_TARGET = INTEREST_BUTTONS_TARGET + 1;
+    private static final int AUTO_SCROLL_SECOND_CONTROL_TARGET = AUTO_SCROLL_CONTROL_TARGET + 1;
     private static final String[][] TRAVERSAL_TARGET_IDS = traversalTargetIds();
     private static final int LOGICAL_TARGET_COUNT = TRAVERSAL_TARGET_IDS.length;
     private static final int TRAVERSAL_TARGET_COUNT = candidateCount(TRAVERSAL_TARGET_IDS);
@@ -1122,7 +1124,7 @@ public final class VideoOverlayHider {
     }
 
     private static String[][] traversalTargetIds() {
-        String[][] targets = new String[INTEREST_BUTTONS_TARGET + 1][];
+        String[][] targets = new String[AUTO_SCROLL_SECOND_CONTROL_TARGET + 1][];
         targets[CAPTION_TARGET] = CAPTION_IDS;
         targets[MUSIC_TARGET] = MUSIC_IDS;
         targets[ACTION_BAR_TARGET] = ACTION_BAR_IDS;
@@ -1163,6 +1165,9 @@ public final class VideoOverlayHider {
         targets[DETAIL_BACK_BUTTON_TARGET] = DETAIL_BACK_BUTTON_IDS;
         targets[FOLLOWING_BAND_TARGET] = FOLLOWING_BAND_IDS;
         targets[INTEREST_BUTTONS_TARGET] = INTEREST_BUTTONS_IDS;
+        // Some feed layouts include a second instance of the same native button.
+        targets[AUTO_SCROLL_CONTROL_TARGET] = new String[] {"47.7.3:bl9"};
+        targets[AUTO_SCROLL_SECOND_CONTROL_TARGET] = new String[] {"47.7.3:bl_"};
         return targets;
     }
 
@@ -1177,7 +1182,8 @@ public final class VideoOverlayHider {
                 || target == TOP_SEARCH_SCRIM_TARGET || target == DETAIL_SEARCH_BOX_TARGET
                 || target == DETAIL_MESSAGE_BAR_TARGET || target == DETAIL_SOUND_BAR_TARGET
                 || target == SKYLIGHT_TARGET || target == DETAIL_BACK_BUTTON_TARGET
-                || target == FOLLOWING_BAND_TARGET;
+                || target == FOLLOWING_BAND_TARGET || target == AUTO_SCROLL_CONTROL_TARGET
+                || target == AUTO_SCROLL_SECOND_CONTROL_TARGET;
     }
 
     private static int candidateCount(String[][] targets) {
@@ -2397,6 +2403,10 @@ public final class VideoOverlayHider {
                         setFaded(view, gone ? 100 : level, fadedClear);
                         TapThroughControls.mark(view, !gone && fadedClear);
                         setHidden(view, gone, View.INVISIBLE);
+                    } else if (target == AUTO_SCROLL_CONTROL_TARGET
+                            || target == AUTO_SCROLL_SECOND_CONTROL_TARGET) {
+                        // Fade and shift the whole button while preserving its native touch target.
+                        setFaded(view, fadeLevel);
                     } else if (target == ACTION_BAR_TARGET) {
                         // The rail's column. Fully faded it goes the way Clear display takes it,
                         // so nothing invisible takes a tap, except under the invisible controls,

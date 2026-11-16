@@ -154,7 +154,7 @@ internal object NativeLiquidTabs {
         private val nativeSelection = NativeTabSelection(0)
         var foregroundAlpha by mutableFloatStateOf(fadeLevels[bar] ?: 1f)
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
-        private var icons by mutableStateOf<List<Bitmap>>(emptyList())
+        private var icons by mutableStateOf<List<Bitmap?>>(List(tabs.size) { null })
         private val roundedIcons by lazy { tabs.map { tabArtwork(it, false) } }
         private val filledRoundedIcons by lazy { tabs.map { tabArtwork(it, true) } }
         private data class Artwork(val drawable: android.graphics.drawable.Drawable?, val state: Int,
@@ -301,22 +301,23 @@ internal object NativeLiquidTabs {
                 // TikTok swaps selected/unselected glyphs after navigation. A one-time
                 // bitmap cache permanently leaves Home filled and the other tabs outlined.
                 // Check five small native subtrees without allocating on unchanged frames.
-                var changed: MutableList<Bitmap>? = null
-                tabs.forEachIndexed { index, tab ->
-                    val view = frameIcons[index]
-                    val drawable = view?.drawable
+                var changed: MutableList<Bitmap?>? = null
+                tabs.indices.forEach { index ->
+                    val view = frameIcons[index] ?: return@forEach
+                    val drawable = view.drawable
                     val state = drawable?.state?.contentHashCode() ?: 0
-                    val width = view?.width ?: 0
-                    val height = view?.height ?: 0
+                    val width = view.width
+                    val height = view.height
+                    if (width <= 0 || height <= 0) return@forEach
                     val previous = artwork[index]
                     if (previous == null || previous.drawable !== drawable || previous.state != state
                         || previous.width != width || previous.height != height
                        ) {
-                        val bitmap = if (view == null) Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-                        else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            .also { view.draw(Canvas(it)) }
                         val image = if (index == tabs.size / 2) trimIcon(bitmap) else bitmap
                         val next = changed ?: icons.toMutableList().also { changed = it }
-                        if (index < next.size) next[index] = image else next.add(image)
+                        next[index] = image
                         artwork[index] = Artwork(drawable, state, width, height)
                     }
                 }
@@ -324,11 +325,15 @@ internal object NativeLiquidTabs {
             }
         }
         override fun onPreDraw(): Boolean {
+            val bar = barRef.get() ?: return true
+            if (closed || !bar.isAttachedToWindow || !bar.isShown || bar.windowVisibility != View.VISIBLE) {
+                backdropDirty = true
+                return true
+            }
             layout(); sync()
-            val bar = barRef.get()
-            if (bar != null && !app.morphe.extension.tiktok.feed.NativeGlassBar.prepareFrame(bar)) return false
-            darkPage = home || (bar?.resources?.configuration?.uiMode?.and(0x30) == 0x20)
-            if (!home && bar?.isShown == true && compose.width > 0 && compose.height > 0 &&
+            if (!app.morphe.extension.tiktok.feed.NativeGlassBar.prepareFrame(bar)) return false
+            darkPage = home || (bar.resources.configuration.uiMode and 0x30 == 0x20)
+            if (!home && compose.width > 0 && compose.height > 0 &&
                 (backdropDirty || NativeGlassBackdrop.needsRefresh(bar.rootView, bar))) {
                 recordBackdrop(bar)
             }
