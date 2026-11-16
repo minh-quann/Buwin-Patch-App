@@ -412,6 +412,7 @@ public final class VideoOverlayHider {
     private static final int INTEREST_BUTTONS_TARGET = FOLLOWING_BAND_TARGET + 1;
     private static final int AUTO_SCROLL_CONTROL_TARGET = INTEREST_BUTTONS_TARGET + 1;
     private static final int AUTO_SCROLL_SECOND_CONTROL_TARGET = AUTO_SCROLL_CONTROL_TARGET + 1;
+    private static final int AUTO_SCROLL_V2_CONTROL_TARGET = AUTO_SCROLL_SECOND_CONTROL_TARGET + 1;
     private static final String[][] TRAVERSAL_TARGET_IDS = traversalTargetIds();
     private static final int LOGICAL_TARGET_COUNT = TRAVERSAL_TARGET_IDS.length;
     private static final int TRAVERSAL_TARGET_COUNT = candidateCount(TRAVERSAL_TARGET_IDS);
@@ -1124,7 +1125,7 @@ public final class VideoOverlayHider {
     }
 
     private static String[][] traversalTargetIds() {
-        String[][] targets = new String[AUTO_SCROLL_SECOND_CONTROL_TARGET + 1][];
+        String[][] targets = new String[AUTO_SCROLL_V2_CONTROL_TARGET + 1][];
         targets[CAPTION_TARGET] = CAPTION_IDS;
         targets[MUSIC_TARGET] = MUSIC_IDS;
         targets[ACTION_BAR_TARGET] = ACTION_BAR_IDS;
@@ -1168,6 +1169,8 @@ public final class VideoOverlayHider {
         // Some feed layouts include a second instance of the same native button.
         targets[AUTO_SCROLL_CONTROL_TARGET] = new String[] {"47.7.3:bl9"};
         targets[AUTO_SCROLL_SECOND_CONTROL_TARGET] = new String[] {"47.7.3:bl_"};
+        // AutoScrollButtonAssemV2 and V2NoText share this root.
+        targets[AUTO_SCROLL_V2_CONTROL_TARGET] = new String[] {"47.7.3:bl8"};
         return targets;
     }
 
@@ -1182,8 +1185,11 @@ public final class VideoOverlayHider {
                 || target == TOP_SEARCH_SCRIM_TARGET || target == DETAIL_SEARCH_BOX_TARGET
                 || target == DETAIL_MESSAGE_BAR_TARGET || target == DETAIL_SOUND_BAR_TARGET
                 || target == SKYLIGHT_TARGET || target == DETAIL_BACK_BUTTON_TARGET
-                || target == FOLLOWING_BAND_TARGET || target == AUTO_SCROLL_CONTROL_TARGET
-                || target == AUTO_SCROLL_SECOND_CONTROL_TARGET;
+                || target == FOLLOWING_BAND_TARGET || isAutoScrollControl(target);
+    }
+
+    private static boolean isAutoScrollControl(int target) {
+        return target >= AUTO_SCROLL_CONTROL_TARGET && target <= AUTO_SCROLL_V2_CONTROL_TARGET;
     }
 
     private static int candidateCount(String[][] targets) {
@@ -2403,8 +2409,7 @@ public final class VideoOverlayHider {
                         setFaded(view, gone ? 100 : level, fadedClear);
                         TapThroughControls.mark(view, !gone && fadedClear);
                         setHidden(view, gone, View.INVISIBLE);
-                    } else if (target == AUTO_SCROLL_CONTROL_TARGET
-                            || target == AUTO_SCROLL_SECOND_CONTROL_TARGET) {
+                    } else if (isAutoScrollControl(target)) {
                         // Fade and shift the whole button while preserving its native touch target.
                         setFaded(view, fadeLevel);
                     } else if (target == ACTION_BAR_TARGET) {
@@ -2680,10 +2685,15 @@ public final class VideoOverlayHider {
         }
         int[] ids = new int[TRAVERSAL_TARGET_COUNT];
         int at = 0;
-        for (String[] names : TRAVERSAL_TARGET_IDS) {
-            for (String name : names) {
+        for (int target = 0; target < TRAVERSAL_TARGET_IDS.length; target++) {
+            for (String name : TRAVERSAL_TARGET_IDS[target]) {
                 // The package read where the lookup is, so the anchor table can trace it.
-                ids[at++] = resolveIdentifier(activity, activity.getPackageName(), name, false);
+                int id = resolveIdentifier(activity, activity.getPackageName(), name, false);
+                if (id == 0 && isAutoScrollControl(target)) {
+                    // The patched APK can retain the trill resource table under the musically app ID.
+                    id = resolveIdentifier(activity, "com.ss.android.ugc.trill", name, false);
+                }
+                ids[at++] = id;
             }
         }
         CandidateIds table = new CandidateIds(packageName, generation, ids);

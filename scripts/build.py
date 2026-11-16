@@ -178,7 +178,10 @@ def main():
         'Author':'Buwin and upstream contributors','License':'GPL-3.0; see bundled notices',
         'Patcher-Version':'2.0.1','Buwin-Source-Commit':commit,
         'HushGram-Build-Identity':identity['id'],'Buwin-Build-Kind':'local-monorepo'})
-    bundle=out/'Buwin-Patch-App-0.1.1-local.mpp'
+    dist=ROOT/'dist'
+    dist.mkdir(exist_ok=True)
+    published=dist/'Buwin-Patch-App.mpp'
+    bundle=dist/'.Buwin-Patch-App.building'
     with ZipFile(bundle,'w',ZIP_DEFLATED) as z:
         for source in sorted(classes.rglob('*')):
             if source.is_file():z.write(source,source.relative_to(classes).as_posix())
@@ -186,6 +189,11 @@ def main():
     with ZipFile(bundle) as z:
         if z.testzip() is not None:raise RuntimeError('ZIP verification failed')
         if len(z.namelist())!=len(set(z.namelist())):raise RuntimeError('Duplicate ZIP entry')
-    print('Bundle:',bundle)
-    print('SHA256:',hashlib.sha256(bundle.read_bytes()).hexdigest())
+    digest=hashlib.sha256(bundle.read_bytes()).hexdigest()
+    bundle.replace(published)
+    checksum=dist/'.Buwin-Patch-App.sha256.building'
+    checksum.write_text(f'{digest}  {published.name}\n')
+    checksum.replace(dist/'Buwin-Patch-App.mpp.sha256')
+    print('Bundle:',published)
+    print('SHA256:',digest)
 if __name__=='__main__':main()

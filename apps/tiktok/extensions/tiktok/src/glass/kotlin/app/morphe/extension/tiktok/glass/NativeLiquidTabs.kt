@@ -2,7 +2,6 @@
 package app.morphe.extension.tiktok.glass
 
 import app.buwin.glass.NativeTabSelection
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -52,11 +51,13 @@ import kotlinx.coroutines.cancel
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
-import app.buwin.glass.AdaptiveGlassBarInk
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 internal object NativeLiquidTabs {
+    private const val CAPSULE_HEIGHT_DP = 56f
+    private const val CAPSULE_INSET_DP = 16f
+
     fun nativeChildCount(bar: ViewGroup, count: Int): Int =
         if (count > 0 && bar.getChildAt(count - 1) is MirrorView) count - 1 else count
     private val hosts = WeakHashMap<View, Host>()
@@ -112,16 +113,6 @@ internal object NativeLiquidTabs {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean = if (mirror) super.dispatchTouchEvent(event) else false
     }
     private class Host(bar: ViewGroup, initialHome: Boolean) : ViewTreeObserver.OnPreDrawListener, NativeGlassTouchDispatcher.Receiver {
-        private var compactProgress by mutableFloatStateOf(0f)
-        private val capsuleHeightDp: Float get() = 56f - 12f * compactProgress
-        private fun capsuleInsetPx(width: Int, density: Float): Float =
-            16f * density + (width - 32f * density).coerceAtLeast(0f) * 0.11f * compactProgress
-        private var sceneWidth by mutableIntStateOf(0)
-        private var compactTarget = false
-        private var compactAnimator: ValueAnimator? = null
-        private var scrollStartX = 0f
-        private var scrollStartY = 0f
-        private var observeScroll = false
         var home by mutableStateOf(initialHome)
             private set
 
@@ -129,7 +120,6 @@ internal object NativeLiquidTabs {
             if (home == value) return
             home = value
             backdropDirty = true
-            compact(false)
             (barRef.get()?.parent as? View)?.requestLayout()
         }
         private var darkPage by mutableStateOf(initialHome)
@@ -192,12 +182,12 @@ internal object NativeLiquidTabs {
                 val backdrop = remember(source) { NativeFrameBackdrop(source) { backdropVersion } }
                 Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().layerBackdrop(source))
-                val ink = AdaptiveGlassBarInk(backdrop, Modifier.matchParentSize(),
-                    fallback = if (darkPage) Color.White else Color.Black,
-                    knownInk = if (home) Color.White else null)
+                // Offscreen bitmap readback can queue HWUI frames during a window transition.
+                // Use the page theme for icon contrast and keep the lens on the GPU.
+                val ink = if (darkPage) Color.White else Color.Black
                 val tabContent: @Composable RowScope.(Boolean) -> Unit = { active ->
                     tabs.forEachIndexed { index, tab ->
-                        val tabInk = ink.value.copy(alpha = if (active || selected == index) 1f else 0.82f)
+                        val tabInk = ink.copy(alpha = if (active || selected == index) 1f else 0.82f)
                         LiquidBottomTab(
                             onClick = {
                                 if (!tab.isSelected) tab.performClick()
@@ -241,14 +231,13 @@ internal object NativeLiquidTabs {
                     tabsCount = tabs.size,
                     isDark = darkPage,
                     floating = !home,
-                    barHeightDp = capsuleHeightDp,
+                    barHeightDp = CAPSULE_HEIGHT_DP,
                     blurRadiusDp = 1f,
                     tintActiveContent = false,
                     activeContent = { tabContent(true) },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .graphicsLayer { alpha = foregroundAlpha }
-                        .padding(horizontal = (capsuleInsetPx(sceneWidth, compose.resources.displayMetrics.density)
-                            / compose.resources.displayMetrics.density).dp).padding(top = 8.dp, bottom = 12.dp)
+                        .padding(horizontal = CAPSULE_INSET_DP.dp).padding(top = 8.dp, bottom = 12.dp)
                 ) {
                     tabContent(false)
                 }
@@ -263,7 +252,6 @@ internal object NativeLiquidTabs {
         fun layout() {
             val bar = barRef.get() ?: return
             val width = bar.width.coerceAtLeast(1)
-            sceneWidth = width
             val height = bar.height.coerceAtLeast(1)
             // The original pill can grow beyond 56dp. Its Compose host owns the full 76dp
             // frame, including the source's shadow/press space, not just the capsule bounds.
@@ -356,45 +344,6 @@ internal object NativeLiquidTabs {
             compose.invalidate()
         }
 
-        override fun observe(event: MotionEvent) {
-            val bar = barRef.get() ?: return
-            if (home || !bar.isShown || !bar.hasWindowFocus()) return
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    observeScroll = !NativeGlassTouchDispatcher.covered(bar) &&
-                        bar.getGlobalVisibleRect(touchVisible) && event.rawY < touchVisible.top
-                    scrollStartX = event.rawX
-                    scrollStartY = event.rawY
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (!observeScroll) return
-                    val deltaY = event.rawY - scrollStartY
-                    val slop = ViewConfiguration.get(bar.context).scaledTouchSlop * 2
-                    if (kotlin.math.abs(deltaY) > slop &&
-                        kotlin.math.abs(deltaY) > kotlin.math.abs(event.rawX - scrollStartX)) {
-                        backdropDirty = true
-                        compact(deltaY < 0)
-                        scrollStartX = event.rawX
-                        scrollStartY = event.rawY
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL,
-                MotionEvent.ACTION_POINTER_DOWN -> observeScroll = false
-            }
-        }
-
-        private fun compact(value: Boolean) {
-            if (compactTarget == value) return
-            compactTarget = value
-            compactAnimator?.cancel()
-            compactAnimator = ValueAnimator.ofFloat(compactProgress, if (value) 1f else 0f).apply {
-                duration = 200L
-                interpolator = android.view.animation.DecelerateInterpolator()
-                addUpdateListener { compactProgress = it.animatedValue as Float }
-                start()
-            }
-        }
-
         override fun dispatch(event: MotionEvent): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 if (!app.morphe.extension.tiktok.feed.NativeGlassBar.isGlass()) return false
@@ -425,10 +374,10 @@ internal object NativeLiquidTabs {
                 copied.offsetLocation(-compose.left.toFloat(), -compose.top.toFloat())
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     val d = bar.resources.displayMetrics.density
-                    val inset = capsuleInsetPx(compose.width, d)
+                    val inset = CAPSULE_INSET_DP*d
                     val bottom = compose.height - 12*d
                     ownsTouch = copied.x >= inset && copied.x < compose.width - inset
-                        && copied.y >= bottom - capsuleHeightDp*d && copied.y < bottom
+                        && copied.y >= bottom - CAPSULE_HEIGHT_DP*d && copied.y < bottom
                     if (ownsTouch && fromWindow && NativeGlassTouchDispatcher.covered(bar)) ownsTouch = false
                     if (ownsTouch) bar.parent?.requestDisallowInterceptTouchEvent(true)
                 }
@@ -448,7 +397,6 @@ internal object NativeLiquidTabs {
         fun close() {
             closed = true
             backdropNode.discardDisplayList()
-            compactAnimator?.cancel()
             if (ownsTouch) barRef.get()?.parent?.requestDisallowInterceptTouchEvent(false)
             ownsTouch = false
             val bar = barRef.get()

@@ -106,7 +106,7 @@ Monorepo đóng gói một bundle Morphe (`.mpp`) duy nhất cho **TikTok**, **F
 python3 scripts/build.py
 ```
 
-Kết quả xuất ra tại `build/Buwin-Patch-App-0.1.1-local.mpp`. Hỗ trợ các cờ `--apps <tên app...>`, `--patches-only`, `--skip-patches`.
+Kết quả xuất ra tại `dist/Buwin-Patch-App.mpp`. Hỗ trợ các cờ `--apps <tên app...>`, `--patches-only`, `--skip-patches`.
 
 ### 2. Gộp Buwin Keyboard vào bundle chung
 

@@ -151,6 +151,37 @@ public class BurnInGuardTest {
         }
     }
 
+    @Test
+    public void allNativeAutoScrollButtonsDimAndRecoverOutsideTheFeedCell() {
+        String[] names = {"47.7.3:bl9", "47.7.3:bl_", "47.7.3:bl8"};
+        try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+            feed(controller.get());
+            FrameLayout root = (FrameLayout) ((FrameLayout) activity.findViewById(android.R.id.content)).getChildAt(0);
+            View[] buttons = new View[names.length];
+            for (int i = 0; i < names.length; i++) {
+                int id = 0x7f0a1d10 + i;
+                VideoOverlayHider.resolveForTests(names[i], id);
+                buttons[i] = new View(activity);
+                buttons[i].setId(id);
+                buttons[i].setClickable(true);
+                root.addView(buttons[i]);
+            }
+            Settings.BURN_IN_GUARD.save(BurnInGuard.DIM);
+            VideoOverlayHider.applyTo(activity);
+            after(BurnInGuard.idleAfterMs() + BurnInGuard.FADE_OUT_MS);
+            for (View button : buttons) {
+                assertEquals(DIMMED, button.getAlpha(), 0.0001f);
+                assertTrue(button.isClickable());
+            }
+
+            touch();
+            after(BurnInGuard.FADE_IN_MS);
+            for (View button : buttons) assertEquals(1f, button.getAlpha(), 0.0001f);
+        } finally {
+            for (String name : names) VideoOverlayHider.resolveForTests(name, 0);
+        }
+    }
+
     /** A press that opened something else ends there, and its up never reaches the feed's window. */
     @Test
     public void aTouchWhoseLiftWentElsewhereStillLetsTheControlsDim() {
