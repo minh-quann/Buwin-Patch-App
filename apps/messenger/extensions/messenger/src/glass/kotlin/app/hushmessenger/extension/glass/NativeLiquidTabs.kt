@@ -361,7 +361,8 @@ internal object NativeLiquidTabs {
                                         AdaptiveGlassIcon(
                                             bitmap, barInk,
                                             Modifier.size((26f * (1f - 0.16f * compactProgress)).dp)
-                                                .graphicsLayer { alpha = if (active) 1f else 0.82f }
+                                                .graphicsLayer { alpha = if (active) 1f else 0.82f },
+                                            accent = if (active) Color(if (darkPage) 0xFF4599FF.toInt() else 0xFF0084FF.toInt()) else null
                                         )
                                     }
                                     GlassTabBadge(badges.getOrNull(index).orEmpty(), Modifier.align(Alignment.TopEnd))
