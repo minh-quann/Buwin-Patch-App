@@ -2,6 +2,8 @@
 package app.hushmessenger.extension.glass
 
 import android.content.Context
+import app.buwin.glass.GlassTabBadge
+import app.buwin.glass.NativeTabBadges
 import app.buwin.glass.NativeTabSelection
 import app.buwin.glass.RegularGlassAppearance
 import app.buwin.glass.AdaptiveGlassBarInk
@@ -221,6 +223,7 @@ internal object NativeLiquidTabs {
         private val artwork = arrayOfNulls<Artwork>(tabs.size)
         private val backdropNode = RenderNode("BuwinLiquidTabsBackdrop")
         private var backdropVersion by mutableIntStateOf(0)
+        private val nativeBadges = tabs.map { NativeTabBadges(it) }
         private var badges by mutableStateOf<List<String>>(emptyList())
         private var darkPage by mutableStateOf(DarkMode.on(barRef.get()?.context))
         private val regularAppearance = RegularGlassAppearance(darkPage)
@@ -361,14 +364,7 @@ internal object NativeLiquidTabs {
                                                 .graphicsLayer { alpha = if (active) 1f else 0.82f }
                                         )
                                     }
-                                    val badge = badges.getOrNull(index).orEmpty()
-                                    if (badge.isNotEmpty()) BasicText(
-                                        badge,
-                                        modifier = Modifier.align(Alignment.TopEnd)
-                                            .background(Color(0xFFE41E3F), CircleShape)
-                                            .padding(horizontal = 3.dp, vertical = 1.dp),
-                                        style = TextStyle(color = Color.White, fontSize = 10.sp)
-                                    )
+                                    GlassTabBadge(badges.getOrNull(index).orEmpty(), Modifier.align(Alignment.TopEnd))
                                 }
                             }
                         }
@@ -477,7 +473,8 @@ internal object NativeLiquidTabs {
                 themeDirty = true
                 wake()
             }
-            val nextBadges = tabs.map { badge(it) }
+            nativeBadges.forEach { it.refresh() }
+            val nextBadges = nativeBadges.map { it.badgeText() }
             if (badges != nextBadges) badges = nextBadges
             val iconNow = SystemClock.uptimeMillis()
             val needsArtwork = lastArtworkSelection != index || lastIconScanAt == Long.MIN_VALUE || iconNow-lastIconScanAt >= 160L
@@ -946,20 +943,6 @@ internal object NativeLiquidTabs {
             outlineIcons = emptyList()
         }
 
-        private val badgePattern = Regex("[0-9]{1,4}\\+?")
-        private fun badge(view: View): String {
-            if (view.visibility != View.VISIBLE) return ""
-            if (view is android.widget.TextView) {
-                val text = view.text.toString().trim()
-                if (text.matches(badgePattern) || text == "•") return text
-            }
-            if (view is ViewGroup) for (i in 0 until view.childCount) {
-                val text = badge(view.getChildAt(i))
-                if (text.isNotEmpty()) return text
-            }
-            return ""
-        }
-
         private fun trimIcon(bitmap: Bitmap): Bitmap {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -983,7 +966,7 @@ internal object NativeLiquidTabs {
         }
 
         private fun icon(view: View): android.widget.ImageView? {
-            if (view.visibility != View.VISIBLE) return null
+            if (view.visibility != View.VISIBLE || nativeBadges.any { it.isBadge(view) }) return null
             if (view is android.widget.ImageView && view.width > 0 && view.height > 0) return view
             if (view is ViewGroup) {
                 for (i in 0 until view.childCount) {

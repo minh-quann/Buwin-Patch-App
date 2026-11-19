@@ -66,7 +66,7 @@ def compile_kotlin(android, destination):
     core = ROOT.parents[1] / 'shared/glass-core/src/main/kotlin'
     if not core.is_dir(): raise RuntimeError('Missing monorepo shared/glass-core sources')
     sources += sorted(p for p in core.rglob('*.kt') if p.name in {
-        'DampedDragAnimation.kt', 'DragGestureInspector.kt', 'InteractiveHighlight.kt', 'GlassTabInput.kt', 'AdaptiveGlassIcon.kt',
+        'DampedDragAnimation.kt', 'DragGestureInspector.kt', 'InteractiveHighlight.kt', 'GlassTabInput.kt', 'AdaptiveGlassIcon.kt', 'NativeTabBadges.kt',
     })
     plugin = cached('org.jetbrains.kotlin', 'kotlin-compose-compiler-plugin-embeddable', version)
     run(['java', '-cp', os.pathsep.join(map(str, runtime)),
