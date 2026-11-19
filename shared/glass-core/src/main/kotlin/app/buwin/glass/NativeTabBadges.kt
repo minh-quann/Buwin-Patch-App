@@ -139,6 +139,7 @@ class NativeTabBadges(private val tab: View) {
             }
         }
         findMountedDrawableBadge(tab)?.let { return it }
+        findCustomViewBadgeText(tab)?.let { return it }
         findDescriptionBadge(tab)?.let { return it }
         return ""
     }
@@ -159,6 +160,16 @@ class NativeTabBadges(private val tab: View) {
 
     private fun findMountedDrawableBadge(view: View, depth: Int = 0): String? {
         if (view.visibility != View.VISIBLE || view.alpha <= 0f || depth > 2) return null
+        for (field in fields(view.javaClass)) {
+            if (!Drawable::class.java.isAssignableFrom(field.type)) continue
+            try {
+                val drawable = field.get(view) as? Drawable ?: continue
+                if (drawable === view.background || drawable === view.foreground || !drawable.isVisible) continue
+                drawableText(drawable)?.let { return it }
+            } catch (_: ReflectiveOperationException) {
+            } catch (_: RuntimeException) {
+            }
+        }
         if (view is ViewGroup) {
             for (drawable in mountedDrawables(view)) {
                 if (!drawable.isVisible) continue
@@ -166,6 +177,27 @@ class NativeTabBadges(private val tab: View) {
             }
             for (i in 0 until view.childCount) {
                 findMountedDrawableBadge(view.getChildAt(i), depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findCustomViewBadgeText(view: View): String? {
+        if (view.visibility != View.VISIBLE || view.alpha <= 0f) return null
+        if (view !is TextView && view !is ViewGroup) {
+            for (field in fields(view.javaClass)) {
+                if (!CharSequence::class.java.isAssignableFrom(field.type)) continue
+                try {
+                    val text = (field.get(view) as? CharSequence)?.toString()?.trim().orEmpty()
+                    if (text == "•" || BADGE_TEXT_PATTERN.matches(text)) return text
+                } catch (_: ReflectiveOperationException) {
+                } catch (_: RuntimeException) {
+                }
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findCustomViewBadgeText(view.getChildAt(i))?.let { return it }
             }
         }
         return null
@@ -244,14 +276,14 @@ class NativeTabBadges(private val tab: View) {
         private val COUNT_GETTERS = arrayOf("getBadgeCount", "getUnreadCount", "getNotificationCount")
         private val BADGE_TEXT_PATTERN = Regex("[1-9][0-9]{0,3}\\+?")
         private val POSITIONAL_NOISE = Regex(
-            "(?i)\\b(?:tab|page|item|thẻ|mục)\\s*\\d+\\s*(?:of|/|trên)\\s*\\d+\\b|\\b\\d+\\s*(?:of|out of|trên)\\s*\\d+\\b|\\b\\d+/\\d+\\b"
+            "(?i)\\b(?:tab|page|item|thẻ|mục)\\s*\\d+\\s*(?:of|in|/|trong|trên)\\s*\\d+\\b|\\b\\d+\\s*(?:of|out of|trong|trên)\\s*\\d+\\b|\\b\\d+/\\d+\\b"
         )
         private val PLUS_COUNT = Regex("\\b([1-9][0-9]{0,3}\\+)")
         private val COUNT_BEFORE_KEYWORD = Regex(
-            "(?i)(?:^|[,(:\\s])([1-9][0-9]{0,3})\\s*(?:unread|new|notification|notifications|message|messages|request|requests|alert|alerts|chưa đọc|mới|thông báo|tin nhắn|lời mời)\\b"
+            "(?i)(?:^|[,(:\\s])([1-9][0-9]{0,3})\\s*(?:unread|new|notification|notifications|message|messages|request|requests|alert|alerts|chưa đọc|chưa xem|mới|thông báo|tin nhắn|lời mời)\\b"
         )
         private val COUNT_AFTER_KEYWORD = Regex(
-            "(?i)\\b(?:unread|new|notification|notifications|message|messages|request|requests|alert|alerts|chưa đọc|mới|thông báo|tin nhắn|lời mời)[^0-9]{0,16}([1-9][0-9]{0,3})(?:\\b|$)"
+            "(?i)\\b(?:unread|new|notification|notifications|message|messages|request|requests|alert|alerts|chưa đọc|chưa xem|mới|thông báo|tin nhắn|lời mời)[^0-9]{0,16}([1-9][0-9]{0,3})(?:\\b|$)"
         )
         private val TRAILING_COMMA_COUNT = Regex(",\\s*([1-9][0-9]{0,3})\\s*$")
         private val UNREAD_DOT_HINT = Regex("(?i)\\b(?:unread|new notifications?|new activity|chưa đọc|thông báo mới)\\b")
