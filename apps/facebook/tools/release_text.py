@@ -3,8 +3,7 @@
   py -3.13 tools/release_text.py cut --version 0.9.0 --summary FILE [--date 2026-10-09]
   py -3.13 tools/release_text.py bump --version 0.9.0
   py -3.13 tools/release_text.py check-translations
-  py -3.13 tools/release_text.py github-notes --version 0.9.0 --checked FILE --out FILE
-  py -3.13 tools/release_text.py github-notes --version 0.9.0 --draft --out FILE
+  py -3.13 tools/release_text.py github-notes --version 0.9.0 --out FILE
   py -3.13 tools/release_text.py index --version 0.9.0 --created 2026-10-09T17:03:42
         --bundle-summary FILE --readme-summary FILE --runtime N --patch N
 
@@ -12,16 +11,18 @@ Each command checks its inputs and writes nothing when a check fails. scripts/re
 runs them in order, and each one can also run alone.
 
 cut          Renames "## Unreleased" to "## X.Y.Z (date)" and puts the summary first as a
-             Facebook bullet, which Morphe Manager shows and the GitHub notes open with.
+             plain bullet (no label, which is how a Facebook change is written), which Morphe
+             Manager shows and the GitHub notes open with. A leftover "**Facebook:** " label on any
+             Unreleased bullet is dropped by the cut.
 bump         The version in gradle.properties and the README's version badge.
 check-translations
              Every table in extensions/shared/library/src/main/l10n translates the same strings,
              and L10nTranslations.java is what scripts/gen-l10n.py makes of them.
-github-notes The notes for a GitHub release, from the whole CHANGELOG section: every bullet kept,
-             the scope label taken off, bold turned into backticks, Tooling bullets under
-             "Behind the scenes". The in-app update check (ReleaseCheck.java) reads the Facebook
-             build a release targets from the notes, so the first sentence it would read has to
-             name the newest declared build.
+github-notes The notes for a GitHub release, from the CHANGELOG section: every Facebook bullet kept,
+             any leftover Facebook label taken off, bold turned into backticks, Tooling bullets left
+             in the CHANGELOG only. The in-app update check (ReleaseCheck.java) reads the Facebook
+             build a release targets from the notes, so How to update opens with "This release
+             targets Facebook <newest declared build>." and no earlier sentence may name another.
 index        patches-bundle.json, the README's latest-release sentence and the bug form's version
              placeholder, for the release that was just published. The bundle description is
              the release facts, then the section's ### groups, which Morphe Manager shows for the
@@ -29,6 +30,8 @@ index        patches-bundle.json, the README's latest-release sentence and the b
 """
 
 import argparse
+import base64
+import binascii
 import contextlib
 import datetime
 import importlib.util
@@ -44,11 +47,14 @@ REPOSITORY = "SysAdminDoc/Hushfacebook"
 PACKAGE = "com.facebook.katana"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 DASHES = ("—", "–")
-# Morphe Manager's scope: "Facebook", or "Facebook - <area>", and the development-only "Tooling".
-BULLET = re.compile(r"^\* \*\*(?P<scope>Facebook(?: - [^*]+)?|Tooling):\*\* (?P<text>\S.*)$")
+# A bullet with no label is a Facebook change: the repo patches one app, so a "Facebook:" label only
+# repeated it. A bullet may still carry that label (or "Facebook - <area>"), which counts the same, and
+# "Tooling" marks the development-only ones. Any other label is refused, since it names no change to the app.
+APP = "Facebook"
+BULLET = re.compile(r"^\* (?:\*\*(?P<scope>Facebook(?: - [^*]+)?|Tooling):\*\* )?(?P<text>\S.*)$")
+OTHER_LABEL = re.compile(r"^\* \*\*[^*]+:\*\* ")
 GROUPS = {"Added": "New in this release", "Fixed": "Fixes", "Changed": "Other changes", "Removed": "Removed",
           "Reported issues": "Reported issues"}
-TOOLING_GROUP = "Behind the scenes"
 ABI_NAMES = {"ARM64_V8A": "arm64-v8a", "ARMEABI_V7A": "armeabi-v7a", "X86_64": "x86_64", "X86": "x86"}
 
 # ReleaseCheck.java's reading of release notes, kept in step with it: the first sentence holding a
@@ -109,16 +115,17 @@ def parse_section(body: str, name: str) -> tuple[list[str], list[tuple[str, str,
             heading = line[4:].strip()
             continue
         bullet = BULLET.match(line)
+        if bullet and not bullet.group("scope") and OTHER_LABEL.match(line):
+            fail(f"a {name} bullet is labeled for something other than Tooling, so Morphe Manager can't show it as a "
+                 f"{APP} change (leave the label off): {line[:80]}")
         if not bullet:
-            if line.startswith("* "):
-                fail(f"a {name} bullet isn't scoped Facebook or Tooling, so Morphe Manager can't show it: {line[:80]}")
             fail(f"a {name} bullet runs over more than one line, join it: {line[:80]}")
         if any(d in line for d in DASHES):
             fail(f"a {name} bullet has an em or en dash: {line[:80]}")
         if heading is None:
             loose.append(line)
         else:
-            grouped.append((heading, bullet.group("scope"), bullet.group("text")))
+            grouped.append((heading, bullet.group("scope") or APP, bullet.group("text")))
     return loose, grouped
 
 
@@ -143,11 +150,12 @@ def cut(root: Path, version: str, summary: str, date: str | None = None) -> str:
         fail("an Unreleased bullet sits outside a ### heading, put it under one: " + loose[0][:80])
     if not grouped:
         fail("Unreleased has no bullets")
-    if summary.startswith("* ") or BULLET.match(summary):
-        fail("the summary is the bullet's text alone; cut adds the Facebook label")
+    if summary.startswith("* ") or OTHER_LABEL.match("* " + summary):
+        fail("the summary is the bullet's text alone; cut writes the bullet")
     heading = f"## {version} ({date})"
-    body = text[start:end].lstrip("\n")
-    new = text[: start - len("## Unreleased\n")] + heading + "\n\n* **Facebook:** " + summary + "\n\n" + body + text[end:]
+    # A bullet that still opens with "**Facebook:** " loses the label here, so released text never has it.
+    body = re.sub(rf"(?m)^\* \*\*{APP}:\*\* ", "* ", text[start:end].lstrip("\n"))
+    new = text[: start - len("## Unreleased\n")] + heading + "\n\n* " + summary + "\n\n" + body + text[end:]
     write(changelog, new)
     return f"{len(grouped)} bullets and the summary under {heading}"
 
@@ -207,19 +215,26 @@ def check_translations(root: Path) -> str:
             problems.append(f"{language} lacks {len(missing)}: " + "; ".join(m[:50] for m in missing[:3]))
     if problems:
         fail("a string isn't translated in every table:\n  " + "\n  ".join(problems))
-    committed = root / "extensions/shared/library/src/main/java/app/morphe/extension/shared/L10nTranslations.java"
+    shared = root / "extensions/shared/library/src/main/java/app/morphe/extension/shared"
+    committed = shared / "L10nTranslations.java"
     if not committed.is_file():
         fail(f"no generated translations at {committed}")
+
+    def generated(folder: Path) -> dict[str, bytes]:
+        return {path.name: path.read_bytes() for path in sorted(folder.iterdir())
+                if path.name == committed.name or generator.TABLE_FILE.match(path.name)}
+
     with tempfile.TemporaryDirectory() as scratch:
-        generator.JAVA = str(Path(scratch) / "L10nTranslations.java")
+        generator.JAVA = str(Path(scratch) / committed.name)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 generator.main()
         except SystemExit as stop:
             fail(f"scripts/gen-l10n.py stopped: {stop}")
-        fresh = Path(generator.JAVA).read_bytes()
-    if fresh != committed.read_bytes():
-        fail("L10nTranslations.java isn't what scripts/gen-l10n.py makes of the tables. Run it and commit the result.")
+        fresh = generated(Path(scratch))
+    if fresh != generated(shared):
+        fail("L10nTranslations.java or an L10nTable class isn't what scripts/gen-l10n.py makes of the tables. "
+             "Run it and commit the result.")
     return f"{len(tables)} tables translate the same {len(every)} strings, and L10nTranslations.java is current"
 
 
@@ -288,22 +303,24 @@ def update_steps(root: Path) -> str:
     ])
 
 
-def github_notes(root: Path, version: str, checked: str | None, draft: bool = False) -> tuple[str, str]:
+def github_notes(root: Path, version: str) -> tuple[str, str]:
     text = read(root / "CHANGELOG.md")
     match = re.search(rf"^## {re.escape(version)} \(\d{{4}}-\d{{2}}-\d{{2}}\)$", text, re.MULTILINE)
     if not match:
         fail(f"CHANGELOG has no dated {version} heading. Run cut first.")
     bounds = section_bounds(text, match.group(0)[3:])
     loose, grouped = parse_section(text[bounds[0]:bounds[1]], version)
-    if len(loose) != 1 or not loose[0].startswith("* **Facebook:** "):
+    if len(loose) != 1 or BULLET.match(loose[0]).group("scope") == "Tooling":
         fail(f"the {version} section opens with {len(loose)} bullets before its first ### heading, and the notes "
              "open with one, the Facebook summary cut writes")
     intro = plain(BULLET.match(loose[0]).group("text"))
-    blocks = {name: [] for name in list(GROUPS.values()) + [TOOLING_GROUP]}
+    blocks = {name: [] for name in GROUPS.values()}
+    shown = 0
     for heading, scope, bullet in grouped:
         if scope == "Tooling":
-            blocks[TOOLING_GROUP].append(plain(bullet))
-        elif heading in GROUPS:
+            continue
+        shown += 1
+        if heading in GROUPS:
             blocks[GROUPS[heading]].append(plain(bullet))
         else:
             fail(f"the {version} section has a ### {heading} heading the notes have no place for "
@@ -313,38 +330,30 @@ def github_notes(root: Path, version: str, checked: str | None, draft: bool = Fa
         if bullets:
             parts.append(name)
             parts.extend("- " + bullet for bullet in bullets)
-    parts.append(f"The [changelog](https://github.com/{REPOSITORY}/blob/main/CHANGELOG.md) has every earlier release too.")
+    parts.append(f"The [changelog](https://github.com/{REPOSITORY}/blob/main/CHANGELOG.md) has every earlier release "
+                 f"too, and the oldest ones are in its "
+                 f"[archive](https://github.com/{REPOSITORY}/blob/main/docs/changelog-archive.md).")
+    _, targets = catalog_targets(root)
+    newest = targets[0][0]
     parts.append("How to update")
+    # The sentence installed builds read the target from (TARGET_PHRASE), so it keeps that wording.
+    parts.append(f"This release targets Facebook {newest}.")
     parts.append(update_steps(root))
     parts.append(f"The `.mpp` download is a patch bundle, not a Facebook APK. "
                  f"[Installation instructions](https://github.com/{REPOSITORY}#install).")
     parts.append("Look over a diagnostic report before you share it. The filter can still miss private text it "
                  "doesn't recognize.")
-    if checked:
-        parts.append("What was checked")
-        parts.append(checked)
-    elif not draft:
-        fail("--checked is the What was checked paragraph, and only a --draft goes without it")
     notes = "\n\n".join(parts) + "\n"
     if any(d in notes for d in DASHES):
         fail("the notes have an em or en dash")
     kept = sum(1 for line in notes.split("\n") if line.startswith("- "))
-    if kept != len(grouped):
-        fail(f"{kept} of the section's {len(grouped)} bullets made it into the notes")
-    _, targets = catalog_targets(root)
-    newest = targets[0][0]
+    if kept != shown:
+        fail(f"{kept} of the section's {shown} Facebook bullets made it into the notes")
     said, sentence = target_in(notes)
-    if said is None and not draft:
-        fail(f"nothing in the notes says which Facebook build this release targets, and the app's update check "
-             f"reads it from them. Say \"All N patches applied ... to Facebook {newest}\" in the checked paragraph, "
-             f"with \"Facebook\" right after \"to\" (\"to both Facebook {newest} builds\" isn't read: installed "
-             f"builds parse the same phrase, so the checker can't loosen it).")
-    if said is not None and said != newest:
+    if said != newest:
         fail(f"the app's update check would read Facebook {said} as this release's target, from \"{sentence}\". "
              f"It's {newest}: reword that sentence, or say {newest} first.")
-    summary = (f"notes for {version}: the summary and {kept} bullets, "
-               + (f"target Facebook {said}" if said else "no target sentence yet (draft)"))
-    return notes, summary
+    return notes, f"notes for {version}: the summary and {kept} bullets, target Facebook {said}"
 
 
 def changelog_groups(root: Path, version: str) -> str:
@@ -365,7 +374,8 @@ def changelog_groups(root: Path, version: str) -> str:
         fail(f"the {version} section has no bullets under a ### heading for the description")
     blocks: dict[str, list[str]] = {}
     for heading, scope, bullet in grouped:
-        blocks.setdefault(heading, []).append(f"* **{scope}:** {bullet}")
+        # Facebook changes go in unlabeled, the way the CHANGELOG writes them. Tooling keeps its label.
+        blocks.setdefault(heading, []).append(f"* **{scope}:** {bullet}" if scope == "Tooling" else f"* {bullet}")
     return "\n\n".join(f"### {heading}\n\n" + "\n".join(bullets) for heading, bullets in blocks.items())
 
 
@@ -380,6 +390,35 @@ def swap(text: str, pattern: str, replacement: str, name: str) -> str:
     if count != 1:
         fail(f"{name}: {count} places matched {pattern[:60]!r}, not one")
     return new
+
+
+def strict_b64_length(text: str) -> int:
+    """How many bytes [text] decodes to as strict Base64, as java.util.Base64's basic decoder reads it, or -1."""
+    try:
+        return len(base64.b64decode(text, validate=True))
+    except (binascii.Error, ValueError):
+        return -1
+
+
+def bundle_signer(path: Path) -> str | None:
+    """The public key a well-formed MorpheSig1 comment names, or None.
+
+    Well formed is what Manager's PatchBundleSignature needs before it checks anything: the exact tag, a
+    32-byte key and a 64-byte signature in strict Base64 (it turns a decode failure into a refusal). This
+    doesn't verify the signature itself. signBundle in patches/build.gradle.kts verifies its own before it
+    writes the comment.
+    """
+    data = path.read_bytes()
+    # The end record is the last thing in the file, followed only by a comment of at most 65535 bytes.
+    for start in range(len(data) - 22, max(-1, len(data) - 22 - 65536), -1):
+        if data[start:start + 4] == b"PK\x05\x06" and start + 22 + int.from_bytes(data[start + 20:start + 22], "little") == len(data):
+            comment = data[start + 22:].decode("latin-1")
+            parts = comment.split(" ")
+            # Case-sensitive, as the reference's startsWith is: "morphesig1" reads there as unsigned.
+            if not comment.startswith("MorpheSig1 ") or len(parts) != 3:
+                return None
+            return parts[1] if strict_b64_length(parts[1]) == 32 and strict_b64_length(parts[2]) == 64 else None
+    fail(f"{path.name} has no zip end record")
 
 
 def index(root: Path, version: str, created: str, bundle_summary: str, readme_summary: str,
@@ -403,6 +442,35 @@ def index(root: Path, version: str, created: str, bundle_summary: str, readme_su
     previous = str(bundle.get("version", ""))
     if previous == version:
         fail(f"patches-bundle.json already names {version}")
+    # Morphe Manager 2.4.0 takes the first bundle of a source signed by public_key, then pins the key
+    # that signed it and refuses any later bundle not signed by that key, an unsigned one included.
+    signing = {}
+    public_key_path = root / "morphe-signing.pub"
+    if public_key_path.exists():
+        public_key = read(public_key_path).strip()
+        try:
+            raw = base64.b64decode(public_key, validate=True)
+        except binascii.Error:
+            raw = b""
+        # Manager compares the key as a string, so it has to be the one form a signature comment carries.
+        if len(raw) != 32 or base64.b64encode(raw).decode("ascii") != public_key:
+            fail("morphe-signing.pub isn't a Base64 Ed25519 public key, 32 bytes written as a MorpheSig1 comment writes them")
+        if bundle.get("public_key", public_key) != public_key:
+            fail("morphe-signing.pub isn't the key patches-bundle.json publishes. Every Manager that installed a signed "
+                 "bundle pinned the published key and refuses one signed by another, so sign with that key.")
+        # The index points download_url at this release's bundle, so it names the key only when that bundle carries it.
+        shipped = root / "build" / "release-assets" / version / f"patches-{version}.mpp"
+        if not shipped.is_file():
+            fail(f"there's no {shipped.name} in build/release-assets/{version} to read the signer from. Run -Stage bundle first.")
+        signer = bundle_signer(shipped)
+        if signer != public_key:
+            fail(f"{shipped.name} {'carries no signature Manager can read' if signer is None else 'is signed by another key'}, and Manager refuses it "
+                 "under an index that publishes morphe-signing.pub's key. Rebuild it with HUSHFACEBOOK_SIGNING_KEY_FILE, or "
+                 "the hushfacebook.signingKeyFile Gradle property, pointing at that key.")
+        signing["public_key"] = public_key
+    elif "public_key" in bundle:
+        fail("patches-bundle.json publishes a signing key and morphe-signing.pub is gone. A Manager that installed a "
+             "signed bundle pinned that key and refuses a bundle without it, so put the file back.")
 
     first = f"Hushfacebook v{version} targets Facebook {newest} ({PACKAGE}), the newest release"
     first += f", and {spoken(older)} still work." if older else "."
@@ -440,6 +508,7 @@ def index(root: Path, version: str, created: str, bundle_summary: str, readme_su
         "description": description,
         "download_url": f"https://github.com/{REPOSITORY}/releases/download/v{version}/patches-{version}.mpp",
         "version": version,
+        **signing,
     })
     readme_path = root / "README.md"
     sentence = (f"The latest release is [v{version}](https://github.com/{REPOSITORY}/releases/tag/v{version}), with "
@@ -469,8 +538,6 @@ def main() -> None:
     sub.add_parser("check-translations")
     p = sub.add_parser("github-notes")
     p.add_argument("--version", required=True)
-    p.add_argument("--checked")
-    p.add_argument("--draft", action="store_true")
     p.add_argument("--out", required=True)
     p = sub.add_parser("index")
     for name in ("--version", "--created", "--bundle-summary", "--readme-summary"):
@@ -486,8 +553,7 @@ def main() -> None:
     elif args.command == "check-translations":
         said = check_translations(root)
     elif args.command == "github-notes":
-        checked = read_paragraph(args.checked, "The checked paragraph") if args.checked else None
-        notes, said = github_notes(root, args.version, checked, args.draft)
+        notes, said = github_notes(root, args.version)
         write(Path(args.out), notes)
     else:
         said = index(root, args.version, args.created, read_paragraph(args.bundle_summary, "The bundle summary"),

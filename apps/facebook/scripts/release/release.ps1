@@ -16,18 +16,17 @@
                the extension's translation and release-check tests, both Android lints and the
                release facts with the index still on the previous release. Run it on the clean
                source commit, before the push whose pre-push gate runs everything.
-    bundle     From the pushed, clean source commit: the bundle with its SBOM and tooling list,
-               the receipt over every declared build (reading the runs the gate kept in
-               patches/build/fixture-apply) and SHA256SUMS.txt, into build/release-assets/<version>.
+    bundle     From the pushed, clean source commit: the bundle with its SBOM, tooling list and Hush
+               Unpacker's signed APK, the receipt over every declared build (reading the runs the gate
+               kept in patches/build/fixture-apply) and SHA256SUMS.txt, into build/release-assets/<version>.
     rebuild    The source commit built a second time, in a fresh worktree under the temp folder,
                and that bundle compared with the staged one: every class, DEX, extension payload
                and resource by name and SHA-256, whatever the ZIP order, times or compression. The
                identity each bundle carries is held to its own checkout and doesn't decide, so a
-               checkout with other line endings passes and a changed class doesn't. A pass leaves
-               a note beside the assets naming the commit and the staged bundle's hash, and with
-               that note there the stage builds nothing again: one more build a release. The
-               worktree is removed whatever happens.
-    publish    A copy of the five assets, held to SHA256SUMS.txt and the receipt (the bundle, SBOM
+               checkout with other line endings passes and a changed class doesn't. A pass leaves a
+               note beside the assets naming the commit and the staged bundle's hash, and with that
+               note there the stage builds nothing again. The worktree is removed whatever happens.
+    publish    A copy of the six assets, held to SHA256SUMS.txt and the receipt (the bundle, SBOM
                and tooling report it names, at the source commit) before anything else runs, and
                the bundle in it to the rebuild stage's note by its hash, and -Walk to that bundle:
                the walk-receipt.json scripts/device-audit.ps1 left after walking an APK patched
@@ -36,10 +35,8 @@
                as well: the verifier-receipt.json scripts/verify-injected-registers.ps1 -Serial
                -ReceiptPath left for an APK patched from it, whose device verifier raised exactly
                the messages Meta's build raises, and a refusal names the ones that differ. Then
-               notes from the whole CHANGELOG section with -Checked as What was checked, a
-               lightweight tag, and the GitHub release with that checked copy, each file downloaded
-               back and compared. -Checked must say "applied ... to Facebook <version>" with
-               "Facebook" right after "to": the app's update check reads the target from that phrase.
+               notes from the CHANGELOG section's Facebook bullets, a lightweight tag, and the
+               GitHub release with that checked copy, each file downloaded back and compared.
     index      patches-bundle.json, the README's latest-release sentence and the bug form, from the
                published release and the gate's test results, and the repository description. Then
                commit "chore(release): point Manager to the verified X.Y.Z bundle" and push.
@@ -54,7 +51,7 @@
     scripts/release/release.ps1 -Stage preflight -Version 0.9.0
     scripts/release/release.ps1 -Stage bundle -Version 0.9.0
     scripts/release/release.ps1 -Stage rebuild -Version 0.9.0
-    scripts/release/release.ps1 -Stage publish -Version 0.9.0 -Checked checked.txt -Walk <audit folder>/walk-receipt.json -Verifier verifier-receipt.json
+    scripts/release/release.ps1 -Stage publish -Version 0.9.0 -Walk <audit folder>/walk-receipt.json -Verifier verifier-receipt.json
     scripts/release/release.ps1 -Stage index -Version 0.9.0 -ReadmeSummary readme.txt -BundleSummary bundle.txt
 #>
 [CmdletBinding()]
@@ -64,8 +61,6 @@ param(
     # source: a file holding the release's one-paragraph summary, and the CHANGELOG date if not today.
     [string]$Summary,
     [string]$Date,
-    # publish: a file holding the What was checked paragraph.
-    [string]$Checked,
     # publish: the walk-receipt.json of the whole-app walk on an APK patched from the staged bundle.
     [string]$Walk,
     # publish: the verifier-receipt.json of the device register check on an APK patched from it.
@@ -87,11 +82,10 @@ $tag = "v$Version"
 $assets = Join-Path $root "build/release-assets/$Version"
 $releaseText = Join-Path $root 'tools/release_text.py'
 $receiptName = "release-receipt-$Version.json"
-# What :patches:buildAndroid leaves in patches/build/release, published beside the receipt.
-$builtNames = @("patches-$Version.mpp", "patches-$Version.cdx.json", "patches-$Version.tooling.json")
+# Published beside the receipt: what :patches:buildAndroid leaves in patches/build/release, Hush Unpacker's APK included.
+$builtNames = @("patches-$Version.mpp", "patches-$Version.cdx.json", "patches-$Version.tooling.json", "hush-unpacker-$Version.apk")
 $assetNames = $builtNames + $receiptName
-# What the rebuild stage leaves beside the assets when the rebuilt bundle matched. It isn't published.
-$rebuildName = "rebuild-$Version.json"
+$rebuildName = "rebuild-$Version.json"  # The rebuild stage's note when the rebuilt bundle matched. Not published.
 
 function Step([string]$Text) { Write-Host "[release] $Text" -ForegroundColor Cyan }
 
@@ -255,7 +249,7 @@ try {
             # build/ is ignored, so the draft leaves the tree clean. It needs the cut heading only,
             # and shows the notes this release will open with before anything is built.
             New-Item -ItemType Directory -Force -Path $assets | Out-Null
-            Invoke-ReleaseText 'The notes draft' @('github-notes', '--version', $Version, '--draft', '--out', (Join-Path $assets 'notes-draft.md'))
+            Invoke-ReleaseText 'The notes draft' @('github-notes', '--version', $Version, '--out', (Join-Path $assets 'notes-draft.md'))
 
             # One Gradle run: the patch tests without the fixture partition and its selection check,
             # the extension tests a release's text depends on, and both lints. The pre-push gate's
@@ -288,9 +282,7 @@ try {
             Invoke-Gradle @(':patches:buildAndroid')
             $built = Split-Path -Parent (Get-ReleaseBundlePath -Root $root -Version $Version)
             foreach ($name in $builtNames) {
-                if (-not (Test-Path -LiteralPath (Join-Path $built $name) -PathType Leaf)) {
-                    throw "No $name in $built. :patches:buildAndroid writes it beside the bundle."
-                }
+                if (-not (Test-Path -LiteralPath (Join-Path $built $name) -PathType Leaf)) { throw "No $name in $built. :patches:buildAndroid writes it beside the bundle (the APK once helper/keystore.properties names its key)." }
             }
 
             # Every declared build's fixtures, picked as the gate picks them, so the receipt can
@@ -394,11 +386,10 @@ try {
                     }
                 }
             } finally { $hold.Dispose() }
-            Step 'the staged bundle is what the commit builds. Write the What was checked paragraph, then run -Stage publish'
+            Step 'the staged bundle is what the commit builds. Walk it, then run -Stage publish'
         }
         'publish' {
             $head = Assert-PushedHead
-            Assert-File $Checked '-Checked, the file holding the What was checked paragraph,'
             Assert-File $Walk '-Walk, the walk-receipt.json the whole-app walk of this bundle left,'
             Assert-File $Verifier '-Verifier, the verifier-receipt.json the device register check of this bundle left,'
             foreach ($name in $assetNames + 'SHA256SUMS.txt') {
@@ -473,7 +464,7 @@ try {
                 Step "verified on $($verified.Receipt.device): the patched build's verifier raised $($verified.Receipt.patchedMessages) message(s), as Meta's does"
 
                 $notes = Join-Path $assets 'notes.md'
-                Invoke-ReleaseText 'The release notes' @('github-notes', '--version', $Version, '--checked', $Checked, '--out', $notes)
+                Invoke-ReleaseText 'The release notes' @('github-notes', '--version', $Version, '--out', $notes)
                 if (-not (& git -C $root tag --list $tag)) { Invoke-Native 'The tag' { & git -C $root tag $tag $head } }
                 if (([string](& git -C $root rev-parse "$tag^{commit}")).Trim() -ne $head) { throw "$tag doesn't point at $head." }
                 Invoke-Native 'The tag push' { & git -C $root push --quiet origin $tag }

@@ -42,12 +42,15 @@ class ReelsAdPoolTest {
      * The pool class and its two vends in each declared build, then by the bundle's ABI. On 583 the
      * two builds shared the vends' names but not the pool's. 584 keeps the pool's name and moves
      * both vends one letter on. 585 moves the pool again (one per ABI) and the vends one more
-     * letter, to A0V and A0X.
+     * letter, to A0V and A0X. 586 moves the pool once more, to one name on both ABIs, and keeps
+     * the vends. 586's Android 9 build names the pool and both vends its own way. 587 gives the
+     * pool a name per ABI again and keeps the vends. 588 moves the pool per ABI and the vends one
+     * letter on, to A0U and A0W.
      */
     private val expected = mapOf(
         AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
-            "arm64-v8a" to ("LX/06EV;" to listOf("A0V", "A0X")),
-            "armeabi-v7a" to ("LX/06EZ;" to listOf("A0V", "A0X")),
+            "arm64-v8a" to ("LX/06Oo;" to listOf("A0U", "A0W")),
+            "armeabi-v7a" to ("LX/06Op;" to listOf("A0U", "A0W")),
         ),
     )
 
@@ -116,12 +119,13 @@ class ReelsAdPoolTest {
 
     /**
      * The feed Reels row's pool (#216), its base, and which of the Reels pool's vends it overrides
-     * itself, by build and ABI. The rest get an override that calls the base.
+     * itself, by build and ABI. The rest get an override that calls the base. On 588 both ABIs
+     * share the two class names and override the same vend, A0W.
      */
     private val rowPool = mapOf(
         AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
-            "arm64-v8a" to Triple("LX/05Yg;", "LX/064A;", setOf("A0X")),
-            "armeabi-v7a" to Triple("LX/05Ym;", "LX/064G;", setOf("A0X")),
+            "arm64-v8a" to Triple("LX/05x2;", "LX/03Dt;", setOf("A0W")),
+            "armeabi-v7a" to Triple("LX/05x2;", "LX/03Dt;", setOf("A0W")),
         ),
     )
 

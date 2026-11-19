@@ -43,12 +43,12 @@ class ReelItemStoryFixtureTest {
 
     /**
      * The item interface and its story getter in each declared build, then by the bundle's ABI.
-     * Redex can name them differently per ABI, as on 582 and 583.
+     * Redex can name them differently per ABI, as on 582, 583, 587 and 588.
      */
     private val expected = mapOf(
         AppCompatibilities.FACEBOOK_TARGET_VERSION to mapOf(
-            "arm64-v8a" to ("LX/0DdC;" to "DOM"),
-            "armeabi-v7a" to ("LX/0DdF;" to "DOK"),
+            "arm64-v8a" to ("LX/0AE1;" to "Dxo"),
+            "armeabi-v7a" to ("LX/0AE4;" to "Dxo"),
         ),
     )
 

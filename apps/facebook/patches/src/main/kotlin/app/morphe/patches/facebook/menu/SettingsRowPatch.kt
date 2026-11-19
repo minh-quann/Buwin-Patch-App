@@ -21,15 +21,18 @@ import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
 import app.morphe.patches.facebook.misc.extension.enableStatus
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegister
+import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.settings.settingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.RegisterLiveness
 import app.morphe.util.addInstructionsAtControlFlowLabel
+import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.findMutableMethodOf
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -38,6 +41,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val ROW = "$EXTENSION_PACKAGE/menu/MenuSettingsRow;"
 internal const val WITH_ROW = "$ROW->withRow(Ljava/util/List;)Ljava/util/List;"
@@ -70,17 +74,21 @@ val hushfacebookInTheMenuPatch = bytecodePatch(
             .flatMap { classDef -> classDef.methods.filter(::isNativeSectionChildren) }
         val native = natives.singleOrNull()
             ?: throw PatchException("$ROW_PATCH: expected one native Menu group section, found ${natives.size}")
-        val builds = rowListBuilds(native)
-        // 584 inlined the builder into the section, which keeps the list itself.
-        val kept = if (builds.isEmpty()) keptRowLists(native)?.settings else null
+        // 586 asks a static method beside the section for its group's list, which makes the builds.
+        val site = rowListSite(native) { classDefByOrNull(it) }
+        val builds = rowListBuilds(site)
+        // 584 inlined the builder into the section, which keeps the list itself, and 586's Android 9
+        // build into the static method, which keeps it the same way.
+        val kept = if (builds.isEmpty()) keptRowLists(site)?.settings else null
         if (kept == null && builds.size != 1) {
             throw PatchException(
-                "$ROW_PATCH: expected ${native.definingClass}->${native.name} to build one row list or keep one itself, " +
+                "$ROW_PATCH: expected ${site.definingClass}->${site.name} to build one row list or keep one itself, " +
                     "found ${builds.size} builds",
             )
         }
 
-        val taps = methodsNaming(ROW_TAP_TRACE, ::isRowTapShape)
+        // 587's handler names no trace: the method it hands the logout row to does.
+        val taps = methodsNaming(ROW_TAP_TRACE, ::isRowTapShape).ifEmpty { rowTapsHandingOver() }
         // 583's 32-bit build inlines the handler into a lambda, so with no handler the tap is found there.
         val resolve: (MethodReference) -> Method? = { call -> classDefByOrNull(call.definingClass)?.let { resolveStatic(it, call) } }
         val isRowItem: (String) -> Boolean = { type ->
@@ -107,10 +115,10 @@ val hushfacebookInTheMenuPatch = bytecodePatch(
         }
 
         if (kept != null) {
-            if (!constructs(native, item)) {
-                throw PatchException("$ROW_PATCH: ${native.definingClass}->${native.name} builds no $item, so its list isn't rows")
+            if (!constructs(site, item)) {
+                throw PatchException("$ROW_PATCH: ${site.definingClass}->${site.name} builds no $item, so its list isn't rows")
             }
-            mutableClassDefBy(native.definingClass).findMutableMethodOf(native).passKeptListThroughRow(kept)
+            mutableClassDefBy(site.definingClass).findMutableMethodOf(site).passKeptListThroughRow(kept)
         } else {
             val build = builds.single()
             val builder = mutableClassDefBy(build.definingClass).methods.single {
@@ -134,7 +142,8 @@ val hushfacebookInTheMenuPatch = bytecodePatch(
             return@execute
         }
         val owner = mutableClassDefBy(tap.definingClass)
-        // 582's 32-bit build has dropped both loggers, so there may be none to hook.
+        // 582's 32-bit build has dropped both loggers, so there may be none to hook. 588 folds them
+        // into a lambda of the row component, and there the logger class's own methods take the hook.
         val loggers = rowLoggers(owner, tap, item)
         val tapMethod = owner.findMutableMethodOf(tap)
         tapMethod.skipRow(tapMethod.parameterTypes.indexOfFirst { it.toString() == item }, id, tapToo = true)
@@ -142,8 +151,40 @@ val hushfacebookInTheMenuPatch = bytecodePatch(
             val mutable = owner.findMutableMethodOf(logger)
             mutable.skipRow(mutable.parameterTypes.indexOfFirst { it.toString() == item }, id, tapToo = false)
         }
+        if (loggers.isEmpty()) skipRowInLogCalls(owner, id)
         enableStatus("menuSettingsRow")
     }
+}
+
+/** Keeps the row out of each logger the row component's lambdas hand its [id] to ([rowLogCalls]). */
+private fun BytecodePatchContext.skipRowInLogCalls(owner: ClassDef, id: FieldReference) {
+    rowComponentCreations(owner)
+        .flatMap { type -> classDefByOrNull(type)?.methods?.filter(::isLambdaInvoke).orEmpty() }
+        .flatMap { rowLogCalls(it, id) }
+        .distinctBy { ImmutableMethodReference.of(it) }
+        .forEach { call ->
+            val parameters = call.parameterTypes.map { it.toString() }
+            val logger = mutableClassDefBy(call.definingClass).methods.firstOrNull {
+                it.name == call.name && it.parameterTypes.map(Any::toString) == parameters
+            } ?: throw PatchException("$ROW_PATCH: ${call.definingClass} has no ${call.name} to log the row with")
+            logger.skipRowLog()
+        }
+}
+
+/**
+ * The tap handlers that hand a row to a method naming [ROW_TAP_TRACE] ([rowHandOvers]). Those
+ * methods are found by their shape ([isRowHandOverShape]) first, so the sweep reads only the classes
+ * that use one.
+ */
+private fun BytecodePatchContext.rowTapsHandingOver(): List<Method> {
+    val namers = methodsNaming(ROW_TAP_TRACE, ::isRowHandOverShape).mapTo(HashSet()) { ImmutableMethodReference.of(it) }
+    if (namers.isEmpty()) return emptyList()
+    val found = mutableListOf<Method>()
+    classDefForEachReferencing(types = namers.map { it.definingClass }.toSet()) { owner ->
+        if (owner.type.startsWith(EXTENSION_CLASSES)) return@classDefForEachReferencing
+        owner.methods.filterTo(found) { method -> rowHandOvers(method).any { ImmutableMethodReference.of(it) in namers } }
+    }
+    return found
 }
 
 /** Whether [method] constructs a [type]. */
@@ -250,6 +291,29 @@ internal fun MutableMethod.skipRow(itemIndex: Int, id: FieldReference, tapToo: B
             move-object/from16 v0, ${parameterRegister(itemIndex)}
             iget-wide v1, v0, ${reference(id)}
         """.trimIndent() + "\n" + ask + "\n" + """
+            move-result v0
+            if-eqz v0, :facebook
+            return-void
+        """.trimIndent(),
+        ExternalLabel("facebook", getInstruction(0)),
+    )
+}
+
+/**
+ * First thing in a logger taking the row's id as its last argument: a yes from [IS_ROW] returns
+ * before it logs anything. Every other row's id goes on as before. The id is read where it arrived,
+ * through the range form since it can sit above v15.
+ */
+internal fun MutableMethod.skipRowLog() {
+    if (returnType != "V" || parameterTypes.lastOrNull()?.toString() != "J") {
+        throw PatchException("$ROW_PATCH: $definingClass->$name doesn't return nothing and end in the row's id")
+    }
+    requireLocals(ROW_PATCH, 1)
+    val id = parameterRegisterNumber(parameterTypes.lastIndex)
+    addInstructionsWithLabels(
+        0,
+        """
+            invoke-static/range { v$id .. v${id + 1} }, $IS_ROW
             move-result v0
             if-eqz v0, :facebook
             return-void

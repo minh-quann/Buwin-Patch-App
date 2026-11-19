@@ -641,20 +641,33 @@ $unchanged = Get-ManifestDelta -Stock $facts -Patched $facts
 Assert-True (@(ConvertTo-ManifestDeltaEntries -Delta $unchanged).Count -eq 0) `
     'An unchanged manifest produced a delta.'
 
-# The checked-in allowlist approves one change and nothing else: Install beside Meta's apps renames
-# the two permissions Facebook shares with Messenger, Lite, Business Suite and Workplace, which the
-# receipt reads as the two new names asked for and the two old ones no longer asked for.
+# The checked-in allowlist approves four reviewed changes and nothing else. Install beside Meta's
+# apps renames the two permissions Facebook shares with Messenger, Lite, Business Suite and
+# Workplace, which the receipt reads as the two new names asked for and the two old ones no longer
+# asked for. Open in Facebook exports its share target, GmsCore support swaps Google's push
+# RECEIVE permission for microG-RE's, and Clone install (#417) moves Facebook's own five
+# permissions to the copy's package.
 $checkedInAllowlist = @(Read-ManifestDeltaAllowlist -Path (Join-Path $PSScriptRoot 'manifest-delta-allowlist.txt') |
     Where-Object { $_ })
-$renameEntries = @(
+$clonePermissionNames = @('DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', 'permission.CREATE_SHORTCUT',
+    'permission.CROSS_PROCESS_BROADCAST_MANAGER', 'permission.RECEIVE_ADM_MESSAGE', 'provider.ACCESS')
+$clonePermissionsAdded = @($clonePermissionNames | ForEach-Object { "com.facebook.katana.hush.$_" })
+$clonePermissionsRemoved = @($clonePermissionNames | ForEach-Object { "com.facebook.katana.$_" })
+$reviewedEntries = @(
     'permission-added app.hushfacebook.permission.prod.FB_APP_COMMUNICATION',
     'permission-added app.hushfacebook.receiver.permission.ACCESS',
     'permission-removed com.facebook.permission.prod.FB_APP_COMMUNICATION',
-    'permission-removed com.facebook.receiver.permission.ACCESS')
+    'permission-removed com.facebook.receiver.permission.ACCESS',
+    'exported-added activity:app.morphe.extension.facebook.misc.OpenInFacebook',
+    'permission-added app.revanced.android.c2dm.permission.RECEIVE',
+    'permission-removed com.google.android.c2dm.permission.RECEIVE') +
+    @($clonePermissionsAdded | ForEach-Object { "permission-added $_" }) +
+    @($clonePermissionsRemoved | ForEach-Object { "permission-removed $_" })
+Assert-True ($reviewedEntries.Count -eq 17) "The reviewed allowlist entries number $($reviewedEntries.Count), not 17."
 Assert-True ((@($checkedInAllowlist | Sort-Object -CaseSensitive) -join "`n") -ceq
-        (@($renameEntries | Sort-Object -CaseSensitive) -join "`n")) `
-    ('The checked-in manifest delta allowlist approves something besides the permission rename, or ' +
-     "less than all of it: $($checkedInAllowlist -join ', ')")
+        (@($reviewedEntries | Sort-Object -CaseSensitive) -join "`n")) `
+    ('The checked-in manifest delta allowlist approves something besides the four reviewed changes, or ' +
+     "less than all of them: $($checkedInAllowlist -join ', ')")
 
 $allowlistRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("receipt-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $allowlistRoot | Out-Null
@@ -1192,20 +1205,24 @@ try {
     Assert-True ($stale.Reason -like '*any more*') `
         "The stale allowlist entry was refused for the wrong reason: $($stale.Reason)"
 
-    # The checked-in allowlist, against receipts that carry the permission rename on both builds.
-    # The rename passes. The rename plus any other change is refused, naming only the other, and a
-    # rename that stopped halfway is refused for the half no patch makes any more.
+    # The checked-in allowlist, against receipts that carry its four reviewed changes on both
+    # builds: the permission rename, the share target export, the microG push permission and Clone
+    # install's moved permissions. They pass. They plus any other change are refused, naming only
+    # the other, and a rename that stopped halfway is refused for the half no patch makes any more.
     $withRename = {
         param($r)
         foreach ($target in $r.targets) {
             $target.manifestDelta.permissionsAdded = @('app.hushfacebook.permission.prod.FB_APP_COMMUNICATION',
-                'app.hushfacebook.receiver.permission.ACCESS')
+                'app.hushfacebook.receiver.permission.ACCESS', 'app.revanced.android.c2dm.permission.RECEIVE') +
+                $clonePermissionsAdded
             $target.manifestDelta.permissionsRemoved = @('com.facebook.permission.prod.FB_APP_COMMUNICATION',
-                'com.facebook.receiver.permission.ACCESS')
+                'com.facebook.receiver.permission.ACCESS', 'com.google.android.c2dm.permission.RECEIVE') +
+                $clonePermissionsRemoved
+            $target.manifestDelta.exportedComponentsAdded = @('activity:app.morphe.extension.facebook.misc.OpenInFacebook')
         }
     }
     $renamed = Test-TestReceipt -Receipt (New-TestReceipt -Mutate $withRename) -Approved $checkedInAllowlist
-    Assert-True $renamed.Valid "A receipt carrying the approved permission rename was refused: $($renamed.Reason)"
+    Assert-True $renamed.Valid "A receipt carrying the approved manifest changes was refused: $($renamed.Reason)"
     $unrenamed = Test-TestReceipt -Receipt (New-TestReceipt) -Approved $checkedInAllowlist
     Assert-True (-not $unrenamed.Valid -and $unrenamed.Reason -like '*any more*') `
         "A receipt without the rename passed the allowlist that approves it: $($unrenamed.Reason)"
@@ -1217,7 +1234,7 @@ try {
             @{ Name = 'another permission dropped'; Entry = 'permission-removed android.permission.CAMERA'
                 Change = { param($t) $t.manifestDelta.permissionsRemoved = @($t.manifestDelta.permissionsRemoved) + 'android.permission.CAMERA' } },
             @{ Name = 'a component exported'; Entry = 'exported-added receiver:com.facebook.device_id.UniqueIdSupplier'
-                Change = { param($t) $t.manifestDelta.exportedComponentsAdded = @('receiver:com.facebook.device_id.UniqueIdSupplier') } },
+                Change = { param($t) $t.manifestDelta.exportedComponentsAdded = @($t.manifestDelta.exportedComponentsAdded) + 'receiver:com.facebook.device_id.UniqueIdSupplier' } },
             @{ Name = 'a component no longer exported'; Entry = 'exported-removed activity:com.facebook.katana.ProxyAuth'
                 Change = { param($t) $t.manifestDelta.exportedComponentsRemoved = @('activity:com.facebook.katana.ProxyAuth') } })) {
         $receipt = New-TestReceipt -Mutate { param($r) & $withRename $r; & $other.Change $r.targets[1] }
@@ -1230,12 +1247,16 @@ try {
         param($r)
         & $withRename $r
         foreach ($target in $r.targets) {
-            $target.manifestDelta.permissionsAdded = @('app.hushfacebook.permission.prod.FB_APP_COMMUNICATION')
-            $target.manifestDelta.permissionsRemoved = @('com.facebook.permission.prod.FB_APP_COMMUNICATION')
+            $target.manifestDelta.permissionsAdded = @('app.hushfacebook.permission.prod.FB_APP_COMMUNICATION',
+                'app.revanced.android.c2dm.permission.RECEIVE') + $clonePermissionsAdded
+            $target.manifestDelta.permissionsRemoved = @('com.facebook.permission.prod.FB_APP_COMMUNICATION',
+                'com.google.android.c2dm.permission.RECEIVE') + $clonePermissionsRemoved
         }
     }
     $half = Test-TestReceipt -Receipt $halfway -Approved $checkedInAllowlist
-    Assert-True (-not $half.Valid -and $half.Reason -like '*any more*receiver.permission.ACCESS*') `
+    Assert-True (-not $half.Valid -and $half.Reason -like '*any more*receiver.permission.ACCESS*' -and
+            $half.Reason -notlike '*c2dm*' -and $half.Reason -notlike '*OpenInFacebook*' -and
+            $half.Reason -notlike '*katana.hush*') `
         "A rename of one permission of the two passed the allowlist of both: $($half.Reason)"
 
     # The SBOM a receipt names. Each refusal has to name the SBOM fact that failed rather than trip
@@ -1487,6 +1508,19 @@ try {
     $result = Test-Staged
     Assert-True ($result.Reason -like '*staged receipt names the bundle patches-9.9.8.mpp, not patches-9.9.9.mpp*') `
         "A staged receipt naming another bundle file was not refused for it: $($result.Reason)"
+    # Hush Unpacker's APK, which the bundle stage stages and lists too, is held by its line alone.
+    New-StagedRelease
+    $stagedHelper = Join-Path $stagedRoot 'hush-unpacker-9.9.9.apk'
+    Set-Content -LiteralPath $stagedHelper -Value 'apk' -Encoding ASCII
+    Write-StagedSums (@(Get-StagedSums) + ('{0}  hush-unpacker-9.9.9.apk' -f (Get-Sha256Hex -Path $stagedHelper).ToLowerInvariant()))
+    $result = Test-Staged
+    Assert-True $result.Valid "A staged release listing Hush Unpacker's APK was refused: $($result.Reason)"
+    Add-Content -LiteralPath $stagedHelper -Value 'changed'
+    $result = Test-Staged
+    Assert-True ($result.Reason -like '*lists * for hush-unpacker-9.9.9.apk, but the staged*') "A changed Hush Unpacker APK was not refused: $($result.Reason)"
+    Remove-Item -LiteralPath $stagedHelper -Force
+    $result = Test-Staged
+    Assert-True ($result.Reason -like '*staged release has no hush-unpacker-9.9.9.apk*') "A listed Hush Unpacker APK that isn't staged was not refused: $($result.Reason)"
 } finally {
     Remove-Item -LiteralPath $allowlistRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -1816,7 +1850,15 @@ $ErrorActionPreference = 'Stop'
 function Try-Change([scriptblock]$Change) { try { & $Change; 'went' } catch { 'refused' } }
 function Try-Hold([string]$Path, [switch]$Directory) {
     try { (Open-HeldFile -Path $Path -Directory:$Directory).Dispose(); 'held' }
-    catch { if ($_.Exception.Message -like '*is a link*') { 'refused' } else { 'threw ' + $_.Exception.Message } }
+    catch {
+        if ($_.Exception.Message -like '*is a link*') { return 'refused' }
+        # Windows with redirection guard on won't follow a link an ordinary user made, from any process
+        # (ERROR_UNTRUSTED_MOUNT_POINT, 448), so the open fails before the link check can see it.
+        for ($e = $_.Exception; $e; $e = $e.InnerException) {
+            if (($e -is [ComponentModel.Win32Exception] -and $e.NativeErrorCode -eq 448) -or ($e.HResult -band 0xFFFF) -eq 448) { return 'untrusted' }
+        }
+        'threw ' + $_.Exception.Message
+    }
 }
 $lines = @()
 $outside = Join-Path $Work 'outside'
@@ -1891,11 +1933,12 @@ Set-Content -LiteralPath $Result -Value $lines
             "A held folder under $heldShell could be renamed, kept files from being copied in and removed, or the control failed: $heldSays"
         Assert-True ($heldLines[3] -ceq 'file refused refused checked went') `
             "A held file under $heldShell could be written or deleted, or the control failed: $heldSays"
-        Assert-True ($heldLines[4] -ceq 'junction refused' -and $heldLines[5] -ceq 'through held') `
+        Assert-True ($heldLines[4] -cin @('junction refused', 'junction untrusted') -and $heldLines[5] -cin @('through held', 'through untrusted')) `
             "Open-HeldFile under $heldShell held a junction as a folder, or refused a real file reached through one: $heldSays"
-        Assert-True ($heldLines[6] -in @('symlink refused', 'symlink unavailable')) `
+        Assert-True ($heldLines[6] -cin @('symlink refused', 'symlink unavailable', 'symlink untrusted')) `
             "Open-HeldFile under $heldShell held a file symbolic link as the file: $heldSays"
         if ($heldLines[6] -ceq 'symlink unavailable') { Write-Host "[scripts] no file symbolic links here, so that hold case was skipped under $heldShell" }
+        if ($heldLines[5] -ceq 'through untrusted') { Write-Host "[scripts] Windows here won't follow a junction an ordinary user made, so holding a file through one went unchecked under $heldShell" }
         Remove-TreeWithoutFollowingLinks -Path $heldWork
     }
     $atNoAllowlist = Resolve-ReceiptManifestAllowlist -Root $toolchainRoot -Commit $releaseCommitSha -WorkingPath $allowlistFile
@@ -2435,7 +2478,7 @@ Write-Host '[scripts] advisory gate contracts passed'
     # sees that candidate as the published baseline and must remove the consumed allowance.
     $candidate = Catalog '0.7.0' @((Patch 'Gamma' $false), (Patch 'Beta' $true))
     $compatibility = Allow @((Declaration $baseline.patches[0] $candidate.patches[0] $renameNote)) '0.7.0'
-    $notes = "## 0.7.0 (2026-10-02)`n* **Facebook:** $renameNote`n## Unreleased`nOther changes."
+    $notes = "## 0.7.0 (2026-10-02)`n* $renameNote`n## Unreleased`nOther changes."
     Assert-Accept 'Publication did not compare to the predecessor.'
     $stale = Test-PatchCatalogCompatibility -BaselinePatchList $candidate -BaselineVersion '0.7.0' `
         -BaselineCommit ('b' * 40) -CandidatePatchList $candidate -CandidateVersion '0.7.0' -Compatibility $compatibility -Changelog $notes
@@ -2578,7 +2621,7 @@ Write-Host '[scripts] advisory gate contracts passed'
     # The working index is already 0.7.0, as it is on the later publication/index push.
     $candidate = Catalog '0.7.0' @((Patch 'Gamma' $false), (Patch 'Beta' $true))
     $compatibility = Allow @((Declaration $baseline.patches[0] $candidate.patches[0] $renameNote)) '0.7.0'
-    $notes = "## 0.7.0 (2026-10-02)`n* **Facebook:** $renameNote"
+    $notes = "## 0.7.0 (2026-10-02)`n* $renameNote"
     Set-Content -LiteralPath (Join-Path $fixtureRoot 'patches-list.json') -Value ($candidate | ConvertTo-Json -Depth 6) -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $fixtureRoot 'patches-bundle.json') -Value ($index | ConvertTo-Json -Depth 5) -Encoding UTF8
     Fixture-Git @('add', '--', 'patches-list.json', 'patches-bundle.json') | Out-Null
@@ -3020,7 +3063,7 @@ try {
             }
             Set-FactsFile 'CHANGELOG.md' {
                 param($text) ([regex]'(?m)^## ').Replace($text,
-                    "## $nextVersion (2026-09-26)`n`n* **Facebook:** Moves the patches to Facebook $movedBuild.`n`n## ", 1)
+                    "## $nextVersion (2026-09-26)`n`n* Moves the patches to Facebook $movedBuild.`n`n## ", 1)
             }
             # The badge moves with the source; the sentence naming the latest release waits for it.
             Set-FactsFile 'README.md' {
@@ -3189,7 +3232,7 @@ try {
     # The release's CHANGELOG groups follow the facts in the description (#143), and a bullet there
     # may name an older build or another count, so the facts are read up to the first ### line.
     Set-FactsFile 'patches-bundle.json' {
-        param($text) $text -replace '("description":\s*"(?:[^"\\]|\\.)*)"', '$1\n\n### Fixed\n\n* **Facebook:** Builds before Facebook 9.9.9.9.9 kept 3 patches."'
+        param($text) $text -replace '("description":\s*"(?:[^"\\]|\\.)*)"', '$1\n\n### Fixed\n\n* Builds before Facebook 9.9.9.9.9 kept 3 patches."'
     }
     try {
         Assert-True ((Get-Content -LiteralPath (Join-Path $factsRoot 'patches-bundle.json') -Raw | ConvertFrom-Json).description -match
@@ -3793,12 +3836,13 @@ try {
     Remove-Item -LiteralPath (Join-Path $hookRoot 'patches') -Recurse -Force
 
     # The files outside the source trees that the runtime tests read. ReadmePatchNamesTest holds the
-    # README's patch rows to the catalog, ProvenanceTest holds NOTICE and every source's header to
-    # provenance.json, PatchFamilyTest reads the catalog, and ShortcutCallsTest reads the mutation
-    # contracts. The Gradle files declare them as test inputs, and a push of one alone still never
-    # started the tests. Files no test reads still don't start them.
+    # patch rows in docs/patches.md to the catalog, ProvenanceTest holds NOTICE and every source's
+    # header to provenance.json, PatchFamilyTest reads the catalog, and ShortcutCallsTest reads the
+    # mutation contracts. The Gradle files declare them as test inputs, and a push of one alone still
+    # never started the tests. Files no test reads still don't start them.
     foreach ($route in @(
-            @{ Path = 'README.md'; Build = $true }, @{ Path = 'NOTICE'; Build = $true },
+            @{ Path = 'README.md'; Build = $true }, @{ Path = 'docs/patches.md'; Build = $true },
+            @{ Path = 'docs/help.md'; Build = $false }, @{ Path = 'NOTICE'; Build = $true },
             @{ Path = 'provenance.json'; Build = $true }, @{ Path = 'patches-list.json'; Build = $true },
             @{ Path = 'scripts/injected-mutation-contracts.txt'; Build = $true },
             @{ Path = 'scripts/injected-register-removal-allowlist.txt'; Build = $false },
@@ -3906,12 +3950,12 @@ try {
         # underline, not a conflict, and passes.
         Assert-Throws { Push-ListingChange {
                 Set-Content -LiteralPath (Join-Path $listingRepo 'CHANGELOG.md') -Encoding ASCII -Value @(
-                    '## Unreleased', '', '<<<<<<< HEAD', '* **Facebook:** one side.', '||||||| base', '=======',
-                    '* **Facebook:** the other side.', '>>>>>>> 0123abc (the other side)') } } `
+                    '## Unreleased', '', '<<<<<<< HEAD', '* one side.', '||||||| base', '=======',
+                    '* the other side.', '>>>>>>> 0123abc (the other side)') } } `
             '*unresolved merge conflict*CHANGELOG.md:3:<<<<<<< HEAD*' 'A push carrying an unresolved merge conflict went out.'
         $ran = Push-ListingChange {
             Set-Content -LiteralPath (Join-Path $listingRepo 'CHANGELOG.md') -Encoding ASCII -Value @(
-                '## Unreleased', '', '* **Facebook:** one side.', '* **Facebook:** the other side.')
+                '## Unreleased', '', '* one side.', '* the other side.')
             New-Item -ItemType Directory -Path (Join-Path $listingRepo 'docs') -Force | Out-Null
             Set-Content -LiteralPath (Join-Path $listingRepo 'docs/heading.md') -Encoding ASCII -Value @('A heading', '=======', '', 'Text.')
         }
@@ -4356,13 +4400,13 @@ try {
         $applySaved = @{ Fixtures = $env:HUSHFACEBOOK_FIXTURE_DIR; Jar = $env:HUSHFACEBOOK_DESKTOP_JAR }
         try {
             New-Item -ItemType Directory -Path $applyFixtures -Force | Out-Null
-            foreach ($name in @('facebook-584.0.0.51.56-arm64.apkm', 'facebook-584.0.0.51.56-armv7.apkm', 'facebook-580.0.0.51.74.apkm')) {
+            foreach ($name in @('facebook-588.0.0.42.55-arm64.apkm', 'facebook-588.0.0.42.55-armv7.apkm', 'facebook-580.0.0.51.74.apkm')) {
                 Set-Content -LiteralPath (Join-Path $applyFixtures $name) -Value 'fixture' -Encoding ASCII
             }
             Set-Content -LiteralPath $applyJar -Value 'cli' -Encoding ASCII
             Set-Content -LiteralPath $applyFiles[0] -Value 'version = 9.9.9' -Encoding ASCII
             Set-Content -LiteralPath $applyFiles[1] -Encoding UTF8 -Value ('{"patches":[{"name":"A","compatibility":' +
-                '[{"packageName":"com.facebook.katana","targets":[{"version":"584.0.0.51.56"}]}]}]}')
+                '[{"packageName":"com.facebook.katana","targets":[{"version":"588.0.0.42.55"}]}]}]}')
             Set-Content -LiteralPath $applyFiles[2] -Encoding UTF8 -Value @(
                 'param([string]$Apk, [string]$DesktopJar, [string]$WorkDir, [string]$Bundle, [string]$KeepIn)',
                 "Add-Content -LiteralPath '$applyLog' -Value (""apk="" + (Split-Path -Leaf `$Apk) + "" bundle=`$Bundle keep=`$KeepIn"")",
@@ -4391,7 +4435,7 @@ try {
                     $builds[1] -like '* :patches:buildAndroid *') `
                     "A push of $moved did not build the release bundle in the full pass alone: $($builds -join ' | ')"
                 $applied = @(Get-Content -LiteralPath $applyLog -ErrorAction SilentlyContinue | Sort-Object)
-                $declared = @('facebook-584.0.0.51.56-arm64.apkm', 'facebook-584.0.0.51.56-armv7.apkm')
+                $declared = @('facebook-588.0.0.42.55-arm64.apkm', 'facebook-588.0.0.42.55-armv7.apkm')
                 $rightRuns = @(for ($at = 0; $at -lt $applied.Count; $at++) {
                     $run = [regex]::Match($applied[$at], '^apk=(?<apk>\S+) bundle=(?<bundle>.+) keep=(?<keep>.+)$')
                     if ($run.Success -and $at -lt $declared.Count -and $run.Groups['apk'].Value -eq $declared[$at] -and
@@ -4811,9 +4855,19 @@ Assert-True (Test-ChangelogVersions -Current $goodChangelog -ExpectedVersion '0.
 # The control. The real file, held to the real version, must pass: every case above is this
 # same shape with one heading moved.
 $realVersion = Get-BundleVersion -Root $Root
+# The record is CHANGELOG.md plus docs/changelog-archive.md, at the tag as now, the way the
+# release facts check reads it.
 $realChangelog = Get-Content -LiteralPath (Join-Path $Root 'CHANGELOG.md') -Raw
+$realArchivePath = Join-Path $Root 'docs/changelog-archive.md'
+if (Test-Path -LiteralPath $realArchivePath -PathType Leaf) {
+    $realChangelog += "`n" + (Get-Content -LiteralPath $realArchivePath -Raw)
+}
 $realTag = "$(& git -C $Root describe --tags --abbrev=0 HEAD 2>$null | Select-Object -First 1)".Trim()
 $realPrevious = if ($realTag) { (& git -C $Root show "${realTag}:CHANGELOG.md" 2>$null) -join "`n" } else { '' }
+if ($realTag -and -not [string]::IsNullOrWhiteSpace($realPrevious)) {
+    $realArchived = (& git -C $Root show "${realTag}:docs/changelog-archive.md" 2>$null) -join "`n"
+    if (-not [string]::IsNullOrWhiteSpace($realArchived)) { $realPrevious += "`n" + $realArchived }
+}
 $realCheck = if ([string]::IsNullOrWhiteSpace($realPrevious)) {
     Test-ChangelogVersions -Current $realChangelog -ExpectedVersion $realVersion
 } else {
@@ -4841,12 +4895,12 @@ A sentence about the release.
 
 ### Settings
 
-* **Facebook:** one change.
-* **Facebook:** another change.
+* one change.
+* another change.
 
 ### On the video
 
-* **Facebook:** a third.
+* a third.
 
 ## 0.41.0
 
@@ -4864,10 +4918,18 @@ $undated = Test-ChangelogManagerEntry -Current ($readable -replace '## 0\.42\.0 
 Assert-True (-not $undated.Valid) 'An undated heading, which Manager skips, was accepted.'
 Assert-True ($undated.Reason -like '*no date*') "The undated heading was refused for the wrong reason: $($undated.Reason)"
 
-$unscoped = Test-ChangelogManagerEntry -Current ($readable -replace '\* \*\*Facebook:\*\* another', '* another') `
+# A bullet with no label is a Facebook change. The app's own label still counts, a leftover from before
+# the labels were dropped, and any other label is refused as not this app's change.
+$unscoped = Test-ChangelogManagerEntry -Current $readable -ExpectedVersion '0.42.0'
+Assert-True ($unscoped.Valid -and $unscoped.Bullets -eq 3) "Unlabeled bullets were refused or miscounted: $($unscoped.Reason)"
+$leftoverLabel = Test-ChangelogManagerEntry -Current ($readable -replace '\* another', '* **Facebook:** another') `
     -ExpectedVersion '0.42.0'
-Assert-True (-not $unscoped.Valid) 'A bullet Manager does not scope to Facebook was accepted.'
-Assert-True ($unscoped.Reason -like 'Line 12 *') "The unscoped bullet was refused for the wrong reason: $($unscoped.Reason)"
+Assert-True ($leftoverLabel.Valid -and $leftoverLabel.Bullets -eq 3) `
+    "A bullet with a leftover Facebook label was refused or miscounted: $($leftoverLabel.Reason)"
+$foreignLabel = Test-ChangelogManagerEntry -Current ($readable -replace '\* another', '* **Feed:** another') `
+    -ExpectedVersion '0.42.0'
+Assert-True (-not $foreignLabel.Valid) 'A bullet labeled for something other than Facebook was accepted.'
+Assert-True ($foreignLabel.Reason -like 'Line 12 *') "The foreign label was refused for the wrong reason: $($foreignLabel.Reason)"
 
 $wrapped = Test-ChangelogManagerEntry -Current ($readable -replace 'one change\.', "one`n  change.") `
     -ExpectedVersion '0.42.0'
@@ -4877,7 +4939,7 @@ Assert-True ($wrapped.Reason -like '*continues the bullet*') "The wrapped bullet
 $noBullets = Test-ChangelogManagerEntry -Current "## 0.42.0 (2026-09-20)`n`nOnly prose.`n" -ExpectedVersion '0.42.0'
 Assert-True (-not $noBullets.Valid) 'An entry with no scoped bullet, which gets no update badge, was accepted.'
 
-$otherScope = Test-ChangelogManagerEntry -Current ($readable -replace '\*\*Facebook:\*\* a third', '**Instagram:** a third') `
+$otherScope = Test-ChangelogManagerEntry -Current ($readable -replace '\* a third', '* **Instagram:** a third') `
     -ExpectedVersion '0.42.0'
 Assert-True (-not $otherScope.Valid) 'A bullet scoped to another app was accepted.'
 
@@ -4885,14 +4947,14 @@ Assert-True (-not $otherScope.Valid) 'A bullet scoped to another app was accepte
 # under Unreleased carries them. Manager shows a line only to the app it's scoped to, so it shows
 # these to nobody, which is what they're for: allowed, and not counted as Facebook changes. The
 # release check refused every one, so a release had to drop them or relabel them for users.
-$withTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* \*\*Facebook:\*\* a third\.)',
+$withTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* a third\.)',
     "`$1`n* **Tooling:** a development-only change.") -ExpectedVersion '0.42.0'
 Assert-True ($withTooling.Valid -and $withTooling.Bullets -eq 3) `
     "A Tooling bullet in the released entry was refused or counted: $($withTooling.Reason), $($withTooling.Bullets) bullets"
 $toolingOnly = Test-ChangelogManagerEntry -Current "## 0.42.0 (2026-09-20)`n`n* **Tooling:** only this.`n" -ExpectedVersion '0.42.0'
-Assert-True (-not $toolingOnly.Valid -and $toolingOnly.Reason -like '*no "* **Facebook:** " bullet*') `
+Assert-True (-not $toolingOnly.Valid -and $toolingOnly.Reason -like '*no Facebook change bullet*') `
     "An entry with Tooling bullets alone, which gets no update badge, was not refused for that: $($toolingOnly.Reason)"
-$wrappedTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* \*\*Facebook:\*\* a third\.)',
+$wrappedTooling = Test-ChangelogManagerEntry -Current ($readable -replace '(\* a third\.)',
     "`$1`n* **Tooling:** a development-only`n  change.") -ExpectedVersion '0.42.0'
 Assert-True ($wrappedTooling.Reason -like '*continues the bullet*') `
     "A wrapped Tooling bullet was not held to one line like the others: $($wrappedTooling.Reason)"
@@ -5370,16 +5432,26 @@ try {
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $Root $relative) -Destination $destination
     }
-    # The ledger, dated today and listed on every index, so the census a release is held to passes
-    # and each published-asset case below is refused for its own fact. The checked-in ledger's date
-    # moves with every audit and its listings wait on submissions, and neither is what those cases
-    # are about. The census cases further down move one fact at a time.
+    # The ledger, dated today, listed on every index and with every adopted source proved on the
+    # copied catalog's declared builds, so the census a release is held to passes and each
+    # published-asset case below is refused for its own fact. The checked-in ledger's date moves with
+    # every audit, its listings wait on submissions and its fixture evidence waits on the release
+    # after a retarget, and none of that is what those cases are about. The census cases further down
+    # move one fact at a time.
     $releaseLedgerPath = Join-Path $releaseRepo 'sources/facebook-sources.json'
     $releaseLedgerSource = [System.IO.File]::ReadAllText($releaseLedgerPath)
+    $ledgerTarget = Get-PatchTarget -PatchList (Get-Content -LiteralPath (Join-Path $releaseRepo 'patches-list.json') -Raw |
+        ConvertFrom-Json)
+    $ledgerFixtures = [string[]]@(foreach ($version in $ledgerTarget.PackageVersions) {
+        foreach ($code in $ledgerTarget.PackageVersionCodes[$version]) { "$version ($code)" } })
     function Save-ReleaseLedger([int]$AgeDays = 0, [switch]$Pending) {
         $document = $releaseLedgerSource | ConvertFrom-Json
         $checked = [datetime]::UtcNow.Date.AddDays(-$AgeDays).ToString('yyyy-MM-dd')
         $document.census.checkedAt = $checked
+        foreach ($entry in @($document.entries)) {
+            $adopted = if ($entry) { $entry.PSObject.Properties['adopted'] }
+            if ($adopted -and $adopted.Value) { $adopted.Value.fixtures.builds = $ledgerFixtures }
+        }
         foreach ($index in $document.indexes) {
             $index.hushfacebook = if ($Pending) { [pscustomobject]@{ status = 'not-listed'; checked = $checked } } else {
                 [pscustomobject]@{ status = 'listed'; url = 'https://example.com/listing'; checked = $checked } }
@@ -5738,12 +5810,19 @@ try {
 
     $androidName = 'http://schemas.android.com/apk/res/android:name(0x01010003)='
     $androidExported = '          A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true'
-    # Facebook asks for the two permissions it shares with Meta's other apps, and the patched build
-    # asks for them under the names Install beside Meta's apps gives them: the change the checked-in
-    # allowlist approves, and the only one the patches make here.
+    # Facebook asks for the two permissions it shares with Meta's other apps, for Google's push and
+    # for five of its own, and the patched build asks for the two under the names Install beside
+    # Meta's apps gives them, for microG-RE's push in place of Google's and for its own five under
+    # the copy's package (Clone install), and exports Open in Facebook's share target: the changes
+    # the checked-in allowlist approves, and the only ones the patches make here.
     function Get-FixtureManifest([string]$Build, [string]$Code, [switch]$WithSplit, [switch]$Renamed,
             [string]$Package = $releaseTarget.PackageName) {
         $prefix = if ($Renamed) { 'app.hushfacebook.' } else { 'com.facebook.' }
+        $push = if ($Renamed) { 'app.revanced.android.c2dm.' } else { 'com.google.android.c2dm.' }
+        $own = if ($Renamed) { 'com.facebook.katana.hush.' } else { 'com.facebook.katana.' }
+        $ownLines = @($clonePermissionNames | ForEach-Object {
+            '      E: uses-permission (line=14)'
+            "        A: $androidName`"$own$_`" (Raw: `"$own$_`")" })
         $lines = @(
             'N: android=http://schemas.android.com/apk/res/android (line=1)',
             '  E: manifest (line=1)',
@@ -5756,10 +5835,17 @@ try {
             "        A: $androidName`"${prefix}permission.prod.FB_APP_COMMUNICATION`" (Raw: `"${prefix}permission.prod.FB_APP_COMMUNICATION`")",
             '      E: uses-permission (line=12)',
             "        A: $androidName`"${prefix}receiver.permission.ACCESS`" (Raw: `"${prefix}receiver.permission.ACCESS`")",
+            '      E: uses-permission (line=13)',
+            "        A: $androidName`"${push}permission.RECEIVE`" (Raw: `"${push}permission.RECEIVE`")") + $ownLines + @(
             '      E: application (line=20)',
             '        E: activity (line=21)',
             "          A: $androidName`"com.facebook.katana.LoginActivity`" (Raw: `"com.facebook.katana.LoginActivity`")",
             $androidExported)
+        if ($Renamed) {
+            $lines += @('        E: activity (line=30)',
+                "          A: $androidName`"app.morphe.extension.facebook.misc.OpenInFacebook`" (Raw: `"app.morphe.extension.facebook.misc.OpenInFacebook`")",
+                $androidExported)
+        }
         if ($WithSplit) {
             $lines += @('        E: activity (line=40)',
                 "          A: $androidName`"com.facebook.split.FeatureActivity`" (Raw: `"com.facebook.split.FeatureActivity`")",
@@ -5850,7 +5936,7 @@ try {
     }
 
     # A fixture for every declared build and the newer one: one target each, only the newer build
-    # forced, every patch applied, and no manifest change but the rename, because the patched
+    # forced, every patch applied, and no manifest change but the reviewed ones, because the patched
     # manifest is held to the merge and not to the base.
     $builtBuilds = @($releaseTarget.PackageVersions) + @($newerBuild)
     $allFixtures = @($builtBuilds | ForEach-Object { $fixturePaths[$_] })
@@ -5881,10 +5967,10 @@ try {
             "The receipt does not hash the $label fixture it was given."
         Assert-True (@($builtTarget.patches | Where-Object { $_.applied }).Count -eq $releaseNames.Count) `
             "The receipt does not record every patch applied to $label."
-        # The rename is the patches' change. The split's activity the merge brings in is the merge's.
-        $changes = @(ConvertTo-ManifestDeltaEntries -Delta $builtTarget.manifestDelta)
+        # The reviewed changes are the patches'. The split's activity the merge brings in is the merge's.
+        $changes = @(ConvertTo-ManifestDeltaEntries -Delta $builtTarget.manifestDelta | Sort-Object -Unique -CaseSensitive)
         Assert-True (($changes -join "`n") -ceq (@($checkedInAllowlist | Sort-Object -Unique -CaseSensitive) -join "`n")) `
-            "The receipt records other manifest changes for $label than the patches' rename: $($changes -join ', ')"
+            "The receipt records other manifest changes for $label than the patches' reviewed ones: $($changes -join ', ')"
     }
     # Each fixture merged once, and the CLI handed that merge rather than the bundle: the CLI deletes
     # its own merge, and the manifest delta above is taken against this one.
@@ -7461,7 +7547,7 @@ function Invoke-InBuildQueue {
                 $catalogBefore = $catalogCandidate.patches[0] | ConvertTo-Json -Depth 10 | ConvertFrom-Json
                 $catalogCandidate.patches[0].use = -not $catalogBefore.use
                 $catalogNote = "$($catalogBefore.name) changes its default selection."
-                $catalogNotes = $catalogOldNotes -replace ('(?m)^(##\s+\[?v?' + [regex]::Escape($releaseVersionHere) + '(?:\]|\s|$)[^\r\n]*)'), ("`$1`n`n* **Facebook:** $catalogNote")
+                $catalogNotes = $catalogOldNotes -replace ('(?m)^(##\s+\[?v?' + [regex]::Escape($releaseVersionHere) + '(?:\]|\s|$)[^\r\n]*)'), ("`$1`n`n* $catalogNote")
                 Assert-True ($catalogNotes -cne $catalogOldNotes) "The publication fixture's CHANGELOG has no $releaseVersionHere heading to carry the note."
                 $catalogMetadata = @{ baselineVersion = $catalogPreviousVersion; baselineCommit = $catalogPreviousCommit
                     candidateVersion = $releaseVersionHere; changes = @(@{ before = @{ name = $catalogBefore.name; use = $catalogBefore.use }
@@ -7652,7 +7738,7 @@ function Invoke-InBuildQueue {
     Edit-ReleaseFile 'patches-list.json' { param($text) $text.Replace('"v' + $releaseVersionHere + '"', '"v' + $laterVersion + '"') }
     Edit-ReleaseFile 'CHANGELOG.md' {
         param($text) ([regex]'(?m)^## ').Replace($text,
-            "## $laterVersion (2026-09-26)`n`n* **Facebook:** Needs Morphe Manager $laterFloor or newer.`n`n## ", 1)
+            "## $laterVersion (2026-09-26)`n`n* Needs Morphe Manager $laterFloor or newer.`n`n## ", 1)
     }
     Edit-ReleaseFile 'gradle/libs.versions.toml' {
         param($text) $text -replace '(?m)^(\s*manager-floor\s*=\s*")[^"]+', "`${1}$laterFloor"
@@ -8041,8 +8127,8 @@ try {
     Set-Content -LiteralPath (Join-Path $flowRepo 'CHANGELOG.md') -Value '# Changelog' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $flowRepo '.gitignore') -Value @('build/', 'patches/build/', 'extensions/facebook/build/',
         'release-receipt-*.json') -Encoding ASCII
-    $flowTarget = '"compatiblePackages":{"com.facebook.katana":["584.0.0.51.56"]},' +
-        '"compatibility":[{"packageName":"com.facebook.katana","targets":[{"version":"584.0.0.51.56"}]}]'
+    $flowTarget = '"compatiblePackages":{"com.facebook.katana":["588.0.0.42.55"]},' +
+        '"compatibility":[{"packageName":"com.facebook.katana","targets":[{"version":"588.0.0.42.55"}]}]'
     Set-Content -LiteralPath (Join-Path $flowRepo 'patches-list.json') -Encoding ASCII -Value (
         '{"patches":[{"name":"A",' + $flowTarget + '},{"name":"B",' + $flowTarget + '}]}')
     $logLiteral = $flowLog.Replace("'", "''")
@@ -8117,6 +8203,7 @@ try {
         '    $out = Join-Path $ProjectDir ''patches/build/release''',
         '    New-Item -ItemType Directory -Force -Path $out | Out-Null',
         '    foreach ($kind in ''mpp'', ''cdx.json'', ''tooling.json'') { Set-Content -LiteralPath (Join-Path $out "patches-1.2.3.$kind") -Value "built $kind" -Encoding ASCII }',
+        '    Set-Content -LiteralPath (Join-Path $out ''hush-unpacker-1.2.3.apk'') -Value ''built apk'' -Encoding ASCII',
         '}',
         'exit 0')
     # py and gh log their arguments and fail when fail.txt names their subcommand. release_text's
@@ -8148,7 +8235,7 @@ try {
             foreach ($argument in $call) {
                 if (-not (Test-Path -LiteralPath $argument -PathType Leaf)) { continue }
                 $name = Split-Path -Leaf $argument
-                if ($name -notlike 'patches-*' -and $name -notlike 'release-receipt-*' -and $name -cne 'SHA256SUMS.txt') { continue }
+                if ($name -notlike 'patches-*' -and $name -notlike 'release-receipt-*' -and $name -notlike 'hush-unpacker-*' -and $name -cne 'SHA256SUMS.txt') { continue }
                 Copy-Item -LiteralPath $argument -Destination $flowGitHub.PublishedAssets
             }
             $flowGitHub.Release = [pscustomobject]@{
@@ -8243,7 +8330,7 @@ try {
     & $flowScript -Stage preflight -Version 1.2.3 6> $null 3> $null
     $flow = @(Read-FlowLog)
     Assert-True ($flow.Count -eq 6 -and $flow[0] -like 'contracts root=*' -and $flow[1] -like 'py -3.13 -I -m unittest discover -s *tools -p test_*.py' -and
-        $flow[2] -like 'py * check-translations' -and $flow[3] -like 'py * github-notes --version 1.2.3 --draft --out *notes-draft.md' -and
+        $flow[2] -like 'py * check-translations' -and $flow[3] -like 'py * github-notes --version 1.2.3 --out *notes-draft.md' -and
         $flow[4] -like 'gradle *' -and $flow[5] -like 'facts *') `
         "Preflight did not run the contracts, text checks, Gradle and the facts check in order: $($flow -join ' | ')"
     Assert-True ([IO.Path]::GetFullPath($flow[0].Substring('contracts root='.Length)).TrimEnd('\', '/') -ieq
@@ -8291,23 +8378,23 @@ try {
     $flowFixtures = Join-Path $releaseFlow 'fixtures'
     New-Item -ItemType Directory -Force -Path $flowFixtures | Out-Null
     $env:HUSHFACEBOOK_FIXTURE_DIR = $flowFixtures
-    Assert-Throws { & $flowScript -Stage bundle -Version 1.2.3 6> $null 3> $null } '*no fixture of Facebook 584.0.0.51.56*' `
+    Assert-Throws { & $flowScript -Stage bundle -Version 1.2.3 6> $null 3> $null } '*no fixture of Facebook 588.0.0.42.55*' `
         'The bundle stage cut a receipt without a fixture of the declared build.'
     Assert-True (@(Read-FlowLog).Count -eq 1) 'The bundle stage went past a declared build with no fixture.'
-    foreach ($abi in 'arm64-v8a', 'armeabi-v7a') { Set-Content -LiteralPath (Join-Path $flowFixtures "facebook-584.0.0.51.56-$abi.apkm") -Value $abi }
+    foreach ($abi in 'arm64-v8a', 'armeabi-v7a') { Set-Content -LiteralPath (Join-Path $flowFixtures "facebook-588.0.0.42.55-$abi.apkm") -Value $abi }
     Set-Content -LiteralPath (Join-Path $flowFixtures 'facebook-580.0.0.51.74-arm64-v8a.apkm') -Value 'undeclared'
 
     # Bundle builds once, hands the receipt every declared build's fixtures and the gate's kept
-    # runs, and lists the five assets' hashes in SHA256SUMS.txt.
+    # runs, and lists the six assets' hashes in SHA256SUMS.txt.
     & $flowScript -Stage bundle -Version 1.2.3 6> $null 3> $null
     $flow = @(Read-FlowLog)
     Assert-True ($flow.Count -eq 2 -and $flow[0] -like 'gradle * tasks= :patches:buildAndroid ' -and
-        $flow[1] -like ('receipt fixtures=facebook-584.0.0.51.56-arm64-v8a.apkm,facebook-584.0.0.51.56-armeabi-v7a.apkm ' +
+        $flow[1] -like ('receipt fixtures=facebook-588.0.0.42.55-arm64-v8a.apkm,facebook-588.0.0.42.55-armeabi-v7a.apkm ' +
             'bundle=patches-1.2.3.mpp applied=*/repo/patches/build/fixture-apply')) `
         "The bundle stage did not build and cut the receipt over the declared fixtures: $($flow -join ' | ')"
     $sums = @(Get-Content -LiteralPath (Join-Path $flowAssets 'SHA256SUMS.txt'))
     $listed = @($sums | ForEach-Object { ($_ -split '  ', 2)[1] })
-    Assert-True (($listed -join ',') -eq 'patches-1.2.3.mpp,patches-1.2.3.cdx.json,patches-1.2.3.tooling.json,release-receipt-1.2.3.json') `
+    Assert-True (($listed -join ',') -eq 'patches-1.2.3.mpp,patches-1.2.3.cdx.json,patches-1.2.3.tooling.json,hush-unpacker-1.2.3.apk,release-receipt-1.2.3.json') `
         "SHA256SUMS.txt lists $($listed -join ', ')."
     foreach ($line in $sums) {
         $hash, $name = $line -split '  ', 2
@@ -8316,13 +8403,10 @@ try {
     }
     Assert-True (Test-FlowClean) 'The bundle stage left the tree changed.'
 
-    # Publish writes the notes with the checked paragraph, tags and pushes the commit, creates the
-    # release with the five assets and holds each downloaded copy to the local one.
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 6> $null } '*-Checked*' 'Publish ran without a checked paragraph.'
-    $flowChecked = Join-Path $releaseFlow 'checked.txt'
-    Set-Content -LiteralPath $flowChecked -Value 'Checked.' -Encoding ASCII
-    # Nor without the receipt of a whole-app walk.
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked 6> $null } '*-Walk*' 'Publish ran without a walk receipt.'
+    # Publish writes the notes, tags and pushes the commit, creates the
+    # release with the six assets and holds each downloaded copy to the local one.
+    # Never without the receipt of a whole-app walk.
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 6> $null } '*-Walk*' 'Publish ran without a walk receipt.'
     Assert-True (@(Read-FlowLog).Count -eq 0) 'Publish ran a step before asking for the walk receipt.'
     # The walk publish holds the bundle to: a full PASS on a release phone, written the way
     # device-audit writes it, naming the identity the staged bundle carries. -Change bends one field.
@@ -8330,7 +8414,7 @@ try {
     function Write-FlowWalk([hashtable]$Change = @{}) {
         $walkIdentity = 'sha256=' + (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $flowAssets 'patches-1.2.3.mpp')).Hash.ToLowerInvariant() +
             '; source=clean:' + ('1' * 40) + '; tree=' + ('2' * 40) + '; inputs=' + ('3' * 64)
-        $walkReceipt = New-WalkReceipt -Result PASS -Full $true -Serial 'TESTPHONE01' -Device 'SM-S908U1' -Facebook '584.0.0.51.56' `
+        $walkReceipt = New-WalkReceipt -Result PASS -Full $true -Serial 'TESTPHONE01' -Device 'SM-S908U1' -Facebook '588.0.0.42.55' `
             -PatchBuild $walkIdentity -InstalledApkSha256 ('4' * 64) -Started '2026-10-21T16:00:00Z' -Finished '2026-10-21T16:30:00Z' `
             -FamiliesRan 120 -Families 160 -Crashes 0
         foreach ($key in $Change.Keys) { $walkReceipt[$key] = $Change[$key] }
@@ -8341,7 +8425,7 @@ try {
     # -ReceiptPath writes it: on the S22, Meta's build and the patched one raising the same messages,
     # with the identity the staged bundle carries read out of the verified APK.
     $flowVerifier = Join-Path $releaseFlow 'verifier-receipt.json'
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk 6> $null } '*-Verifier*' `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk 6> $null } '*-Verifier*' `
         'Publish ran without a verifier receipt.'
     Assert-True (@(Read-FlowLog).Count -eq 0) 'Publish ran a step before asking for the verifier receipt.'
     function Write-FlowVerifier([hashtable]$Change = @{}, [object[]]$Deltas = @(), [bool]$StaticPassed = $true) {
@@ -8349,7 +8433,7 @@ try {
             '; source=clean:' + ('1' * 40) + '; tree=' + ('2' * 40) + '; inputs=' + ('3' * 64)
         $patchedMessages = 0
         foreach ($delta in $Deltas) { $patchedMessages += $delta.Patched }
-        $verifierReceipt = New-VerifierReceipt -Serial 'TESTPHONE01' -Device 'SM-S908U1' -Facebook '584.0.0.51.56' `
+        $verifierReceipt = New-VerifierReceipt -Serial 'TESTPHONE01' -Device 'SM-S908U1' -Facebook '588.0.0.42.55' `
             -PatchBuild $verifierIdentity -PatchedApkSha256 ('4' * 64) -StaticPassed $StaticPassed `
             -Comparison ([pscustomobject]@{ Valid = $Deltas.Count -eq 0; CleanTotal = 0; PatchedTotal = $patchedMessages; Deltas = $Deltas }) `
             -Finished '2026-10-21T16:40:00Z'
@@ -8364,7 +8448,7 @@ try {
     $flowBundle = Join-Path $flowAssets 'patches-1.2.3.mpp'
     $flowNote = Join-Path $flowAssets 'rebuild-1.2.3.json'
     function Test-FlowUntagged { return -not (& git -C $flowRepo tag --list v1.2.3) -and -not (& git -C $flowOrigin tag --list v1.2.3) }
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*Run -Stage rebuild first*' `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*Run -Stage rebuild first*' `
         'Publish went ahead with a bundle the rebuild stage never compared.'
     Assert-True (@(Read-FlowLog).Count -eq 0 -and (Test-FlowUntagged)) 'Publish ran a step or tagged before the rebuild stage had run.'
 
@@ -8406,7 +8490,7 @@ try {
         Assert-True ($flow.Count -eq 1) "A failed rebuild still ran what follows it: $($flow -join ' | ')"
         $null = Assert-RebuildCleanedUp $flow[0] 'A failed rebuild'
         Assert-True (-not (Test-Path -LiteralPath $flowNote)) 'A failed rebuild left a note for publish to read.'
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*Run -Stage rebuild first*' `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*Run -Stage rebuild first*' `
             'Publish went ahead after a rebuild that failed.'
         Assert-True (@(Read-FlowLog).Count -eq 0 -and (Test-FlowUntagged)) 'Publish ran a step or tagged after a rebuild that failed.'
 
@@ -8446,7 +8530,7 @@ try {
         # A bundle changed since isn't the one that was compared, and publish refuses it before the tag.
         $keptBundle = [System.IO.File]::ReadAllBytes($flowBundle)
         [System.IO.File]::AppendAllText($flowBundle, 'changed')
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
             "*isn't the bundle a rebuild of $flowHead was compared with, so nothing was tagged*" `
             'Publish went ahead with a bundle changed since its rebuild.'
         [System.IO.File]::WriteAllBytes($flowBundle, $keptBundle)
@@ -8456,7 +8540,7 @@ try {
         # Nor does a note for another commit back this one: publish refuses, and the stage builds again.
         $keptNote = Get-Content -LiteralPath $flowNote -Raw
         Set-Content -LiteralPath $flowNote -Value $keptNote.Replace($flowHead, ('b' * 40)) -Encoding ASCII -NoNewline
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
             "*isn't the bundle a rebuild of $flowHead was compared with, so nothing was tagged*" `
             'Publish went ahead on a rebuild of another commit.'
         Assert-True (@(Read-FlowLog).Count -eq 1 -and (Test-FlowUntagged)) 'Publish ran a step or tagged on a rebuild of another commit.'
@@ -8475,7 +8559,7 @@ try {
     $keptReceipt = Get-Content -LiteralPath $flowReceipt -Raw
     foreach ($other in @(('{"release":{"commit":"' + ('b' * 40) + '"}}'), '{"release":{}}')) {
         Set-Content -LiteralPath $flowReceipt -Value $other -Encoding ASCII -NoNewline
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*The receipt is for*' `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*The receipt is for*' `
             "Publish went ahead with a receipt that isn't for HEAD: $other"
     }
     Set-Content -LiteralPath $flowReceipt -Value $keptReceipt -Encoding ASCII -NoNewline
@@ -8484,7 +8568,7 @@ try {
     # A staged release its check refuses stops the stage before the notes, the tag or GitHub, and
     # the copy it checked goes.
     Set-Content -LiteralPath $flowFails -Value 'staged' -Encoding ASCII
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*nothing was tagged: the stand-in refused it*' `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*nothing was tagged: the stand-in refused it*' `
         'Publish went ahead with a staged release its check refused.'
     Remove-Item -LiteralPath $flowFails -Force
     $flow = @(Read-FlowLog)
@@ -8495,7 +8579,7 @@ try {
     # A link in the copy, which could be pointed elsewhere before gh reads it, stops the stage before
     # the notes, the tag or GitHub. Removing the copy takes the link away, not what it points at.
     Set-Content -LiteralPath $flowFails -Value 'link' -Encoding ASCII
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*linked in the publishing copy is a link, so nothing was tagged*' `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*linked in the publishing copy is a link, so nothing was tagged*' `
         'Publish went ahead with a link in the copy it checked.'
     Remove-Item -LiteralPath $flowFails -Force
     $flow = @(Read-FlowLog)
@@ -8516,7 +8600,7 @@ try {
             @{ Why = 'another bundle'; Change = @{ patchBuild = 'sha256=' + ('9' * 64) + '; source=clean:' + ('1' * 40) }; Pattern = '*walked app reported patch build*' },
             @{ Why = 'another schema'; Change = @{ schema = 2 }; Pattern = "*walk receipt isn't schema 1*" })) {
         Write-FlowWalk $badWalk.Change
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } $badWalk.Pattern `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } $badWalk.Pattern `
             "Publish went ahead on $($badWalk.Why)."
         $flow = @(Read-FlowLog)
         Assert-True ($flow.Count -eq 1 -and $flow[0] -like 'staged *' -and (Test-FlowUntagged)) `
@@ -8525,7 +8609,7 @@ try {
         Assert-True ($refusedCopy -and -not (Test-Path -LiteralPath $refusedCopy)) "Publish refused for $($badWalk.Why) left its copy behind."
     }
     Set-Content -LiteralPath $flowWalk -Value 'not json' -Encoding ASCII
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } "*walk receipt doesn't read as JSON*" `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } "*walk receipt doesn't read as JSON*" `
         'Publish went ahead on a walk receipt that does not read.'
     Assert-True (@(Read-FlowLog).Count -eq 1 -and (Test-FlowUntagged)) 'Publish tagged on a walk receipt that does not read.'
     # A verifier run that raised a message Meta's build doesn't (0.16.0's comment crash), lost one,
@@ -8558,7 +8642,7 @@ try {
         $static = -not $badVerifier.ContainsKey('StaticPassed') -or $badVerifier.StaticPassed
         $change = if ($badVerifier.ContainsKey('Change')) { $badVerifier.Change } else { @{} }
         Write-FlowVerifier -Change $change -Deltas $deltas -StaticPassed $static
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
             $badVerifier.Pattern "Publish went ahead on $($badVerifier.Why)."
         $flow = @(Read-FlowLog)
         Assert-True ($flow.Count -eq 1 -and $flow[0] -like 'staged *' -and (Test-FlowUntagged)) `
@@ -8572,17 +8656,17 @@ try {
     Assert-True ($written.result -ceq 'FAIL' -and $written.static -ceq 'PASS' -and @($written.deltas).Count -eq 1 -and
         $written.deltas[0].message -ceq $crashMessage -and $written.patchedMessages -eq 1) "The verifier receipt didn't record the run's failure: $($written | ConvertTo-Json -Depth 5 -Compress)"
     Set-Content -LiteralPath $flowVerifier -Value 'not json' -Encoding ASCII
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
         "*verifier receipt doesn't read as JSON*" 'Publish went ahead on a verifier receipt that does not read.'
     Assert-True (@(Read-FlowLog).Count -eq 1 -and (Test-FlowUntagged)) 'Publish tagged on a verifier receipt that does not read.'
     Write-FlowVerifier
     # An emulator walks for a release as well as a phone does.
     Write-FlowWalk @{ serial = 'emulator-5554'; device = 'Hushfacebook_API36'; emulator = $true }
-    & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null
+    & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null
     $flow = @(Read-FlowLog | Where-Object { $_ -notlike 'gh release view *' })
-    Assert-True ($flow.Count -eq 4 -and $flow[0] -like ("staged version=1.2.3 commit=$flowHead swap=refused folder=* files=patches-1.2.3.cdx.json," +
+    Assert-True ($flow.Count -eq 4 -and $flow[0] -like ("staged version=1.2.3 commit=$flowHead swap=refused folder=* files=hush-unpacker-1.2.3.apk,patches-1.2.3.cdx.json," +
             'patches-1.2.3.mpp,patches-1.2.3.tooling.json,release-receipt-1.2.3.json,SHA256SUMS.txt') -and
-        $flow[1] -like "py * github-notes --version 1.2.3 --checked $flowChecked --out *notes.md" -and
+        $flow[1] -like 'py * github-notes --version 1.2.3 --out *notes.md' -and
         $flow[2] -like 'gh release create v1.2.3 -R SysAdminDoc/HushFacebook --verify-tag --title v1.2.3 --notes-file *notes.md *' -and
         $flow[3] -like 'gh release download v1.2.3 -R SysAdminDoc/HushFacebook -D *') "Publish did not check, write, create and download back: $($flow -join ' | ')"
     # The release goes out from the copy that was checked, which is gone once the stage ends. Its
@@ -8590,7 +8674,7 @@ try {
     $checkedCopy = [regex]::Match($flow[0], ' folder=(.+) files=').Groups[1].Value
     Assert-True ((Split-Path -Leaf $checkedCopy) -cmatch '\Ahushfacebook-publishing-1\.2\.3-[0-9a-f]{32}\z') `
         "Publish checked a copy in a folder whose name can be known ahead: $checkedCopy"
-    foreach ($name in 'patches-1.2.3.mpp', 'patches-1.2.3.cdx.json', 'patches-1.2.3.tooling.json', 'release-receipt-1.2.3.json', 'SHA256SUMS.txt') {
+    foreach ($name in 'patches-1.2.3.mpp', 'patches-1.2.3.cdx.json', 'patches-1.2.3.tooling.json', 'hush-unpacker-1.2.3.apk', 'release-receipt-1.2.3.json', 'SHA256SUMS.txt') {
         Assert-True ($flow[2].Contains((Join-Path $checkedCopy $name))) "Publish created the release without the checked $name."
     }
     Assert-True (-not (Test-Path -LiteralPath $checkedCopy)) 'Publish left the copy it checked behind.'
@@ -8607,7 +8691,7 @@ try {
     $flowGitHub.Release = $null
     Remove-Item -LiteralPath $flowGitHub.PublishedAssets -Recurse -Force
     $flowGitHub.DownloadsToInterrupt = 1
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
         '*The download back did not pass*' 'The interrupted verification was reported as a completed publish.'
     Assert-True ($null -ne $flowGitHub.Release -and -not $flowGitHub.Release.isDraft) 'The fake lost the release created before verification failed.'
     $interrupted = @(Read-FlowLog)
@@ -8616,7 +8700,7 @@ try {
     foreach ($file in Get-ChildItem -LiteralPath $flowGitHub.PublishedAssets -File) {
         $publishedHashes[$file.Name] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
     }
-    & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null
+    & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null
     $retried = @(Read-FlowLog)
     Assert-True (@($retried | Where-Object { $_ -like 'gh release create *' -or $_ -like 'gh release upload *' -or $_ -like 'gh release edit *' }).Count -eq 0) `
         'Retry tried to create or change the release that was already published.'
@@ -8628,20 +8712,20 @@ try {
     }
     Set-Content -LiteralPath $flowFails -Value 'release view' -Encoding ASCII
     try {
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
             '*could not check whether*' 'An unreadable release was treated as a missing one.'
         Assert-True (@(Read-FlowLog | Where-Object { $_ -like 'gh release create *' -or $_ -like 'gh release upload *' -or $_ -like 'gh release edit *' }).Count -eq 0) `
             'A release lookup failure allowed publication changes.'
     } finally { Remove-Item -LiteralPath $flowFails -Force }
     $flowGitHub.Release.isDraft = $true
     try {
-        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
+        Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } `
             '*draft*' 'An existing draft was treated as the published release.'
         Assert-True (@(Read-FlowLog | Where-Object { $_ -like 'gh release create *' -or $_ -like 'gh release upload *' -or $_ -like 'gh release edit *' }).Count -eq 0) `
             'The draft refusal changed the release.'
     } finally { $flowGitHub.Release.isDraft = $false }
     $flowTamper = 'patches-1.2.3.mpp'
-    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Checked $flowChecked -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*hosted patches-1.2.3.mpp differs*' `
+    Assert-Throws { & $flowScript -Stage publish -Version 1.2.3 -Walk $flowWalk -Verifier $flowVerifier 6> $null 3> $null } '*hosted patches-1.2.3.mpp differs*' `
         'Publish passed a release whose hosted bundle is not the one it built.'
     $flowTamper = $null
     $null = Read-FlowLog
@@ -8669,7 +8753,7 @@ try {
     Assert-True ($flow.Count -eq 4 -and $flow[0] -eq 'gh release view v1.2.3 -R SysAdminDoc/HushFacebook --json publishedAt --jq .publishedAt' -and
         $flow[1] -like 'py * index --version 1.2.3 --created 2026-10-09T21:03:04 --bundle-summary * --readme-summary * --runtime 2 --patch 4' -and
         $flow[2] -like 'gh repo view *' -and
-        $flow[3] -eq 'gh repo edit SysAdminDoc/HushFacebook --description Hushfacebook v1.2.3: 2 patches for Facebook 584.0.0.51.56 with Morphe.') `
+        $flow[3] -eq 'gh repo edit SysAdminDoc/HushFacebook --description Hushfacebook v1.2.3: 2 patches for Facebook 588.0.0.42.55 with Morphe.') `
         "Index did not read the release, write the index and update the description: $($flow -join ' | ')"
     Assert-True (Test-Path -LiteralPath (Join-Path $flowRepo 'release-receipt-1.2.3.json') -PathType Leaf) `
         'Index did not put the receipt back where the facts check reads it.'

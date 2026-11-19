@@ -6,6 +6,7 @@ package app.morphe.extension.facebook.media;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.KeyguardManager;
 import android.app.PictureInPictureParams;
 import android.content.ComponentName;
 import android.content.Context;
@@ -18,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Rational;
 import android.view.View;
@@ -58,9 +60,13 @@ import app.morphe.extension.shared.settings.Setting;
  * the next reel's player without arming again, so the window would open on a frozen reel, or not at
  * all once the first one's pause turned auto-enter off. So when another reel starts, the extension
  * arms the window again with Facebook's own arguments for that reel's player, in that reel's own
- * shape, worked out the way Facebook works it out when it arms. A reel of a shape Facebook arms no
- * window for, a landscape one, isn't armed again: it opens no window, as with Facebook's own arming,
- * where before it opened in the last reel's tall shape around the wide video (#126). And while the
+ * shape, worked out the way Facebook works it out when it arms. Facebook's own shape check takes
+ * nothing wider than square, so a landscape reel opened no window; with the switch on, that check
+ * says yes up to Android's widest window, 2.39 to one ({@link #wideFits}, #418). A landscape reel
+ * floats in a square window ({@link #window}): a window wider than tall turns Facebook's screen
+ * landscape, and Facebook opens its video modal over the window. A reel of a shape the window doesn't take, wider still, isn't armed
+ * again: it opens no window, as with Facebook's own arming, where before it opened in the last
+ * reel's shape around the wide video (#126). And while the
  * window is armed, it sets Facebook's change of auto-enter aside and decides from the reel on screen:
  * while it's paused, or of a shape the window doesn't take, auto-enter is off, set the way
  * Facebook's own disarm sets it, and when a reel plays, it's back on.
@@ -162,12 +168,19 @@ public final class PictureInPicture {
     static final Set<String> REWINDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "BY_SHORT_FORM_VIDEO_INVISIBLE", "BY_GROOT_TRANSITION", "BY_AUTOPLAY")));
 
+    /** Counted each time Facebook's shape check takes a reel wider than square that it would turn away. */
+    static final String WIDE = "landscape reel let into the window";
+
+    /** Counted each time a window wider than square is built square instead. */
+    static final String SQUARE = "wide window built square";
+
     /**
-     * The narrowest and widest window Facebook arms for a reel, width to height, as its arming
-     * checks it: 1 by 2.39, Android's own narrowest, up to square.
+     * The narrowest and widest window armed for a reel, width to height: 1 by 2.39 and 2.39 by 1,
+     * Android's own limits. Facebook's arming checks the narrowest itself and stops at square, and
+     * {@link #wideFits} takes it the rest of the way.
      */
     static final float NARROWEST = 1f / 2.39f;
-    static final float WIDEST = 1f;
+    static final float WIDEST = 2.39f;
 
     /** Counted each time the window's viewer gets a view id of its own instead of one a view already holds. */
     static final String VIEWER_ID = "viewer id replaced";
@@ -376,6 +389,49 @@ public final class PictureInPicture {
         } catch (Throwable failure) {
             HookStatus.threw(FAMILY, "picture-in-picture check", failure);
             return false;
+        }
+    }
+
+    /**
+     * The hook, first thing in ReelsPipUtil's check of a reel's shape, [thousandths] wide to a
+     * thousand high, which every arming for a reel asks before it arms. Facebook's check takes from
+     * {@link #NARROWEST} up to square and the arming disarms for anything else, so a landscape reel
+     * opened no window (#418). True answers yes for a shape wider than square up to {@link #WIDEST};
+     * false leaves the answer to Facebook's check.
+     */
+    public static boolean wideFits(int thousandths) {
+        try {
+            if (!on() || thousandths <= 1000 || thousandths / 1000f > WIDEST) return false;
+            HookStatus.bound(FAMILY, "reel shape check");
+            HookStatus.counted(FAMILY, WIDE);
+            Logger.printDebug(() -> "Picture-in-picture: a reel " + thousandths + " wide to 1000 high fits");
+            return true;
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "reel shape check", failure);
+            return false;
+        }
+    }
+
+    /**
+     * The hook, first thing in ReelsPipUtil's builder of the window's params, handed the [shape]
+     * every arming and every change of auto-enter builds them with. A window wider than tall gives
+     * Facebook's screen a landscape configuration, and Facebook answers it as if the phone turned:
+     * it opened its video modal over the window, which showed a spinner instead of the reel and was
+     * still there back full screen. Its builder also widened any shape past square to 2.39 to one.
+     * With the switch on, a shape wider than square gets a square window, which Android counts as
+     * portrait and the builder keeps, with the reel's whole video across it (#418). Anything else is
+     * kept as it came.
+     */
+    public static Rational window(Rational shape) {
+        try {
+            if (shape == null || !on() || !(shape.floatValue() > 1f)) return shape;
+            HookStatus.bound(FAMILY, "window shape");
+            HookStatus.counted(FAMILY, SQUARE);
+            Logger.printDebug(() -> "Picture-in-picture: a window " + shape + " wide gets a square one");
+            return new Rational(1, 1);
+        } catch (Throwable failure) {
+            HookStatus.threw(FAMILY, "window shape", failure);
+            return shape;
         }
     }
 
@@ -605,6 +661,11 @@ public final class PictureInPicture {
         }
 
         @Override
+        public void onActivityPreStopped(Activity activity) {
+            stopping(activity);
+        }
+
+        @Override
         public void onActivityStopped(Activity activity) {
         }
 
@@ -615,6 +676,30 @@ public final class PictureInPicture {
         @Override
         public void onActivityDestroyed(Activity activity) {
         }
+    }
+
+    /**
+     * [activity] is about to stop. Locking the phone stops the screen in the window without pausing
+     * it, and Facebook's background manager asks about the video as that stop arrives, so this runs
+     * ahead of it (#495). Closing the window with the phone in use stops the screen too, and that one
+     * stays you ending the video. Android 9 has no such callback and keeps the old behavior.
+     */
+    private static void stopping(Activity activity) {
+        try {
+            if (activity == null || activity != armedScreen() || !activity.isInPictureInPictureMode()) return;
+            if (!phoneLocked(activity)) return;
+            BackgroundPlay.windowLocked(currentPlayer(), activity.getApplicationContext());
+        } catch (Throwable failure) {
+            HookStatus.threw(FamilyNames.BACKGROUND_PLAY, "window lock", failure);
+        }
+    }
+
+    /** Whether the screen is off or the lock screen is up. */
+    private static boolean phoneLocked(Activity activity) {
+        PowerManager power = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+        if (power != null && !power.isInteractive()) return true;
+        KeyguardManager keyguard = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+        return keyguard != null && keyguard.isKeyguardLocked();
     }
 
     /**
@@ -655,8 +740,25 @@ public final class PictureInPicture {
         return true;
     }
 
-    private static synchronized Activity armedScreen() {
+    static synchronized Activity armedScreen() {
         return armedScreen.get();
+    }
+
+    /** The player the window was last armed for. */
+    @Nullable
+    static synchronized Object currentPlayer() {
+        return current.get();
+    }
+
+    /** Whether [player] is the video of a window still open, with the phone unlocked. */
+    static boolean inOpenWindow(Object player) {
+        Activity screen;
+        synchronized (PictureInPicture.class) {
+            if (player == null || player != current.get()) return false;
+            screen = armedScreen.get();
+        }
+        return screen != null && !screen.isFinishing() && !screen.isDestroyed()
+                && screen.isInPictureInPictureMode() && !phoneLocked(screen);
     }
 
     /** A start while a reel floats got a task of its own at [now]. */
@@ -949,6 +1051,8 @@ public final class PictureInPicture {
      * armed again for it. Unless that other player's video is off screen: Facebook getting the next
      * reel ready plays it for a moment, and the window then opened on that reel (#126). Or unless it
      * plays on another screen, such as Home beside a floating viewer ({@link #onAnotherScreen}).
+     * Facebook's background player counts as off screen too: it has no view, and the window's own
+     * video is what comes back at unlock (#495).
      */
     public static void playerPlaying(Object player) {
         try {
@@ -958,7 +1062,7 @@ public final class PictureInPicture {
                 Logger.printDebug(() -> "Picture-in-picture: player " + System.identityHashCode(player) + " plays on another screen, left out");
                 return;
             }
-            if (anotherReel(player) && offScreen(player)) {
+            if (anotherReel(player) && (offScreen(player) || BackgroundPlay.isBackgroundPlayer(player))) {
                 HookStatus.counted(FAMILY, OFF_SCREEN);
                 Logger.printDebug(() -> "Picture-in-picture: player " + System.identityHashCode(player) + " plays off screen, left out");
                 return;
@@ -1032,8 +1136,8 @@ public final class PictureInPicture {
     /**
      * The window's shape for a reel whose video is [aspect] wide to one high, worked out as Facebook
      * works it out when it arms the window for a reel: in thousandths, from {@link #NARROWEST} up to
-     * {@link #WIDEST}, and 9 by 16 for a video of no known shape. Null for a shape Facebook arms no
-     * window for, such as a landscape reel's.
+     * {@link #WIDEST}, and 9 by 16 for a video of no known shape. Null for a shape no window is
+     * armed for, narrower or wider than Android's window takes.
      */
     @Nullable
     public static Rational shape(double aspect) {

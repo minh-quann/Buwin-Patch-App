@@ -10,15 +10,21 @@ import app.morphe.PatchContexts
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patches.facebook.feed.FixtureDex
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.ControlFlow
+import app.morphe.util.RegisterLiveness
+import app.morphe.util.namedRegisters
+import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
@@ -151,7 +157,273 @@ class ReelPostDateFixtureTest {
             }
         }
         assertEquals("a declared build has no fixture", versions, checked)
-        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), abis)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /**
+     * #496: each declared build's reel footer reads the flag that leaves a recommendation reason alone
+     * on the author's line once, and the hook hands that boolean to the extension before Facebook
+     * branches on it.
+     */
+    @Test
+    fun `each declared build hands the reason-alone flag to the extension`() {
+        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val checked = mutableSetOf<String>()
+        val abis = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val holders = FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)
+                val builders = holders.flatMap { owner -> owner.methods.filter { reasonAloneRead(it) >= 0 } }
+                assertEquals("$name: footers reading the flag", 1, builders.size)
+                val builder = builders.single()
+                assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
+                    PatchContexts.of(emptyList()).keepPostDateBesideReason()
+                }
+                val context = PatchContexts.of(holders)
+                context.keepPostDateBesideReason()
+                val original = builder.code()
+                val read = reasonAloneRead(builder)
+                val flag = (original[read] as OneRegisterInstruction).registerA
+                val unbox = (original[read - 1] as ReferenceInstruction).reference as MethodReference
+                assertEquals("$name: the flag is unboxed right before", "booleanValue", unbox.name)
+                val patched = context.mutableClassDefBy(builder.definingClass).methods.single {
+                    it.name == builder.name &&
+                        it.parameterTypes.map(CharSequence::toString) == builder.parameterTypes.map(CharSequence::toString)
+                }.code()
+                val calls = patched.indices.filter {
+                    ((patched[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == REASON_ALONE
+                }
+                assertEquals("$name: one hook", 1, calls.size)
+                val at = calls.single()
+                assertEquals("$name: the hook follows the flag's move-result", Opcode.MOVE_RESULT, patched[at - 1].opcode)
+                assertEquals("$name: of the same register", flag, (patched[at - 1] as OneRegisterInstruction).registerA)
+                assertEquals("$name: the hook passes the flag", flag, (patched[at] as RegisterRangeInstruction).startRegister)
+                assertEquals("$name: and only the flag", 1, (patched[at] as RegisterRangeInstruction).registerCount)
+                assertEquals("$name: the extension's answer comes back", Opcode.MOVE_RESULT, patched[at + 1].opcode)
+                assertEquals("$name: into the flag's register", flag, (patched[at + 1] as OneRegisterInstruction).registerA)
+                // Facebook branches on the flag within the next few instructions, before anything writes it.
+                val branch = (at + 2 until minOf(patched.size, at + 6)).firstOrNull {
+                    patched[it].opcode in setOf(Opcode.IF_EQ, Opcode.IF_NE, Opcode.IF_EQZ, Opcode.IF_NEZ)
+                }
+                assertNotNull("$name: Facebook branches on the flag next", branch)
+                assertEquals("$name: on the flag's register", flag, when (val branching = patched[branch!!]) {
+                    is TwoRegisterInstruction -> branching.registerA
+                    else -> (branching as OneRegisterInstruction).registerA
+                })
+                assertEquals("$name: two executable instructions added",
+                    original.count { it.opcode != Opcode.NOP } + 2, patched.count { it.opcode != Opcode.NOP })
+                checked += version
+                abis += name.substringAfter("-$version-").substringBefore(".apkm")
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /**
+     * #520: each declared build's reel footer slots its New-for-you item in at a server place twice,
+     * through List.add(int, Object), and every other positioned add in it counts its
+     * own place. The hook swaps those two adds, and only them, for the extension call with the same
+     * registers, so nothing else in the builder moves.
+     */
+    @Test
+    fun `each declared build hands New for you's two inserts to the extension`() {
+        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val checked = mutableSetOf<String>()
+        val abis = mutableSetOf<String>()
+        val config = "Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;"
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val holders = FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)
+                val builder = holders.flatMap { owner -> owner.methods.filter { reasonAloneRead(it) >= 0 } }.single()
+                assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
+                    PatchContexts.of(emptyList()).slotNewForYou()
+                }
+                val original = builder.code()
+                val positioned = original.indices.filter {
+                    val call = (original[it] as? ReferenceInstruction)?.reference as? MethodReference
+                    call != null && call.name == "add" && call.returnType == "V" &&
+                        call.parameterTypes.map(CharSequence::toString) == listOf("I", "Ljava/lang/Object;")
+                }
+                val serverPlaced = positioned.filter { at ->
+                    (maxOf(0, at - 20) until at).any {
+                        val call = (original[it] as? ReferenceInstruction)?.reference as? MethodReference
+                        call?.definingClass == config && call.returnType == "J"
+                    }
+                }
+                assertEquals("$name: adds at a place read from the server", 2, serverPlaced.size)
+                assertTrue("$name: the builder has positioned adds of its own too", positioned.size > serverPlaced.size)
+                assertEquals("$name: the finder", serverPlaced, newForYouInserts(builder))
+                val context = PatchContexts.of(holders)
+                context.slotNewForYou()
+                val patched = context.mutableClassDefBy(builder.definingClass).methods.single {
+                    it.name == builder.name &&
+                        it.parameterTypes.map(CharSequence::toString) == builder.parameterTypes.map(CharSequence::toString)
+                }.code()
+                assertEquals("$name: nothing added or taken away", original.size, patched.size)
+                val hooked = patched.indices.filter {
+                    ((patched[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == SLOT_NEW_FOR_YOU
+                }
+                assertEquals("$name: the hook sits where the server-placed adds were", serverPlaced, hooked)
+                for (at in hooked) {
+                    assertTrue("$name: a static call at $at",
+                        patched[at].opcode == Opcode.INVOKE_STATIC || patched[at].opcode == Opcode.INVOKE_STATIC_RANGE)
+                    assertEquals("$name: with the add's list, place and item at $at",
+                        original[at].namedRegisters(), patched[at].namedRegisters())
+                }
+                for (at in original.indices - hooked.toSet()) {
+                    assertEquals("$name: instruction $at moved", original[at].opcode, patched[at].opcode)
+                }
+                checked += version
+                abis += name.substringAfter("-$version-").substringBefore(".apkm")
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /**
+     * #496: each declared build's reel footer words every attribution's label with one helper and
+     * builds a ticker label from it, and a second method in the helper's class builds the soundtrack's
+     * ticker label alone. Both labels go to the extension right before the ticker's new-instance, the
+     * footer's with the story it holds and the second one's with the story kept on the way in, and
+     * Facebook's own label comes back into its register right after the ticker's constructor.
+     */
+    @Test
+    fun `each declared build hands a silent reel's sound label to the extension`() {
+        val versions = AppCompatibilities.facebook().single().targets.mapNotNull { it.version }.toSet()
+        val checked = mutableSetOf<String>()
+        val abis = mutableSetOf<String>()
+        for (version in versions) {
+            for (bundle in Fixtures.files { it.extension == "apkm" && it.name.contains("-$version-") }) {
+                val name = bundle.name
+                val storyType = FixtureDex.methodsWhere(bundle, { true }, ::isReelPostDate).single().parameterTypes[1].toString()
+                val holders = FixtureDex.classesHolding(bundle, REASON_ALONE_FLAG)
+                val footer = holders.flatMap { owner -> owner.methods.filter { reasonAloneRead(it) >= 0 } }.single()
+                val call = subtitleLabelCall(footer, storyType)
+                assertTrue("$name: the footer words its labels in one call", call >= 0)
+                val helper = (footer.code()[call] as ReferenceInstruction).reference as MethodReference
+                val ticker = soundTicker(footer, call)
+                assertNotNull("$name: the footer builds a ticker label from its words", ticker)
+                val story = audioLineStory(footer, ticker!!.first, storyType)
+                assertNotNull("$name: the footer holds the story where it builds the label", story)
+                val helperClasses = FixtureDex.classes(bundle, setOf(helper.definingClass)).values.toList()
+                val soundtracks = soundTickerHelpers(helperClasses.single().methods, helper, storyType)
+                assertEquals("$name: soundtrack ticker labels", 1, soundtracks.size)
+                val soundtrack = soundtracks.single()
+                assertTrue("$name: the second helper is the soundtrack's", soundtrack.code().any {
+                    ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == "XFBFBShortsSoundtrackTitle"
+                })
+                assertThrows("$name: no footer must refuse the patch", PatchException::class.java) {
+                    PatchContexts.of(emptyList()).dateSoundLabels(storyType)
+                }
+                val context = PatchContexts.of(holders + helperClasses)
+                context.dateSoundLabels(storyType)
+
+                val patchedFooter = context.mutableClassDefBy(footer.definingClass).methods.single {
+                    it.name == footer.name &&
+                        it.parameterTypes.map(CharSequence::toString) == footer.parameterTypes.map(CharSequence::toString)
+                }.code()
+                assertSoundHook(name, footer, call, patchedFooter, 0, SOUND_LABEL_TEXT, story)
+
+                val patchedHelper = context.mutableClassDefBy(soundtrack.definingClass).methods.single {
+                    it.name == soundtrack.name &&
+                        it.parameterTypes.map(CharSequence::toString) == soundtrack.parameterTypes.map(CharSequence::toString)
+                }.code()
+                assertEquals("$name: the story is kept on the way in", SOUND_STORY,
+                    ((patchedHelper[0] as ReferenceInstruction).reference as MethodReference).toString())
+                val params = soundtrack.parameterTypes.map(CharSequence::toString)
+                val sizes = params.map { if (it == "J" || it == "D") 2 else 1 }
+                val storyParameter = soundtrack.implementation!!.registerCount - sizes.sum() + sizes.take(params.indexOf(storyType)).sum()
+                assertEquals("$name: from the story parameter's register", listOf(storyParameter), patchedHelper[0].namedRegisters())
+                val worded = soundtrack.code().indices.single {
+                    ((soundtrack.code()[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == helper.toString()
+                }
+                assertSoundHook(name, soundtrack, worded, patchedHelper, 1, SOUND_TICKER_TEXT, null)
+                checked += version
+                abis += name.substringAfter("-$version-").substringBefore(".apkm")
+            }
+        }
+        assertEquals("a declared build has no fixture", versions, checked)
+        assertEquals("an ABI went unchecked", Fixtures.declaredAbis(), Fixtures.abisOf(abis))
+    }
+
+    /**
+     * That [patched], [original] after the patch with [shift] instructions put in ahead of [call],
+     * hands the label worded at [call] to [hook] with its attribution and [story] right before the
+     * ticker's new-instance, and puts the label back right after the ticker's constructor.
+     */
+    private fun assertSoundHook(name: String, original: Method, call: Int, patched: List<Instruction>, shift: Int, hook: String, story: Int?) {
+        val code = original.code()
+        assertEquals("$name: the label is a move-result-object", Opcode.MOVE_RESULT_OBJECT, code[call + 1].opcode)
+        val label = (code[call + 1] as OneRegisterInstruction).registerA
+        val attribution = code[call].namedRegisters()[1]
+        val (created, init) = soundTicker(original, call)!!
+        assertEquals("$name: the ticker starts with its new-instance", Opcode.NEW_INSTANCE, code[created].opcode)
+        // Where the attribution's register is reused before the ticker, a copy made right after the wording stands in.
+        val carried = original.writersReaching(created, attribution) != original.writersReaching(call, attribution)
+        val added = if (carried) 1 else 0
+        val carrier = if (!carried) attribution else {
+            val copy = patched[call + shift + 2]
+            assertEquals("$name: the attribution is copied right after the wording", Opcode.MOVE_OBJECT_FROM16, copy.opcode)
+            assertEquals("$name: from its own register", attribution, (copy as TwoRegisterInstruction).registerB)
+            val held = copy.registerA
+            assertTrue("$name: into one nothing reads from there on", held !in RegisterLiveness.of(original).liveInto(call + 2))
+            assertTrue("$name: and nothing writes before the ticker's built", (call + 2..init).none { at ->
+                code[at].opcode.setsRegister() && code[at].namedRegisters().first().let { written ->
+                    written == held || (code[at].opcode.setsWideRegister() && written + 1 == held)
+                }
+            })
+            val flow = ControlFlow.of(original)
+            assertTrue("$name: nothing jumps in past the copy", code.indices.none { from ->
+                (flow.normal[from] + flow.exceptional[from]).any { it in call + 2..created && it != from + 1 }
+            })
+            held
+        }
+        val hooks = patched.indices.filter { ((patched[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == hook }
+        assertEquals("$name: one sound label hook in ${original.definingClass}", 1, hooks.size)
+        val at = hooks.single()
+        val start = created + shift + added
+        val keep = patched[start] as TwoRegisterInstruction
+        assertEquals("$name: the label is kept first", Opcode.MOVE_OBJECT_FROM16, patched[start].opcode)
+        assertEquals("$name: from its own register", label, keep.registerB)
+        assertTrue("$name: in one nothing reads there", keep.registerA !in RegisterLiveness.of(original).liveInto(created))
+        assertTrue("$name: and not the attribution's carrier", keep.registerA != carrier)
+        assertTrue("$name: and nothing writes before the ticker's built",
+            (created..init).none { code[it].opcode.setsRegister() && code[it].namedRegisters().first() == keep.registerA })
+        fun copiedFrom(register: Int) = (start + 1 until at).map { patched[it] }
+            .lastOrNull { it.opcode == Opcode.MOVE_OBJECT_FROM16 && (it as TwoRegisterInstruction).registerA == register }
+            ?.let { (it as TwoRegisterInstruction).registerB } ?: register
+        val passed = patched[at].namedRegisters()
+        assertEquals("$name: the hook passes the label", label, copiedFrom(passed[0]))
+        assertEquals("$name: and its attribution", carrier, copiedFrom(passed[1]))
+        if (story == null) {
+            assertEquals("$name: and nothing else", 2, passed.size)
+        } else {
+            assertEquals("$name: and the story", story, copiedFrom(passed[2]))
+        }
+        assertEquals("$name: the extension's label comes back", Opcode.MOVE_RESULT_OBJECT, patched[at + 1].opcode)
+        assertEquals("$name: into the register passed", passed[0], (patched[at + 1] as OneRegisterInstruction).registerA)
+        var end = at + 2
+        if (passed[0] != label) {
+            assertEquals("$name: and is copied back", Opcode.MOVE_OBJECT_FROM16, patched[end].opcode)
+            assertEquals("$name: into the label's register", label, (patched[end] as TwoRegisterInstruction).registerA)
+            end++
+        }
+        assertEquals("$name: the ticker's new-instance comes next", Opcode.NEW_INSTANCE, patched[end].opcode)
+        assertEquals("$name: into the same register", code[created].namedRegisters(), patched[end].namedRegisters())
+        assertEquals("$name: of the same type",
+            (code[created] as ReferenceInstruction).reference.toString(), (patched[end] as ReferenceInstruction).reference.toString())
+        val patchedInit = end + (init - created)
+        assertTrue("$name: its constructor takes the label", label in patched[patchedInit].namedRegisters().drop(1))
+        val back = patched[patchedInit + 1] as TwoRegisterInstruction
+        assertEquals("$name: Facebook's label comes back after", Opcode.MOVE_OBJECT_FROM16, patched[patchedInit + 1].opcode)
+        assertEquals("$name: into the label's register", label, back.registerA)
+        assertEquals("$name: from where it was kept", keep.registerA, back.registerB)
+        assertEquals("$name: the hook's instructions and the stash added",
+            code.count { it.opcode != Opcode.NOP } + (end - start) + 1 + shift + added, patched.count { it.opcode != Opcode.NOP })
     }
 
     @Test
@@ -172,5 +444,20 @@ class ReelPostDateFixtureTest {
         assertEquals("audioLineText's shape", AUDIO_LINE_TEXT,
             "${song!!.definingClass}->${song.name}(${song.parameterTypes.joinToString("")})${song.returnType}")
         assertTrue("audioLineText isn't static", AccessFlags.STATIC.isSet(song.accessFlags))
+        val reason = ExtensionDex.classDef(type).methods.singleOrNull { it.name == "reasonAlone" }
+        assertNotNull("the extension has no ReelDeclutter.reasonAlone", reason)
+        assertEquals("reasonAlone's shape", REASON_ALONE,
+            "${reason!!.definingClass}->${reason.name}(${reason.parameterTypes.joinToString("")})${reason.returnType}")
+        assertTrue("reasonAlone isn't static", AccessFlags.STATIC.isSet(reason.accessFlags))
+        for ((method, shape) in listOf(
+            "soundLabelText" to SOUND_LABEL_TEXT, "soundStory" to SOUND_STORY, "soundTickerText" to SOUND_TICKER_TEXT,
+            "slotNewForYou" to SLOT_NEW_FOR_YOU,
+        )) {
+            val sound = ExtensionDex.classDef(type).methods.singleOrNull { it.name == method }
+            assertNotNull("the extension has no ReelDeclutter.$method", sound)
+            assertEquals("$method's shape", shape,
+                "${sound!!.definingClass}->${sound.name}(${sound.parameterTypes.joinToString("")})${sound.returnType}")
+            assertTrue("$method isn't static", AccessFlags.STATIC.isSet(sound.accessFlags))
+        }
     }
 }

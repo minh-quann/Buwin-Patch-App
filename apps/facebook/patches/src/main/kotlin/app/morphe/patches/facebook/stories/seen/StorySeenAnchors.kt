@@ -13,21 +13,26 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.facebook.feed.holdsString
 import app.morphe.patches.facebook.feed.namesString
 import app.morphe.patches.facebook.feed.tableStringAt
+import app.morphe.patches.facebook.layout.theme.branchTargets
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
+import app.morphe.patches.facebook.misc.extension.freeLocalsAt
 import app.morphe.patches.facebook.misc.extension.localRegisterCount
 import app.morphe.patches.facebook.misc.extension.parameterRegisterNumber
 import app.morphe.patches.facebook.misc.extension.requireLocals
 import app.morphe.patches.facebook.misc.extension.requireThisIntact
+import app.morphe.patches.facebook.search.history.callRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Field
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -56,6 +61,13 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
  * that creates that class and fills story_ids_list, and the one other method of that method's
  * class that calls it.
  *
+ * 586 has no query class for it (read from both 586 builds on 2026-11-08). The builder (586
+ * LX/0CRf;->getRequest) makes Facebook's generic query itself, handing its constructor the result
+ * class and then DirectSeenMutation as the query's name, and the root field goes as null, so that
+ * literal isn't in the APK at all. The persisted query is the same. The builder is then the one
+ * method filling story_ids_list that makes a query named DirectSeenMutation, and the sender is
+ * found from it the same way.
+ *
  * Mark as seen (#88, read from 577, 580 and 581 on 2026-10-07). The sender has the same shape on
  * all three (581 LX/AR6;->A00): a callback, the FbUserSession, three strings, the map of bucket
  * filters, the set of card ids and the peek flag. The hook hands all of it to the extension and
@@ -71,7 +83,8 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
  * runs for each card about to be counted as viewed, and reads the card's id through
  * StoryCard.getId(), a kept method. The hook goes first in it with the session, the bucket and the
  * card, so the button knows the card on screen. The extension's two stubs are filled to call the
- * sender and StoryCard.getId().
+ * sender and StoryCard.getId(). That boolean was taken as the peek flag until 588, where it says
+ * whether the card counts again; the peek comes from the helper's launch config ([launchSource], #165).
  *
  * The eye must follow the card on screen, which the helper doesn't promise: its caller skips the
  * counted method for some bucket types and some cards, and a late callback can count a card the
@@ -128,13 +141,49 @@ private fun refuse(detail: String): Nothing = throw PatchException("$PATCH: $det
 internal fun isSeenMutation(classDef: ClassDef): Boolean =
     classDef.methods.any { it.name == "<init>" && holdsString(it, SEEN_MUTATION) && holdsString(it, SEEN_ROOT_FIELD) }
 
+private const val JAVA_CLASS = "Ljava/lang/Class;"
+
+/**
+ * Whether [method] makes the seen query itself, the way 586 does with no query class: it creates an
+ * instance and hands its constructor a class and then [SEEN_MUTATION], loaded into a register
+ * nothing writes before that call.
+ */
+internal fun makesSeenQuery(method: Method): Boolean {
+    val code = method.implementation?.instructions?.toList() ?: return false
+    for ((load, instruction) in code.withIndex()) {
+        if (instruction.string() != SEEN_MUTATION) continue
+        val name = (instruction as OneRegisterInstruction).registerA
+        for (at in load + 1 until code.size) {
+            val call = code[at].call(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
+            if (call != null && call.name == "<init>") {
+                val registers = callRegisters(code[at])
+                val created = code.subList(0, at).lastOrNull {
+                    it.opcode == Opcode.NEW_INSTANCE && (it as OneRegisterInstruction).registerA == registers.first()
+                }
+                if (registers.getOrNull(2) == name &&
+                    call.parameterTypes.take(2).map(Any::toString) == listOf(JAVA_CLASS, STRING) &&
+                    ((created as? ReferenceInstruction)?.reference as? TypeReference)?.type == call.definingClass
+                ) return true
+            }
+            val written = code[at]
+            if (written.opcode.setsRegister() && (written as? OneRegisterInstruction)?.registerA?.let {
+                    it == name || (written.opcode.setsWideRegister() && it + 1 == name)
+                } == true
+            ) break
+        }
+    }
+    return false
+}
+
 /**
  * Whether [method] builds the seen request: an instance method handing back an object that loads
- * [STORY_IDS] and creates an instance of [mutation], the query class [isSeenMutation] found.
+ * [STORY_IDS] and creates an instance of [mutation], the query class [isSeenMutation] found, or,
+ * with [mutation] null (586, no query class), makes the query itself ([makesSeenQuery]).
  */
-internal fun isRequestBuilder(method: Method, mutation: String): Boolean {
+internal fun isRequestBuilder(method: Method, mutation: String?): Boolean {
     if (AccessFlags.STATIC.isSet(method.accessFlags) || !method.returnType.startsWith("L")) return false
     if (!holdsString(method, STORY_IDS)) return false
+    if (mutation == null) return makesSeenQuery(method)
     return method.implementation?.instructions?.any {
         it.opcode == Opcode.NEW_INSTANCE && ((it as ReferenceInstruction).reference as TypeReference).type == mutation
     } == true
@@ -153,11 +202,11 @@ private fun callsTo(method: Method, target: Method): Int =
 
 /**
  * The method in [owner] that sends the seen request, or null when [owner] isn't the sender's class:
- * [owner] has exactly one request builder for [mutation], exactly one other method of [owner]
- * calls it, and that caller is a void instance method taking the set of card ids and calling the
- * builder once.
+ * [owner] has exactly one request builder for [mutation] (null where the builder makes the query
+ * itself), exactly one other method of [owner] calls it, and that caller is a void instance method
+ * taking the set of card ids and calling the builder once.
  */
-internal fun seenSender(owner: ClassDef, mutation: String): Method? {
+internal fun seenSender(owner: ClassDef, mutation: String?): Method? {
     val builder = owner.methods.filter { isRequestBuilder(it, mutation) }.singleOrNull() ?: return null
     val callers = owner.methods.filter { it.key() != builder.key() && callsTo(it, builder) > 0 }
     val sender = callers.singleOrNull() ?: return null
@@ -187,25 +236,75 @@ private fun calls(method: Method, target: Method): Boolean =
 internal fun callsSender(owner: ClassDef, sender: Method): Boolean = owner.methods.any { calls(it, sender) }
 
 /**
- * The seen helper: the one class among [callers] with a method calling [sender] and a method naming
- * [SEEN_HELPER_LITERAL], as a literal of its own or as a string table entry [resolve] reads.
+ * The seen helper: the one class among [callers] with a method calling [sender], a method naming
+ * [SEEN_HELPER_LITERAL] (as a literal of its own or as a string table entry [resolve] reads), and a
+ * per-card method. 587 also names the literal in the viewer's controller (LX/0CBG;), which calls the
+ * sender too but marks no single card; the helper (LX/0Boj;) is the one with the per-card method.
  */
 internal fun seenHelper(callers: List<ClassDef>, sender: Method, resolve: (MethodReference) -> Method?): ClassDef {
     val helpers = callers.filter { caller ->
-        callsSender(caller, sender) && caller.methods.any { namesString(it, SEEN_HELPER_LITERAL, resolve) }
+        callsSender(caller, sender) && caller.methods.any { namesString(it, SEEN_HELPER_LITERAL, resolve) } &&
+            perCardMethods(caller).isNotEmpty()
     }.distinctBy { it.type }
     return helpers.singleOrNull()
         ?: refuse("expected one class naming \"$SEEN_HELPER_LITERAL\" that calls the sender, found ${helpers.size}")
 }
 
-/** The seen helper's per-card method: its one static void (FbUserSession, StoryBucket, StoryCard, helper, boolean). */
-internal fun cardSeen(helper: ClassDef): Method {
+/** The static voids of [helper] taking (FbUserSession, StoryBucket, StoryCard, helper, boolean). */
+private fun perCardMethods(helper: ClassDef): List<Method> {
     val shape = listOf(FB_USER_SESSION, STORY_BUCKET, STORY_CARD, helper.type, "Z")
-    val methods = helper.methods.filter {
+    return helper.methods.filter {
         AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" && it.implementation != null &&
             it.parameterTypes.map { type -> type.toString() } == shape
     }
+}
+
+/** The seen helper's per-card method: its one static void (FbUserSession, StoryBucket, StoryCard, helper, boolean). */
+internal fun cardSeen(helper: ClassDef): Method {
+    val methods = perCardMethods(helper)
     return methods.singleOrNull() ?: refuse("expected one static per-card method in ${helper.type}, found ${methods.size}")
+}
+
+/** The kept class holding where a story viewer was opened from. */
+internal const val LAUNCH_CONFIG = "Lcom/facebook/stories/model/StoryBucketLaunchConfig;"
+
+/**
+ * Where the seen helper keeps the place its viewer was opened from: its one [LAUNCH_CONFIG] field
+ * ([config]) and that config's String field ([source]) the flush compares with
+ * [SEEN_HELPER_LITERAL] to send is_story_peek_view. Both as smali field references.
+ */
+internal class LaunchSource(val config: String, val source: String)
+
+/**
+ * The seen helper's launch source (#165). The per-card method's boolean isn't the peek flag: on 588
+ * its caller passes whether the card counts again (a card flag and a server switch), and with it
+ * set the hook took every card as a peek and marked nothing. The flush reads the peek from the
+ * helper's launch config instead, the String field it reads last before naming
+ * [SEEN_HELPER_LITERAL] (588 arm64 LX/0BII;->A02 and armeabi-v7a LX/0BIL;->A02, both A0A then
+ * A0h). Every place the helper names the literal has to read the same field.
+ */
+internal fun launchSource(helper: ClassDef, resolve: (MethodReference) -> Method? = { null }): LaunchSource {
+    val configs = helper.fields.filter { it.type == LAUNCH_CONFIG && !AccessFlags.STATIC.isSet(it.accessFlags) }
+    val config = configs.singleOrNull() ?: refuse("expected one $LAUNCH_CONFIG field in ${helper.type}, found ${configs.size}")
+    val sources = helper.methods.flatMap { method ->
+        val code = method.implementation?.instructions?.toList() ?: return@flatMap emptyList()
+        code.indices.filter { code[it].string() == SEEN_HELPER_LITERAL || tableStringAt(code, it, resolve) == SEEN_HELPER_LITERAL }
+            .map { at ->
+                code.subList(0, at).lastOrNull { it.opcode == Opcode.IGET_OBJECT && it.launchField() != null }?.launchField()
+            }
+    }
+    val found = sources.filterNotNull().distinct()
+    if (sources.isEmpty() || sources.any { it == null } || found.size != 1) {
+        refuse("expected every \"$SEEN_HELPER_LITERAL\" in ${helper.type} to follow one $LAUNCH_CONFIG String read, found $found")
+    }
+    return LaunchSource("${helper.type}->${config.name}:$LAUNCH_CONFIG", found.single())
+}
+
+/** The [LAUNCH_CONFIG] String field this instruction reads, as smali, or null. */
+private fun Instruction.launchField(): String? {
+    val field = (this as? ReferenceInstruction)?.reference as? FieldReference ?: return null
+    if (field.definingClass != LAUNCH_CONFIG || field.type != STRING) return null
+    return "${field.definingClass}->${field.name}:${field.type}"
 }
 
 /**
@@ -316,7 +415,7 @@ internal fun MutableMethod.fillCardId() {
  * read off Facebook's own code in the order it makes them.
  *
  * The seen helper's per-card method ([cardSeen]) takes the session, the bucket, the card, the helper
- * and the peek flag, and that's where the patch hears that a bucket's newest card was watched.
+ * and a flag, and that's where the patch hears that a bucket's newest card was watched.
  * Facebook's story bucket, RegularStoryBucket, keeps its name, and so do StoryBucket and StoryCard
  * with getId(). The bucket's cards come from StoryBucket's one public method answering an
  * ImmutableList, its session from its one FbUserSession field, and whether it has a story not
@@ -341,7 +440,7 @@ private const val OBJECT = "Ljava/lang/Object;"
 internal const val BUCKET_TYPE = "DirectMessageThreadBucket"
 internal const val BUCKET_SEEN_FIELD = "is_bucket_seen_by_viewer"
 
-internal const val VIEWED = "$STORY_SEEN->viewed($OBJECT$OBJECT${OBJECT}Z)V"
+internal const val VIEWED = "$STORY_SEEN->viewed($OBJECT$OBJECT$OBJECT$OBJECT)V"
 internal const val BUCKET_MADE = "$STORY_SEEN->bucketMade($OBJECT)V"
 
 /** The calls Facebook makes to publish a bucket's seen flag, in its order. */
@@ -467,14 +566,27 @@ internal fun storyBuckets(bucket: ClassDef, regular: ClassDef): StoryBuckets? {
 }
 
 /**
- * First thing in the seen helper's per-card method: the bucket, the card, the helper and the peek
- * flag go to the extension. Nothing has written a parameter yet, and the range form names the four
- * registers wherever they sit.
+ * First thing in the seen helper's per-card method: the bucket, the card, the helper and the
+ * helper's launch source ([launchSource], null when it has no config) go to the extension, which
+ * takes a "story_preview" source as a peek (#165). No local holds anything yet, so the four are
+ * copied into v0 to v3 with the 16-bit moves and handed over as a range. The source register
+ * reaches the call as the config or the String, so the hook takes it as an Object.
  */
-internal fun MutableMethod.hearViewedCards() {
-    val first = parameterRegisterNumber(1)
-    if (parameterRegisterNumber(4) != first + 3) refuse("$definingClass->$name's parameters aren't side by side")
-    addInstructions(0, "invoke-static/range { v$first .. v${first + 3} }, $VIEWED")
+internal fun MutableMethod.hearViewedCards(launch: LaunchSource) {
+    requireLocals(PATCH, 4)
+    addInstructionsWithLabels(
+        0,
+        """
+            move-object/from16 v0, p1
+            move-object/from16 v1, p2
+            move-object/from16 v2, p3
+            iget-object v3, v2, ${launch.config}
+            if-eqz v3, :viewed
+            iget-object v3, v3, ${launch.source}
+            :viewed
+            invoke-static/range { v0 .. v3 }, $VIEWED
+        """,
+    )
 }
 
 /**
@@ -539,28 +651,57 @@ internal fun MutableMethod.answerWatchedFirst() {
  * restart a bucket watched partway opened at card 1 again. The hook goes first in that method and
  * answers no for a card the extension kept as watched, so the viewer starts at the first one that
  * wasn't. The flag isn't touched, so nothing else Facebook reads from it changes.
+ *
+ * 588 moved the check's body into a static helper (arm64 `LX/0BAF;->A00`), and the (Object)Z method
+ * only casts the card and hands it over. The hook stays in that method, which the picker alone asks.
+ * The helper's other callers read the flag for themselves on 587 and were never hooked, so hooking
+ * the helper would change them. One of them is new: `firstToWatch`, which picks the next card when
+ * a story opened from a notification moves on.
  */
 internal const val WATCHED_HERE = "$STORY_SEEN->watchedHere(${OBJECT})Z"
 
 /**
  * Whether [method] is the start check: an instance (Object)Z method that casts its argument to
- * StoryCard once and makes exactly two virtual calls, getMedia() and then one ()Z flag, both on
- * StoryCard. Static calls are let by, since Kotlin puts a null check first in the methods beside it.
+ * StoryCard once and whose [startCalls] are exactly getMedia() and then one ()Z flag, both on
+ * StoryCard. Other static calls are let by, since Kotlin puts a null check first in the methods
+ * beside it.
  */
-internal fun isStartCheck(method: Method): Boolean {
+internal fun isStartCheck(method: Method, classOf: (String) -> ClassDef?): Boolean {
     if (AccessFlags.STATIC.isSet(method.accessFlags) || method.returnType != "Z" ||
         method.parameterTypes.map(Any::toString) != listOf(OBJECT)
     ) return false
     val code = method.implementation?.instructions?.toList() ?: return false
     val casts = code.count { it.opcode == Opcode.CHECK_CAST && ((it as ReferenceInstruction).reference as TypeReference).type == STORY_CARD }
-    val calls = code.mapNotNull {
-        it.call(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)
-    }
     val direct = code.count { it.call(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE, Opcode.INVOKE_SUPER, Opcode.INVOKE_SUPER_RANGE) != null }
-    if (casts != 1 || calls.size != 2 || direct != 0) return false
+    if (casts != 1 || direct != 0) return false
+    val calls = startCalls(method, classOf)
+    if (calls.size != 2) return false
     val (media, flag) = calls
     return media.definingClass == STORY_CARD && media.name == "getMedia" && media.parameterTypes.isEmpty() &&
         flag.definingClass == STORY_CARD && flag.parameterTypes.isEmpty() && flag.returnType == "Z"
+}
+
+private fun virtualCalls(method: Method): List<MethodReference> =
+    method.implementation?.instructions?.mapNotNull {
+        it.call(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)
+    }.orEmpty()
+
+/**
+ * The virtual calls that check a card for the start check, in order: on a start check, getMedia() and
+ * then the seen flag. They're its own, or with none of its own those of the one static (StoryCard)Z
+ * helper it hands the card to, whose class [classOf] finds.
+ */
+internal fun startCalls(check: Method, classOf: (String) -> ClassDef?): List<MethodReference> {
+    val own = virtualCalls(check)
+    if (own.isNotEmpty()) return own
+    fun takesCard(parameters: List<CharSequence>) = parameters.map(Any::toString) == listOf(STORY_CARD)
+    val helper = check.implementation?.instructions
+        ?.mapNotNull { it.call(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) }
+        ?.singleOrNull { it.returnType == "Z" && takesCard(it.parameterTypes) } ?: return emptyList()
+    val body = classOf(helper.definingClass)?.methods?.singleOrNull {
+        AccessFlags.STATIC.isSet(it.accessFlags) && it.name == helper.name && it.returnType == "Z" && takesCard(it.parameterTypes)
+    } ?: return emptyList()
+    return virtualCalls(body)
 }
 
 /** Whether [method] is the interface's (Object, int)I method that casts its first argument to StoryBucket. */
@@ -572,33 +713,224 @@ private fun isBucketIndex(method: Method): Boolean =
         } == true
 
 /** [owner]'s start check, when it's StoryBucket's card interface: one start check and one bucket index method. */
-internal fun startCheck(owner: ClassDef): Method? {
-    val check = owner.methods.filter(::isStartCheck).singleOrNull() ?: return null
-    return if (owner.methods.count(::isBucketIndex) == 1) check else null
+internal fun startCheck(owner: ClassDef, classOf: (String) -> ClassDef?): Method? {
+    if (owner.methods.count(::isBucketIndex) != 1) return null
+    return owner.methods.filter { isStartCheck(it, classOf) }.singleOrNull()
 }
 
 /**
  * First thing in the start check: a card the extension kept as watched answers no, and every
- * other card goes on to Facebook's own check. The argument is read before anything writes it, and
- * the one local the check has is free there.
+ * other card goes on to Facebook's own check. The argument is read before anything writes it. The
+ * answer borrows a register nothing reads from here on: the check's local, or on 588, whose check has
+ * none, `this`, which it never reads and overwrites itself.
  */
 internal fun MutableMethod.skipWatchedCards() {
-    requireLocals(PATCH, 1)
+    val answer = freeLocalsAt(PATCH, 0, 1, parameters = true).single()
     val card = parameterRegisterNumber(0)
     addInstructionsWithLabels(
         0,
         """
             invoke-static/range { v$card .. v$card }, $WATCHED_HERE
-            move-result v0
-            if-eqz v0, :facebook
-            const/4 v0, 0x0
-            return v0
+            move-result v$answer
+            if-eqz v$answer, :facebook
+            const/4 v$answer, 0x0
+            return v$answer
         """,
         ExternalLabel("facebook", getInstruction(0)),
     )
 }
 
+/*
+ * The method asking the start check (#218 again, read from 585 arm64 on 2026-11-06).
+ *
+ * The check is asked by a static method (585 LX/0C5S;->A01) taking the card interface, the bucket,
+ * the id of a card the launch names, and two ints. With no card named and the interface's bucket
+ * answer no (StoryBucket's hasUnwatched, which the extension answers first, #165), it returns the
+ * first card or the last without asking the check at all. A named card wins over the check's pick,
+ * and a tray launch names the card Facebook's own reading of the bucket starts at. Either way a
+ * bucket watched partway opened at card 1 after a restart, and the check's hook never ran. The hook
+ * goes first in that method, for StoryBucket's interface only (the other implementer reads trees),
+ * and hands the bucket and the named card's id to the extension, whose answer is the id named.
+ */
+internal const val START_CARD = "$STORY_SEEN->startCard(${OBJECT}${STRING})${STRING}"
+
+/** Whether [method] is the start picker: a static ([cards], Object, String, int, int)I method asking [cards]'s [check]. */
+internal fun isStartPicker(method: Method, cards: String, check: String): Boolean {
+    if (!AccessFlags.STATIC.isSet(method.accessFlags) || method.returnType != "I" ||
+        method.parameterTypes.map(Any::toString) != listOf(cards, OBJECT, STRING, "I", "I")
+    ) return false
+    return method.implementation?.instructions?.any {
+        it.call(Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)?.let { call ->
+            call.definingClass == cards && call.name == check && call.returnType == "Z" &&
+                call.parameterTypes.map(Any::toString) == listOf(OBJECT)
+        } == true
+    } == true
+}
+
+/**
+ * First thing in the start picker: when its card interface is [owner], StoryBucket's, the card id
+ * it goes on with is the extension's answer. Every other interface goes straight on. The
+ * parameters are read before anything writes them, and the one local the hook needs is free there.
+ */
+internal fun MutableMethod.nameStartCard(owner: String) {
+    requireLocals(PATCH, 1)
+    val cards = parameterRegisterNumber(0)
+    val bucket = parameterRegisterNumber(1)
+    val cardId = parameterRegisterNumber(2)
+    addInstructionsWithLabels(
+        0,
+        """
+            move-object/from16 v0, v$cards
+            instance-of v0, v0, $owner
+            if-eqz v0, :facebook
+            invoke-static/range { v$bucket .. v$cardId }, $START_CARD
+            move-result-object v$cardId
+        """,
+        ExternalLabel("facebook", getInstruction(0)),
+    )
+}
+
+/** Fills the extension's stubs for Facebook's own start check from [check]'s two calls on the card. */
+internal fun fillStartStubs(
+    stub: (name: String, answer: String, parameters: List<String>) -> MutableMethod,
+    check: Method,
+    classOf: (String) -> ClassDef?,
+) {
+    val (media, flag) = startCalls(check, classOf)
+    stub("mediaOf", OBJECT, listOf(OBJECT)).addInstructions(
+        0,
+        """
+            check-cast p0, $STORY_CARD
+            invoke-virtual { p0 }, ${media.smali()}
+            move-result-object p0
+            return-object p0
+        """,
+    )
+    stub("seenFlagOf", "Z", listOf(OBJECT)).addInstructions(
+        0,
+        """
+            check-cast p0, $STORY_CARD
+            invoke-virtual { p0 }, ${flag.smali()}
+            move-result p0
+            return p0
+        """,
+    )
+}
+
 internal fun MethodReference.smali(): String = "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+
+/*
+ * The viewer taking in a new copy of the bucket on screen (#218 again, read from 585 arm64 and
+ * armeabi-v7a on 2026-11-06, the same shape on both).
+ *
+ * A Page opened from its picture first shows a LightweightLoadingBucket with one stand-in card for its
+ * first story, and the start picker above is asked about that bucket only. When the real one arrives,
+ * the story navigation delegate's onDataChanged (585 LX/0C6n;->A0E) checks it's the same bucket with a
+ * static (StoryBucket, StoryBucket)Z taking the new copy first. For a loading bucket it then looks for
+ * the card it was on in the new copy by id and keeps the index found, story 1's. A static
+ * (StoryCard, StoryCard)Z compares the card at that index with the card it was on. When they differ and
+ * the card is a posted story, the delegate's own (reason, I)V "navigateToCard" moves the viewer to the
+ * index kept. The picker is never asked about the real bucket (traced on the S22 the same day). One hook
+ * goes right after the first lookup, while the old bucket is still in its register, and hands the
+ * extension that bucket and the card. The next goes right before the card check and swaps the card it
+ * was on for the extension's answer, and the last, right before that navigateToCard, swaps the index
+ * for the answer's.
+ */
+internal const val DATA_CHANGED = "StoryViewerNavigationDelegate.onDataChanged"
+internal const val REPLACING = "$STORY_SEEN->replacing($OBJECT$OBJECT)V"
+internal const val CARD_AFTER_LOADING = "$STORY_SEEN->cardAfterLoading($OBJECT$OBJECT)$OBJECT"
+internal const val INDEX_AFTER_LOADING = "$STORY_SEEN->indexAfterLoading($OBJECT${OBJECT}I)I"
+
+/**
+ * The hooks' places in onDataChanged: [REPLACING] goes before the instruction at [replacing], handed
+ * [replaced] and [oldCard], [CARD_AFTER_LOADING] before the card check at [check], handed [bucket]
+ * and [card], which takes its answer, and [INDEX_AFTER_LOADING] before the navigateToCard call at
+ * [navigate], handed [bucket], [card] and [index], which takes its answer.
+ */
+internal class LoadingSwap(
+    val replacing: Int,
+    val replaced: Int,
+    val oldCard: Int,
+    val check: Int,
+    val bucket: Int,
+    val card: Int,
+    val navigate: Int,
+    val index: Int,
+)
+
+/** Whether [method] loads [text] as a constant string. */
+internal fun loads(method: Method, text: String): Boolean =
+    method.implementation?.instructions?.any { it.string() == text } == true
+
+/**
+ * The hooks' places in [method], onDataChanged, or null when it isn't shaped as described above: one
+ * same-bucket check, then lookups of a card by id in the bucket that check takes first, with one card
+ * check between the first lookup and the rest, and the rest looking up the card that check takes
+ * second. After the card check, one call of the method's own class on `this`, taking an int it reads
+ * from a field right before, moves the viewer. The old bucket's register isn't written between the
+ * bucket check and the first hook, no branch lands where a hook goes, and the registers go in a plain
+ * invoke, so each is below 16.
+ */
+internal fun loadingSwap(method: Method): LoadingSwap? {
+    val code = method.implementation?.instructions?.toList() ?: return null
+    fun staticCall(i: Int, returns: String, vararg types: String) =
+        code[i].call(Opcode.INVOKE_STATIC)?.let { it.returnType == returns && it.takes(*types) } == true
+    val bucketCheck = code.indices.singleOrNull { staticCall(it, "Z", STORY_BUCKET, STORY_BUCKET) } ?: return null
+    val cardCheck = code.indices.singleOrNull { staticCall(it, "Z", STORY_CARD, STORY_CARD) } ?: return null
+    val lookups = code.indices.filter { it > bucketCheck && staticCall(it, "I", STORY_BUCKET, STORY_CARD) }
+    val first = lookups.firstOrNull() ?: return null
+    val later = lookups.filter { it > cardCheck }.map { code[it] as FiveRegisterInstruction }
+    if (first > cardCheck || later.isEmpty()) return null
+    val same = code[bucketCheck] as FiveRegisterInstruction
+    val firstLookup = code[first] as FiveRegisterInstruction
+    val compare = code[cardCheck] as FiveRegisterInstruction
+    if (lookups.any { (code[it] as FiveRegisterInstruction).registerC != same.registerC }) return null
+    if (later.any { it.registerD != compare.registerD }) return null
+    val result = code.getOrNull(first + 1)
+    if (result?.opcode != Opcode.MOVE_RESULT || (result as OneRegisterInstruction).registerA in setOf(same.registerD, firstLookup.registerD)) return null
+    val written = code.subList(bucketCheck + 1, first).any {
+        it.opcode.setsRegister() && (it as? OneRegisterInstruction)?.registerA == same.registerD
+    }
+    val targets = branchTargets(code)
+    if (written || first + 2 in targets || cardCheck in targets) return null
+    if (AccessFlags.STATIC.isSet(method.accessFlags)) return null
+    val self = method.localRegisterCount()
+    val navigate = code.indices.singleOrNull { i ->
+        i > cardCheck && code[i].call(Opcode.INVOKE_VIRTUAL)?.let {
+            it.definingClass == method.definingClass && it.returnType == "V" && it.parameterTypes.size == 2 && it.parameterTypes[1].toString() == "I"
+        } == true && (code[i] as FiveRegisterInstruction).registerC == self
+    } ?: return null
+    val move = code[navigate] as FiveRegisterInstruction
+    val index = code[navigate - 1]
+    if (index.opcode != Opcode.IGET || (index as TwoRegisterInstruction).registerA != move.registerE || navigate in targets) return null
+    if (move.registerE in setOf(same.registerC, compare.registerD)) return null
+    val swap = LoadingSwap(first + 2, same.registerD, firstLookup.registerD, cardCheck, same.registerC, compare.registerD, navigate, move.registerE)
+    return if (maxOf(swap.replaced, swap.oldCard, swap.bucket, swap.card, swap.index) < 16) swap else null
+}
+
+/**
+ * The three hooks in onDataChanged, the last place first so the earlier places stand: the index the
+ * viewer moves to and the card it was on become the extension's answers, the card cast back to the
+ * card type the check takes.
+ */
+internal fun MutableMethod.openAfterLoading(swap: LoadingSwap) {
+    addInstructions(
+        swap.navigate,
+        """
+            invoke-static { v${swap.bucket}, v${swap.card}, v${swap.index} }, $INDEX_AFTER_LOADING
+            move-result v${swap.index}
+        """,
+    )
+    addInstructions(
+        swap.check,
+        """
+            invoke-static { v${swap.bucket}, v${swap.card} }, $CARD_AFTER_LOADING
+            move-result-object v${swap.card}
+            check-cast v${swap.card}, $STORY_CARD
+        """,
+    )
+    addInstructions(swap.replacing, "invoke-static { v${swap.replaced}, v${swap.oldCard} }, $REPLACING")
+}
 
 /*
  * The eye's timing (#150, read from both 582 builds on 2026-10-14).
@@ -656,24 +988,36 @@ internal fun MutableMethod.reportState() {
 internal class CountLater(val listener: ClassDef, val constructor: Method, val session: Field)
 
 /**
+ * True for a listener constructor's parameters: (StoryBucket, StoryCard, [helper]) and then only
+ * primitives, ending in a boolean. Up to 586 that tail was the boolean alone; 587 puts an int
+ * before it.
+ */
+private fun isCountLaterShape(types: List<String>, helper: String): Boolean =
+    types.size >= 4 && types.take(3) == listOf(STORY_BUCKET, STORY_CARD, helper) && types.last() == "Z" &&
+        types.drop(3).all { it.length == 1 }
+
+/**
  * In [helper]'s instance void (StoryBucket, StoryCard) method: the one class it creates with a
- * constructor taking (StoryBucket, StoryCard, [helper], boolean), which [classes] looks up, and
- * [helper]'s one FbUserSession field. Null when the helper isn't shaped that way.
+ * constructor taking (StoryBucket, StoryCard, [helper], primitives..., boolean), which [classes]
+ * looks up, and [helper]'s one FbUserSession field. Null when the helper isn't shaped that way.
  */
 internal fun countLater(helper: ClassDef, classes: (String) -> ClassDef?): CountLater? {
     val session = helper.fields.filter { !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == FB_USER_SESSION }
         .singleOrNull() ?: return null
-    val shape = listOf(STORY_BUCKET, STORY_CARD, helper.type, "Z")
     val made = helper.methods.filter {
         !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" &&
             it.parameterTypes.map(Any::toString) == listOf(STORY_BUCKET, STORY_CARD)
     }.flatMap { method ->
         method.implementation?.instructions?.toList().orEmpty().mapNotNull { instruction ->
             val call = instruction.call(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
-            if (call != null && call.name == "<init>" && call.takes(*shape.toTypedArray())) call.definingClass else null
+            if (call != null && call.name == "<init>" && isCountLaterShape(call.parameterTypes.map(Any::toString), helper.type)) {
+                call.definingClass to call.parameterTypes.map(Any::toString)
+            } else {
+                null
+            }
         }
     }.toSet()
-    val type = made.singleOrNull() ?: return null
+    val (type, shape) = made.singleOrNull() ?: return null
     val listener = classes(type) ?: return null
     val constructor = listener.methods.singleOrNull {
         it.name == "<init>" && it.parameterTypes.map(Any::toString) == shape && it.implementation != null

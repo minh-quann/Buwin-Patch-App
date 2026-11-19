@@ -112,7 +112,7 @@ class PreSearchSectionsShapesTest {
             ImmutableInstruction10x(Opcode.RETURN_VOID), // 12, address 20
         ))
 
-    private fun sectionClass(itemCase: Method): ClassDef = ImmutableClassDef(
+    private fun sectionClass(itemCase: Method, more: List<Method> = emptyList()): ClassDef = ImmutableClassDef(
         section, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, null, null,
         listOf(
             method(section, "<init>", listOf(
@@ -120,7 +120,7 @@ class PreSearchSectionsShapesTest {
                 ImmutableInstruction10x(Opcode.RETURN_VOID),
             )),
             itemCase,
-        ),
+        ) + more,
     )
 
     /** The list reader naming the entry class right before the list's name. */
@@ -248,16 +248,39 @@ class PreSearchSectionsShapesTest {
     private val queryRows = "Lfixture/QueryRows;"
     private val builder = "Lcom/google/common/collect/ImmutableList\$Builder;"
 
-    private fun queryBody(owner: String, read: List<Instruction>, parameters: List<String> = listOf(builder, "Ljava/util/Iterator;")): Method {
+    private fun queryBody(
+        owner: String,
+        read: List<Instruction>,
+        parameters: List<String> = listOf(builder, "Ljava/util/Iterator;"),
+        list: String = builder,
+        returns: String = "V",
+    ): Method {
         // Each read keeps the node in v3, and its null test jumps to the closing return.
         val body = read + listOf(
             ImmutableInstruction21t(Opcode.IF_EQZ, 3, 5),
-            call(Opcode.INVOKE_VIRTUAL, ref(builder, "add", listOf("Ljava/lang/Object;"), builder), 5, 3),
+            call(Opcode.INVOKE_VIRTUAL, ref(list, "add", listOf("Ljava/lang/Object;"), list), 5, 3),
             ImmutableInstruction10x(Opcode.RETURN_VOID),
         )
         return ImmutableMethod(
-            owner, "A1C", parameters.map { ImmutableMethodParameter(it, null, null) }, "V",
+            owner, "A1C", parameters.map { ImmutableMethodParameter(it, null, null) }, returns,
             AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, null, null, ImmutableMethodImplementation(8, body, null, null),
+        )
+    }
+
+    /**
+     * 587's result callback: an instance method taking the result, with the loop inlined twice, each
+     * asking the node's interface, testing it (jumping back to the loop head) and adding to a builder.
+     */
+    private fun queryCallback(): Method {
+        fun loop() = accessorRead() + listOf(
+            // Back four code units, to this loop's interface call.
+            ImmutableInstruction21t(Opcode.IF_EQZ, 3, -4),
+            call(Opcode.INVOKE_VIRTUAL, ref(builder, "add", listOf("Ljava/lang/Object;"), builder), 5, 3),
+        )
+        val body = loop() + loop() + listOf(ImmutableInstruction10x(Opcode.RETURN_VOID))
+        return ImmutableMethod(
+            query, "HRJ", listOf(ImmutableMethodParameter("Lfixture/Result;", null, null)), "V",
+            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, null, ImmutableMethodImplementation(8, body, null, null),
         )
     }
 
@@ -321,12 +344,28 @@ class PreSearchSectionsShapesTest {
     }
 
     @Test
+    fun `587's callback hands over the node at each inlined loop`() {
+        val context = PatchContexts.of(listOf(queryClass(queryCallback()), accessorClass()))
+        assertEquals("both loops are sites", listOf(2, 6), context.preSearchQuerySites(entry).map { it.test }.sorted())
+        val code = hookedQuery(listOf(queryClass(queryCallback()), accessorClass()))
+        // The second loop's hook went in first, so the first keeps its index and the second moved by three.
+        assertQueryHook(code, 2, queryNode)
+        assertQueryHook(code, 9, queryNode)
+        assertEquals("six instructions added", 15, code.size)
+    }
+
+    @Test
     fun `another key, another body, the entry's own accessor or another method is no query site`() {
-        // Controls: another field's key, a loop body taking other parameters, the accessor being the
-        // entry class's (the section and the head read that one), and another method of its interface.
+        // Controls: another field's key, a loop body adding the node to something other than a list
+        // builder, a body that answers something (a loop body and a result callback answer nothing),
+        // the accessor being the entry class's (the section and the head read that one), and another
+        // method of its interface.
         fun sites(vararg classes: ClassDef) = PatchContexts.of(classes.toList()).preSearchQuerySites(entry).size
         assertEquals(0, sites(queryClass(queryBody(query, inlineRead(key = "node".hashCode())))))
-        assertEquals(0, sites(queryClass(queryBody(query, inlineRead(), listOf(builder)))))
+        assertEquals(0, sites(queryClass(queryBody(query, inlineRead(), list = "Ljava/util/ArrayList;"))))
+        assertEquals(0, sites(queryClass(queryBody(query, inlineRead(), returns = "Ljava/lang/Object;"))))
+        assertEquals(0, sites(queryClass(queryBody(query, accessorRead(), returns = "Ljava/lang/Object;")), accessorClass()))
+        assertEquals(0, sites(queryClass(queryBody(query, accessorRead(), list = "Ljava/util/ArrayList;")), accessorClass()))
         assertEquals(0, sites(queryClass(queryBody(query, accessorRead())), accessorClass(owner = entry)))
         assertEquals(0, sites(queryClass(queryBody(query, accessorRead(name = "ALd"))), accessorClass()))
         assertEquals(0, sites(queryClass(queryBody(query, accessorRead())), accessorClass(key = "node".hashCode())))
@@ -334,6 +373,71 @@ class PreSearchSectionsShapesTest {
             hookedQuery(listOf(queryClass(queryBody(query, accessorRead(name = "ALd"))), accessorClass()))
         }
         assertTrue(refusal.message, refusal.message!!.contains("0 places"))
+    }
+
+    /**
+     * 588's render: the list asked of v[asked] and kept in v[kept], its null test jumping to [end], then
+     * [next] and the section's name ([named]). [jumpToTest] adds a jump straight to the null test.
+     */
+    private fun renderCase(
+        name: String = "A0l",
+        asked: Int = 0,
+        kept: Int = 1,
+        next: Instruction = ImmutableInstruction21c(Opcode.CONST_STRING, 0, ImmutableStringReference("next")),
+        end: Instruction = ImmutableInstruction10x(Opcode.RETURN_VOID),
+        named: Boolean = true,
+        jumpToTest: Boolean = false,
+    ) = method(section, name, listOfNotNull(
+        ImmutableInstruction21t(Opcode.IF_EQZ, 3, 6).takeIf { jumpToTest }, // address 0, to the list's test
+        call(Opcode.INVOKE_INTERFACE, ref("Lfixture/Rows;", "FNa", emptyList(), PRE_SEARCH_PAGINABLE), asked), // 3 units
+        ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, kept), // 1 unit
+        ImmutableInstruction21t(Opcode.IF_EQZ, kept, 6), // 2 units, to end
+        next, // 2 units
+        ImmutableInstruction21c(Opcode.CONST_STRING, 2, ImmutableStringReference(if (named) PRE_SEARCH_SECTION else "Other")), // 2 units
+        end,
+    ))
+
+    private fun listSites(render: Method) = preSearchListSites(sectionClass(accessorItemCase(), listOf(render)))
+
+    @Test
+    fun `588's render hands over its list ahead of the null test`() {
+        val site = listSites(renderCase()).single()
+        assertEquals(listOf<Any>("A0l", 1, 1, 0), listOf(site.method.name, site.read, site.list, site.scratch))
+        val context = PatchContexts.of(listOf(sectionClass(accessorItemCase(), listOf(renderCase())), listClass()))
+        context.hookPreSearchList()
+        val code = context.mutableClassDefBy(section).methods.single { it.name == "A0l" }.implementation!!.instructions.toList()
+        assertEquals("the accessor's name in the asked register", listOf(Opcode.CONST_STRING, 0),
+            listOf(code[2].opcode, (code[2] as OneRegisterInstruction).registerA))
+        val hand = code[3] as FiveRegisterInstruction
+        assertEquals(listOf(Opcode.INVOKE_STATIC, PRE_SEARCH_LIST_HOOK, 2, 1, 0),
+            listOf(hand.opcode, code[3].call(), hand.registerCount, hand.registerC, hand.registerD))
+        assertEquals("the answer is kept as the list", listOf(Opcode.MOVE_RESULT_OBJECT, 1),
+            listOf(code[4].opcode, (code[4] as OneRegisterInstruction).registerA))
+        assertEquals("and cast back", listOf(Opcode.CHECK_CAST, 1, PRE_SEARCH_PAGINABLE),
+            listOf(code[5].opcode, (code[5] as OneRegisterInstruction).registerA, ((code[5] as ReferenceInstruction).reference as TypeReference).type))
+        assertEquals("the null test follows", listOf(Opcode.IF_EQZ, 1),
+            listOf(code[6].opcode, (code[6] as OneRegisterInstruction).registerA))
+    }
+
+    @Test
+    fun `a list read whose asked register is still needed, or that isn't the render's, is no site`() {
+        assertEquals("control", 1, listSites(renderCase()).size)
+        assertEquals("the asked register is read after the test", 0,
+            listSites(renderCase(next = ImmutableInstruction21c(Opcode.CHECK_CAST, 0, ImmutableTypeReference(tree)))).size)
+        assertEquals("the asked register is read on the null path", 0,
+            listSites(renderCase(end = ImmutableInstruction11x(Opcode.RETURN_OBJECT, 0))).size)
+        assertEquals("a method not naming the section", 0, listSites(renderCase(named = false)).size)
+        assertEquals("the list kept in the asked register", 0, listSites(renderCase(kept = 0)).size)
+        assertEquals("a jump straight to the hook's place", 0, listSites(renderCase(jumpToTest = true)).size)
+    }
+
+    @Test
+    fun `two renders reading the list are refused`() {
+        val context = PatchContexts.of(listOf(
+            sectionClass(accessorItemCase(), listOf(renderCase(), renderCase(name = "A0m"))), listClass(),
+        ))
+        val refusal = assertThrows(PatchException::class.java) { context.hookPreSearchList() }
+        assertTrue(refusal.message, refusal.message!!.contains("2 places"))
     }
 
     @Test

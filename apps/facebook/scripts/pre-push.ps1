@@ -10,13 +10,20 @@
     Called by .git/hooks/pre-push with the remote name and URL, reading the pushed refs from
     standard input the way git supplies them. Run scripts/install-hooks.ps1 once to wire it up.
 
-    Only what changed is checked: runtime tests when extension or patch sources, or the root files
-    those tests read, move, and the release facts when a published file moves. A change to the
-    patch sources also has the bundle applied to each declared Facebook build in
-    HUSHFACEBOOK_FIXTURE_DIR and what it injected held to the dex checks. A move counts at
-    both ends, the path it left and the one it took. The one check every push gets is a scan of
-    every commit it publishes for tracked files that name the maintainer's machine or a phone.
-    Set HUSHFACEBOOK_SKIP_PRE_PUSH=1 to push anyway.
+    Every push gets the quick checks: a scan of every commit it publishes for tracked files that
+    name the maintainer's machine or a phone, and of the files it changes for an unresolved merge
+    conflict. Gates are for releases, so an everyday push stops there, in seconds, and builds and
+    tests nothing.
+
+    The rest runs only for a release push (a tag, patches-bundle.json changed on main, a pushed
+    "chore(release): prepare" commit, which is the source push scripts/release/release.ps1 asks
+    for, or a push made at release priority), for a push made with HUSHFACEBOOK_FULL_GATE=1, or
+    for a run by hand with -ChangedPaths or -PushedRefs. Then only what changed is checked: runtime
+    tests when extension or patch sources, or the root files those tests read, move, and the
+    release facts when a published file moves. A change to the patch sources also has the bundle
+    applied to each declared Facebook build in HUSHFACEBOOK_FIXTURE_DIR and what it injected held
+    to the dex checks. A move counts at both ends, the path it left and the one it took. Set
+    HUSHFACEBOOK_SKIP_PRE_PUSH=1 to push anyway.
 #>
 [CmdletBinding()]
 param(
@@ -454,14 +461,30 @@ try {
         exit 0
     }
 
+    # Gates are for releases. An everyday push ends here; the suites, the release facts and the
+    # clean-worktree build run for a release push (a tag, the index on main, a release prep commit
+    # or a push at release priority), with HUSHFACEBOOK_FULL_GATE=1, or for a run by hand with
+    # -ChangedPaths or -PushedRefs, which the routing contracts use.
+    $fullGateWanted = $script:rewritesIndex -or $env:HUSHFACEBOOK_FULL_GATE -eq '1' -or $env:BUILD_QUEUE_PRIORITY -eq 'release' -or
+        $PSBoundParameters.ContainsKey('ChangedPaths') -or $PSBoundParameters.ContainsKey('PushedRefs') -or
+        "$refs" -match '(?m)^\s*\S+\s+(?!0{40})[0-9a-f]{40}\s+refs/tags/'
+    if (-not $fullGateWanted -and $script:publishedCommits.Count -gt 0) {
+        $pushedSubjects = @(Invoke-GitQuietly (@('show', '-s', '--format=%s') + @($script:publishedCommits)))
+        $fullGateWanted = @($pushedSubjects | Where-Object { ([string]$_).StartsWith('chore(release): prepare ') }).Count -gt 0
+    }
+    if (-not $fullGateWanted) {
+        Write-Step 'everyday push: commit checks passed; builds, suites and release facts run for a release push or with HUSHFACEBOOK_FULL_GATE=1'
+        exit 0
+    }
+
     # The files outside the source trees that the runtime tests read. ReadmePatchNamesTest holds the
-    # README's patch rows to the catalog, ProvenanceTest holds NOTICE and every source's header to
+    # patch rows in docs/patches.md to the catalog, ProvenanceTest holds NOTICE and every source's header to
     # provenance.json, PatchFamilyTest and LicenseNoticeTest read the catalog and NOTICE, and
     # ShortcutCallsTest holds the settings patch's shortcut rewrite to the no-call rules in the
     # mutation contracts. The Gradle files declare them as test inputs, so the tests rerun when one
     # moves, but a push of one alone never started them: a README patch row went out with
     # ReadmePatchNamesTest never run on it.
-    $runtimeTestInputs = @('README.md', 'NOTICE', 'provenance.json', 'patches-list.json',
+    $runtimeTestInputs = @('README.md', 'docs/patches.md', 'NOTICE', 'provenance.json', 'patches-list.json',
         'scripts/injected-mutation-contracts.txt')
     $toolingClasspathInputs = @(
         'build.gradle.kts', 'settings.gradle.kts', 'patches/build.gradle.kts',
@@ -611,6 +634,8 @@ try {
         # A released version's heading is the only record a reader has that it shipped, and one
         # was renamed away by a post-release commit that no gate read.
         $_ -eq 'CHANGELOG.md' -or
+        # Versions 0.1.0 to 0.19.0 moved there, and the same check holds both files together.
+        $_ -eq 'docs/changelog-archive.md' -or
         # Its version placeholders are held to the target and the published index.
         $_ -eq '.github/ISSUE_TEMPLATE/bug_report.yml' -or
         # It names the pinned patcher and the Manager floor, which the release check holds it to.

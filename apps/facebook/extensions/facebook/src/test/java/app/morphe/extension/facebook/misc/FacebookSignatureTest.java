@@ -36,7 +36,7 @@ import app.morphe.extension.shared.diagnostics.HookStatus;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30)
 public class FacebookSignatureTest {
-    private final int OTHER_UID = Process.myUid() + 1;
+    private static final int OTHER_UID = Process.myUid() + 1;
 
     @Before
     @After

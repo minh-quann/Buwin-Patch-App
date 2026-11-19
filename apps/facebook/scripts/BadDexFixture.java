@@ -85,7 +85,8 @@ import java.util.Set;
  * selector's name, with Keep the reel speed's call to {@code ReelSpeed.picked} first. And the tab
  * bar's jewel count, holding its log name, with Hide the Reels tab dot's call to
  * {@code ReelsTabDot.clear} first. And the three places Facebook asks its configured tabs about a
- * link, holding "extra_launch_uri", "DEEPLINK" and "target_tab_id", each asking {@code TabBarFilter}
+ * link, two holding "extra_launch_uri" and "target_tab_id" and the Friends link in the helper class
+ * its rule names, each asking {@code TabBarFilter}
  * once, as the tab links patch has them. And a launcher badge writer of 18 registers, whose count
  * parameter sits in v17, with Hide tab badges' call to {@code TabBadges.iconCount} first as a range
  * call, as the patch has to make it there. Beside each
@@ -194,6 +195,7 @@ public class BadDexFixture {
     private static final ImmutableMethodReference ICON_COUNT = method(TAB_BADGES, "iconCount", "I", "I");
     private static final ImmutableMethodReference STORE_COUNT = method(ICON_BADGER, "store", "V", "I");
     private static final String TAB_LINKS = "Lfixture/TabLinks;";
+    private static final String FRIENDS_LINKS = "Lcom/facebook/friending/jewel/uri/FriendsUriMapHelper;";
     private static final String INTENT = "Landroid/content/Intent;";
     private static final String TAB_BAR_FILTER = "Lapp/morphe/extension/facebook/navigation/TabBarFilter;";
     private static final ImmutableMethodReference LAUNCHED_TAB = method(TAB_BAR_FILTER, "launchedTab", OBJECT, OBJECT);
@@ -361,9 +363,13 @@ public class BadDexFixture {
 
     // The host's methods, clean.
 
-    /** Where the one feed guard goes. Instance method: v0 this, v1 and v2 the arguments. */
+    /**
+     * Where the one feed guard goes. Instance method: v0 this, v1 and v2 the arguments. The second
+     * is the edge, typed as Facebook's is, because the guard hands it to the helper, which takes
+     * a GraphQLFeedUnitEdge, and ART refuses an Object there.
+     */
     private static Method feedEdge(ImmutableMethodImplementation implementation) {
-        return define(HOST, "addNewEdgeToCollection", "V", false, implementation, OBJECT, OBJECT);
+        return define(HOST, "addNewEdgeToCollection", "V", false, implementation, OBJECT, FEED_UNIT_EDGE);
     }
 
     /**
@@ -712,17 +718,23 @@ public class BadDexFixture {
     }
 
     /**
-     * Facebook's Follow check for a reel's author row, static: v0 free, v1 the session. [prefix]
-     * comes first, then the two surface names it holds, then Facebook's own yes. Beside it, two of
-     * the other methods naming both surfaces, as nineteen do on 580: an instance method taking the
-     * session and answering a boolean, with [instancePrefix] first, and a static one taking a
-     * string. Only the check's shape tells it from them.
+     * Facebook's Follow check for a reel's author row, static on 586 as through 584 (585 made it an
+     * instance method): v0 and v1 free, v2 the session, then a string and two flags. [prefix] comes
+     * first, then the two surface names it holds, then Facebook's own yes. Beside it, three of the
+     * other methods naming both surfaces, as nineteen do on 580: an instance method taking the
+     * session, a string and three flags, as the video check does, a static method taking the session
+     * and answering a boolean, with [staticPrefix] first, and a static one taking a string. Only the
+     * check's shape tells it from them.
      */
-    private static ClassDef followCheck(List<Instruction> prefix, List<Instruction> instancePrefix) {
+    private static ClassDef followCheck(List<Instruction> prefix, List<Instruction> staticPrefix) {
         return new ImmutableClassDef(FOLLOW_CHECK, AccessFlags.PUBLIC.getValue(), OBJECT, null, null, null, null,
                 Arrays.asList(
-                        define(FOLLOW_CHECK, "offersFollow", "Z", true, surfaceCheck(2, prefix), FB_USER_SESSION),
-                        define(FOLLOW_CHECK, "offersFollowHere", "Z", false, surfaceCheck(3, instancePrefix), FB_USER_SESSION),
+                        define(FOLLOW_CHECK, "offersFollow", "Z", true, surfaceCheck(6, prefix), FB_USER_SESSION,
+                                "Ljava/lang/String;", "Z", "Z"),
+                        define(FOLLOW_CHECK, "offersFollowOnVideo", "Z", false,
+                                surfaceCheck(7, Collections.<Instruction>emptyList()), FB_USER_SESSION,
+                                "Ljava/lang/String;", "Z", "Z", "Z"),
+                        define(FOLLOW_CHECK, "offersFollowHere", "Z", true, surfaceCheck(2, staticPrefix), FB_USER_SESSION),
                         define(FOLLOW_CHECK, "surfaceAllows", "Z", true, surfaceCheck(2, Collections.<Instruction>emptyList()),
                                 "Ljava/lang/String;")));
     }
@@ -839,7 +851,8 @@ public class BadDexFixture {
     /**
      * The top bar's Messenger icon, static methods taking the context, the session and strings,
      * then the long press and maybe more flags: v0 and v1 free and v2 the context in each, v5 the
-     * long press in the tap's shape and v6 in the handler's. The tap holds both entry points, with
+     * long press in the tap's shape and v6 in the handler's. The tap holds the first entry point and
+     * "diode_messenger_activity", 586's reading the Reels tab's through a string table, with
      * [tapPrefix] first, and the button handler, 583's (Context, FbUserSession, String, String, Z,
      * Z)V, holds "peek_state_requested", with [buttonPrefix] first. Beside them sit a method of the
      * tap's shape holding the first entry point alone, with [entryPrefix] first, and one holding
@@ -852,7 +865,7 @@ public class BadDexFixture {
         return new ImmutableClassDef(MESSENGER_BAR, AccessFlags.PUBLIC.getValue(), OBJECT, null, null, null, null,
                 Arrays.asList(
                         define(MESSENGER_BAR, "tap", "V", true, messengerBody(tapPrefix, 6,
-                                "entry_point_navbar_global_icon_", "entry_point_navbar_global_icon_reels_tab"),
+                                "entry_point_navbar_global_icon_", "diode_messenger_activity"),
                                 CONTEXT, FB_USER_SESSION, surface, "Z"),
                         define(MESSENGER_BAR, "tapEntry", "V", true, messengerBody(entryPrefix, 6,
                                 "entry_point_navbar_global_icon_"), CONTEXT, FB_USER_SESSION, surface, "Z"),
@@ -1007,16 +1020,20 @@ public class BadDexFixture {
     }
 
     /**
-     * The Reels menu's speed toast: its show, a static method taking a context and the speed (v0
-     * and v1 free, v2 the context, v3 the speed), holding the selector's name with [showPrefix]
-     * first, and an instance method of the same parameters holding it too (v3 the context, v4 the
-     * speed), with [instancePrefix] first, as Facebook has only the static one.
+     * The Reels menu's speed toast as 585 has it: a Runnable keeping the picked speed in a field,
+     * whose show (Facebook's run()) is an instance method taking nothing (v0 and v1 free, v2 this),
+     * holding the selector's name with [showPrefix] first. Beside it, a static method taking a
+     * context and the speed holding it too (v3 the context, v4 the speed), the toast's shape through
+     * 584, with [staticPrefix] first, as Facebook has only the Runnable now.
      */
-    private static ClassDef speedToast(List<Instruction> showPrefix, List<Instruction> instancePrefix) {
-        return new ImmutableClassDef(SPEED_TOAST, AccessFlags.PUBLIC.getValue(), OBJECT, null, null, null, null,
+    private static ClassDef speedToast(List<Instruction> showPrefix, List<Instruction> staticPrefix) {
+        return new ImmutableClassDef(SPEED_TOAST, AccessFlags.PUBLIC.getValue(), OBJECT,
+                Collections.singletonList("Ljava/lang/Runnable;"), null, null,
+                Collections.singletonList(new ImmutableField(SPEED_TOAST, "speed", "F", AccessFlags.FINAL.getValue(),
+                        null, null, null)),
                 Arrays.asList(
-                        define(SPEED_TOAST, "show", "V", true, toastBody(showPrefix, 4), CONTEXT, "F"),
-                        define(SPEED_TOAST, "showOver", "V", false, toastBody(instancePrefix, 5), CONTEXT, "F")));
+                        define(SPEED_TOAST, "show", "V", false, toastBody(showPrefix, 3)),
+                        define(SPEED_TOAST, "showOver", "V", true, toastBody(staticPrefix, 5), CONTEXT, "F")));
     }
 
     /** [prefix], then the selector's name in v0 and a return, in [registers] registers. */
@@ -1028,18 +1045,26 @@ public class BadDexFixture {
         return new ImmutableMethodImplementation(registers, instructions, null, null);
     }
 
-    /** What Keep the reel speed puts first in the toast: the speed in [register] handed over as a range. */
+    /** The speed in [register] handed over as a range, as the hook does in the 584 toast. */
     private static List<Instruction> toastHook(int register) {
         return Collections.<Instruction>singletonList(
                 new ImmutableInstruction3rc(Opcode.INVOKE_STATIC_RANGE, register, 1, PICKED));
     }
 
-    /** The toast's hook after a branch on the context, not first. */
+    /** What Keep the reel speed puts first in the 585 toast: its speed field read into v1 and handed over. */
+    private static List<Instruction> runHook() {
+        List<Instruction> hook = new ArrayList<>();
+        hook.add(new ImmutableInstruction22c(Opcode.IGET, 1, 2, new ImmutableFieldReference(SPEED_TOAST, "speed", "F")));
+        hook.addAll(toastHook(1));
+        return hook;
+    }
+
+    /** The toast's hook after a branch on the Runnable, not first. */
     private static List<Instruction> lateToastHook() {
         List<Instruction> late = new ArrayList<>();
         late.add(ifEqz(2, 3));                                            // 0 -> 3
         late.add(op(Opcode.NOP));                                         // 2
-        late.addAll(toastHook(3));                                        // 3
+        late.addAll(runHook());                                           // 3
         return late;
     }
 
@@ -1136,27 +1161,36 @@ public class BadDexFixture {
     /**
      * The three places Facebook asks its configured tabs about a link, each holding its strings in v0
      * with no tab in v1: the startActivity lookup, an instance method of a singleton on 582, taking
-     * an Intent and a session and returning a TabTag; the Friends link and the target_tab_id check,
-     * instance methods taking a context, an Intent and a session and returning the Intent. The
-     * target_tab_id check also holds the key_uri extra and the /menu/bookmarks path its rule names,
-     * since arm64 582 reads "target_tab_id" through a string table. Each asks the extension when its
-     * flag says so, as the tab links patch does.
+     * an Intent and a session and returning a TabTag; the target_tab_id check, an instance method
+     * taking a context, an Intent and a session and returning the Intent. The target_tab_id check
+     * also holds the /menu/bookmarks path its rule names, since arm64 582 reads "target_tab_id"
+     * through a string table. Each asks the extension when its flag says so, as the tab links patch
+     * does. {@link #friendsLinks} is the third.
      */
-    private static ClassDef tabLinks(boolean launched, boolean friends, boolean configured) {
-        return tabLinks(launched, friends, configured, true);
+    private static ClassDef tabLinks(boolean launched, boolean configured) {
+        return tabLinks(launched, configured, true);
     }
 
     /** The same, with the launch lookup handing back the extension's Object answer uncast unless [castBack]. */
-    private static ClassDef tabLinks(boolean launched, boolean friends, boolean configured, boolean castBack) {
+    private static ClassDef tabLinks(boolean launched, boolean configured, boolean castBack) {
         return new ImmutableClassDef(TAB_LINKS, AccessFlags.PUBLIC.getValue(), OBJECT, null, null, null, null,
                 Arrays.asList(
                         define(TAB_LINKS, "launchTab", TAB_TAG, false,
                                 tabLinkBody("extra_launch_uri", launched ? LAUNCHED_TAB : null, 5, 1, castBack),
                                 INTENT, FB_USER_SESSION),
-                        define(TAB_LINKS, "friendsLink", INTENT, false,
-                                tabLinkBody("DEEPLINK", friends ? FRIENDS_TAB : null, 6, 4, true), CONTEXT, INTENT, FB_USER_SESSION),
                         define(TAB_LINKS, "targetTabLink", INTENT, false, configuredTabBody(configured),
                                 CONTEXT, INTENT, FB_USER_SESSION)));
+    }
+
+    /**
+     * The Friends link, the one link method of the helper class Redex keeps the name of, its rule
+     * naming that class since 588 reads the method's strings through string tables. It asks the
+     * extension when [friends] says so.
+     */
+    private static ClassDef friendsLinks(boolean friends) {
+        return new ImmutableClassDef(FRIENDS_LINKS, AccessFlags.PUBLIC.getValue(), OBJECT, null, null, null, null,
+                Arrays.asList(define(FRIENDS_LINKS, "friendsLink", INTENT, false,
+                        tabLinkBody("friends", friends ? FRIENDS_TAB : null, 6, 4, true), CONTEXT, INTENT, FB_USER_SESSION)));
     }
 
     /**
@@ -1178,13 +1212,12 @@ public class BadDexFixture {
     }
 
     /**
-     * "target_tab_id", "key_uri" and "/menu/bookmarks" in v0, then a yes in v0 and no tab in v1, the extension asked about both
+     * "target_tab_id" and "/menu/bookmarks" in v0, then a yes in v0 and no tab in v1, the extension asked about both
      * when [hooked], and the Intent returned.
      */
     private static ImmutableMethodImplementation configuredTabBody(boolean hooked) {
         List<Instruction> instructions = new ArrayList<>();
         instructions.add(new ImmutableInstruction21c(Opcode.CONST_STRING, 0, new ImmutableStringReference("target_tab_id")));
-        instructions.add(new ImmutableInstruction21c(Opcode.CONST_STRING, 0, new ImmutableStringReference("key_uri")));
         instructions.add(new ImmutableInstruction21c(Opcode.CONST_STRING, 0, new ImmutableStringReference("/menu/bookmarks")));
         instructions.add(new ImmutableInstruction11n(Opcode.CONST_4, 0, 1));
         instructions.add(new ImmutableInstruction11n(Opcode.CONST_4, 1, 0));
@@ -1766,9 +1799,9 @@ public class BadDexFixture {
                         Collections.<Instruction>emptyList()), messengerIcon(),
                 reelLikeHelper(likeHook(), Collections.<Instruction>emptyList()),
                 attachmentTap(tapHook(), Collections.<Instruction>emptyList()), doubleTapLike(),
-                speedToast(toastHook(3), Collections.<Instruction>emptyList()), reelSpeed(),
+                speedToast(runHook(), Collections.<Instruction>emptyList()), reelSpeed(),
                 jewelController(dotHook(4), Collections.<Instruction>emptyList()), reelsTabDot(),
-                tabLinks(true, true, true), tabBarFilter(), postText(FILLED_STUB, FILLED_STUB),
+                tabLinks(true, true), friendsLinks(true), tabBarFilter(), postText(FILLED_STUB, FILLED_STUB),
                 postSources(FILLED_STUB, FILLED_STUB), mailbox(typingHook(), 1), iconBadger(iconHook()), tabBadges()));
         classes.addAll(chatStubs());
         return classes;
@@ -1790,7 +1823,7 @@ public class BadDexFixture {
                 attachmentTap(Collections.<Instruction>emptyList(), Collections.<Instruction>emptyList()),
                 speedToast(Collections.<Instruction>emptyList(), Collections.<Instruction>emptyList()),
                 jewelController(Collections.<Instruction>emptyList(), Collections.<Instruction>emptyList()),
-                tabLinks(false, false, false), mailbox(Collections.<Instruction>emptyList(), 0),
+                tabLinks(false, false), friendsLinks(false), mailbox(Collections.<Instruction>emptyList(), 0),
                 iconBadger(Collections.<Instruction>emptyList())));
         return classes;
     }
@@ -1915,6 +1948,44 @@ public class BadDexFixture {
         return withStaticHost(new ImmutableMethodImplementation(6, instructions, null, null));
     }
 
+    /** A host method taking the host, the way the comment faces copy took the component. */
+    private static final ImmutableMethodReference TAKES_FEED = method(HOST, "takesFeed", "V", HOST);
+    /** A flag the host keeps, the way the comment faces flag sat on the component. */
+    private static final ImmutableFieldReference FEED_FLAG = new ImmutableFieldReference(HOST, "flag", "Z");
+    /** A class declaring one flag, and a subclass of it declaring another. */
+    private static final String FEED_MID = "Lfixture/FeedMid;";
+    private static final String FEED_SUB = "Lfixture/FeedSub;";
+
+    private static ClassDef flagClass(String type, String superclass, String flag) {
+        return new ImmutableClassDef(type, AccessFlags.PUBLIC.getValue(), superclass, null, null, null,
+                Collections.singletonList(new ImmutableField(type, flag, "Z", AccessFlags.PUBLIC.getValue(), null, null, null)),
+                null);
+    }
+
+    /**
+     * staticHost casting its object argument, v0, to [type], then [then] from 2 with v1 and v2
+     * (the long) free to write, beside FeedMid and FeedSub.
+     */
+    private static List<ClassDef> castThen(String type, Instruction... then) {
+        List<Instruction> instructions = new ArrayList<>();
+        instructions.add(new ImmutableInstruction21c(Opcode.CHECK_CAST, 0, new ImmutableTypeReference(type)));
+        instructions.addAll(Arrays.asList(then));
+        return replaced(withStaticHost(new ImmutableMethodImplementation(3, instructions, null, null)),
+                flagClass(FEED_MID, OBJECT, "kept"), flagClass(FEED_SUB, FEED_MID, "own"));
+    }
+
+    /**
+     * staticHost asking whether its object argument, v0, is the host, into v1 (the long's lower
+     * half, which nothing reads after), then [branch] on that over the host taking v0.
+     */
+    private static List<ClassDef> instanceThen(Opcode branch) {
+        return withStaticHost(body(3,
+                new ImmutableInstruction22c(Opcode.INSTANCE_OF, 1, 0, new ImmutableTypeReference(HOST)), // 0
+                new ImmutableInstruction21t(branch, 1, 5),                                                 // 2 -> 7
+                invoke(TAKES_FEED, 0),                                                                     // 4
+                op(Opcode.RETURN_VOID)));                                                                  // 7
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
             System.err.println("usage: BadDexFixture <outDir>");
@@ -1936,6 +2007,20 @@ public class BadDexFixture {
         List<ClassDef> goodWithSecondary = new ArrayList<>(good());
         goodWithSecondary.add(secondary());
         dexes.put("good-with-secondary", goodWithSecondary);
+        // The host taken where an instance-of right above said v0 is one, which ART allows.
+        dexes.put("good-narrowed", instanceThen(Opcode.IF_EQZ));
+        // The host taken where an instance-of right above asked about an interface, which ART
+        // doesn't narrow to, so v0 keeps the host it was cast to.
+        dexes.put("good-narrowed-interface", castThen(HOST,
+                new ImmutableInstruction22c(Opcode.INSTANCE_OF, 1, 0, new ImmutableTypeReference("Ljava/io/Closeable;")), // 2
+                new ImmutableInstruction21t(Opcode.IF_EQZ, 1, 5),                                                       // 4 -> 9
+                invoke(TAKES_FEED, 0),                                                                                  // 6
+                op(Opcode.RETURN_VOID)));                                                                               // 9
+        // FeedMid's flag read off a FeedMid through a reference naming FeedSub, which ART resolves
+        // to the FeedMid that declares it.
+        dexes.put("good-inherited-field", castThen(FEED_MID,
+                new ImmutableInstruction22c(Opcode.IGET_BOOLEAN, 1, 0, new ImmutableFieldReference(FEED_SUB, "kept", "Z")), // 2
+                op(Opcode.RETURN_VOID)));                                                                                    // 4
         dexes.put("removed-method", bundle(host(feedEdge(GUARDED_FEED_EDGE), staticHost(GOOD_STATIC_HOST),
                 switchHost(7), tryHost(CLEAN_TRY), false)));
 
@@ -2201,8 +2286,10 @@ public class BadDexFixture {
                 invoke(HIDES_EDGE, 3), op(Opcode.MOVE_RESULT, 0), ifEqz(0, 3), op(Opcode.RETURN_VOID),
                 invoke(HIDES_EDGE, 3), op(Opcode.MOVE_RESULT, 0), ifEqz(0, 3), op(Opcode.RETURN_VOID),
                 op(Opcode.RETURN_VOID))));
-        // contract: the guard on another method, and the feed method left alone.
+        // contract: the guard on another method, and the feed method left alone. The cast keeps the
+        // type check out of it, so the contract is all that fails.
         dexes.put("bad-guard-elsewhere", patched(feedEdge(CLEAN_FEED_EDGE), staticHost(body(3,
+                new ImmutableInstruction21c(Opcode.CHECK_CAST, 0, new ImmutableTypeReference(FEED_UNIT_EDGE)),
                 invoke(HIDES_EDGE, 0), op(Opcode.MOVE_RESULT, 0), invoke(WIDE, 1, 2), op(Opcode.RETURN_VOID))),
                 switchHost(7), tryHost(CLEAN_TRY)));
         // contract: no guard at all.
@@ -2344,12 +2431,28 @@ public class BadDexFixture {
 
         // contract: each place Facebook asks its configured tabs about a link left without the tab
         // links patch's call.
-        dexes.put("bad-tab-links-launch-hook-missing", replaced(good(), tabLinks(false, true, true)));
-        dexes.put("bad-tab-links-friends-hook-missing", replaced(good(), tabLinks(true, false, true)));
-        dexes.put("bad-tab-links-check-hook-missing", replaced(good(), tabLinks(true, true, false)));
+        dexes.put("bad-tab-links-launch-hook-missing", replaced(good(), tabLinks(false, true)));
+        dexes.put("bad-tab-links-friends-hook-missing", replaced(good(), friendsLinks(false)));
+        dexes.put("bad-tab-links-check-hook-missing", replaced(good(), tabLinks(true, false)));
         // type: the launch lookup returns the extension's Object answer without casting it back to
         // the TabTag it's declared to return, the shape that failed Comment sheet options in 0.16.0.
-        dexes.put("bad-uncast-return", replaced(good(), tabLinks(true, true, true, false)));
+        dexes.put("bad-uncast-return", replaced(good(), tabLinks(true, true, false)));
+        // type: a register holding another class passed where the host is taken, the shape that
+        // failed the comment faces lambda's class on Facebook 585; one of the host's fields read
+        // off it; and the host taken on the branch where an instance-of said v0 isn't one.
+        dexes.put("bad-arg-type", withStaticHost(body(3,
+                new ImmutableInstruction21c(Opcode.CHECK_CAST, 0, new ImmutableTypeReference(TAB_LINKS)), // 0
+                invoke(TAKES_FEED, 0),                                                                      // 2
+                op(Opcode.RETURN_VOID))));                                                                  // 5
+        dexes.put("bad-field-type", withStaticHost(body(3,
+                new ImmutableInstruction21c(Opcode.CHECK_CAST, 0, new ImmutableTypeReference(TAB_LINKS)), // 0
+                new ImmutableInstruction22c(Opcode.IGET_BOOLEAN, 1, 0, FEED_FLAG),                         // 2
+                op(Opcode.RETURN_VOID))));                                                                  // 4
+        dexes.put("bad-arg-type-not-instance", instanceThen(Opcode.IF_NEZ));
+        // FeedSub's own flag read off a FeedMid, which ART refuses since FeedSub declares it.
+        dexes.put("bad-subclass-field", castThen(FEED_MID,
+                new ImmutableInstruction22c(Opcode.IGET_BOOLEAN, 1, 0, new ImmutableFieldReference(FEED_SUB, "own", "Z")), // 2
+                op(Opcode.RETURN_VOID)));                                                                                   // 4
 
         // contract: each of the sources filter's story stubs left as the extension ships it.
         dexes.put("bad-post-message-stub-not-filled", replaced(good(), postText(UNFILLED_STUB, FILLED_STUB)));

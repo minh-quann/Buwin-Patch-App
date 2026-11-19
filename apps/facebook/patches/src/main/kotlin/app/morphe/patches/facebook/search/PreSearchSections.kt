@@ -12,6 +12,7 @@ import app.morphe.patches.facebook.feed.aidetected.EXTENSION_CLASSES
 import app.morphe.patches.facebook.feed.methodsHolding
 import app.morphe.patches.facebook.layout.theme.branchTargets
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
+import app.morphe.util.RegisterLiveness
 import app.morphe.util.classDefForEachReferencing
 import app.morphe.util.findMutableMethodOf
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -74,6 +75,12 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
  * its interface LX/0lzW from LX/0mDW;->A00). Each tests the node for null and returns, so the hook
  * goes right after the node is kept and a null leaves the entry out. That query may not ask for
  * "rendered_modules", in which case its Debug lines say none and its rows stay.
+ *
+ * 587 (2026-11-12) inlines that loop into each callback taking the query's result (arm64
+ * LX/0A6l;->HRJ once and LX/0U4t;->HRJ twice, each an instance method of a switch-on-kind class): the
+ * node is asked of its interface (LX/0AaI;->AMa, the tree LX/08bN), tested, and its module added to a
+ * list builder. So a loop body is any void method adding to a list builder after the node's null test,
+ * and every such place is hooked.
  */
 
 /** The name the pre-search section gives itself. */
@@ -284,10 +291,12 @@ internal fun BytecodePatchContext.hookPreSearchHead() {
 internal data class PreSearchQuerySite(val method: Method, val test: Int, val node: Int, val type: String)
 
 /**
- * Each place in a static (Builder, Iterator) loop body that reads a node of the entries' type, keeps
- * it, maybe casts it, and tests it for null: read inline with [CONCRETE_READER] and the type's key
+ * Each place in a loop body that reads a node of the entries' type, keeps it, maybe casts it, tests it
+ * for null, and then adds to a list builder: read inline with [CONCRETE_READER] and the type's key
  * (584), or through an accessor holding both (585), asked of its class or an interface it declares.
- * The entry class's own accessor isn't one, since the section and the head read that.
+ * The body is a static (Builder, Iterator) method up to 586, on 587's v7 and on 588; 587's arm64
+ * inlines it into the result callbacks. The entry class's own accessor isn't one, since the section
+ * and the head read that.
  */
 internal fun BytecodePatchContext.preSearchQuerySites(entry: String): List<PreSearchQuerySite> {
     val sites = mutableListOf<PreSearchQuerySite>()
@@ -317,9 +326,14 @@ internal fun BytecodePatchContext.preSearchQuerySites(entry: String): List<PreSe
     return sites
 }
 
+/** A void method calling a list builder's add, where a query site's module can go. */
 private fun isQueryBody(method: Method) =
-    AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "V" &&
-        method.parameterTypes.map(CharSequence::toString) == listOf(LIST_BUILDER, "Ljava/util/Iterator;")
+    method.returnType == "V" && method.implementation?.instructions?.any { addsToBuilder(it) } == true
+
+private fun addsToBuilder(instruction: Instruction): Boolean {
+    val call = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
+    return call.definingClass == LIST_BUILDER && call.name == "add"
+}
 
 /** An instance method with no parameters answering an object read with [CONCRETE_READER] and the node type's key. */
 private fun isNodeAccessor(method: Method): Boolean {
@@ -341,7 +355,10 @@ private fun readsNodeInline(code: List<Instruction>, at: Int): Boolean {
     }
 }
 
-/** The calls in [method] that [reads] says read the node, kept, maybe cast, then tested for null. */
+/**
+ * The calls in [method] that [reads] says read the node, kept, maybe cast, then tested for null, with a
+ * list builder's add after the test.
+ */
 private fun querySites(method: Method, reads: (List<Instruction>, Int) -> Boolean): List<PreSearchQuerySite> {
     val code = method.implementation?.instructions?.toList() ?: return emptyList()
     return code.indices.mapNotNull { at ->
@@ -353,6 +370,7 @@ private fun querySites(method: Method, reads: (List<Instruction>, Int) -> Boolea
         if (code.getOrNull(test)?.opcode != Opcode.IF_EQZ || (code[test] as OneRegisterInstruction).registerA != node) {
             return@mapNotNull null
         }
+        if (code.subList(test, code.size).none { addsToBuilder(it) }) return@mapNotNull null
         val type = cast?.let { ((it as ReferenceInstruction).reference as TypeReference).type }
             ?: ((code[at] as ReferenceInstruction).reference as MethodReference).returnType
         PreSearchQuerySite(method, test, node, type)
@@ -362,16 +380,17 @@ private fun querySites(method: Method, reads: (List<Instruction>, Int) -> Boolea
 private val QUERY_CALLS = setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_INTERFACE)
 
 /**
- * Right before the query's null test of the node, hand the node to the extension and keep its answer
- * cast back to what was there, so a null leaves the entry out. Refuses unless the entry class and one
- * query site are found.
+ * Right before each of the query's null tests of the node, hand the node to the extension and keep its
+ * answer cast back to what was there, so a null leaves the entry out. Refuses unless the entry class
+ * and a query site are found. Sites in one method go in from the last up, so each index still holds.
  */
 internal fun BytecodePatchContext.hookPreSearchQuery() {
     val entry = preSearchEntryType() ?: throw PatchException("no single entry class for \"$PRE_SEARCH_LIST\"")
     val sites = preSearchQuerySites(entry)
-    val site = sites.singleOrNull()
-        ?: throw PatchException("the null-state query reads an entry's node in ${sites.size} places, expected one")
-    handOver(site.method, site.test, listOf(site.node), site.node, site.type, "invoke-static { v${site.node} }, $PRE_SEARCH_QUERY_NODE")
+    if (sites.isEmpty()) throw PatchException("the null-state query reads an entry's node in 0 places, expected one or more")
+    for (site in sites.sortedByDescending { it.test }) {
+        handOver(site.method, site.test, listOf(site.node), site.node, site.type, "invoke-static { v${site.node} }, $PRE_SEARCH_QUERY_NODE")
+    }
 }
 
 /**
@@ -406,17 +425,24 @@ internal const val PRE_SEARCH_PAGINABLE = "Lcom/facebook/graphservice/interfaces
 internal const val PRE_SEARCH_LIST_HOOK =
     "$EXTENSION_PACKAGE/search/PreSearchSections;->list(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;"
 
-/** Where the section keeps the paginated list it was just handed: the [list] register, set at [read]. */
+/**
+ * Where the section keeps the paginated list it was just handed: the [list] register, set at [read],
+ * and [scratch], the register of the object asked for it, which nothing reads from there on.
+ */
 internal data class PreSearchListSite(val method: Method, val read: Int, val list: Int, val scratch: Int)
 
 /**
- * Each place in [section]'s own methods that asks something with no arguments for the paginated
- * list (an invoke answering [PRE_SEARCH_PAGINABLE]) and keeps the answer, with the asked object's register
- * written again by the very next instruction, so it can carry the hook's string meanwhile (#235).
+ * Each place in the method of [section] naming the section, its render, that asks something with no
+ * arguments for the paginated list (an invoke answering [PRE_SEARCH_PAGINABLE]) and keeps the answer,
+ * with the asked object's register read by nothing from there on, on any path, so it can carry the
+ * hook's string (#235). The section's event handler reads the same list and holds no name. A place
+ * something jumps straight to is no site, since that path has a different list or none.
  */
 internal fun preSearchListSites(section: ClassDef): List<PreSearchListSite> =
-    section.methods.filterNot { AccessFlags.STATIC.isSet(it.accessFlags) }.flatMap { method ->
+    section.methods.filter { it.name != "<init>" && holds(it, PRE_SEARCH_SECTION) }.flatMap { method ->
         val code = method.implementation?.instructions?.toList() ?: return@flatMap emptyList()
+        val targets = branchTargets(code)
+        val liveness by lazy { RegisterLiveness.of(method) }
         code.indices.mapNotNull { at ->
             val call = code[at].takeIf { it.opcode == Opcode.INVOKE_INTERFACE || it.opcode == Opcode.INVOKE_VIRTUAL }
                 as? FiveRegisterInstruction ?: return@mapNotNull null
@@ -425,10 +451,9 @@ internal fun preSearchListSites(section: ClassDef): List<PreSearchListSite> =
             if (code.getOrNull(at + 1)?.opcode != Opcode.MOVE_RESULT_OBJECT) return@mapNotNull null
             val list = (code[at + 1] as OneRegisterInstruction).registerA
             val scratch = call.registerC
-            val next = code.getOrNull(at + 2) as? OneRegisterInstruction ?: return@mapNotNull null
-            val writes = code[at + 2].opcode in setOf(Opcode.CONST, Opcode.CONST_WIDE, Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST_WIDE_16,
-                Opcode.CONST_WIDE_32, Opcode.CONST_HIGH16, Opcode.CONST_WIDE_HIGH16)
-            if (!writes || next.registerA != scratch || scratch == list || scratch > 15 || list > 15) return@mapNotNull null
+            if (scratch == list || scratch > 15 || list > 15) return@mapNotNull null
+            val next = at + 2
+            if (next !in code.indices || next in targets || scratch in liveness.liveInto(next)) return@mapNotNull null
             PreSearchListSite(method, at + 1, list, scratch)
         }
     }
@@ -436,8 +461,8 @@ internal fun preSearchListSites(section: ClassDef): List<PreSearchListSite> =
 /**
  * Right after the section keeps its paginated list, hand the list and the entry's node accessor name
  * to the extension and keep its answer as the list, so a list of only hidden rows says it has no
- * next page (#235). A jump onto the next instruction (the null-list path) keeps its target there and
- * skips the call, which is right: it has no list. Refuses unless the section and one site are found.
+ * next page (#235). From 588 this lands ahead of the section's own null test, and a null list comes
+ * back null. Refuses unless the section and one site are found.
  */
 internal fun BytecodePatchContext.hookPreSearchList() {
     val entry = preSearchEntryType() ?: throw PatchException("no single entry class for \"$PRE_SEARCH_LIST\"")

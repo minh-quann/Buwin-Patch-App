@@ -12,13 +12,13 @@ body:
 
         - **Check whether it's already reported.** Search the [open and closed bug reports](https://github.com/SysAdminDoc/Hushfacebook/issues?q=is%3Aissue%20label%3Abug). If yours was closed and it still happens, comment on it and we'll reopen it. GitHub doesn't let the person who reported something reopen it.
         - **Not sure it's a bug?** Ask in [Discussions](https://github.com/SysAdminDoc/Hushfacebook/discussions) instead.
-        - **Patching stopped with an error?** Include the full error and its Source lines. Check the [patch-selection guide](https://github.com/SysAdminDoc/Hushfacebook#patching-stops-on-one-patch) if you use more than one Facebook patch source.
+        - **Patching stopped with an error?** Include the full error and its Source lines. Check the [patch-selection guide](https://github.com/SysAdminDoc/Hushfacebook/blob/main/docs/help.md#patching-stops-on-one-patch) if you use more than one Facebook patch source.
   - type: input
     id: versions
     attributes:
       label: Hushfacebook and Facebook versions
       description: Long-press Facebook's icon and tap Hushfacebook. Copy the version below its status. If you have the new category pages, open More settings, then About, and copy the Version line.
-      placeholder: Version 0.18.0 for Facebook 584.0.0.51.56
+      placeholder: Version 0.23.0 for Facebook 588.0.0.42.55
     validations:
       required: true
   - type: input
@@ -42,7 +42,7 @@ body:
     attributes:
       label: Its version
       description: Morphe Manager shows its version in its own settings. If you picked "Something else", name the program too.
-      placeholder: Morphe Manager 2.0.0
+      placeholder: Morphe Manager 2.6.0
     validations:
       required: true
   - type: dropdown
@@ -107,6 +107,10 @@ body:
     attributes:
       label: What went wrong?
       description: What happened, and what did you expect to happen instead? A screenshot or a screen recording helps a lot. Cover names and private messages first.
+      placeholder: |
+        What happened:
+
+        What I expected:
     validations:
       required: true
   - type: textarea
@@ -126,7 +130,7 @@ body:
       label: Diagnostic report
       description: |
         This answers most of our questions, so please add it if you can. It works with Debug logging off and then still names your build, the patches in it and what each one has counted. For the most detail, long-press Facebook's icon, tap Hushfacebook, turn on Debug logging, do the thing that goes wrong, then come back, tap Export diagnostic report and pick Save full report. If you have the new category pages, these controls are under More settings, then Pause, backup and diagnostics. That saves a text file in Download/Hushfacebook on your phone. Drag it into this box. If you can't get the file off your phone, pick Copy quick report instead and paste the shorter report here.
-        Facebook crashes before you can open the settings? Look in Download/Hushfacebook for the newest file that starts with crash- and drag that in instead. It's there unless you turned off Save crashes to Downloads under Privacy.
+        Facebook crashes before you can open the settings? Look in Download/Hushfacebook for the newest file that starts with crash- and drag that in instead. It's there unless you turned off Save crashes to Downloads under Pause, backup and diagnostics > Troubleshooting.
         The report leaves out links, Facebook addresses, long ID numbers, cookies, sign-in tokens and Authorization headers, JSON included. It can't spot a name or message written anywhere else, so read it and remove anything private before you post it.
   - type: textarea
     id: additional_context

@@ -3,6 +3,7 @@
 Run from the repository root: py -3.13 -I -m unittest discover -s tools -p "test_*.py"
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +31,7 @@ Every change, newest first.
 
 ### Added
 
-* **Facebook:** New patch, `Hide x`, with a switch under **News feed**.
+* New patch, `Hide x`, with a switch under **News feed**.
 
 ### Changed
 
@@ -38,11 +40,11 @@ Every change, newest first.
 
 ## 0.1.0 (2026-01-02)
 
-* **Facebook:** The first release.
+* The first release.
 
 ### Added
 
-* **Facebook:** Something.
+* Something.
 """
 
 README = """# Hushfacebook
@@ -133,10 +135,19 @@ class CutTest(Repo):
         self.cut()
         text = self.text("CHANGELOG.md")
         self.assertNotIn("## Unreleased", text)
-        self.assertIn("## 0.2.0 (2026-02-03)\n\n* **Facebook:** Two new switches for Facebook 581.0.0.45.58.\n\n"
-                      "### Added\n\n* **Facebook:** New patch", text)
+        self.assertIn("## 0.2.0 (2026-02-03)\n\n* Two new switches for Facebook 581.0.0.45.58.\n\n"
+                      "### Added\n\n* New patch", text)
         self.assertIn("## 0.1.0 (2026-01-02)", text)
         self.assertTrue(text.startswith("# Changelog\n\nEvery change, newest first.\n\n## 0.2.0"))
+
+    def test_drops_a_leftover_facebook_label_and_accepts_unlabeled_bullets(self):
+        write(self.root / "CHANGELOG.md", CHANGELOG.replace(
+            "* New patch, `Hide x`", "* **Facebook:** New patch, `Hide x`"))
+        self.cut()
+        text = self.text("CHANGELOG.md")
+        self.assertNotIn("**Facebook:** ", text.split("## 0.1.0")[0])
+        self.assertIn("### Added\n\n* New patch, `Hide x`", text)
+        self.assertIn("* **Tooling:** The gate runs twice.", text)
 
     def test_refuses_a_version_that_is_already_there(self):
         self.refused(lambda: release_text.cut(self.root, "0.1.0", "x", "2026-02-03"), "already has 0.1.0")
@@ -144,18 +155,18 @@ class CutTest(Repo):
     def test_refuses_an_unscoped_or_wrapped_bullet(self):
         write(self.root / "CHANGELOG.md", CHANGELOG.replace("* **Tooling:** The gate runs twice.",
                                                             "* **Compatibility:** Facebook 582."))
-        self.refused(self.cut, "isn't scoped")
+        self.refused(self.cut, "labeled for something other")
         write(self.root / "CHANGELOG.md", CHANGELOG.replace("The gate runs twice.", "The gate runs\n  twice."))
         self.refused(self.cut, "more than one line")
 
     def test_refuses_a_bullet_above_the_first_heading_and_a_dash(self):
-        write(self.root / "CHANGELOG.md", CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* **Facebook:** Loose.\n"))
+        write(self.root / "CHANGELOG.md", CHANGELOG.replace("## Unreleased\n", "## Unreleased\n\n* Loose.\n"))
         self.refused(self.cut, "outside a ### heading")
         write(self.root / "CHANGELOG.md", CHANGELOG.replace("runs twice", "runs twice — always"))
         self.refused(self.cut, "dash")
 
     def test_refuses_a_summary_written_as_a_bullet_and_a_bad_date(self):
-        self.refused(lambda: self.cut(summary="* **Facebook:** Hello."), "bullet's text alone")
+        self.refused(lambda: self.cut(summary="* Hello."), "bullet's text alone")
         self.refused(lambda: self.cut(date="2026-13-01"), "isn't a date")
 
     def test_refuses_a_changelog_with_nothing_unreleased(self):
@@ -180,48 +191,43 @@ class BumpTest(Repo):
 
 
 class NotesTest(Repo):
-    CHECKED = ("Local checks passed. All 3 patches applied without forcing to Facebook 581.0.0.45.58 (both builds) "
-               "and 580.0.0.51.74.")
+    def test_notes_and_description_take_a_labeled_bullet_without_its_label(self):
+        write(self.root / "CHANGELOG.md", CHANGELOG.replace(
+            "* New patch, `Hide x`", "* **Facebook:** New patch, `Hide x`"))
+        self.cut()
+        write(self.root / "CHANGELOG.md", self.text("CHANGELOG.md").replace(
+            "* New patch, `Hide x`", "* **Facebook:** New patch, `Hide x`"))
+        self.assertIn("- New patch, `Hide x`", self.notes())
+        self.assertNotIn("Facebook:", self.notes())
 
-    def notes(self, checked=CHECKED, draft=False):
-        return release_text.github_notes(self.root, "0.2.0", checked, draft)[0]
+    def notes(self):
+        return release_text.github_notes(self.root, "0.2.0")[0]
 
-    def test_keeps_every_bullet_and_takes_the_labels_off(self):
+    def test_keeps_every_facebook_bullet_and_takes_the_labels_off(self):
         self.cut()
         notes = self.notes()
         self.assertTrue(notes.startswith("Two new switches for Facebook 581.0.0.45.58.\n\nNew in this release\n\n"
                                          "- New patch, `Hide x`, with a switch under `News feed`.\n\nOther changes\n\n"
-                                         "- Reels open on the `first` frame.\n\nBehind the scenes\n\n"
-                                         "- The gate runs twice.\n\nThe [changelog]"))
+                                         "- Reels open on the `first` frame.\n\nThe [changelog]"))
         self.assertNotIn("**", notes)
         self.assertNotIn("Facebook:", notes)
         self.assertIn("2. Patch Facebook `581.0.0.45.58`. On most phones that's build `475215365`, the arm64-v8a "
                       "one. Phones with a 32-bit processor take build `475215364`, the armeabi-v7a one. Facebook "
                       "`580.0.0.51.74` (build `475019344`) still works.", notes)
         self.assertIn("1. Update Morphe Manager to 1.34.0 or newer", notes)
-        self.assertTrue(notes.endswith("What was checked\n\n" + self.CHECKED + "\n"))
+        self.assertIn("How to update\n\nThis release targets Facebook 581.0.0.45.58.\n\n1. ", notes)
         self.assertEqual(release_text.target_in(notes)[0], "581.0.0.45.58")
 
     def test_the_update_check_reads_the_newest_build(self):
-        self.cut()
         older = "All 3 patches applied to Facebook 580.0.0.51.74 and later to 581.0.0.45.58 too."
-        self.assertEqual(release_text.target_in(self.notes(checked=older))[0], "581.0.0.45.58")
-        self.refused(lambda: self.notes(checked="All 3 patches applied to Facebook 580.0.0.51.74."),
-                     "read Facebook 580.0.0.51.74", "It's 581.0.0.45.58")
+        self.assertEqual(release_text.target_in(older)[0], "581.0.0.45.58")
+        # 0.10.0's first try: a word between "to" and "Facebook", which installed builds don't read either.
+        self.assertIsNone(release_text.target_in("All 3 patches applied to both Facebook 581.0.0.45.58 builds.")[0])
 
-    def test_an_earlier_sentence_wins_over_the_checked_one(self):
+    def test_an_earlier_sentence_wins_over_the_generated_one(self):
         write(self.root / "CHANGELOG.md", CHANGELOG.replace("Reels open on", "This targets Facebook 580.0.0.51.74. Reels open on"))
         self.cut()
-        self.refused(self.notes, "read Facebook 580.0.0.51.74")
-
-    def test_a_draft_needs_no_target_but_a_release_does(self):
-        self.cut()
-        self.assertNotIn("What was checked", self.notes(checked=None, draft=True))
-        self.refused(lambda: self.notes(checked=None), "--checked")
-        self.refused(lambda: self.notes(checked="Local checks passed."), "nothing in the notes says")
-        # 0.10.0's first try: a word between "to" and "Facebook", which installed builds don't read either.
-        self.refused(lambda: self.notes(checked="All 3 patches applied to both Facebook 581.0.0.45.58 builds."),
-                     "nothing in the notes says", "with \"Facebook\" right after \"to\"")
+        self.refused(self.notes, "read Facebook 580.0.0.51.74", "It's 581.0.0.45.58")
 
     def test_refuses_a_section_cut_did_not_write(self):
         self.refused(self.notes, "no dated 0.2.0 heading")
@@ -235,15 +241,11 @@ class NotesTest(Repo):
 
     def test_maps_reported_issues_after_the_changes(self):
         write(self.root / "CHANGELOG.md", CHANGELOG.replace(
-            "## 0.1.0", "### Reported issues\n\n* **Facebook:** #12 Reels froze: fixed, see Other changes.\n\n## 0.1.0"))
+            "## 0.1.0", "### Reported issues\n\n* #12 Reels froze: fixed, see Other changes.\n\n## 0.1.0"))
         self.cut()
         notes = self.notes()
         self.assertIn("- Reels open on the `first` frame.\n\nReported issues\n\n"
-                      "- #12 Reels froze: fixed, see Other changes.\n\nBehind the scenes\n\n", notes)
-
-    def test_refuses_a_dash_in_the_checked_paragraph(self):
-        self.cut()
-        self.refused(lambda: self.notes(checked=self.CHECKED + " Done – all of it."), "dash")
+                      "- #12 Reels froze: fixed, see Other changes.\n\nThe [changelog]", notes)
 
 
 class IndexTest(Repo):
@@ -277,9 +279,9 @@ class IndexTest(Repo):
             "475215365, or its 32-bit build 475215364. Build 580.0.0.51.74 (475019344) still works. The .mpp is a "
             "patch bundle, not a Facebook APK. Keep the manager's existing signing key when updating.",
             "### Added",
-            "* **Facebook:** New patch, `Hide x`, with a switch under **News feed**.",
+            "* New patch, `Hide x`, with a switch under **News feed**.",
             "### Changed",
-            "* **Facebook - Reels:** Reels open on the **first** frame.\n* **Tooling:** The gate runs twice.",
+            "* Reels open on the **first** frame.\n* **Tooling:** The gate runs twice.",
         ])
         self.assertIn("The latest release is [v0.2.0](https://github.com/SysAdminDoc/Hushfacebook/releases/tag/v0.2.0), "
                       "with 3 patches. It includes all changes since v0.1.0, among them two new switches, as the "
@@ -308,7 +310,7 @@ class IndexTest(Repo):
         description = json.loads(self.text("patches-bundle.json"))["description"]
         facts, groups = description.split("\n\n### ", 1)
         self.assertNotIn("580.0.0.51.74 with 90 patches", facts)
-        self.assertTrue(groups.startswith("Added\n\n* **Facebook:** New patch"))
+        self.assertTrue(groups.startswith("Added\n\n* New patch"))
         self.assertIn("as on Facebook 580.0.0.51.74 with 90 patches.", groups)
         self.assertNotIn("Two new switches for Facebook", description, "the cut summary bullet is the prose's job")
 
@@ -320,6 +322,65 @@ class IndexTest(Repo):
         self.refused(lambda: self.index(version="0.1.0"), "already names 0.1.0")
         self.refused(lambda: self.index(created="2026-02-03T17:04:05Z"), "no Z or offset")
         self.refused(lambda: release_text.index(self.root, "0.2.0", "2026-02-03T17:04:05", "x.", "y", 0, 820), "neither is zero")
+
+    KEY = base64.b64encode(bytes(range(32))).decode("ascii")
+    SIG = base64.b64encode(bytes(range(64))).decode("ascii")
+
+    def stage(self, comment: bytes, version="0.2.0"):
+        """The bundle -Stage bundle leaves in build/release-assets, with this zip comment."""
+        folder = self.root / "build" / "release-assets" / version
+        folder.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder / f"patches-{version}.mpp", "w") as bundle:
+            bundle.writestr("classes.dex", b"dex\n")
+            bundle.comment = comment
+
+    def test_publishes_the_signing_key_of_a_signed_source(self):
+        key = self.KEY
+        write(self.root / "morphe-signing.pub", key + "\n")
+        self.stage(f"MorpheSig1 {key} {self.SIG}".encode("ascii"))
+        self.index()
+        bundle = json.loads(self.text("patches-bundle.json"))
+        self.assertEqual(list(bundle), ["created_at", "description", "download_url", "signature_download_url", "version",
+                                        "public_key"])
+        self.assertEqual(bundle["public_key"], key)
+
+    def test_refuses_a_public_key_manager_could_not_match(self):
+        # The last case decodes to the same 32 bytes as "A" * 43 + "=", but it's not the string a signature carries.
+        for written in (base64.b64encode(bytes(31)).decode("ascii"), base64.b64encode(bytes(32)).decode("ascii").rstrip("="),
+                        "not a key", "A" * 42 + "B="):
+            write(self.root / "morphe-signing.pub", written + "\n")
+            self.refused(self.index, "morphe-signing.pub isn't a Base64 Ed25519 public key")
+
+    def test_refuses_to_publish_a_key_the_shipped_bundle_was_not_signed_with(self):
+        write(self.root / "morphe-signing.pub", self.KEY + "\n")
+        self.refused(self.index, "no patches-0.2.0.mpp in build/release-assets/0.2.0")
+        other = base64.b64encode(bytes(32)).decode("ascii")
+        unread = "carries no signature Manager can read"
+        # Manager's startsWith is case-sensitive, so the lowercase comment is an unsigned bundle to it. It decodes
+        # the key and the signature as strict Base64 before checking anything, so a malformed one is refused too.
+        for comment, said in ((b"", unread), (f"morphesig1 {self.KEY} {self.SIG}".encode("ascii"), unread),
+                              (f"MorpheSig1 {self.KEY} !!notbase64!!".encode("ascii"), unread),
+                              (f"MorpheSig1 {self.KEY} {self.SIG}\n".encode("ascii"), unread),
+                              (f"MorpheSig1 {self.KEY} c2ln".encode("ascii"), unread),
+                              (f"MorpheSig1 {self.KEY[:-4]} {self.SIG}".encode("ascii"), unread),
+                              (f"MorpheSig1 {other} {self.SIG}".encode("ascii"), "signed by another key")):
+            self.stage(comment)
+            self.refused(self.index, said, "HUSHFACEBOOK_SIGNING_KEY_FILE", "hushfacebook.signingKeyFile")
+        self.assertNotIn("public_key", json.loads(self.text("patches-bundle.json")))
+
+    def test_refuses_to_change_a_published_signing_key(self):
+        bundle = json.loads(self.text("patches-bundle.json"))
+        bundle["public_key"] = base64.b64encode(bytes(32)).decode("ascii")
+        write(self.root / "patches-bundle.json", json.dumps(bundle, indent=2) + "\n")
+        write(self.root / "morphe-signing.pub", self.KEY + "\n")
+        self.stage(f"MorpheSig1 {self.KEY} {self.SIG}".encode("ascii"))
+        self.refused(self.index, "isn't the key patches-bundle.json publishes")
+
+    def test_refuses_to_drop_a_published_signing_key(self):
+        bundle = json.loads(self.text("patches-bundle.json"))
+        bundle["public_key"] = base64.b64encode(bytes(range(32))).decode("ascii")
+        write(self.root / "patches-bundle.json", json.dumps(bundle, indent=2) + "\n")
+        self.refused(self.index, "morphe-signing.pub is gone", "pinned that key")
 
     def test_refuses_a_readme_without_one_latest_release_sentence(self):
         write(self.root / "README.md", README.replace("The latest release is", "Our latest release is"))
@@ -405,13 +466,10 @@ class CommandLineTest(Repo):
         write(summary, "Two new switches for Facebook 581.0.0.45.58.\n")
         self.assertEqual(self.run_tool("cut", "--version", "0.2.0", "--summary", str(summary)).returncode, 0)
         self.assertEqual(self.run_tool("bump", "--version", "0.2.0").returncode, 0)
-        checked = self.root / "checked.txt"
-        write(checked, NotesTest.CHECKED + "\n")
         out = self.root / "notes.md"
-        done = self.run_tool("github-notes", "--version", "0.2.0", "--checked", str(checked), "--out", str(out))
+        done = self.run_tool("github-notes", "--version", "0.2.0", "--out", str(out))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("target Facebook 581.0.0.45.58", done.stdout)
-        self.assertIn("What was checked", out.read_text(encoding="utf-8"))
         write(self.root / "readme.txt", "two new switches\n")
         write(self.root / "bundle.txt", "Two new switches and faster Reels.\n")
         done = self.run_tool("index", "--version", "0.2.0", "--created", "2026-02-03T17:04:05", "--bundle-summary",

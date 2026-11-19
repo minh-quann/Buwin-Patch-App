@@ -4,13 +4,18 @@
  */
 package app.morphe.patches.facebook.reels
 
+import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.facebook.misc.extension.EXTENSION_PACKAGE
+import app.morphe.patches.facebook.shared.MOBILE_CONFIG
+import app.morphe.util.ControlFlow
 import app.morphe.util.RegisterLiveness
 import app.morphe.util.classDefForEachReferencing
+import app.morphe.util.namedRegisters
 import app.morphe.util.writersReaching
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -18,6 +23,7 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -250,4 +256,318 @@ internal fun BytecodePatchContext.showReelPostDate(): String {
         """,
     )
     return helper.parameterTypes[1].toString()
+}
+
+/**
+ * The reel footer's server flag that leaves a recommendation reason alone under the author (#496).
+ * The footer builder lists the post date and one label per attribution, slots the reason in, and
+ * with this flag on swaps the whole list for the reason, so a reel with one showed no date and the
+ * next one without did. The builder reads the flag right after naming it in this message.
+ */
+internal const val REASON_ALONE_FLAG = "Rec reason exclusive mode is only supported on Reels Tab surface"
+internal const val REASON_ALONE = "$EXTENSION_PACKAGE/reels/ReelDeclutter;->reasonAlone(Z)Z"
+
+/**
+ * Where [method] holds the reason-alone flag: the move-result of the first Boolean.booleanValue()
+ * past [REASON_ALONE_FLAG], within a few instructions of it. -1 unless the message is there once.
+ */
+internal fun reasonAloneRead(method: Method): Int {
+    val code = method.code
+    val named = code.indices.filter {
+        ((code[it] as? ReferenceInstruction)?.reference as? StringReference)?.string == REASON_ALONE_FLAG
+    }.singleOrNull() ?: return -1
+    val unbox = (named + 1 until minOf(code.size, named + 16)).firstOrNull {
+        val reference = (code[it] as? ReferenceInstruction)?.reference as? MethodReference ?: return@firstOrNull false
+        code[it].opcode == Opcode.INVOKE_VIRTUAL && reference.definingClass == "Ljava/lang/Boolean;" &&
+            reference.name == "booleanValue" && reference.returnType == "Z"
+    } ?: return -1
+    return if (code.getOrNull(unbox + 1)?.opcode == Opcode.MOVE_RESULT) unbox + 1 else -1
+}
+
+/** The reel footer's builder, the one method that reads [REASON_ALONE_FLAG] as a boolean. */
+private fun BytecodePatchContext.reelFooter(): MutableMethod {
+    val builders = classDefByStrings(REASON_ALONE_FLAG, StringComparisonType.EQUALS)
+        .filterNot { it.type.startsWith(EXTENSION_PACKAGE) }.distinctBy { it.type }
+        .flatMap { classDef -> classDef.methods.filter { reasonAloneRead(it) >= 0 }.map { classDef.type to it } }
+    val (owner, builder) = builders.singleOrNull() ?: throw PatchException(
+        "$PATCH: expected one reel footer that reads \"$REASON_ALONE_FLAG\" as a boolean, found ${builders.size}",
+    )
+    return mutableClassDefBy(owner).methods.single {
+        it.name == builder.name && it.parameterTypes.map(CharSequence::toString) == builder.parameterTypes.map(CharSequence::toString)
+    }
+}
+
+/** Hands the reel footer's reason-alone flag to the extension, which says no while the date is on. */
+internal fun BytecodePatchContext.keepPostDateBesideReason() {
+    val method = reelFooter()
+    val read = reasonAloneRead(method)
+    val flag = (method.code[read] as OneRegisterInstruction).registerA
+    method.addInstructions(
+        read + 1,
+        """
+            invoke-static/range { v$flag .. v$flag }, $REASON_ALONE
+            move-result v$flag
+        """,
+    )
+}
+
+/*
+ * "New for you" under a reel's author (#520, read from 588, 2026-11-19, arm64 and armeabi-v7a).
+ *
+ * - The footer builder above slots its New-for-you item, the reason Facebook picked the reel, in at
+ *   a place the server names: a long read from MobileConfigUnsafeContext, made an int, less one,
+ *   clamped to the list's size by one static (III)I call and handed to List.add(int, Object). It does
+ *   that twice (arm64 LX/08yM;->A1B, v7 LX/08yP;->A1B): once into the rows the date row leads, once
+ *   into the ticker labels the song or sound label sits in. The server's place is the top, so the
+ *   item showed first and the date only after the line turned over.
+ * - The builder's other positioned adds use a place it counts itself, never one read from the server.
+ * - The hook swaps both adds for one extension call taking the list, the place and the item, which
+ *   leaves the item out while the switch is on and puts it after the date while the date is on.
+ */
+internal const val SLOT_NEW_FOR_YOU = "$EXTENSION_PACKAGE/reels/ReelDeclutter;->slotNewForYou(Ljava/util/List;ILjava/lang/Object;)V"
+
+/** The List.add(int, Object) calls in [method] whose place is a server long clamped to the list. */
+internal fun newForYouInserts(method: Method): List<Int> {
+    val code = method.code
+    val adds = setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE, Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)
+    val statics = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
+    val configs = setOf(Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)
+    return code.indices.filter { at ->
+        val add = (code[at] as? ReferenceInstruction)?.reference as? MethodReference ?: return@filter false
+        if (code[at].opcode !in adds || add.name != "add" || add.returnType != "V" ||
+            !add.definingClass.startsWith("Ljava/util/") || add.params() != listOf("I", "Ljava/lang/Object;")
+        ) return@filter false
+        val place = code[at].namedRegisters().getOrNull(1) ?: return@filter false
+        val clamped = method.writersReaching(at, place).singleOrNull() ?: return@filter false
+        val clamp = (code.getOrNull(clamped - 1) as? ReferenceInstruction)?.reference as? MethodReference
+        if (code[clamped].opcode != Opcode.MOVE_RESULT || code[clamped - 1].opcode !in statics || clamp == null ||
+            clamp.returnType != "I" || clamp.params() != listOf("I", "I", "I")
+        ) return@filter false
+        (maxOf(0, clamped - 17) until clamped - 1).any { read ->
+            val config = (code[read] as? ReferenceInstruction)?.reference as? MethodReference
+            code[read].opcode in configs && config != null && config.definingClass == MOBILE_CONFIG &&
+                config.returnType == "J" && config.params() == listOf("J")
+        }
+    }
+}
+
+/** Hands the reel footer's two New-for-you inserts to the extension. */
+internal fun BytecodePatchContext.slotNewForYou() {
+    val method = reelFooter()
+    val sites = newForYouInserts(method)
+    if (sites.size != 2) {
+        throw PatchException("$PATCH: expected the reel footer to slot New for you in at a server place twice, found ${sites.size}")
+    }
+    sites.forEach { at ->
+        val add = method.code[at]
+        val registers = add.namedRegisters()
+        method.replaceInstruction(
+            at,
+            if (add is RegisterRangeInstruction) {
+                "invoke-static/range { v${registers.first()} .. v${registers.last()} }, $SLOT_NEW_FOR_YOU"
+            } else {
+                "invoke-static { ${registers.joinToString { "v$it" }} }, $SLOT_NEW_FOR_YOU"
+            },
+        )
+    }
+}
+
+/*
+ * The date on a reel without sound (#496, read from 587, 2026-11-17, arm64 and armeabi-v7a).
+ *
+ * - A reel with a song shows the song line under its author, which the hook above dates. A silent
+ *   reel has none: the audio line's render answers null without audio, and the reel's soundtrack
+ *   attribution ("Reel has no sound") shows as one of the footer's ticker labels instead, undated.
+ * - The footer's builder (arm64 LX/08j3;->A19, v7 LX/08ip;->A19) names SUBTITLE_LABEL, then loops
+ *   over the attributions, wording each with one static helper (arm64 LX/09Zl;->A06, v7
+ *   LX/09ZY;->A06) taking the session, the attribution and the story, and builds a ticker label
+ *   (arm64 LX/0CTW, v7 LX/0CSz) of an icon, that String, a Function0 and a flag. The same String
+ *   also goes into a row label, which the date row already sits above, so that copy stays as it was.
+ * - When the ticker comes up empty the builder asks a second helper in the first one's class (arm64
+ *   LX/09Zl;->A08) for the soundtrack's ticker label alone. It words it with the same helper, but
+ *   clears the register holding the story first, so the story is kept for it on the way in.
+ * - 588's footer (arm64 LX/08yM;->A1B, v7 LX/08yP;->A1B, read 2026-11-18) puts the attribution's type
+ *   name in the attribution's own register before the ticker label, so the hook carries the
+ *   attribution there in a register nothing is using.
+ */
+
+/** The id prefix the reel footer gives each label under the author, named right before its attribution loop. */
+internal const val SUBTITLE_LABEL = "FBShortsVideoAugmentSubtitleLabel-"
+internal const val SOUND_LABEL_TEXT =
+    "$EXTENSION_PACKAGE/reels/ReelDeclutter;->soundLabelText(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/String;"
+internal const val SOUND_STORY = "$EXTENSION_PACKAGE/reels/ReelDeclutter;->soundStory(Ljava/lang/Object;)V"
+internal const val SOUND_TICKER_TEXT =
+    "$EXTENSION_PACKAGE/reels/ReelDeclutter;->soundTickerText(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;"
+
+/** Whether [instruction] calls a static (FbUserSession, attribution, [storyType], ...) to String helper. */
+private fun wordsLabel(instruction: Instruction, storyType: String): Boolean {
+    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
+    val params = reference.params()
+    return (instruction.opcode == Opcode.INVOKE_STATIC || instruction.opcode == Opcode.INVOKE_STATIC_RANGE) &&
+        reference.returnType == STRING && params.size >= 3 && params[0] == USER_SESSION &&
+        params[1].startsWith("L") && params[2] == storyType
+}
+
+/**
+ * Where [method], the reel footer, words an attribution's label: the one [wordsLabel] call past
+ * [SUBTITLE_LABEL], with its move-result-object right after. -1 unless there's exactly one.
+ */
+internal fun subtitleLabelCall(method: Method, storyType: String): Int {
+    val code = method.code
+    val named = code.indexOfFirst { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == SUBTITLE_LABEL }
+    if (named < 0) return -1
+    return code.indices.filter {
+        it > named && wordsLabel(code[it], storyType) && code.getOrNull(it + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT
+    }.singleOrNull() ?: -1
+}
+
+/**
+ * The ticker label [method] builds from the label it words at [call]: the index of the new-instance
+ * and of its constructor, which takes the label as a String beside a Function0. Null unless the label
+ * reaches that constructor unchanged and nothing branches between the two.
+ */
+internal fun soundTicker(method: Method, call: Int): Pair<Int, Int>? {
+    val code = method.code
+    val label = (code.getOrNull(call + 1) as? OneRegisterInstruction)?.registerA ?: return null
+    val init = (call + 2 until code.size).firstOrNull {
+        val reference = (code[it] as? ReferenceInstruction)?.reference as? MethodReference ?: return@firstOrNull false
+        (code[it].opcode == Opcode.INVOKE_DIRECT || code[it].opcode == Opcode.INVOKE_DIRECT_RANGE) &&
+            reference.name == "<init>" && label in code[it].namedRegisters().drop(1)
+    } ?: return null
+    val params = ((code[init] as ReferenceInstruction).reference as MethodReference).params()
+    val args = code[init].namedRegisters()
+    if (FUNCTION0 !in params || params.getOrNull(args.indexOf(label) - 1) != STRING) return null
+    val created = (call + 2 until init).lastOrNull {
+        code[it].opcode == Opcode.NEW_INSTANCE && (code[it] as OneRegisterInstruction).registerA == args[0]
+    } ?: return null
+    if ((created until init).any { code[it] is OffsetInstruction || !code[it].opcode.canContinue() }) return null
+    if (method.writersReaching(init, label) != listOf(call + 1)) return null
+    return created to init
+}
+
+private fun Instruction.written(): List<Int> {
+    if (!opcode.setsRegister()) return emptyList()
+    val first = namedRegisters().firstOrNull() ?: return emptyList()
+    return if (opcode.setsWideRegister()) listOf(first, first + 1) else listOf(first)
+}
+
+/**
+ * A register to carry the attribution from the wording at [call] to the ticker label at [at], whose
+ * constructor runs at [init]: nothing reads it from right after the wording on, and nothing writes
+ * it up to that constructor. Refuses unless the code between runs straight down, nothing jumping in,
+ * so the copy always happens on the way to the ticker.
+ */
+private fun attributionCarrier(method: Method, call: Int, at: Int, init: Int, label: Int, attribution: Int, story: Int?): Int {
+    val owner = method.definingClass
+    val code = method.code
+    val from = call + 2
+    val flow = ControlFlow.of(method)
+    val straight = label != attribution && (from until at).all { (it + 1) in flow.normal[it] } &&
+        code.indices.none { source -> (flow.normal[source] + flow.exceptional[source]).any { it in from..at && it != source + 1 } }
+    if (!straight) throw PatchException("$PATCH: the attribution in $owner changes before its ticker label is built")
+    val live = RegisterLiveness.of(method).liveInto(from)
+    val written = (from..init).flatMap { code[it].written() }.toSet()
+    return (0 until minOf(256, method.implementation!!.registerCount)).firstOrNull {
+        it !in live && it !in written && it != label && it != attribution && it != story
+    } ?: throw PatchException("$PATCH: no spare register in $owner to carry the attribution")
+}
+
+/**
+ * Hands the label [method] words at [call] to the extension right before the ticker label built from
+ * it, [ticker], with its attribution and, in [story], the reel's story, or with null for the one
+ * [SOUND_STORY] kept. Facebook's own label goes back right after the ticker's constructor, for the
+ * row label and anything else built from it. Registers at v16 and up are copied down through ones
+ * nothing reads there, and an attribution whose register is reused first comes in a copy made right
+ * after the wording ([attributionCarrier]).
+ */
+private fun dateSoundTicker(method: MutableMethod, call: Int, ticker: Pair<Int, Int>, story: Int?) {
+    val owner = method.definingClass
+    val code = method.code
+    val (at, init) = ticker
+    val label = (code[call + 1] as OneRegisterInstruction).registerA
+    val attribution = code[call].namedRegisters()[1]
+    val carrier = if (method.writersReaching(at, attribution) == method.writersReaching(call, attribution)) {
+        attribution
+    } else {
+        attributionCarrier(method, call, at, init, label, attribution, story)
+    }
+    val live = RegisterLiveness.of(method).liveInto(at)
+    val held = setOfNotNull(label, carrier, story)
+    val written = (at..init).flatMap { code[it].written() }.toSet()
+    val keep = (0 until minOf(256, method.implementation!!.registerCount))
+        .firstOrNull { it !in live && it !in held && it !in written }
+        ?: throw PatchException("$PATCH: no spare register in $owner to keep the sound label")
+    val spare = (0 until minOf(16, method.implementation!!.registerCount))
+        .filter { it !in live && it !in held && it != keep }.iterator()
+    fun low(register: Int) = if (register < 16) register else if (spare.hasNext()) spare.next() else
+        throw PatchException("$PATCH: no spare register below v16 in $owner for the sound label")
+    val labelLow = low(label)
+    val attributionLow = low(carrier)
+    val storyLow = story?.let(::low)
+    val hook = buildString {
+        appendLine("move-object/from16 v$keep, v$label")
+        if (labelLow != label) appendLine("move-object/from16 v$labelLow, v$label")
+        if (attributionLow != carrier) appendLine("move-object/from16 v$attributionLow, v$carrier")
+        if (storyLow != null && storyLow != story) appendLine("move-object/from16 v$storyLow, v$story")
+        if (storyLow != null) {
+            appendLine("invoke-static { v$labelLow, v$attributionLow, v$storyLow }, $SOUND_LABEL_TEXT")
+        } else {
+            appendLine("invoke-static { v$labelLow, v$attributionLow }, $SOUND_TICKER_TEXT")
+        }
+        appendLine("move-result-object v$labelLow")
+        if (labelLow != label) appendLine("move-object/from16 v$label, v$labelLow")
+    }
+    // The later insert goes in first, so the earlier index still holds.
+    method.addInstructions(init + 1, "move-object/from16 v$label, v$keep")
+    method.addInstructions(at, hook)
+    if (carrier != attribution) method.addInstructions(call + 2, "move-object/from16 v$carrier, v$attribution")
+}
+
+/** The register [method]'s parameter of [type] arrives in, or null unless one parameter is of it. */
+private fun parameterRegister(method: Method, type: String): Int? {
+    val params = method.parameterTypes.map(CharSequence::toString)
+    val index = params.indexOf(type).takeIf { it >= 0 && params.lastIndexOf(type) == it } ?: return null
+    val sizes = params.map { if (it == "J" || it == "D") 2 else 1 }
+    return method.implementation!!.registerCount - sizes.sum() + sizes.take(index).sum()
+}
+
+/**
+ * The methods in [helper]'s class, other than [helper] itself, that word one label with it, build a
+ * [soundTicker] from it and take a story of [storyType]: the soundtrack's own ticker label (#496).
+ */
+internal fun soundTickerHelpers(methods: Iterable<Method>, helper: MethodReference, storyType: String): List<Method> =
+    methods.filter { method ->
+        val code = method.code
+        val calls = code.indices.filter { ((code[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == helper.toString() }
+        method.name != helper.name && calls.size == 1 && code.getOrNull(calls.single() + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT &&
+            soundTicker(method, calls.single()) != null && parameterRegister(method, storyType) != null
+    }
+
+/**
+ * Puts the post date in front of a silent reel's sound label (#496): in the reel footer's ticker
+ * label for each attribution, and in the soundtrack's own ticker label built when that comes up
+ * empty. The extension leaves every other attribution's label as it was.
+ */
+internal fun BytecodePatchContext.dateSoundLabels(storyType: String) {
+    val footer = reelFooter()
+    val owner = footer.definingClass
+    val call = subtitleLabelCall(footer, storyType)
+    if (call < 0) throw PatchException("$PATCH: the reel footer in $owner doesn't word its labels in one call")
+    val helper = (footer.code[call] as ReferenceInstruction).reference as MethodReference
+    val ticker = soundTicker(footer, call)
+        ?: throw PatchException("$PATCH: the reel footer in $owner builds no ticker label from its words")
+    val story = audioLineStory(footer, ticker.first, storyType)
+        ?: throw PatchException("$PATCH: the reel footer in $owner holds no story of $storyType where it builds a label")
+    dateSoundTicker(footer, call, ticker, story)
+    val helpers = soundTickerHelpers(classDefByOrNull(helper.definingClass)?.methods ?: emptyList(), helper, storyType)
+    val soundtrack = helpers.singleOrNull() ?: throw PatchException(
+        "$PATCH: expected one soundtrack ticker label beside ${helper.definingClass}->${helper.name}, found ${helpers.size}",
+    )
+    val method = mutableClassDefBy(helper.definingClass).methods.single {
+        it.name == soundtrack.name && it.parameterTypes.map(CharSequence::toString) == soundtrack.parameterTypes.map(CharSequence::toString)
+    }
+    val worded = method.code.indices.single { ((method.code[it] as? ReferenceInstruction)?.reference as? MethodReference)?.toString() == helper.toString() }
+    dateSoundTicker(method, worded, soundTicker(method, worded)!!, null)
+    val kept = parameterRegister(method, storyType)!!
+    method.addInstructions(0, "invoke-static/range { v$kept .. v$kept }, $SOUND_STORY")
 }

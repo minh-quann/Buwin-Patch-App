@@ -30,13 +30,21 @@ public final class SuggestedStoriesForTests {
         UNSET_OR_UNRECOGNIZED_ENUM_VALUE, ADD_TO_STORY, ADD_TO_STORY_SELF_VIEW, ADMINED_ADDITIONAL_PROFILE_STORY,
         CONTACT_IMPORTER_STORY, FRIEND_REQUEST_STORY, NEW_FRIENDSHIP_STORY, PAGE_STORY, PROFESSIONAL_STORY,
         PROFILE_PLUS_STORY, PYMK_GENERATED_STORY, PYMK_PROFILE_FORWARD_STORY,
-        PYMK_STORY, SC_INDIA_FRIENDING_CTA_STORY, SHARED_PAGE_STORY, STORY
+        PYMK_STORY, SC_INDIA_FRIENDING_CTA_STORY, SHARED_PAGE_STORY, STORY, AGGREGATED_STORY,
+        FEATURED_HIGHLIGHTS_STORY, HIGHLIGHTED_STORY
     }
+
+    /** The signed-in account the stand-in stubs answer with. */
+    public static final String VIEWER = "100001";
+
+    /** What the stand-in's viewerId() answers: {@link #VIEWER} unless a test changes it. */
+    static String viewer = VIEWER;
 
     /**
      * Stands in for a bucket: its is_story_bucket_suggested flag, its first label, or null for a
      * bucket with none, its story_bucket_type, which is STORY unless a test says otherwise, its
-     * is_bucket_seen_by_viewer flag and its owner's type name, null for a bucket with no owner.
+     * is_bucket_seen_by_viewer flag, its owner's type name, null for a bucket with no owner, and its
+     * owner's id.
      */
     public static final class Bucket {
         public final boolean suggested;
@@ -44,21 +52,23 @@ public final class SuggestedStoriesForTests {
         public final Object type;
         public final boolean seen;
         public final Object owner;
+        public final Object ownerId;
 
         public Bucket(boolean suggested, Object label) {
             this(suggested, label, Type.STORY);
         }
 
         public Bucket(boolean suggested, Object label, Object type) {
-            this(suggested, label, type, false, null);
+            this(suggested, label, type, false, null, null);
         }
 
-        private Bucket(boolean suggested, Object label, Object type, boolean seen, Object owner) {
+        private Bucket(boolean suggested, Object label, Object type, boolean seen, Object owner, Object ownerId) {
             this.suggested = suggested;
             this.label = label;
             this.type = type;
             this.seen = seen;
             this.owner = owner;
+            this.ownerId = ownerId;
         }
 
         /** A bucket of [type] that no flag or label marks. */
@@ -68,17 +78,22 @@ public final class SuggestedStoriesForTests {
 
         /** This bucket, watched to its last story. */
         public Bucket watched() {
-            return new Bucket(suggested, label, type, true, owner);
+            return new Bucket(suggested, label, type, true, owner, ownerId);
         }
 
         /** This bucket, posted by an owner whose type name is [typeName], such as "User" or "Page". */
         public Bucket ownedBy(Object typeName) {
-            return new Bucket(suggested, label, type, seen, typeName);
+            return new Bucket(suggested, label, type, seen, typeName, ownerId);
+        }
+
+        /** This bucket, posted by the owner with this id. */
+        public Bucket postedBy(Object id) {
+            return new Bucket(suggested, label, type, seen, owner, id);
         }
 
         @Override
         public String toString() {
-            return "Bucket(" + suggested + ", " + label + ", " + type + ", " + seen + ", " + owner + ")";
+            return "Bucket(" + suggested + ", " + label + ", " + type + ", " + seen + ", " + owner + ", " + ownerId + ")";
         }
     }
 
@@ -130,6 +145,16 @@ public final class SuggestedStoriesForTests {
         @Override
         public Object ownerType(Object bucket) {
             return ((Bucket) bucket).owner;
+        }
+
+        @Override
+        public Object ownerId(Object bucket) {
+            return ((Bucket) bucket).ownerId;
+        }
+
+        @Override
+        public String viewerId() {
+            return viewer;
         }
     };
 
@@ -205,5 +230,45 @@ public final class SuggestedStoriesForTests {
         List<Bucket> tray = Arrays.asList(new Bucket(false, null).ownedBy("User"), watched);
         Object kept = keptBuckets(tray);
         return kept != tray && Collections.singletonList(watched).equals(kept);
+    }
+
+    /** Stands in for a tile of the tray's tile list: the Create story tile, or any other (#445). */
+    public static final class Tile {
+        public final boolean createStory;
+
+        public Tile(boolean createStory) {
+            this.createStory = createStory;
+        }
+
+        @Override
+        public String toString() {
+            return "Tile(" + createStory + ")";
+        }
+    }
+
+    /** The tile stub as the patch fills it, a read of the tile's kind, and ImmutableList.copyOf. */
+    static final CreateStoryTile.Tiles TILES = new CreateStoryTile.Tiles() {
+        @Override
+        public int createStory(Object tile) {
+            return tile instanceof Tile && ((Tile) tile).createStory ? CreateStoryTile.CREATE_STORY_TILE : CreateStoryTile.OTHER_TILE;
+        }
+
+        @Override
+        public Object copy(List<Object> kept) {
+            return new Copy(kept);
+        }
+    };
+
+    /** A tile list through the Create story filter, with the stand-in stub. */
+    public static Object keptTiles(List<?> tiles) {
+        return CreateStoryTile.keptTiles(tiles, TILES);
+    }
+
+    /** A tray of the Create story tile and a friend's story tile. True when the Create story tile came out (#445). */
+    public static boolean hidesCreateStory() {
+        Tile story = new Tile(false);
+        List<Tile> tray = Arrays.asList(new Tile(true), story);
+        Object kept = keptTiles(tray);
+        return kept != tray && Collections.singletonList(story).equals(kept);
     }
 }

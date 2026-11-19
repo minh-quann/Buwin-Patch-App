@@ -6,6 +6,8 @@ package app.morphe.extension.facebook.stories;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -25,7 +27,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import app.morphe.extension.facebook.settings.FamilyNames;
 import app.morphe.extension.facebook.settings.Settings;
@@ -64,10 +68,19 @@ public class StorySeenMarkingTest {
      * consistency publish does. A bucket's answer asks the hook first, as the patched one does.
      */
     private final List<String> published = new ArrayList<>();
+    /** Cards with Facebook's seen flag set, which its own start check turns down. */
+    private final Set<String> flagged = new HashSet<>();
+    /** Cards whose media hasn't loaded, which the check turns down too. */
+    private final Set<String> noMedia = new HashSet<>();
+    /** The stand-in buckets the viewer shows while a real one loads. */
+    private final Set<Object> loading = new HashSet<>();
     private final StorySeen.Stories stories = new StorySeen.Stories() {
         @Override public String bucketId(Object bucket) { return ((Bucket) bucket).id; }
         @Override public List<?> cards(Object bucket) { return ((Bucket) bucket).cards; }
         @Override public String storyId(Object card) { return (String) card; }
+        @Override public boolean hasMedia(Object card) { return !noMedia.contains(card); }
+        @Override public boolean seenFlag(Object card) { return flagged.contains(card); }
+        @Override public boolean isLoading(Object bucket) { return loading.contains(bucket); }
         @Override public boolean hasUnwatched(Object bucket) {
             return !StorySeen.readsWatched(bucket) && ((Bucket) bucket).unwatched;
         }
@@ -127,8 +140,8 @@ public class StorySeenMarkingTest {
     @Test
     public void aBucketWatchedToItsNewestStoryIsMarkedWatchedWhenItsViewsAreHeldBack() {
         Bucket friend = new Bucket("b1", "s1", "s2");
-        StorySeen.viewed(friend, "s1", helper, false);
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
+        StorySeen.viewed(friend, "s2", helper, null);
         assertTrue(published.isEmpty());
         assertTrue(heldBack());
         idle();
@@ -145,7 +158,7 @@ public class StorySeenMarkingTest {
     @Test
     public void aBucketBuiltAgainIsMarkedAgainUntilANewStoryArrives() {
         Bucket friend = new Bucket("b1", "s1", "s2");
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s2", helper, null);
         heldBack();
         idle();
         assertEquals(1, published.size());
@@ -184,7 +197,7 @@ public class StorySeenMarkingTest {
         // with each refresh: 40 copies in a session's first minutes on a reporter's phone. The old
         // ceiling of eight a minute left the ninth copy on blue (#165, 0.15.0).
         Bucket friend = new Bucket("b1", "s1");
-        StorySeen.viewed(friend, "s1", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
         heldBack();
         idle();
         for (int i = 0; i < 40; i++) built(new Bucket("b1", "s1"));
@@ -194,7 +207,7 @@ public class StorySeenMarkingTest {
     @Test
     public void aBucketBuiltUnwatchedWithoutEndIsCutOffFarAboveWhatATrayBuilds() {
         Bucket friend = new Bucket("b1", "s1");
-        StorySeen.viewed(friend, "s1", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
         heldBack();
         idle();
         assertTrue(StorySeen.MARKS_PER_WINDOW >= 200);
@@ -202,7 +215,7 @@ public class StorySeenMarkingTest {
         assertEquals(StorySeen.MARKS_PER_WINDOW, published.size());
 
         // Another bucket has its own window.
-        StorySeen.viewed(new Bucket("b2", "t1"), "t1", helper, false);
+        StorySeen.viewed(new Bucket("b2", "t1"), "t1", helper, null);
         heldBack();
         idle();
         assertEquals(StorySeen.MARKS_PER_WINDOW + 1, published.size());
@@ -215,9 +228,9 @@ public class StorySeenMarkingTest {
     @Test
     public void aPeekOrAStoryShortOfTheNewestMarksNothing() {
         Bucket friend = new Bucket("b1", "s1", "s2");
-        StorySeen.viewed(friend, "s1", helper, false);
-        StorySeen.viewed(friend, "s2", helper, true);
-        StorySeen.viewed(new Bucket("b2"), "s1", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
+        StorySeen.viewed(friend, "s2", helper, StorySeen.PEEK_SOURCE);
+        StorySeen.viewed(new Bucket("b2"), "s1", helper, null);
         heldBack();
         idle();
         built(new Bucket("b1", "s1", "s2"));
@@ -229,7 +242,7 @@ public class StorySeenMarkingTest {
     public void offOrPausedNothingIsMarked() {
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
         Bucket friend = new Bucket("b1", "s1");
-        StorySeen.viewed(friend, "s1", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
         assertFalse(heldBack());
         idle();
         built(new Bucket("b1", "s1"));
@@ -238,7 +251,7 @@ public class StorySeenMarkingTest {
         // Watched with the switch on, then paused: the views go out, and nothing is marked here,
         // since Facebook marks them itself once its servers take them.
         Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
-        StorySeen.viewed(friend, "s1", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
         PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
         assertFalse(heldBack());
         idle();
@@ -253,7 +266,7 @@ public class StorySeenMarkingTest {
 
     @Test
     public void theSwitchSavedOffForgetsWhatWasWatched() {
-        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, null);
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
         built(new Bucket("b1", "s1"));
         Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
@@ -266,8 +279,8 @@ public class StorySeenMarkingTest {
     @Test
     public void aBucketKeptAsWatchedReadsWatchedTheFirstTimeTheTrayAsks() {
         Bucket friend = new Bucket("b1", "s1", "s2");
-        StorySeen.viewed(friend, "s1", helper, false);
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
+        StorySeen.viewed(friend, "s2", helper, null);
         heldBack();
         idle();
 
@@ -296,8 +309,8 @@ public class StorySeenMarkingTest {
         // A cold start's lightweight bucket holds one card, its preview story, which needn't be
         // the newest the bucket had when it was watched.
         Bucket friend = new Bucket("b1", "s1", "s2");
-        StorySeen.viewed(friend, "s1", helper, false);
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
+        StorySeen.viewed(friend, "s2", helper, null);
         StorySeen.useForTests(stories);
         assertFalse(stories.hasUnwatched(new Bucket("b1", "s2")));
         assertFalse(stories.hasUnwatched(new Bucket("b1", "s1")));
@@ -308,13 +321,13 @@ public class StorySeenMarkingTest {
 
         // Watched partway isn't kept as watched at all.
         Bucket other = new Bucket("b2", "t1", "t2");
-        StorySeen.viewed(other, "t1", helper, false);
+        StorySeen.viewed(other, "t1", helper, null);
         assertTrue(stories.hasUnwatched(new Bucket("b2", "t1")));
     }
 
     @Test
     public void offOrPausedABucketReadsAsFacebookSendsIt() {
-        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, null);
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
         assertTrue(stories.hasUnwatched(new Bucket("b1", "s1")));
         Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
@@ -326,7 +339,7 @@ public class StorySeenMarkingTest {
 
     @Test
     public void aFailureReadingABucketLeavesFacebooksAnswerAndIsReported() {
-        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, null);
         HookStatus.clear();
         StorySeen.useForTests(new StorySeen.Stories() {
             @Override public String bucketId(Object bucket) { return "b1"; }
@@ -343,8 +356,8 @@ public class StorySeenMarkingTest {
     public void aBucketWatchedPartwayOpensPastTheCardsWatchedHereAfterARestart() {
         // #218: Facebook's start check passes over each card the hook says was watched here.
         Bucket friend = new Bucket("b1", "s1", "s2", "s3");
-        StorySeen.viewed(friend, "s1", helper, false);
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s1", helper, null);
+        StorySeen.viewed(friend, "s2", helper, null);
         heldBack();
         idle();
         assertTrue("watched partway isn't watched to the end", published.isEmpty());
@@ -358,23 +371,35 @@ public class StorySeenMarkingTest {
         assertTrue(statusLine(), statusLine().contains(StorySeen.PASSED_OVER));
 
         // A card that arrives later opens the bucket at it, once the rest were all watched.
-        StorySeen.viewed(friend, "s3", helper, false);
+        StorySeen.viewed(friend, "s3", helper, null);
         assertTrue(StorySeen.watchedHere("s3"));
         assertFalse(StorySeen.watchedHere("s4"));
+    }
+
+    /** #165: a viewer opened from anywhere but a peek counts, whatever else the helper was told. */
+    @Test
+    public void aViewerOpenedFromAProfileMarksTheBucket() {
+        Bucket page = new Bucket("b1", "s1");
+        StorySeen.viewed(page, "s1", helper, "profile");
+        assertTrue("watched here", StorySeen.watchedHere("s1"));
+        assertTrue(heldBack());
+        idle();
+        assertEquals(Arrays.asList("b1"), published);
+        assertFalse(page.unwatched);
     }
 
     @Test
     public void aPeekTheSwitchOffOrAPauseLeavesFacebooksOwnStart() {
         Bucket friend = new Bucket("b1", "s1", "s2", "s3");
-        StorySeen.viewed(friend, "s1", helper, true);
+        StorySeen.viewed(friend, "s1", helper, StorySeen.PEEK_SOURCE);
         assertFalse("a peek counted", StorySeen.watchedHere("s1"));
 
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
-        StorySeen.viewed(friend, "s2", helper, false);
+        StorySeen.viewed(friend, "s2", helper, null);
         Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
         assertFalse("a view Facebook heard about was kept", StorySeen.watchedHere("s2"));
 
-        StorySeen.viewed(friend, "s3", helper, false);
+        StorySeen.viewed(friend, "s3", helper, null);
         PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
         assertFalse(StorySeen.watchedHere("s3"));
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
@@ -386,7 +411,7 @@ public class StorySeenMarkingTest {
 
     @Test
     public void theSwitchSavedOffForgetsTheCardsToo() {
-        StorySeen.viewed(new Bucket("b1", "s1", "s2"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1", "s2"), "s1", helper, null);
         Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
         built(new Bucket("b1", "s1", "s2"));
         Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
@@ -404,7 +429,7 @@ public class StorySeenMarkingTest {
             @Override public boolean hasUnwatched(Object bucket) { throw new IllegalStateException("renamed"); }
             @Override public void publishWatched(Object bucket, String bucketId) { throw new IllegalStateException("renamed"); }
         });
-        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1"), "s1", helper, null);
         StorySeen.bucketMade(new Bucket("b1", "s1"));
         idle();
         assertTrue("the views stopped going out", heldBack());
@@ -413,7 +438,7 @@ public class StorySeenMarkingTest {
 
     @Test
     public void aFailureInTheStartCheckLeavesFacebooksOwnStartAndIsReported() {
-        StorySeen.viewed(new Bucket("b1", "s1", "s2"), "s1", helper, false);
+        StorySeen.viewed(new Bucket("b1", "s1", "s2"), "s1", helper, null);
         assertTrue(StorySeen.watchedHere("s1"));
         HookStatus.clear();
         StorySeen.useForTests(new StorySeen.Stories() {
@@ -424,6 +449,188 @@ public class StorySeenMarkingTest {
             @Override public void publishWatched(Object bucket, String bucketId) { }
         });
         assertFalse("Facebook's own start was overruled", StorySeen.watchedHere("s1"));
+        assertTrue(statusLine(), statusLine().contains("threw"));
+    }
+
+    private boolean openedLater() {
+        String line = statusLine();
+        return line != null && line.contains(StorySeen.OPENED_LATER);
+    }
+
+    @Test
+    public void aBucketOpenedNamingNoCardOrFacebooksStartOpensAtTheFirstStoryNotWatchedHere() {
+        // #218: a Page's picture opens its bucket naming no card, which skips the start check, and
+        // the tray names the card Facebook starts at, which wins over it.
+        Bucket page = new Bucket("b1", "s1", "s2", "s3", "s4");
+        StorySeen.viewed(page, "s1", helper, null);
+        StorySeen.viewed(page, "s2", helper, null);
+        StorySeen.viewed(page, "s3", helper, null);
+        StorySeen.useForTests(stories);
+        assertEquals("s4", StorySeen.startCard(page, null));
+        assertEquals("s4", StorySeen.startCard(page, ""));
+        assertEquals("s4", StorySeen.startCard(page, "s1"));
+        assertTrue(statusLine(), openedLater());
+    }
+
+    @Test
+    public void aCardPickedByNameAFreshBucketOrOneWatchedThroughKeepsFacebooksStart() {
+        Bucket page = new Bucket("b1", "s1", "s2", "s3");
+        // Negative controls: nothing watched here yet.
+        assertNull(StorySeen.startCard(page, null));
+        assertEquals("s1", StorySeen.startCard(page, "s1"));
+        StorySeen.viewed(page, "s1", helper, null);
+        // A card the launch picked that isn't Facebook's start stands, watched here or not.
+        assertEquals("s3", StorySeen.startCard(page, "s3"));
+        assertEquals("s2", StorySeen.startCard(page, "s2"));
+        assertEquals("a launch naming a card no longer in the bucket", "gone", StorySeen.startCard(page, "gone"));
+        assertFalse("a pick was counted as moved", openedLater());
+        // Every card watched here: Facebook's own start and its watched-bucket answer stand.
+        StorySeen.viewed(page, "s2", helper, null);
+        StorySeen.viewed(page, "s3", helper, null);
+        assertNull(StorySeen.startCard(page, null));
+        assertEquals("s1", StorySeen.startCard(page, "s1"));
+        assertFalse(openedLater());
+        assertNull("no bucket", StorySeen.startCard(null, null));
+    }
+
+    @Test
+    public void facebooksOwnCheckSaysWhichCardItStartsAt() {
+        // A first card Facebook's check turns down isn't its start, so naming the second one is.
+        Bucket page = new Bucket("b1", "s1", "s2", "s3");
+        flagged.add("s1");
+        StorySeen.viewed(page, "s2", helper, null);
+        assertEquals("s3", StorySeen.startCard(page, "s2"));
+        assertEquals("s3", StorySeen.startCard(page, null));
+        // Naming the card the check turns down is a pick of the launch's own.
+        assertEquals("s1", StorySeen.startCard(page, "s1"));
+        // A card after the start that the check turns down is passed over too.
+        flagged.add("s3");
+        assertEquals("s2", StorySeen.startCard(page, "s2"));
+        assertNull(StorySeen.startCard(page, null));
+    }
+
+    @Test
+    public void aCardPastTheStartWhoseMediaHasntLoadedIsStillWhereTheBucketOpens() {
+        // #218 on a phone: a Page opened from its picture had media for its first three cards
+        // only, so with those watched here the bucket still opened at the first one.
+        Bucket page = new Bucket("b1", "s1", "s2", "s3", "s4", "s5");
+        noMedia.add("s4");
+        noMedia.add("s5");
+        StorySeen.viewed(page, "s1", helper, null);
+        StorySeen.viewed(page, "s2", helper, null);
+        StorySeen.viewed(page, "s3", helper, null);
+        assertEquals("s4", StorySeen.startCard(page, null));
+        assertEquals("s4", StorySeen.startCard(page, "s1"));
+        // A seen flag past the start still passes a card over, media or not.
+        flagged.add("s4");
+        assertEquals("s5", StorySeen.startCard(page, null));
+        // Facebook's start itself needs its media: a first card without it isn't the start.
+        noMedia.add("s1");
+        assertEquals("a pick of the launch's own", "s1", StorySeen.startCard(page, "s1"));
+        assertEquals("s5", StorySeen.startCard(page, "s2"));
+        assertTrue(statusLine(), openedLater());
+    }
+
+    @Test
+    public void aPageOpenedFromItsPictureOpensPastTheStoriesWatchedHereOnceItsBucketLoads() {
+        // #218 on a phone: the viewer shows a loading bucket first, with one stand-in card for the
+        // Page's first story (the same id), and the real bucket that replaces it stayed on that story.
+        String first = new String("s1");
+        Bucket standIn = new Bucket("b1", first);
+        loading.add(standIn);
+        Bucket page = new Bucket("b1", "s1", "s2", "s3", "s4");
+        StorySeen.viewed(page, "s1", helper, null);
+        StorySeen.viewed(page, "s2", helper, null);
+        StorySeen.replacing(standIn, first);
+        assertSame("s3", StorySeen.cardAfterLoading(page, first));
+        assertTrue(statusLine(), openedLater());
+        // For a posted story the viewer then moves by index, and it's the answer's, once.
+        assertEquals(2, StorySeen.indexAfterLoading(page, "s3", 0));
+        assertEquals("the index was taken", 0, StorySeen.indexAfterLoading(page, "s3", 0));
+        assertSame("the next data change keeps the viewer's place", first, StorySeen.cardAfterLoading(page, first));
+        assertEquals("nothing answered", 0, StorySeen.indexAfterLoading(page, first, 0));
+        StorySeen.replacing(standIn, first);
+        assertSame("s3", StorySeen.cardAfterLoading(page, first));
+        assertEquals("another card", 1, StorySeen.indexAfterLoading(page, "s2", 1));
+        StorySeen.replacing(standIn, first);
+        assertSame("s3", StorySeen.cardAfterLoading(page, first));
+        assertEquals("no bucket", 0, StorySeen.indexAfterLoading(null, "s3", 0));
+        // Negative controls: a real copy of the bucket replaced, another card, or none keeps it too.
+        StorySeen.replacing(new Bucket("b1", "s1", "s2", "s3", "s4"), "s1");
+        assertSame("s1", StorySeen.cardAfterLoading(page, "s1"));
+        StorySeen.replacing(null, first);
+        assertSame(first, StorySeen.cardAfterLoading(page, first));
+        StorySeen.replacing(standIn, first);
+        String other = new String("s1");
+        assertSame(other, StorySeen.cardAfterLoading(page, other));
+        assertSame("the stand-in was forgotten", first, StorySeen.cardAfterLoading(page, first));
+        StorySeen.replacing(standIn, first);
+        assertSame(first, StorySeen.cardAfterLoading(null, first));
+        StorySeen.replacing(standIn, null);
+        assertNull(StorySeen.cardAfterLoading(page, null));
+        StorySeen.replacing(standIn, first);
+        assertSame("nothing watched here", first, StorySeen.cardAfterLoading(new Bucket("b2", "t1", "t2"), first));
+        StorySeen.viewed(page, "s3", helper, null);
+        StorySeen.viewed(page, "s4", helper, null);
+        StorySeen.replacing(standIn, first);
+        assertSame("every story watched here", first, StorySeen.cardAfterLoading(page, first));
+        Bucket friend = new Bucket("b3", "u1", "u2");
+        StorySeen.viewed(friend, "u1", helper, null);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        StorySeen.replacing(standIn, first);
+        assertSame("paused", first, StorySeen.cardAfterLoading(friend, first));
+        PauseForTests.resume();
+        StorySeen.replacing(standIn, first);
+        assertSame("u2", StorySeen.cardAfterLoading(friend, first));
+    }
+
+    @Test
+    public void aFailureAfterTheBucketLoadsKeepsTheViewersPlaceAndIsReported() {
+        HookStatus.clear();
+        StorySeen.useForTests(new StorySeen.Stories() {
+            @Override public String bucketId(Object bucket) { return "b1"; }
+            @Override public List<?> cards(Object bucket) { return Arrays.asList("s1", "s2"); }
+            @Override public String storyId(Object card) { return (String) card; }
+            @Override public boolean isLoading(Object bucket) { throw new IllegalStateException("renamed"); }
+            @Override public boolean hasUnwatched(Object bucket) { return true; }
+            @Override public void publishWatched(Object bucket, String bucketId) { }
+        });
+        String card = new String("s1");
+        StorySeen.replacing(new Bucket("b0", card), card);
+        assertTrue(statusLine(), statusLine().contains("threw"));
+        assertSame(card, StorySeen.cardAfterLoading(new Bucket("b1", "s1", "s2"), card));
+    }
+
+    @Test
+    public void theSwitchOffOrAPauseLeavesTheCardTheLaunchNamed() {
+        Bucket page = new Bucket("b1", "s1", "s2");
+        StorySeen.viewed(page, "s1", helper, null);
+        Settings.VIEW_STORIES_ANONYMOUSLY.save(false);
+        assertNull(StorySeen.startCard(page, null));
+        assertEquals("s1", StorySeen.startCard(page, "s1"));
+        Settings.VIEW_STORIES_ANONYMOUSLY.save(true);
+        PauseForTests.pause(HushfacebookPause.Reason.SWITCH);
+        assertNull(StorySeen.startCard(page, null));
+        assertEquals("s1", StorySeen.startCard(page, "s1"));
+        PauseForTests.resume();
+        assertFalse(openedLater());
+        assertEquals("the card was forgotten", "s2", StorySeen.startCard(page, null));
+    }
+
+    @Test
+    public void aFailureFindingTheStartCardLeavesTheLaunchAloneAndIsReported() {
+        StorySeen.viewed(new Bucket("b1", "s1", "s2"), "s1", helper, null);
+        HookStatus.clear();
+        StorySeen.useForTests(new StorySeen.Stories() {
+            @Override public String bucketId(Object bucket) { return "b1"; }
+            @Override public List<?> cards(Object bucket) { return Arrays.asList("s1", "s2"); }
+            @Override public String storyId(Object card) { return (String) card; }
+            @Override public boolean seenFlag(Object card) { throw new IllegalStateException("renamed"); }
+            @Override public boolean hasUnwatched(Object bucket) { return true; }
+            @Override public void publishWatched(Object bucket, String bucketId) { }
+        });
+        assertNull(StorySeen.startCard(new Bucket("b1", "s1", "s2"), null));
+        assertEquals("s1", StorySeen.startCard(new Bucket("b1", "s1", "s2"), "s1"));
         assertTrue(statusLine(), statusLine().contains("threw"));
     }
 

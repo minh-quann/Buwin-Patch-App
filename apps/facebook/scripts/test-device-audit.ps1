@@ -1,20 +1,28 @@
 <# Tests audit control flow without connecting to a device. #>
 $ErrorActionPreference = 'Stop'
+$testScriptRoot = $PSScriptRoot
 $auditPath = Join-Path $PSScriptRoot 'device-audit.ps1'
 $parseErrors = $null
 $auditAst = [System.Management.Automation.Language.Parser]::ParseFile($auditPath, [ref]$null, [ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
 $testFunctions = @('Assert-AuditLease', 'Assert-AuditSteps', 'Assert-AuditForeground', 'Invoke-Adb',
     'Get-AuditLocales', 'Get-AuditNightMode', 'Restore-AuditState', 'Format-Shell',
-    'New-AuditBaseline', 'Compare-AuditWalk', 'Test-AuditBaseline', 'Publish-AuditBaseline', 'Save-SettingsPages', 'Get-AuditLocaleTable', 'Write-Step', 'Test-AuditDestination', 'Select-AuditTapNode', 'Find-AuditTapNode', 'Get-UiNodes', 'Send-Profile', 'Test-AuditLocaleList', 'Get-AuditLauncher', 'Get-Report',
-    'Test-AuditReelViewer', 'Get-AuditReelProof', 'Test-AuditKeyboard', 'Test-AuditSettingsRestored', 'Resolve-AuditStateBefore', 'Get-AuditCrashes')
+    'New-AuditBaseline', 'Get-AuditOff', 'Compare-AuditWalk', 'Test-AuditBaseline', 'Publish-AuditBaseline', 'Save-SettingsPages', 'Get-SettingsPages', 'Test-AuditSectionShown', 'Test-SettingsScreen', 'Get-AuditLocaleTable', 'Write-Step', 'Test-AuditDestination', 'Test-AuditNodeHolds', 'Test-AuditTapCovered', 'Select-AuditTapNode', 'Select-AuditQueryField', 'Find-AuditTapNode', 'Get-UiNodes', 'Send-Profile', 'Test-AuditLocaleList', 'Get-AuditLauncher', 'Get-Report',
+    'Test-AuditReelViewer', 'Get-AuditReelProof', 'Close-AuditHoldCover', 'Open-AuditRoute', 'Test-AuditKeyboard', 'Test-AuditSettingsRestored', 'ConvertFrom-AuditJsonTable', 'Resolve-AuditStateBefore', 'Get-AuditCrashes')
 foreach ($functionName in $testFunctions) {
     $definition = $auditAst.Find({ param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName
     }, $true)
     if (-not $definition) { throw "Missing audit function $functionName" }
-    . ([scriptblock]::Create($definition.Extent.Text))
+    . ([scriptblock]::Create($definition.Extent.Text.Replace('$PSScriptRoot', '$testScriptRoot')))
 }
+$commonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'common.ps1'), [ref]$null, [ref]$null)
+. ([scriptblock]::Create($commonAst.Find({ param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Use-Utf8ConsoleOutput' }, $true).Extent.Text))
+# Get-AuditCrashes reads the buffer through phone-smoke's Read-CrashBuffer, loaded the way device-audit loads it.
+$smokeAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'phone-smoke.ps1'), [ref]$null, [ref]$null)
+. ([scriptblock]::Create($smokeAst.Find({ param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Read-CrashBuffer' }, $true).Extent.Text))
 
 . (Join-Path $PSScriptRoot 'device-install.ps1')
 $failures = [Collections.Generic.List[string]]::new()
@@ -97,6 +105,10 @@ function Invoke-FakeAdb {
         return $script:focusedWindow
     }
     if ($command -like '*uiautomator dump*') {
+        if ($script:nullRootDumps -gt 0) {
+            $script:nullRootDumps--
+            return 'ERROR: null root node returned by UiTestAutomationBridge.'
+        }
         if ($script:takeFocusOnDump) { $script:focusedWindow = 'mCurrentFocus=Window{2 u0 NotificationShade}' }
         if ($script:changeOwnWindowAfterDump) { $script:postDumpFocusReads = 0 }
         return $script:uiDump
@@ -117,6 +129,12 @@ function Invoke-FakeAdb {
 function New-TestBackup([Collections.IDictionary]$Switches) {
     return ([ordered]@{ format = 'hushfacebook-settings'; schema = 1; settings = $Switches } | ConvertTo-Json -Compress)
 }
+function New-TestSectionAck([string]$Metadata) {
+    if (-not $Metadata) { return '' }
+    $record = $Metadata | ConvertFrom-Json
+    $record | Add-Member -NotePropertyMembers @{ schema = 3; expandedSections = @('News feed'); sectionRows = 4; targetExpanded = $true }
+    return ConvertTo-Json -InputObject $record -Compress -Depth 5
+}
 function Write-TestLease([string]$Owner = $testToken, [double]$Minutes = 25) {
     $body = [ordered]@{ schemaVersion = 1; serial = $Serial; project = 'Hushfacebook'; chatIdentity = 'audit-tests'
         ownershipToken = $Owner; acquiredUtc = [DateTime]::UtcNow.ToString('o')
@@ -127,23 +145,15 @@ function Write-TestLease([string]$Owner = $testToken, [double]$Minutes = 25) {
 try {
     # A stock install and its clone can run on one device. A crash in the clone is not a crash
     # in the package being audited, but that package's colon-named processes still belong to it.
-    foreach ($scriptPath in @($auditPath, (Join-Path $PSScriptRoot 'phone-smoke.ps1'))) {
-        $sourceAst = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
-        $selectFatal = $sourceAst.Find({ param($node)
-            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                $node.Left.VariablePath.UserPath -ceq 'fatal'
-        }, $true)
-        if (-not $selectFatal) { throw "No package crash selection in $scriptPath" }
-        $crashes = @(
-            '1730000000.100 1000 1000 E AndroidRuntime: Process: com.facebook.katana, PID: 1000',
-            '1730000000.200 1001 1001 E AndroidRuntime: Process: com.facebook.katana:push, PID: 1001',
-            '1730000000.300 1002 1002 E AndroidRuntime: Process: com.facebook.katana.morphe, PID: 1002',
-            '1730000000.400 1003 1003 E AndroidRuntime: Process: com.facebook.katanax, PID: 1003')
-        . ([scriptblock]::Create($selectFatal.Extent.Text))
-        Assert-That ($fatal.Count -eq 2 -and $fatal[0] -ceq $crashes[0] -and $fatal[1] -ceq $crashes[1]) `
-            "$(Split-Path -Leaf $scriptPath) attributed another package's crash to Facebook."
-    }
+    # Both walks pick them through phone-smoke's Read-CrashBuffer.
+    $crashes = @(
+        '1730000000.100 1000 1000 E AndroidRuntime: Process: com.facebook.katana, PID: 1000',
+        '1730000000.200 1001 1001 E AndroidRuntime: Process: com.facebook.katana:push, PID: 1001',
+        '1730000000.300 1002 1002 E AndroidRuntime: Process: com.facebook.katana.morphe, PID: 1002',
+        '1730000000.400 1003 1003 E AndroidRuntime: Process: com.facebook.katanax, PID: 1003')
+    $fatal = (Read-CrashBuffer -Lines $crashes -Package $Package).Fatal
+    Assert-That ($fatal.Count -eq 2 -and $fatal[0] -ceq $crashes[0] -and $fatal[1] -ceq $crashes[1]) `
+        "Read-CrashBuffer attributed another package's crash to Facebook."
 
     Assert-Throws { Invoke-Adb shell input keyevent KEYCODE_WAKEUP } 'Missing token permitted a wake.'
     [IO.File]::WriteAllText($LeaseTokenFile, $testToken)
@@ -186,6 +196,28 @@ try {
     finally { if ($script:briefReader) { $script:briefReader.Dispose() } }
     Assert-That (-not $briefReadStopped -and $script:adbCalls.Count -eq 1) 'A lease another process read for a moment stopped the audit.'
 
+    # adb writes UTF-8 whatever the console's code page. Under 437 (pwsh started from Git Bash) the
+    # notification row's curly apostrophe came back as three other characters, and the S22 walks
+    # failed the notifications step on a page that was there (2026-10-27). A real native command here.
+    $rowLabel = "Manage the notification$([char]0x2019)s settings"
+    $utf8Dump = Join-Path $testRoot 'utf8-dump.txt'
+    [IO.File]::WriteAllText($utf8Dump, "<?xml version=`"1.0`"?><hierarchy><node package=`"$Package`" text=`"`" content-desc=`"$rowLabel`" /></hierarchy>", [Text.UTF8Encoding]::new($false))
+    $nativeAdb = Join-Path $testRoot 'utf8-adb.cmd'
+    [IO.File]::WriteAllText($nativeAdb, "@type `"$utf8Dump`"`r`n")
+    $fakeAdb = $adb
+    $consoleBefore = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(437)
+        $adb = $nativeAdb
+        $read = (Invoke-Adb shell cat /sdcard/hushfacebook-audit.xml) -join "`n"
+        $nodes = @(([xml]$read.Substring($read.IndexOf('<?xml'))).SelectNodes('//node'))
+        Assert-That (Test-AuditDestination 'fb://notifications' $nodes) "adb's UTF-8 was misread under code page 437: $read"
+        Assert-That ([Console]::OutputEncoding.CodePage -eq 437) 'Reading adb left the console on another code page.'
+    } finally {
+        $adb = $fakeAdb
+        [Console]::OutputEncoding = $consoleBefore
+    }
+
     foreach ($unsafe in @('tap:Like', 'tap:Follow', 'tap:Add friend', 'tap:Send', 'tap:Alice', 'fb://friends', 'fb://messaging_thread', 'fb://feed; input tap 1 1')) {
         $Visit = @($unsafe)
         Assert-Throws { Assert-AuditSteps } "Unsafe step accepted: $unsafe"
@@ -215,6 +247,16 @@ try {
         Assert-Throws { Invoke-Adb shell input swipe 10 20 10 5 } 'An overlay permitted input while Facebook remained resumed.'
         Assert-That (-not @($script:adbCalls | Where-Object { $_ -like '* input *' }).Count) 'Input escaped the window-focus guard.'
     }
+    # A second focus line (another display) is named in the refusal beside Facebook's first one.
+    $script:focusedWindow = "mCurrentFocus=Window{1 u0 $Package/$Package.Main}`n  mCurrentFocus=Window{2 u0 com.android.systemui/.Shade}"
+    $focusRefusal = ''
+    try { Assert-AuditForeground } catch { $focusRefusal = $_.Exception.Message }
+    Assert-That ($focusRefusal -clike "*$Package/$Package.Main}; mCurrentFocus=Window{2 u0 com.android.systemui/.Shade}*") `
+        "The focus refusal didn't name every focus line: $focusRefusal"
+    $script:focusedWindow = ''
+    $focusRefusal = ''
+    try { Assert-AuditForeground } catch { $focusRefusal = $_.Exception.Message }
+    Assert-That ($focusRefusal -clike '*(no mCurrentFocus line)*') "The focus refusal with no focus line said: $focusRefusal"
     $script:focusedWindow = "mCurrentFocus=Window{1 u0 $Package/$Package.Main}"
     $savedDump = $script:uiDump
     $script:uiDump = '<?xml version="1.0"?><hierarchy />'
@@ -347,6 +389,56 @@ try {
     Invoke-Adb shell input text news | Out-Null
     Invoke-Adb shell input keyevent KEYCODE_ENTER | Out-Null
     Assert-That (@($script:adbCalls | Where-Object { $_ -like '* input *' }).Count -eq 2) 'The query was not typed and submitted.'
+    # Enter can land on the first typeahead row, so the query step may tap the field holding the query
+    # once, with the keyboard open, and nowhere else.
+    $dumpBeforeQueryTap = $script:uiDump
+    function New-QueryDump([string]$Fields) {
+        return "<?xml version=`"1.0`"?><hierarchy>$Fields<node package=`"$Package`" class=`"android.widget.TextView`" text=`"news`" bounds=`"[0,300][1080,420]`" clickable=`"true`" /></hierarchy>"
+    }
+    $queryField = "<node package=`"$Package`" class=`"android.widget.EditText`" text=`"news`" bounds=`"[120,60][900,180]`" />"
+    $script:uiDump = New-QueryDump $queryField
+    $script:auditQueryTaps = 0
+    $script:adbCalls.Clear()
+    Assert-Throws { Invoke-Adb shell input tap 540 360 } 'A query-step tap went to the typeahead row repeating the query.'
+    Assert-Throws { Invoke-Adb shell input tap 900 120 } 'A query-step tap went just past the search field.'
+    Assert-Throws { Invoke-Adb shell input tap 500 } 'A query-step tap with no Y was sent.'
+    Assert-That (-not @($script:adbCalls | Where-Object { $_ -like '* input *' }).Count) 'A query-step tap escaped the search field guard.'
+    Invoke-Adb shell input tap 510 120 | Out-Null
+    Assert-That (@($script:adbCalls | Where-Object { $_ -like '* input tap 510 120' }).Count -eq 1) 'A tap in the field holding the query was refused with the keyboard open.'
+    $script:adbCalls.Clear()
+    Assert-Throws { Invoke-Adb shell input tap 510 120 } 'The search field got a second tap in one query step.'
+    Invoke-Adb shell input keyevent KEYCODE_ENTER | Out-Null
+    Assert-That (@($script:adbCalls | Where-Object { $_ -like '* input *' }).Count -eq 1) 'Enter was refused after the field tap.'
+    foreach ($case in @(
+            @("<node package=`"$Package`" class=`"android.widget.EditText`" text=`"new`" bounds=`"[120,60][900,180]`" />", 'a field holding other text'),
+            @("<node package=`"$Package`" class=`"android.widget.EditText`" text=`"News`" bounds=`"[120,60][900,180]`" />", 'a field holding the query in another case'),
+            @(($queryField + $queryField.Replace('[120,60][900,180]', '[120,200][900,280]')), 'one of two fields holding the query'),
+            @("<node package=`"com.other.app`" class=`"android.widget.EditText`" text=`"news`" bounds=`"[120,60][900,180]`" />", "another app's field"),
+            @("<node package=`"$Package`" class=`"android.widget.EditText`" text=`"news`" bounds=`"[900,60][120,180]`" />", 'a field with inverted bounds'),
+            @('', 'a screen with no search field'))) {
+        $script:uiDump = New-QueryDump $case[0]
+        $script:auditQueryTaps = 0
+        $script:adbCalls.Clear()
+        Assert-Throws { Invoke-Adb shell input tap 510 120 } "A query-step tap went to $($case[1])."
+        Assert-That (-not @($script:adbCalls | Where-Object { $_ -like '* input *' }).Count) "A tap escaped the guard on $($case[1])."
+    }
+    $script:uiDump = New-QueryDump $queryField
+    $script:auditQueryTaps = 0
+    Assert-Throws { Invoke-Adb shell input tap 510.4 120 } 'A query-step tap with a fractional X was sent.'
+    Assert-Throws { Invoke-Adb shell input tap 510 -120 } 'A query-step tap with a negative Y was sent.'
+    $script:auditQueryTaps = 0
+    # A Comment node under the tap passes the navigation check, so only the keyboard guard is left to refuse it.
+    $script:uiDump = New-QueryDump ($queryField + "<node package=`"$Package`" class=`"android.view.View`" content-desc=`"Comment`" bounds=`"[400,60][620,180]`" clickable=`"true`" />")
+    $inputQuery = $false
+    Assert-Throws { Invoke-Adb shell input tap 510 120 } 'The search field got a tap across the open keyboard outside the query step.'
+    $inputQuery = $true
+    $script:uiDump = New-QueryDump $queryField
+    Assert-Throws { Invoke-Adb shell input swipe 10 20 10 5 } 'The query step sent a swipe across the open keyboard.'
+    $script:imeState = '  mInputShown=false'
+    Assert-Throws { Invoke-Adb shell input tap 510 120 } 'The search field got a tap with no keyboard open.'
+    $script:imeState = "  mShowRequested=true`n  mInputShown=true"
+    Assert-That (-not @($script:adbCalls | Where-Object { $_ -like '* input *' }).Count) 'Input escaped the query step guard.'
+    $script:uiDump = $dumpBeforeQueryTap
     $script:imeState = '  mInputShown=false'
     $script:adbCalls.Clear()
     Assert-Throws { Invoke-Adb shell input text news } 'The query was typed with no keyboard open.'
@@ -409,6 +501,45 @@ try {
     Assert-That ($null -eq (Select-AuditTapNode 'Settings and privacy' @($row, (New-TapNode 'Settings and privacy' '[0,1900][1080,2058]' 'false')))) 'A match outside the clickable row was ignored.'
     Assert-That ($null -eq (Select-AuditTapNode 'Settings and privacy' @($rowText, (New-TapNode 'Settings and privacy' '[136,1001][956,1058]' 'false')))) 'Two unclickable matches picked one.'
     Assert-That ($null -eq (Select-AuditTapNode 'Settings and privacy' @((New-TapNode 'Settings and privacy' '[0,1966][1080,2091]' 'true' 'com.other.app')))) 'A foreign node was tapped.'
+    # Two short posts put two Comment buttons on one screen (the 0.21.0 walk's feed).
+    $lowerComment = New-TapNode 'Comment' '[24,866][106,948]' 'true'
+    $upperComment = New-TapNode 'Comment' '[24,474][106,556]' 'true'
+    Assert-That ([object]::ReferenceEquals((Select-AuditTapNode 'Comment' @($lowerComment, $upperComment)), $upperComment)) 'Two Comment buttons on one screen were not resolved to the topmost.'
+    $MinimumTapY = 600
+    try {
+        Assert-That ([object]::ReferenceEquals((Select-AuditTapNode 'Comment' @($upperComment, $lowerComment)), $lowerComment)) 'A Comment button above the minimum tap Y was taken.'
+        Assert-That ($null -eq (Select-AuditTapNode 'Comment' @($upperComment, (New-TapNode 'Comment' '[24,300][106,382]' 'true')))) 'Comment buttons all above the minimum tap Y returned one.'
+    } finally { $MinimumTapY = 0 }
+    Assert-That ($null -eq (Select-AuditTapNode 'Comment' @((New-TapNode 'Comment' '[24,474][106,556]' 'false'), (New-TapNode 'Comment' '[24,866][106,948]' 'false')))) 'An unclickable Comment label was tapped.'
+    Assert-That ([object]::ReferenceEquals((Select-AuditTapNode 'Comment' @($lowerComment, $upperComment, (New-TapNode 'Comment' '[24,100][106,182]' 'true' 'com.other.app'))), $upperComment)) 'A foreign Comment node was taken over Facebook''s.'
+    # A Comment scrolled under the top bar or the tab bar sends its tap there (the drawer button on
+    # the S22, 2026-11-05). The bounds are the S22's all-on feed; the nodes are parsed the way
+    # Get-UiNodes parses a dump, so rows and parts are found through the tree.
+    function Get-TestTapNodes([string]$Body) {
+        return @(([xml]"<?xml version=`"1.0`"?><hierarchy>$Body</hierarchy>").SelectNodes('//node') | Where-Object { $_.package -ceq $Package })
+    }
+    function New-XmlTapNode([string]$Label, [string]$Bounds, [string]$Inside = '') {
+        return "<node package=`"$Package`" class=`"android.widget.Button`" content-desc=`"$Label`" bounds=`"$Bounds`" clickable=`"true`">$Inside</node>"
+    }
+    $coveredPost = "<node package=`"$Package`" content-desc=`"`" bounds=`"[0,75][1080,600]`" clickable=`"true`">" + (New-XmlTapNode 'Comment' '[124,92][248,216]') + '</node>'
+    $openPost = "<node package=`"$Package`" content-desc=`"`" bounds=`"[0,1100][1080,1400]`" clickable=`"true`">" + (New-XmlTapNode 'Comment' '[124,1200][248,1324]') + '</node>'
+    $topBar = "<node package=`"$Package`" content-desc=`"`" bounds=`"[0,75][1080,199]`" clickable=`"true`">" + (New-XmlTapNode 'Menu' '[24,92][200,182]') + '</node>'
+    $feedNodes = Get-TestTapNodes ($coveredPost + $openPost + $topBar)
+    $feedPick = Select-AuditTapNode 'Comment' $feedNodes
+    Assert-That ($null -ne $feedPick -and $feedPick.bounds -ceq '[124,1200][248,1324]') 'A Comment under the top bar was taken over one in the open.'
+    Assert-That ($null -eq (Select-AuditTapNode 'Comment' (Get-TestTapNodes ($coveredPost + $topBar)))) 'The one Comment on screen, under the top bar, was taken.'
+    $tabBar = (New-XmlTapNode 'Comment' '[162,2131][324,2255]') + (New-XmlTapNode 'Marketplace, tab 2 of 6' '[180,2116][360,2274]')
+    Assert-That ($null -eq (Select-AuditTapNode 'Comment' (Get-TestTapNodes $tabBar))) 'A Comment under the tab bar was taken.'
+    $labelInside = "<node package=`"$Package`" class=`"android.view.ViewGroup`" content-desc=`"Comment`" text=`"Comment`" bounds=`"[150,120][230,190]`" clickable=`"false`" />"
+    $labelledCover = $coveredPost.Replace('[248,216]" clickable="true">', '[248,216]" clickable="true">' + $labelInside)
+    Assert-That ($null -eq (Select-AuditTapNode 'Comment' (Get-TestTapNodes ($labelledCover + $topBar)))) 'A covered Comment whose label repeats on a child was taken.'
+    $insidePick = Select-AuditTapNode 'Comment' (Get-TestTapNodes $coveredPost)
+    Assert-That ($null -ne $insidePick -and $insidePick.bounds -ceq '[124,92][248,216]') 'The clickable post row holding a Comment counted as covering it.'
+    $partsPick = Select-AuditTapNode 'Comment' (Get-TestTapNodes ($openPost.Replace('[248,1324]" clickable="true">', '[248,1324]" clickable="true">' + (New-XmlTapNode 'Comment icon' '[150,1220][222,1304]'))))
+    Assert-That ($null -ne $partsPick -and $partsPick.bounds -ceq '[124,1200][248,1324]') 'A clickable part inside a Comment counted as covering it.'
+    $foreignBar = "<node package=`"com.other.app`" content-desc=`"`" bounds=`"[0,75][1080,199]`" clickable=`"true`" />"
+    $foreignNodes = @(([xml]"<hierarchy>$coveredPost$foreignBar</hierarchy>").SelectNodes('//node'))
+    Assert-That ($foreignNodes[1].'content-desc' -ceq 'Comment' -and -not (Test-AuditTapCovered $foreignNodes[1] $foreignNodes)) 'Another app''s node counted as covering a Comment.'
     Write-TestLease -Owner 'replacement'
     Assert-Throws { Invoke-Adb shell input tap 10 10 } 'Ownership loss during the walk permitted input.'
 
@@ -483,7 +614,7 @@ try {
     $script:dropOnImport = $null
     $script:deviceSwitches = [ordered]@{ hide_ads = $true; hide_reels = $true; added_later = $true }
     function Send-Profile([string]$Json) {
-        $imported = $Json | ConvertFrom-Json -AsHashtable
+        $imported = ConvertFrom-AuditJsonTable $Json
         if ($imported.format -ceq 'hushfacebook-audit') {
             foreach ($key in @($script:deviceSwitches.Keys)) { $script:deviceSwitches[$key] = $false }
         } else {
@@ -561,7 +692,7 @@ try {
     $script:deviceSwitches = $null
     Get-ChildItem -LiteralPath $OutDir -Directory -Filter 'orphaned-audit-*' | Remove-Item -Recurse -Force
 
-    $version = '584.0.0.51.56'
+    $version = '588.0.0.42.55'
     $installedHash = 'a' * 64
     $installedAbi = 'arm64-v8a'
     $sdk = 36
@@ -589,6 +720,20 @@ try {
     }
     foreach ($validLocale in @('', 'de-DE,en-US', 'en-US-u-ca-gregory', 'en-x-a', 'x-private', 'zh-Hant-TW', 'en-GB-oed', 'i-klingon', 'de-CH-1901')) {
         Assert-That (Test-AuditLocaleList $validLocale) "A well-formed locale list was rejected: $validLocale"
+    }
+    $kept = @(Get-AuditOff -OnKeys @('hold_edge') -OffKeys @('long_press') -WalkKeys @('hold_edge', 'comment'))
+    Assert-That ($kept -join ',' -ceq 'comment,long_press') "A walk key asked for with -On stayed off, or -Off's key went missing: $($kept -join ',')"
+    Assert-That (@(Get-AuditOff -OnKeys @() -OffKeys @('a', 'b') -WalkKeys @('w')) -join ',' -ceq 'w,a,b') 'An -Off key replaced the walk keys.'
+    Assert-That (@(Get-AuditOff -OnKeys @('k') -OffKeys @('k') -WalkKeys @()) -join ',' -ceq 'k') 'A key in both -On and -Off ended on.'
+    Assert-That (@(Get-AuditOff -OnKeys @('Long_Press') -OffKeys @() -WalkKeys @('long_press')) -join ',' -ceq 'long_press') 'An -On key in another case took a walk key out.'
+    Assert-That (@(Get-AuditOff -OnKeys @() -OffKeys @('w') -WalkKeys @('w')) -join ',' -ceq 'w') 'A key in both -Off and the walk keys came back twice.'
+    Assert-That (@(Get-AuditOff -OnKeys @('a') -OffKeys @() -WalkKeys @('a')).Count -eq 0) 'A walk key asked for with -On came back.'
+    # The walk's own keys, which must stay real settings for the walk to reach its families.
+    $walkOff = @(Get-AuditOff -OnKeys @() -OffKeys @())
+    $settingsJava = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..\extensions\facebook\src\main\java\app\morphe\extension\facebook\settings\Settings.java')
+    foreach ($walkKey in @('hushfacebook_hold_reel_right_edge', 'hushfacebook_long_press_opens_comments', 'hushfacebook_hide_post_comment_button')) {
+        Assert-That ($walkOff -ccontains $walkKey) "The walk's keys lost $walkKey."
+        Assert-That ($settingsJava.Contains("new BooleanSetting(`"$walkKey`"")) "$walkKey isn't a setting any more."
     }
     $On = @('one')
     $Off = @('two')
@@ -676,8 +821,23 @@ try {
     # The baselines are committed as LF. ConvertTo-Json writes CRLF on Windows.
     Assert-That (-not [IO.File]::ReadAllText($Expectations).Contains("`r")) 'The promoted baseline has CR line endings.'
 
+    $declaredPages = @(Get-SettingsPages)
+    Assert-That ($declaredPages.Count -eq 23 -and $declaredPages[0] -ceq '') 'The settings sweep did not include the home list, all 21 categories and Support.'
+    Assert-That (@($declaredPages | Select-Object -Unique).Count -eq 23) 'The settings sweep included a route more than once.'
+    Assert-That ($declaredPages -cnotcontains 'more' -and $declaredPages[-1] -ceq 'support') 'The settings sweep still uses More or omits Support.'
     function Start-Sleep { param([int]$Seconds, [int]$Milliseconds) }
-    function Get-SettingsPages { return 'News feed' }
+    # The settings title moves every frame, and an emulator's uiautomator then loses the window's
+    # root now and then: a run of misses still reads the screen, and a screen that never dumps doesn't.
+    $savedDump = $script:uiDump
+    $script:uiDump = "<?xml version=`"1.0`"?><hierarchy><node package=`"$Package`" text=`"Comment`" content-desc=`"Comment`" bounds=`"[0,0][20,20]`" /></hierarchy>"
+    $script:nullRootDumps = 6
+    Assert-That (@(Get-UiNodes).Count -eq 1) 'Six null-root dumps in a row lost the screen.'
+    $script:nullRootDumps = 50
+    Assert-That (@(Get-UiNodes).Count -eq 0) 'A screen that never dumped returned nodes.'
+    $script:nullRootDumps = 0
+    $script:uiDump = $savedDump
+    $script:settingsPage = 'News feed'
+    function Get-SettingsPages { return $script:settingsPage }
     function Close-Settings { }
     function Get-ScreenText { return $script:screenText }
     function Save-Screenshot([string]$Path) {
@@ -781,8 +941,8 @@ try {
         $script:adbCalls.Clear()
         Start-FacebookReal
         try { Get-Report (Join-Path $OutDir 'report-launcher.txt') | Out-Null } catch { }
-        $script:pageAck = '{"schema":2,"route":"News feed","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
-        $script:screenText = @('Newsfeed')
+        $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
+        $script:screenText = @('Hushfacebook', 'Newsfeed')
         Save-SettingsPages 'dark' | Out-Null
         $starts = @($script:adbCalls | Where-Object { $_ -like '*am start*' -and $_ -notlike '*android.intent.action.VIEW*' })
         Assert-That ($starts.Count -ge 3) "Launch commands were not issued for $launcher."
@@ -801,12 +961,15 @@ try {
     Assert-That (-not @($script:adbCalls | Where-Object { $_ -like '*am *' }).Count) 'An unresolved launcher reached ADB.'
     $Entry = "$Package/.LoginActivity"
     $script:foreground = "topResumedActivity=ActivityRecord{1 u0 $Package/.Main t1}"
-    $script:screenText = @('Newsfeed')
-    $script:pageAck = '{"schema":2,"route":"News feed","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
+    $script:screenText = @('Hushfacebook', 'Newsfeed')
+    $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
     $script:crashBuffer = @('1729999999.100 1000 1000 E AndroidRuntime: Process: com.facebook.katana, PID: 1000')
     Assert-That ((Get-AuditCrashes -SinceEpoch 1730000000).Fatal.Count -eq 0) 'An old crash entered the current audit.'
     $script:crashOnScreenshot = $true
     Assert-That (@(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'Proved translated page was rejected.'
+    $savedAck = Get-Content -LiteralPath (Join-Path $OutDir 'pages-dark-de/news-feed.json') -Raw | ConvertFrom-Json
+    Assert-That ($savedAck.schema -eq 3 -and $savedAck.expandedSections -ccontains 'News feed' -and $savedAck.sectionRows -eq 4) `
+        'The native expansion and row proof was not kept beside the section screenshots.'
     $lateCrashes = Get-AuditCrashes -SinceEpoch 1730000000
     Assert-That ($lateCrashes.Fatal.Count -eq 1 -and $lateCrashes.Fatal[0] -like '1730000001.*') `
         'A crash recorded during the settings pass was missing from the final collection.'
@@ -830,17 +993,85 @@ try {
                 "$(Split-Path -Leaf $scriptPath) didn't fail promptly on a disconnected crash-read transport."
         }
     } finally { $script:offlineCrashRead = $false }
-    $script:pageAck = '{"schema":2,"route":"Playback","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
+    # Every category header is visible while collapsed, so a title alone cannot prove its content opened.
+    $expandedAck = New-TestSectionAck '{"route":"News feed","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
+    foreach ($case in @(
+        @{ Name = 'legacy-schema'; Change = { param($record) $record.schema = 2 } },
+        @{ Name = 'string-schema'; Change = { param($record) $record.schema = '3' } },
+        @{ Name = 'fractional-schema'; Change = { param($record) $record.schema = 3.1 } },
+        @{ Name = 'collapsed'; Change = { param($record) $record.expandedSections = @('Playback'); $record.targetExpanded = $false; $record.sectionRows = 0 } },
+        @{ Name = 'wrong-expanded-target'; Change = { param($record) $record.expandedSections = @('Playback') } },
+        @{ Name = 'empty-expanded'; Change = { param($record) $record.expandedSections = @(); $record.targetExpanded = $false } },
+        @{ Name = 'scalar-expanded'; Change = { param($record) $record.expandedSections = 'News feed' } },
+        @{ Name = 'null-expanded'; Change = { param($record) $record.expandedSections = $null } },
+        @{ Name = 'object-expanded'; Change = { param($record) $record.expandedSections = @('News feed', @{ route = 'Playback' }) } },
+        @{ Name = 'empty-id'; Change = { param($record) $record.expandedSections = @('News feed', '') } },
+        @{ Name = 'duplicate-id'; Change = { param($record) $record.expandedSections = @('News feed', 'News feed') } },
+        @{ Name = 'case-changed-id'; Change = { param($record) $record.expandedSections = @('News Feed') } },
+        @{ Name = 'empty-section'; Change = { param($record) $record.sectionRows = 0 } },
+        @{ Name = 'missing-row-count'; Change = { param($record) $record.PSObject.Properties.Remove('sectionRows') } },
+        @{ Name = 'negative-row-count'; Change = { param($record) $record.sectionRows = -1 } },
+        @{ Name = 'string-row-count'; Change = { param($record) $record.sectionRows = '4' } },
+        @{ Name = 'fractional-row-count'; Change = { param($record) $record.sectionRows = 4.5 } },
+        @{ Name = 'boolean-row-count'; Change = { param($record) $record.sectionRows = $true } },
+        @{ Name = 'missing-expanded-flag'; Change = { param($record) $record.PSObject.Properties.Remove('targetExpanded') } },
+        @{ Name = 'string-expanded-flag'; Change = { param($record) $record.targetExpanded = 'true' } },
+        @{ Name = 'false-expanded-flag'; Change = { param($record) $record.targetExpanded = $false } }
+    )) {
+        $record = $expandedAck | ConvertFrom-Json
+        & $case.Change $record
+        $script:pageAck = ConvertTo-Json -InputObject $record -Compress -Depth 5
+        Assert-That (-not @(Save-SettingsPages "dark-de-$($case.Name)" 'de')[0].Opened) `
+            "The visible header passed invalid accordion proof for $($case.Name)."
+    }
+    $record = $expandedAck | ConvertFrom-Json
+    $record.expandedSections = @('Playback', 'News feed', 'support')
+    $script:pageAck = ConvertTo-Json -InputObject $record -Compress -Depth 5
+    $severalOpen = @(Save-SettingsPages 'dark-de-several-open' 'de')[0]
+    Assert-That ($severalOpen.Opened -and $severalOpen.ExpandedSections.Count -eq 3 -and $severalOpen.SectionRows -eq 4 -and $severalOpen.TargetExpanded) `
+        'Independent open sections were rejected or their proof was missing from the result.'
+    $script:screenText = @('Newsfeed')
+    Assert-That (-not @(Save-SettingsPages 'dark-de-no-toolbar' 'de')[0].Opened) 'Section proof passed without the Hushfacebook toolbar.'
+    # A page opened at its section has scrolled the Hushfacebook header away; the list toggle stays.
+    $script:screenText = @('Alle Einstellungen als Liste zeigen', 'Newsfeed')
+    Assert-That (@(Save-SettingsPages 'dark-de-toggle' 'de')[0].Opened) 'A German page under its list toggle alone was rejected.'
+    $script:screenText = @('Show all settings as a list', 'Newsfeed')
+    Assert-That (-not @(Save-SettingsPages 'dark-de-english-toggle' 'de')[0].Opened) 'An English toggle passed a German page.'
+    $script:screenText = @('Hushfacebook', 'Newsfeed')
+    $script:pageAck = New-TestSectionAck '{"route":"Playback","title":"Newsfeed","locale":"de-DE","localeTags":["de-rde","de"]}'
     Assert-That (-not @(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'Wrong localized page was accepted.'
-    $script:screenText = @('News feed')
-    $script:pageAck = '{"schema":2,"route":"News feed","title":"News feed","locale":"en-US","localeTags":["en-rus","en"]}'
+    $script:screenText = @('Hushfacebook', 'News feed')
+    $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"News feed","locale":"en-US","localeTags":["en-rus","en"]}'
     Assert-That (-not @(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'An English page passed a requested German pass.'
-    $script:pageAck = '{"schema":2,"route":"News feed","title":"News feed","locale":"de-DE","localeTags":["de-rde","de"]}'
+    $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"News feed","locale":"de-DE","localeTags":["de-rde","de"]}'
     Assert-That (-not @(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'An English title under German configuration passed.'
-    $script:pageAck = '{"schema":2,"route":"News feed","title":"News feed","localeTags":["de-rde","de"]}'
+    $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"News feed","localeTags":["de-rde","de"]}'
     Assert-That (-not @(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'A missing effective locale passed a localized pass.'
     $script:pageAck = ''
     Assert-That (-not @(Save-SettingsPages 'dark-de' 'de')[0].Opened) 'Missing page acknowledgement passed.'
+    try {
+        $script:settingsPage = ''
+        $script:screenText = @('Hushfacebook', 'Newsfeed', 'Hilfe')
+        $script:pageAck = '{"schema":3,"route":"","title":"Hushfacebook","locale":"de-DE","localeTags":["de-rde","de"],"expandedSections":["Playback"],"sectionRows":0,"targetExpanded":false}'
+        Assert-That (@(Save-SettingsPages 'dark-de-home' 'de')[0].Opened) 'The main list with another independently expanded section was refused.'
+        $record = $script:pageAck | ConvertFrom-Json
+        $record.sectionRows = 4
+        $script:pageAck = ConvertTo-Json -InputObject $record -Compress -Depth 5
+        Assert-That (-not @(Save-SettingsPages 'dark-de-home-rows' 'de')[0].Opened) 'The main list claimed children for an absent target.'
+
+        $script:settingsPage = 'support'
+        $script:pageAck = '{"schema":3,"route":"support","title":"Hilfe","locale":"de-DE","localeTags":["de-rde","de"],"expandedSections":["News feed","support"],"sectionRows":4,"targetExpanded":true}'
+        $supportPage = @(Save-SettingsPages 'dark-de-support' 'de')[0]
+        Assert-That ($supportPage.Opened -and $supportPage.Name -ceq 'support') 'The translated Support section was omitted or used its lowercase route as the translation key.'
+        $record = $script:pageAck | ConvertFrom-Json
+        $record.expandedSections = @('News feed')
+        $record.targetExpanded = $false
+        $record.sectionRows = 0
+        $script:pageAck = ConvertTo-Json -InputObject $record -Compress -Depth 5
+        Assert-That (-not @(Save-SettingsPages 'dark-de-support-collapsed' 'de')[0].Opened) 'The collapsed Support header passed without its content.'
+    } finally {
+        $script:settingsPage = 'News feed'
+    }
     # The configuration's primary locale and the runtime's translation lookup order are independent.
     $actualTranslationTables = $translationTables
     $translationTables = Join-Path $testRoot 'fallback-translations'
@@ -848,29 +1079,29 @@ try {
     [IO.File]::WriteAllText((Join-Path $translationTables 'de.tsv'), "News feed`tNewsfeed`n")
     try {
         foreach ($case in @(
-            @{ Name = 'base'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'News feed'; Opened = $true },
-            @{ Name = 'regional'; Requested = 'ar-SA'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar-SA","localeTags":["ar-rsa","ar"]}'; Text = 'News feed'; Opened = $true },
-            @{ Name = 'german-secondary'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["ar","de-rde","de"]}'; Text = 'Newsfeed'; Opened = $true },
-            @{ Name = 'english-before-german'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","en-rus","en","de"]}'; Text = 'News feed'; Opened = $true },
-            @{ Name = 'unknown-secondary'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","zz-rzz","zz"]}'; Text = 'News feed'; Opened = $true },
-            @{ Name = 'wrong-secondary-title'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","de-rde","de"]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'wrong-english-priority'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["ar","en-rus","en","de"]}'; Text = 'Newsfeed'; Opened = $false },
-            @{ Name = 'missing-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar"}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'null-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":null}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'scalar-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":"ar"}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'empty-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":[]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'nonscalar-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar",{"tag":"de"}]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'malformed-tags'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","not a tag"]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'foreign-first'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["de-rde","de","ar"]}'; Text = 'Newsfeed'; Opened = $false },
-            @{ Name = 'wrong-locale'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"en-US","localeTags":["en-rus","en"]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'missing-locale'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","localeTags":["ar"]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'wrong-route'; Requested = 'ar'; Ack = '{"schema":2,"route":"Playback","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'News feed'; Opened = $false },
-            @{ Name = 'wrong-title'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"Playback","locale":"ar","localeTags":["ar"]}'; Text = 'Playback'; Opened = $false },
-            @{ Name = 'wrong-visible-title'; Requested = 'ar'; Ack = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'Playback'; Opened = $false },
+            @{ Name = 'base'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'News feed'; Opened = $true },
+            @{ Name = 'regional'; Requested = 'ar-SA'; Ack = '{"route":"News feed","title":"News feed","locale":"ar-SA","localeTags":["ar-rsa","ar"]}'; Text = 'News feed'; Opened = $true },
+            @{ Name = 'german-secondary'; Requested = 'ar'; Ack = '{"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["ar","de-rde","de"]}'; Text = 'Newsfeed'; Opened = $true },
+            @{ Name = 'english-before-german'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","en-rus","en","de"]}'; Text = 'News feed'; Opened = $true },
+            @{ Name = 'unknown-secondary'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","zz-rzz","zz"]}'; Text = 'News feed'; Opened = $true },
+            @{ Name = 'wrong-secondary-title'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","de-rde","de"]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'wrong-english-priority'; Requested = 'ar'; Ack = '{"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["ar","en-rus","en","de"]}'; Text = 'Newsfeed'; Opened = $false },
+            @{ Name = 'missing-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar"}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'null-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":null}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'scalar-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":"ar"}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'empty-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":[]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'nonscalar-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar",{"tag":"de"}]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'malformed-tags'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","not a tag"]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'foreign-first'; Requested = 'ar'; Ack = '{"route":"News feed","title":"Newsfeed","locale":"ar","localeTags":["de-rde","de","ar"]}'; Text = 'Newsfeed'; Opened = $false },
+            @{ Name = 'wrong-locale'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"en-US","localeTags":["en-rus","en"]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'missing-locale'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","localeTags":["ar"]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'wrong-route'; Requested = 'ar'; Ack = '{"route":"Playback","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'News feed'; Opened = $false },
+            @{ Name = 'wrong-title'; Requested = 'ar'; Ack = '{"route":"News feed","title":"Playback","locale":"ar","localeTags":["ar"]}'; Text = 'Playback'; Opened = $false },
+            @{ Name = 'wrong-visible-title'; Requested = 'ar'; Ack = '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar"]}'; Text = 'Playback'; Opened = $false },
             @{ Name = 'missing-ack'; Requested = 'ar'; Ack = ''; Text = 'News feed'; Opened = $false }
         )) {
-            $script:screenText = @($case.Text)
-            $script:pageAck = $case.Ack
+            $script:screenText = @('Hushfacebook', $case.Text)
+            $script:pageAck = New-TestSectionAck $case.Ack
             $fallbackPages = @()
             $fallbackError = $null
             try { $fallbackPages = @(Save-SettingsPages "dark-ar-$($case.Name)" $case.Requested) }
@@ -879,8 +1110,8 @@ try {
                 "Arabic runtime-locale case $($case.Name) did not validate the actual page (error: $fallbackError)."
         }
         [IO.File]::WriteAllText((Join-Path $translationTables 'ar.tsv'), "News feed`t`n")
-        $script:screenText = @('News feed')
-        $script:pageAck = '{"schema":2,"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","de-rde","de"]}'
+        $script:screenText = @('Hushfacebook', 'News feed')
+        $script:pageAck = New-TestSectionAck '{"route":"News feed","title":"News feed","locale":"ar","localeTags":["ar","de-rde","de"]}'
         Assert-That (@(Save-SettingsPages 'dark-ar-empty-row' 'ar')[0].Opened) 'An empty translation row refused the English fallback title under Arabic configuration.'
     } finally {
         $translationTables = $actualTranslationTables
@@ -888,6 +1119,70 @@ try {
     }
     $script:screenText = @()
     Assert-Throws { Save-SettingsPages 'dark-de' } 'Empty UI nodes passed.'
+
+    # A sheet an earlier step left over the page a link opened (the S22 walks, 2026-10-27) gets up to
+    # two Backs, each followed by the link, since the comment sheet's first Back only drops the
+    # composer's focus. A reel route, proved by its activity, never gets the Back.
+    & {
+        $SettleSeconds = 0
+        function Start-Sleep { param([int]$Seconds, [int]$Milliseconds) }
+        function Invoke-Adb { $script:routeCalls.Add($args -join ' '); if ($args -ccontains 'start') { 'Status: ok' } }
+        function Get-UiNodes { return @('node') }
+        function Test-AuditDestination([string]$Route, [object[]]$Nodes) { $script:pageAnswers.Dequeue() }
+        function Get-AuditReelProof { $script:pageAnswers.Dequeue() }
+        $cases = @(
+            @{ Reel = $false; Answers = @($true); Proved = $true; Backs = 0; Starts = 1; Name = 'a page proved at once' },
+            @{ Reel = $false; Answers = @($false, $true); Proved = $true; Backs = 1; Starts = 2; Name = 'a covered page' },
+            @{ Reel = $false; Answers = @($false, $false, $true); Proved = $true; Backs = 2; Starts = 3; Name = 'a focused comment sheet' },
+            @{ Reel = $false; Answers = @($false, $false, $false); Proved = $false; Backs = 2; Starts = 3; Name = 'a page never reached' },
+            @{ Reel = $true; Answers = @($false); Proved = $false; Backs = 0; Starts = 1; Name = 'a reel not proved' })
+        foreach ($case in $cases) {
+            $script:routeCalls = [Collections.Generic.List[string]]::new()
+            $script:pageAnswers = [Collections.Generic.Queue[bool]]::new([bool[]]$case.Answers)
+            $proved = Open-AuditRoute 'fb://notifications' $case.Reel
+            $backs = @($script:routeCalls | Where-Object { $_ -ceq 'shell input keyevent KEYCODE_BACK' }).Count
+            $starts = @($script:routeCalls | Where-Object { $_ -like 'shell am start *-d fb://notifications *' }).Count
+            Assert-That ($proved -eq $case.Proved) "Open-AuditRoute gave the wrong answer for $($case.Name)."
+            Assert-That ($backs -eq $case.Backs -and $starts -eq $case.Starts) "Open-AuditRoute sent $backs Back and $starts links for $($case.Name)."
+            Assert-That ($script:auditRouteBacks -eq $case.Backs) "Open-AuditRoute reported $($script:auditRouteBacks) Backs for $($case.Name)."
+            Assert-That ($script:pageAnswers.Count -eq 0) "Open-AuditRoute skipped a proof for $($case.Name)."
+        }
+    }
+
+    # What a hold on a reel opened is closed at the hold, a Back at a time, until the reel's controls
+    # show again, and never more than three Backs. An empty dump is a playing reel left alone.
+    & {
+        function Start-Sleep { param([int]$Seconds, [int]$Milliseconds) }
+        function Invoke-Adb { $script:holdCalls.Add($args -join ' ') }
+        function Get-UiNodes { $script:holdScreens.Dequeue() }
+        $reel = [pscustomobject]@{ text = ''; 'content-desc' = 'Tap to show video controls' }
+        $sheet = [pscustomobject]@{ text = 'Newest'; 'content-desc' = '' }
+        $loading = @([pscustomobject]@{ text = ''; 'content-desc' = 'Loading' }, [pscustomobject]@{ text = 'Add a comment'; 'content-desc' = 'Add a comment' })
+        $spinner = [pscustomobject]@{ text = ''; 'content-desc' = 'Loading' }
+        $cases = @(
+            @{ Screens = @(, @($reel)); Backs = 0; Name = 'a hold that opened nothing' },
+            @{ Screens = @(, @()); Backs = 0; Name = 'a playing reel' },
+            @{ Screens = @(@($sheet), @($reel)); Backs = 1; Name = 'the share sheet' },
+            @{ Screens = @(@($sheet), @($sheet), @($reel)); Backs = 2; Name = 'a comment sheet with a focused composer' },
+            @{ Screens = @(@($sheet), @($sheet), @($sheet)); Backs = 3; Name = 'a sheet that never closes' },
+            # A reel viewer stopped on a page that never loaded reads the same after the hold as before it.
+            # Its reads, as Get-ScreenText gives them before the hold: each node's text, then its description.
+            @{ Screens = @(, @($loading)); Before = @('Add a comment', 'Loading', 'Add a comment'); Backs = 0; Name = 'a stuck page the hold left as it was' },
+            @{ Screens = @(@($sheet), @($loading)); Before = @('Loading', 'Add a comment', 'Add a comment'); Backs = 1; Name = 'a sheet over a stuck page' },
+            @{ Screens = @(@($loading), @($reel)); Before = @('Loading'); Backs = 1; Name = 'a page that changed under the hold' },
+            @{ Screens = @(@($loading + $spinner), @($loading)); Before = @('Loading', 'Add a comment', 'Add a comment'); Backs = 1; Name = 'a sheet holding only a spinner over a stuck page' },
+            @{ Screens = @(@($loading), @($reel)); Before = @('loading', 'Add a comment', 'Add a comment'); Backs = 1; Name = 'a read that differs only in case' })
+        foreach ($case in $cases) {
+            $script:holdCalls = [Collections.Generic.List[string]]::new()
+            $script:holdScreens = [Collections.Generic.Queue[object]]::new()
+            foreach ($screen in $case.Screens) { $script:holdScreens.Enqueue($screen) }
+            $backs = if ($case.Before) { Close-AuditHoldCover $case.Before } else { Close-AuditHoldCover }
+            $sent = @($script:holdCalls | Where-Object { $_ -ceq 'shell input keyevent KEYCODE_BACK' }).Count
+            Assert-That ($backs -eq $case.Backs -and $sent -eq $case.Backs) "Close-AuditHoldCover sent $sent Back(s) and said $backs for $($case.Name)."
+            Assert-That ($script:holdCalls.Count -eq $sent) "Close-AuditHoldCover sent something other than Back for $($case.Name)."
+            Assert-That ($script:holdScreens.Count -eq 0) "Close-AuditHoldCover skipped a look for $($case.Name)."
+        }
+    }
 } finally {
     # Only the exact uniquely-created test directory is removed.
     if ([IO.Path]::GetDirectoryName($testRoot.TrimEnd('\')) -ne [IO.Path]::GetTempPath().TrimEnd('\')) {
