@@ -1,6 +1,6 @@
 /*
- * Copyright 2026 HushGram contributors
- * https://github.com/SysAdminDoc/HushGram
+ * Copyright 2026 Buwin contributors
+ * https://github.com/SysAdminDoc/Buwin
  */
 package app.morphe.patches.instagram.misc.theme
 
@@ -33,19 +33,33 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-private const val PATCH = "HushGram launch screen"
+private const val PATCH = "Buwin launch screen"
 
 /** The theme Instagram's launcher activities wear, whose Android 12 version names the launch screen's icon. */
 internal const val INSTAGRAM_LAUNCH_THEME = "Base.Theme.Launcher"
 
 /** The theme the patch adds, which the extension's LaunchScreen hands to Android by this name. */
-internal const val LAUNCH_THEME = "HushGramLaunchScreen"
+internal const val LAUNCH_THEME = "BuwinLaunchScreen"
 
-/** The drawable the patch adds for HushGram's mark. */
+/** The drawable the patch adds for Buwin's mark. */
 internal const val LAUNCH_MARK = "hushgram_launch_mark"
 
 internal const val SPLASH_ICON = "android:windowSplashScreenAnimatedIcon"
 internal const val SPLASH_BRANDING = "android:windowSplashScreenBrandingImage"
+internal const val SPLASH_BACKGROUND = "android:windowSplashScreenBackground"
+
+/** The version of [LAUNCH_THEME] filled with one AccentHue's color, as LaunchScreen names it. */
+internal fun launchTheme(hue: String): String = "${LAUNCH_THEME}_$hue"
+
+/**
+ * The colors the launch screen can be filled with (#528), by the AccentHue each stands for: Instagram's
+ * blue, every fixed color and Material You's wallpaper tone. Android draws that screen from the theme
+ * alone, before Buwin can change any color, so a typed color has no theme of its own and the
+ * extension picks the nearest of these.
+ */
+internal val LAUNCH_FILLS: Map<String, String> = linkedMapOf("BLUE" to "#ff0095f6") +
+    ACCENT_PALETTES.filter { it.name != CUSTOM }.associate { it.name to "#ff%06x".format(it.shades.getValue(AccentRole.FILL)) } +
+    (WALLPAPER to systemColor(AccentRole.FILL))
 
 internal const val LAUNCH_SCREEN = "$EXTENSION_PACKAGE/misc/LaunchScreen;"
 internal const val INSTAGRAM_LOGO = "$LAUNCH_SCREEN->instagramLogo(I)I"
@@ -68,7 +82,7 @@ private const val USER_SESSION = "Lcom/instagram/common/session/UserSession;"
 private const val BOXED_INT = "Ljava/lang/Integer;"
 
 /**
- * HushGram's mark, drawn from vectors so it's sharp on every screen: the pink to plum tile of the
+ * Buwin's mark, drawn from vectors so it's sharp on every screen: the pink to plum tile of the
  * app's icon with its white H and the ribbon through it. Android 12's launch screen shows an icon in
  * a 160dp square, masked to the middle two thirds, and Instagram's own glyph is 61.333dp across, so
  * the mark is 64dp, centered.
@@ -107,23 +121,30 @@ private fun Element.items(): List<Element> {
 /**
  * Adds [LAUNCH_THEME] to one decoded styles.xml: [INSTAGRAM_LAUNCH_THEME] with [LAUNCH_MARK] as the
  * launch screen's icon and no branding image, so "from Meta" goes too. Everything else, the
- * background color and its dark version among it, comes from Instagram's theme. Refuses unless that
- * theme is there and this one isn't.
+ * background color and its dark version among it, comes from Instagram's theme. Then one version of it
+ * for each of [LAUNCH_FILLS], named by [launchTheme], with that color as the background in both
+ * themes. Refuses unless Instagram's theme is there and none of these are.
  */
 internal fun addLaunchTheme(styles: Document) {
     val names = styles.styles().map { it.getAttribute("name") }
     if (INSTAGRAM_LAUNCH_THEME !in names) refuse("res/values/styles.xml has no $INSTAGRAM_LAUNCH_THEME")
-    if (LAUNCH_THEME in names) refuse("res/values/styles.xml already has a $LAUNCH_THEME")
-    val style = styles.createElement("style")
-    style.setAttribute("name", LAUNCH_THEME)
-    style.setAttribute("parent", "@style/$INSTAGRAM_LAUNCH_THEME")
-    for ((name, value) in listOf(SPLASH_ICON to "@drawable/$LAUNCH_MARK", SPLASH_BRANDING to "@null")) {
-        val item = styles.createElement("item")
-        item.setAttribute("name", name)
-        item.textContent = value
-        style.appendChild(item)
+    (listOf(LAUNCH_THEME) + LAUNCH_FILLS.keys.map(::launchTheme)).firstOrNull { it in names }?.let {
+        refuse("res/values/styles.xml already has a $it")
     }
-    styles.documentElement.appendChild(style)
+    fun add(name: String, parent: String, items: List<Pair<String, String>>) {
+        val style = styles.createElement("style")
+        style.setAttribute("name", name)
+        style.setAttribute("parent", parent)
+        for ((item, value) in items) {
+            style.appendChild(styles.createElement("item").apply {
+                setAttribute("name", item)
+                textContent = value
+            })
+        }
+        styles.documentElement.appendChild(style)
+    }
+    add(LAUNCH_THEME, "@style/$INSTAGRAM_LAUNCH_THEME", listOf(SPLASH_ICON to "@drawable/$LAUNCH_MARK", SPLASH_BRANDING to "@null"))
+    for ((hue, color) in LAUNCH_FILLS) add(launchTheme(hue), "@style/$LAUNCH_THEME", listOf(SPLASH_BACKGROUND to color))
 }
 
 /**
@@ -136,7 +157,7 @@ internal fun namesSplashIcon(styles: Document): Boolean =
     }
 
 /**
- * Adds [LAUNCH_THEME] and [LAUNCH_MARK]. Refuses unless Instagram's launch theme names the launch
+ * Adds [LAUNCH_THEME], its filled versions and [LAUNCH_MARK]. Refuses unless Instagram's launch theme names the launch
  * screen's icon in its Android 12 version, so a build that drew its launch screen some other way
  * isn't patched blind. Those versions are only read: document() writes its file back, and the
  * patcher re-encodes every file written.
@@ -274,7 +295,7 @@ private fun Method.code(): List<Instruction> = implementation?.instructions?.toL
 private fun Method.where(): String = "$definingClass->$name"
 
 /**
- * HushGram's mark on the screen Android shows while Instagram starts. Included in the default
+ * Buwin's mark on the screen Android shows while Instagram starts. Included in the default
  * selection with its switch off.
  *
  * Android draws that screen itself, from the launch theme, before any of Instagram's code runs, and
@@ -283,18 +304,20 @@ private fun Method.where(): String = "$definingClass->$name"
  * Android 13 and newer, tells Android to use it for later starts while the switch is on
  * (Activity.getSplashScreen().setSplashScreenTheme). Android keeps the answer itself, so the switch
  * costs a start nothing. Android 12 and older only ever use the manifest's theme, so they keep
- * Instagram's screen.
+ * Instagram's screen. With its child switch on, the extension hands Android the version of the theme
+ * filled with the accent color instead (#528).
  *
  * 451's main screen can follow Android's screen with Instagram's own logo animation, which put
- * Instagram's logo and "from Meta" on a gray screen right after HushGram's (#5). The patch passes
+ * Instagram's logo and "from Meta" on a gray screen right after Buwin's (#5). The patch passes
  * both of the main screen's answers on whether to run it through the extension, which skips it while
- * the switch is on, so HushGram's screen goes straight to Instagram's first frame.
+ * the switch is on, so Buwin's screen goes straight to Instagram's first frame.
  */
 @Suppress("unused")
 val launchScreenPatch = bytecodePatch(
-    name = "HushGram launch screen",
-    description = "Shows HushGram's logo instead of Instagram's on the screen you see while Instagram starts, on " +
-        "Android 13 and newer. Starts off. Turn it on in Buwin settings > Layout.",
+    name = "Buwin launch screen",
+    description = "Shows Buwin's logo instead of Instagram's on the screen you see while Instagram starts, on " +
+        "Android 13 and newer, and can fill that screen with your accent color. Starts off. Turn it on in " +
+        "Buwin settings > Layout.",
     default = true,
 ) {
     category("Interface")

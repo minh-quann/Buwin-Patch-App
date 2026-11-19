@@ -2,7 +2,7 @@
  * Copyright 2026 Hushfacebook contributors
  * https://github.com/SysAdminDoc/Hushfacebook
  *
- * Modified for HushGram (Instagram), 2026.
+ * Modified for Buwin (Instagram), 2026.
  */
 package app.hushgram.extension.instagram.settings;
 
@@ -19,7 +19,7 @@ import java.util.Set;
 import app.hushgram.extension.instagram.settings.HushgramPreferenceFragment.Row;
 import app.hushgram.extension.shared.L10n;
 
-/** Builds the Settings backup category of HushGram settings. */
+/** Builds the Settings backup category of Buwin settings. */
 final class BackupCategory {
     private BackupCategory() { }
 
@@ -30,7 +30,11 @@ final class BackupCategory {
         page.exportConfiguration.setKey("hushgram_export_configuration");
         page.exportConfiguration.setPersistent(false);
         page.exportConfiguration.setTitle(L10n.t("Export Buwin settings"));
-        page.exportConfiguration.setSummary(L10n.t("Choose a file for your installed patches' settings. Accounts and history stay on this device."));
+        // With the profile picture patch in, the file carries the saved profiles too.
+        page.exportConfiguration.setSummary(build.contains(PatchFamily.PROFILE_PICTURE)
+                ? L10n.t("Choose a file for your installed patches' settings and saved profiles. Your login and history "
+                        + "stay on this device.")
+                : L10n.t("Choose a file for your installed patches' settings. Accounts and history stay on this device."));
         page.exportConfiguration.setOnPreferenceClickListener(p -> { page.pickConfiguration(false); return true; });
         backup.addPreference(mark(page.exportConfiguration, SettingsIcons.EXPORT));
         backup.addPreference(toggle(context, Settings.DATE_SETTINGS_EXPORT, L10n.t("Date in backup file names"),
