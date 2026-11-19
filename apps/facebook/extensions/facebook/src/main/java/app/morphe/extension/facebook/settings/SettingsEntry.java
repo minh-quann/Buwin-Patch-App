@@ -200,7 +200,7 @@ public final class SettingsEntry {
             // AMOLED's Background color row, for the colours views inflated from XML read themselves (#214).
             if (SettingsStatus.amoledTheme()) AmoledResources.watchActivities(context);
             // See-through bars, a switch of the tab bar patch: each main screen as it resumes.
-            if (SettingsStatus.bottomTabBar()) {
+            if (SettingsStatus.bottomTabBar() || Settings.LIQUID_GLASS.get()) {
                 TranslucentBars.watch(context);
                 HiddenStatusBar.watch(context);
             }
