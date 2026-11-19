@@ -192,6 +192,7 @@ internal object NativeLiquidTabs {
         private var compactProgress by mutableFloatStateOf(0f)
         private var sceneWidth by mutableIntStateOf(0)
         private var compactTarget = false
+        private var deferredCompactTouch = false
         private var previousScrollOffset = 0
         private var compactAnimator: ValueAnimator? = null
         private var shifts by mutableStateOf<List<Offset>>(emptyList())
@@ -563,11 +564,15 @@ internal object NativeLiquidTabs {
                         && bar.getGlobalVisibleRect(touchVisible)
                         && touchVisible.contains(event.rawX.toInt(), event.rawY.toInt())
                         && (!fromWindow || !NativeGlassTouchDispatcher.covered(bar, event.rawX.toInt(), event.rawY.toInt()))
+                    // Defer expanding a compact bar until ACTION_UP so tab hit-targets stay fixed during the tap.
+                    deferredCompactTouch = ownsTouch && (compactTarget || compactProgress > 0.05f)
                 }
                 if (!ownsTouch) return false
                 // Owned capsule touches bypass the inner window callback. Forward them
                 // to Instagram's scroll guard so a touch grows a compact bar again.
-                app.hushgram.extension.instagram.misc.GlassTabBar.nativeGlassTouch(bar, event)
+                if (!deferredCompactTouch) {
+                    app.hushgram.extension.instagram.misc.GlassTabBar.nativeGlassTouch(bar, event)
+                }
                 regularAppearance.setTouching(true, SystemClock.uptimeMillis())
                 wake()
                 bar.parent?.requestDisallowInterceptTouchEvent(true)
@@ -575,6 +580,19 @@ internal object NativeLiquidTabs {
                 try { compose.dispatchTouchEvent(copied) }
                 finally { compose.mirror = false }
                 if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    if (deferredCompactTouch) {
+                        deferredCompactTouch = false
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            val down = MotionEvent.obtain(event)
+                            down.action = MotionEvent.ACTION_DOWN
+                            try {
+                                app.hushgram.extension.instagram.misc.GlassTabBar.nativeGlassTouch(bar, down)
+                                app.hushgram.extension.instagram.misc.GlassTabBar.nativeGlassTouch(bar, event)
+                            } finally {
+                                down.recycle()
+                            }
+                        }
+                    }
                     ownsTouch = false
                     regularAppearance.setTouching(false, SystemClock.uptimeMillis())
                     bar.parent?.requestDisallowInterceptTouchEvent(false)
@@ -596,6 +614,7 @@ internal object NativeLiquidTabs {
                 compose.mirror = false
                 cancel.recycle()
                 ownsTouch = false
+                deferredCompactTouch = false
                 barRef.get()?.parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
