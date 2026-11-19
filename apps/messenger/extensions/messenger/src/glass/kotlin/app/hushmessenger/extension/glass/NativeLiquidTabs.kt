@@ -1,4 +1,4 @@
-/* Native component bridge. Original Kyant/MEBIECO effects and gesture bodies. */
+/* Native component bridge. Original Kyant/Buwin effects and gesture bodies. */
 package app.hushmessenger.extension.glass
 
 import android.content.Context
@@ -55,8 +55,8 @@ import androidx.lifecycle.*
 import androidx.savedstate.*
 import kotlinx.coroutines.launch
 import app.hushmessenger.extension.glass.resources.GlassResourceTable
-import app.hushmessenger.extension.glass.mebieco.components.LiquidBottomTab
-import app.hushmessenger.extension.glass.mebieco.components.LiquidBottomTabs
+import app.hushmessenger.extension.glass.buwin.components.LiquidBottomTab
+import app.hushmessenger.extension.glass.buwin.components.LiquidBottomTabs
 import app.hushmessenger.extension.navigation.NativeGlassViewport
 import app.hushmessenger.extension.navigation.NativeTabArtwork
 import app.hushmessenger.extension.navigation.NativeGlassBar

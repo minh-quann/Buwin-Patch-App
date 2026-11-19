@@ -1,4 +1,4 @@
-/* Native component bridge. Original Kyant/MEBIECO effects and gesture bodies. */
+/* Native component bridge. Original Kyant/Buwin effects and gesture bodies. */
 package app.morphe.extension.tiktok.glass
 
 import app.buwin.glass.NativeTabSelection
@@ -41,8 +41,8 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.*
 import androidx.savedstate.*
 import app.morphe.extension.tiktok.glass.resources.GlassResourceTable
-import app.morphe.extension.tiktok.glass.mebieco.components.LiquidBottomTab
-import app.morphe.extension.tiktok.glass.mebieco.components.LiquidBottomTabs
+import app.morphe.extension.tiktok.glass.buwin.components.LiquidBottomTab
+import app.morphe.extension.tiktok.glass.buwin.components.LiquidBottomTabs
 import app.morphe.extension.tiktok.feed.NativeGlassTouchDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

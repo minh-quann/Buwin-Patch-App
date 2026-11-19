@@ -1,4 +1,4 @@
-/* Native component bridge. Original Kyant/MEBIECO effects and gesture bodies. */
+/* Native component bridge. Original Kyant/Buwin effects and gesture bodies. */
 package app.morphe.extension.facebook.glass
 
 import android.content.Context
@@ -55,8 +55,8 @@ import androidx.lifecycle.*
 import androidx.savedstate.*
 import kotlinx.coroutines.launch
 import app.morphe.extension.facebook.glass.resources.GlassResourceTable
-import app.morphe.extension.facebook.glass.mebieco.components.LiquidBottomTab
-import app.morphe.extension.facebook.glass.mebieco.components.LiquidBottomTabs
+import app.morphe.extension.facebook.glass.buwin.components.LiquidBottomTab
+import app.morphe.extension.facebook.glass.buwin.components.LiquidBottomTabs
 import app.morphe.extension.facebook.navigation.NativeGlassViewport
 import app.morphe.extension.facebook.navigation.NativeTabArtwork
 import app.morphe.extension.facebook.navigation.NativeGlassBar

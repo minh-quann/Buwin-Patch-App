@@ -1,4 +1,4 @@
-# Kyant0 / MEBIECO LiquidBottomTabs integration
+# Kyant0 / Buwin LiquidBottomTabs integration
 
 Upstream: https://github.com/Kyant0/AndroidLiquidGlass
 Pinned commit: `65ab177e90e5c1d8c62e70cf7755841982da65f6` (Backdrop 2.0.1).
@@ -11,23 +11,23 @@ InteractiveHighlight.kt, DragGestureInspector.kt. Only catalog package/import na
 are relocated; component/effect/gesture/animation bodies are unchanged.
 AndroidFrame.kt supplies the original Android coroutine frame operation.
 Backdrop 2.0.1, Shapes 1.2.1 and Capsule 2.1.1 are bundled from their original AARs.
-The active component is the user's customized MEBIECO version copied from
-`/home/quan/MEBIECO/mobile/node_modules/expo-liquid-glass-native/android/src/main/java/expo/modules/liquidglassnative/`
-into `extensions/tiktok/src/glass/kotlin/app/morphe/extension/tiktok/glass/mebieco/`.
+The active component is the user's customized Buwin version copied from
+`/home/quan/Buwin/mobile/node_modules/expo-liquid-glass-native/android/src/main/java/expo/modules/liquidglassnative/`
+into `extensions/tiktok/src/glass/kotlin/app/morphe/extension/tiktok/glass/buwin/`.
 Its five component/utility files retain their original effects/gestures, with adapter
 parameters for blur strength and optional per-glyph active tint, plus package/import
-relocation and attribution; `mebieco.sha256.json` records the source hashes before relocation.
+relocation and attribution; `buwin.sha256.json` records the source hashes before relocation.
 NativeLiquidTabs.kt uses this component, including its touch overlay, lens punch-out,
 ContinuousCapsule, 56dp bar, 48dp pill and 21dp lens. The adapter sets both blur passes to 2dp.
 The adapter supplies opaque neutral ink outside the lens. The original tinted layer
 supplies white ink on feed/dark pages and black ink on light native pages;
-MEBIECO's orange default is not used. Foreground fade/pixel shift applies to the Compose
+Buwin's orange default is not used. Foreground fade/pixel shift applies to the Compose
 tab columns, while native copies stay transparent through host rebinds and fade resets.
-The capsule, side margins, icons and labels keep MEBIECO's sizes. At the user's request,
+The capsule, side margins, icons and labels keep Buwin's sizes. At the user's request,
 the adapter keeps the requested 12dp bottom gap: its native frame is 76dp
 (8dp top + 56dp capsule + 12dp bottom). The native picture/caption/seek boundary
 shares that frame. Side margins remain 16dp, icons 20dp and labels 12sp.
-Other icon slots use MEBIECO's 20dp size. The native multicolor create button has its
+Other icon slots use Buwin's 20dp size. The native multicolor create button has its
 own 48x34dp slot, as requested, with transparent artwork margins trimmed once.
 The adapter tints the normal four active glyphs/labels white or black individually,
 with the same colors and original moving lens mask. The component's row-wide tint
@@ -35,7 +35,7 @@ remains enabled by default and is disabled only for this adapter. Create artwork
 has a separately cached active bitmap: its neutral white plate/black plus invert,
 while the cyan/pink rails stay unchanged. No bitmap transform runs during dragging.
 Both icon rows retain their original weighted slots, lens and native release actions.
-The capsule, pill, press scales and labels match the MEBIECO component; only the
+The capsule, pill, press scales and labels match the Buwin component; only the
 adapter's bottom gap has been reduced as described above.
 
 The component is an attached child of TikTok's original bottom-tabs component.
@@ -48,7 +48,7 @@ coordinates. Weak window/receiver registrations do not retain a destroyed Activi
 Burn-in touch notifications remain active for captured presses/releases.
 Compose owns the complete DOWN/MOVE/UP/CANCEL stream; its original release callback invokes a native tab action
 exactly once. Native accessibility actions remain available. Other video/seek gestures keep
-the original native dispatcher. Icons/labels come from native views. Like MEBIECO's BottomTabsContentView, the adapter
+the original native dispatcher. Icons/labels come from native views. Like Buwin's BottomTabsContentView, the adapter
 supplies separate outline and activeContent icon sets: TikTok's own raw bitmap resources,
 resolved by native tab identity rather than translated labels or slot positions. This
 lets icons fill while dragging, before the native tab selection changes on release.
@@ -85,7 +85,7 @@ RenderNode must never be replayed through a refracting layer. Detection is cache
 layout/tab changes. SurfaceView uses asynchronous PixelCopy of only
 the strip beneath the bar, at most 192px wide and five times a second, only on Home.
 Old bitmaps are reclaimed by Android rather than recycled underneath RenderThread.
-The original MEBIECO effects retain lens 21dp and their spring/gesture behavior;
+The original Buwin effects retain lens 21dp and their spring/gesture behavior;
 blurRadiusDp defaults to the reference 4dp and is set to 2dp by the TikTok adapter.
 
 NativeVideoAmbient paints a cached native-cover palette only on the selected Home tab,

@@ -39,8 +39,8 @@ class RegularGlassAppearance(initialDark: Boolean) {
     val progress = Animatable(if (initialDark) 1f else 0f)
     private var blockedUntil = 0L
     val ink: Color get() = lerp(Color(0xFF24262A), Color(0xFFF1F3F5), progress.value)
-    val surface: Color get() = lerp(Color(0xFFFAFAFA).copy(alpha = 0.32f),
-        Color(0xFF141619).copy(alpha = 0.34f), progress.value)
+    val surface: Color get() = lerp(Color(0xFFEFEFF4).copy(alpha = 0.48f),
+        Color(0xFF2C2C2E).copy(alpha = 0.42f), progress.value)
     fun followAppTheme(dark: Boolean) { targetDark = dark }
     fun setTouching(value: Boolean, now: Long) {
         if (touching == value) return

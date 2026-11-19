@@ -1,4 +1,4 @@
-/* Native component bridge. Original Kyant/MEBIECO effects and gesture bodies. */
+/* Native component bridge. Original Kyant/Buwin effects and gesture bodies. */
 package app.hushgram.extension.instagram.glass
 
 import android.content.Context
@@ -56,8 +56,8 @@ import androidx.lifecycle.*
 import androidx.savedstate.*
 import kotlinx.coroutines.launch
 import app.hushgram.extension.instagram.glass.resources.GlassResourceTable
-import app.hushgram.extension.instagram.glass.mebieco.components.LiquidBottomTab
-import app.hushgram.extension.instagram.glass.mebieco.components.LiquidBottomTabs
+import app.hushgram.extension.instagram.glass.buwin.components.LiquidBottomTab
+import app.hushgram.extension.instagram.glass.buwin.components.LiquidBottomTabs
 import app.hushgram.extension.instagram.navigation.NativeTabArtwork
 import app.hushgram.extension.instagram.glass.InstagramGlass as NativeGlassBar
 import app.hushgram.extension.instagram.navigation.NativeGlassGeometry

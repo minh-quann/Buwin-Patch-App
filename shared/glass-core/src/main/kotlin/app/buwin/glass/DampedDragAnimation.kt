@@ -1,4 +1,4 @@
-/* Kyant0 component customized in MEBIECO; source hash in third-party/kyant0-backdrop/mebieco.sha256.json. */
+/* Kyant0 component customized in Buwin; source hash in third-party/kyant0-backdrop/buwin.sha256.json. */
 package app.buwin.glass
 
 import androidx.compose.animation.core.Animatable
