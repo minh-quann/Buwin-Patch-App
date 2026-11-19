@@ -211,9 +211,9 @@ fun LiquidBottomTabs(
                         highlight = { Highlight.Default },
                         shadow = {
                             Shadow(
-                                radius = 24f.dp,
-                                offset = DpOffset(0f.dp, 2f.dp),
-                                color = if (isLightTheme) Color.Black.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.35f)
+                                radius = 16f.dp,
+                                offset = DpOffset(0f.dp, 6f.dp),
+                                color = if (isLightTheme) Color.Transparent else Color.Black.copy(alpha = 0.30f)
                             )
                         },
                         layerBlock = {
